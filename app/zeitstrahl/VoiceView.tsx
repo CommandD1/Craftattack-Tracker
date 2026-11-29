@@ -8,6 +8,8 @@ import { getVoiceGantt } from "@/lib/voiceGantt";
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 /** Mitspieler mit weniger gemeinsamer Zeit erst auf Wunsch (Spielerfilter) */
 const MIN_SHARED = 10;
+/** Namen im Tooltip, Rest als „und N weiteren“ */
+const TIP_NAMES = 8;
 
 type Names = Record<string, { name: string; uuid: string }>;
 
@@ -103,7 +105,7 @@ export async function VoiceView({
                   <span key={`o${k}`} className="gantt__presence" style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} aria-hidden="true" />
                 ))}
                 {r.bars.map((v, k) => {
-                  const tip = `${name(r.id)} · ${hm(v.a)}–${hm(v.b)} · ${duration((v.b - v.a) / 1000)} · ${v.with.length ? `mit ${v.with.map(name).join(", ")}` : "Gruppe"}${v.dim ? ` · ohne ${name(player!)}` : ""}`;
+                  const tip = `${name(r.id)} · ${hm(v.a)}–${hm(v.b)} · ${duration((v.b - v.a) / 1000)} · ${v.with.length ? `mit ${v.with.slice(0, TIP_NAMES).map(name).join(", ")}${v.with.length > TIP_NAMES ? ` und ${v.with.length - TIP_NAMES} weiteren` : ""}` : "Gruppe"}${v.dim ? ` · ohne ${name(player!)}` : ""}`;
                   return (
                     <GanttLiveSegment
                       key={`v${k}`}
