@@ -4,6 +4,7 @@ import { Head } from "@/components/Head";
 import { duration, num, time } from "@/lib/format";
 import type { DayNav, TimelineRow } from "@/lib/analytics";
 import { getVoiceGantt } from "@/lib/voiceGantt";
+import { getTrackerGaps } from "@/lib/store";
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 /** Mitspieler mit weniger gemeinsamer Zeit erst auf Wunsch (Spielerfilter) */
@@ -34,7 +35,9 @@ export async function VoiceView({
   all: boolean;
   allHref: string;
 }) {
-  const { rows: allRows, groups, hasData } = await getVoiceGantt(nav.day, nav.from, Math.min(nav.to, now), player);
+  const [{ rows: allRows, groups, hasData }, allGaps] = await Promise.all([getVoiceGantt(nav.day, nav.from, Math.min(nav.to, now), player), getTrackerGaps()]);
+  // Tracker-Aussetzer an diesem Tag: dort fehlt die Online-Zeit, der Voicechat kann trotzdem stimmen
+  const gaps = allGaps.filter((g) => g.from < nav.to && g.to > nav.from);
   const name = (id: string) => names[id]?.name ?? id;
   const rows = player && !all ? allRows.filter((r) => r.id === player || r.shared >= MIN_SHARED) : allRows;
   const hidden = allRows.length - rows.length;
@@ -80,6 +83,11 @@ export async function VoiceView({
         <li>
           <i className="legend__presence" /> auf dem Server
         </li>
+        {gaps.length > 0 && (
+          <li>
+            <i className="legend__nodata" /> keine Serverdaten (Tracker-Aussetzer)
+          </li>
+        )}
       </ul>
       {rows.length > 0 && (
         <div className="gantt" role="table" aria-label="Voicechat-Gruppen pro Spieler">
@@ -101,6 +109,9 @@ export async function VoiceView({
                 <span>{name(r.id)}</span>
               </Link>
               <div className="gantt__track" role="cell">
+                {gaps.map((g, k) => (
+                  <span key={`g${k}`} className="gantt__nodata" style={{ left: `${pct(g.from)}%`, width: `${Math.max(0.3, pct(g.to) - pct(g.from))}%` }} aria-hidden="true" />
+                ))}
                 {(onlineOf.get(r.id) ?? []).map(([a, b], k) => (
                   <span key={`o${k}`} className="gantt__presence" style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} aria-hidden="true" />
                 ))}
@@ -130,7 +141,7 @@ export async function VoiceView({
         </div>
       )}
       <p className="muted" style={{ fontSize: "0.875rem", marginTop: 8 }}>
-        Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte. Klick auf einen Balken öffnet das VOD an dieser Stelle.{" "}
+        Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte, und nur Zeit, in der der Spieler laut Tracker auf dem Server war (bei Tracker-Aussetzern lässt sich das nicht prüfen). Klick auf einen Balken öffnet das VOD an dieser Stelle.{" "}
         <Link href="/voicechat">Mehr zum Voicechat</Link>
       </p>
     </div>

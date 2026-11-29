@@ -2341,6 +2341,15 @@ a.spark-card--link:hover .eyebrow {
 .legend__voice {
   background: linear-gradient(90deg, #4e79a7 0 33%, #f28e2b 33% 66%, #59a14f 66%);
 }
+.gantt__nodata,
+.legend__nodata {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 22%, transparent) 0 2px, transparent 2px 6px);
+}
+.gantt__nodata {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
 .legend__presence {
   background: color-mix(in srgb, var(--presence) 28%, transparent);
 }
