@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "29.11.",
+    title: "Voicechat-Zeitstrahl",
+    text: "Wer war wann mit wem im Voicechat: je Spieltag ein Zeitstrahl aller Gruppen. Jede Gruppe behält ihre Farbe, solange sie zusammenbleibt, nach Spieler filterbar, und ein Klick auf einen Balken springt an die Stelle im VOD.",
+    href: "/voicechat/zeitstrahl",
+  },
+  {
     date: "28.11.",
     title: "Voicechat",
     text: "Wer war mit wem im Voicechat? Aus den Gruppenlisten von Simple Voice Chat in den Stream-Aufnahmen: eigene Seite mit Paaren, Gruppen und Zeiten, Voicechat-Sitzungen und „zum ersten Mal zusammen“ als Ereignisse (mit Sprung ins VOD), ein neuer Abschnitt auf jeder Spielerseite und die gemeinsame Zeit als eigene Art in Verbindungen, Gruppen und im Spielervergleich.",
