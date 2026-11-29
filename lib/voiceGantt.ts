@@ -11,6 +11,7 @@ import { readVoicePublicDay, type VoicePublicDay } from "@/lib/voiceSummary";
 export const VOICE_COLORS = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#e15759", "#76b7b2", "#edc948", "#9c755f", "#ff9da7", "#17becf", "#bcbd22", "#8c564b"];
 const MIN = 60_000;
 const MERGE_GAP = 3;
+const MIN_BAR = 2;
 
 export interface VoiceBar {
   a: number;
@@ -87,7 +88,8 @@ export async function getVoiceGantt(day: string, from: number, to: number, playe
   }
   const sameAs = (p: string, m: number) => (player ? at.get(m)?.get(player) === at.get(m)?.get(p) && at.get(m)?.has(player) : false);
   const rows = new Map<string, VoiceRow>();
-  for (const s of merged) {
+  // einzelne Minuten ohne Anschluss (meist ein kurz falsch gelesener Kopf) wären nur dünne Striche
+  for (const s of merged.filter((x) => x.b - x.a >= MIN_BAR)) {
     const a = Math.max(s.a, Math.ceil(from / MIN)), b = Math.min(s.b, Math.floor(to / MIN));
     if (b <= a) continue;
     const row = rows.get(s.p) ?? rows.set(s.p, { id: s.p, bars: [], minutes: 0, shared: 0 }).get(s.p)!;
