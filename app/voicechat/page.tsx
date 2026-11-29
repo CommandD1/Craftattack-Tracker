@@ -65,7 +65,7 @@ async function Voicechat() {
           </p>
           <p className="muted">
             Stand {dt.format(new Date(v.made))} Uhr ·{" "}
-            <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link>
+            <Link href="/voicechat/zeitstrahl">Zeitstrahl: wer wann mit wem</Link> · <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link>
           </p>
         </div>
       </section>

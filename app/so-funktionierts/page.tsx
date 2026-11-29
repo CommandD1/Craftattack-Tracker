@@ -214,6 +214,11 @@ export default function HowItWorks() {
                 Ein Spieler, der ohne Pause von mehr als drei Minuten in einer Gruppe ist, mindestens zehn Minuten lang. Mitspieler sind alle, die mindestens drei
                 Minuten und 15 % der Sitzung dabei waren. „Zum ersten Mal zusammen“ gibt es für Paare ab einer Stunde gemeinsamer Zeit.
               </dd>
+              <dt>Zeitstrahl</dt>
+              <dd>
+                Je Minute bilden die Listen, die sich mehr gleichen als unterscheiden, eine Gruppe. Eine Gruppe behält ihre Farbe, solange sie ungefähr dieselbe bleibt
+                oder sich nach einer Pause von höchstens 30 Minuten fast gleich neu bildet; erst eine neue Gruppe bekommt die nächste Farbe. Strittige Minuten fehlen.
+              </dd>
               <dt>Spricht</dt>
               <dd>Anteil der Bilder mit weißem Rahmen um den Kopf (Mikro aktiv), „hört nicht zu“: durchgestrichener Lautsprecher am Kopf.</dd>
               <dt>Verbindungen</dt>

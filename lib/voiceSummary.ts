@@ -81,3 +81,38 @@ export async function readOverlayImage(file: string): Promise<Buffer | null> {
     return null;
   }
 }
+
+/**
+ * Öffentlicher Voicechat-Zeitstrahl (/voicechat/zeitstrahl): je Spieltag (06:00–06:00) die Gruppen je Spieler, ohne
+ * strittige Minuten (scripts/chat/export-voice-public.mjs → voice-public/). Zeiten in Minuten ab 06:00.
+ */
+export type VoicePublicIndex = {
+  made: string;
+  days: { day: string; players: number; groups: number; minutes: number }[];
+  /** Spieler → Tag → Minuten in Gruppen */
+  minutes: Record<string, Record<string, number>>;
+};
+/** Abschnitt: [von, bis (Minute einschließlich), Gruppe, VOD | null, Sekunde im VOD bei „von“] */
+export type VoicePublicSeg = [number, number, number, string | null, number];
+export type VoicePublicDay = { day: string; start: number; made: string; rows: Record<string, VoicePublicSeg[]>; colors: number[] };
+
+const PUB = join(DIR, "voice-public");
+export const isVoiceDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export async function loadVoicePublicIndex(): Promise<VoicePublicIndex | null> {
+  try {
+    return JSON.parse(await readFile(join(PUB, "index.json"), "utf8")) as VoicePublicIndex;
+  } catch {
+    return null;
+  }
+}
+
+/** Tagesdatei als Text (wird unverändert ausgeliefert) */
+export async function readVoicePublicDay(day: string): Promise<string | null> {
+  if (!isVoiceDay(day)) return null;
+  try {
+    return await readFile(join(PUB, `${day}.json`), "utf8");
+  } catch {
+    return null;
+  }
+}
