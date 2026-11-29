@@ -12,7 +12,6 @@ import { compareHref } from "@/lib/compareHref";
 import { EVENT_META } from "@/lib/events";
 import { ROLE_LABEL } from "@/lib/groups";
 import { duration, num, skinUrl } from "@/lib/format";
-import { graphHref, type Metric } from "@/lib/graphQuery";
 import { STRENGTH_MIN_HOURS, getComparison, leadOf, startData, type CompareData, type CompareRow, type Friend, type Strength, type ViewerSide } from "@/lib/playerCompare";
 import type { Rhythm } from "@/lib/rhythm";
 import { getThirdParties, type AudienceKind, type CircleKey, type CircleList } from "@/lib/thirdParties";
@@ -323,13 +322,7 @@ function StatRow({ r, d }: { r: CompareRow; d: CompareData }) {
       {r.win === "weniger" && <span aria-label="weniger ist besser">↓</span>}
     </>
   );
-  const label = r.metric ? (
-    <Link href={graphHref(r.metric as Metric, [d.a.id, d.b.id])} title={r.hint ?? `${r.label} von beiden im Graphen öffnen`}>
-      {text} <span aria-hidden="true">↗</span>
-    </Link>
-  ) : (
-    <span title={r.hint}>{text}</span>
-  );
+  const label = <span title={r.hint}>{text}</span>;
   return (
     <li className="cmp-row" data-lead={lead ?? undefined} data-neutral={r.win ? undefined : ""} title={r.win === "weniger" ? "Weniger ist hier besser" : r.win ? undefined : "Zählt nicht zum Stand"}>
       <span className="cmp-row__val num" data-side="a">

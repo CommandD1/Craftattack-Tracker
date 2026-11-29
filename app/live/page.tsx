@@ -141,7 +141,7 @@ async function Live({ searchParams }: { searchParams: PageProps<"/live">["search
           >
             <div className="spark-card__head">
               <span className="eyebrow">
-                Zuschauer auf dem Server · {rangeLabel} <span className="pstat__go" aria-hidden="true">↗</span>
+                Zuschauer auf dem Server · {rangeLabel}
               </span>
               <span className="num spark-card__val">{num(viewers)}</span>
             </div>

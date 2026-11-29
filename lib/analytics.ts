@@ -842,6 +842,8 @@ export interface StatsExtras {
     perDay: { day: string; players: number }[];
     groups: { h24: number; d3: number; d7: number; gone: number };
     gone: { id: string; name: string; uuid: string; days: number; lastSeen: string }[];
+    /** Alle Spieler: Tage seit zuletzt gesehen, an wie vielen Tagen da (für die Köpfe nach Gruppe) */
+    seen?: { id: string; name: string; uuid: string; days: number; lastSeen: string; activeDays: number }[];
     total: number;
   };
   availability: {
@@ -1037,6 +1039,9 @@ export async function getStatsExtras(): Promise<StatsExtras> {
     const players = Object.values(state.players).filter((p) => p.sessions > 0 || p.online);
     const groups = { h24: 0, d3: 0, d7: 0, gone: 0 };
     const gone: StatsExtras["loyalty"]["gone"] = [];
+    const seen: NonNullable<StatsExtras["loyalty"]["seen"]> = [];
+    const activeDays = new Map<string, number>();
+    for (const set of playersPerDay.values()) for (const id of set) activeDays.set(id, (activeDays.get(id) ?? 0) + 1);
     for (const p of players) {
       const ageDays = p.online ? 0 : (now - Date.parse(p.lastSeen)) / 86400_000;
       if (ageDays <= 1) groups.h24++;
@@ -1044,9 +1049,11 @@ export async function getStatsExtras(): Promise<StatsExtras> {
       else if (ageDays <= 7) groups.d7++;
       else groups.gone++;
       if (ageDays > 3) gone.push({ id: p.id, name: p.name, uuid: p.uuid, days: Math.floor(ageDays), lastSeen: p.lastSeen });
+      seen.push({ id: p.id, name: p.name, uuid: p.uuid, days: Math.floor(ageDays), lastSeen: p.online ? new Date(now).toISOString() : p.lastSeen, activeDays: activeDays.get(p.id) ?? 0 });
     }
     gone.sort((a, b) => b.days - a.days);
-    const loyalty = { perDay: allDays.map((day) => ({ day, players: playersPerDay.get(day)?.size ?? 0 })), groups, gone, total: players.length };
+    seen.sort((a, b) => a.days - b.days || b.activeDays - a.activeDays || a.name.localeCompare(b.name, "de"));
+    const loyalty = { perDay: allDays.map((day) => ({ day, players: playersPerDay.get(day)?.size ?? 0 })), groups, gone, seen, total: players.length };
 
     // Verfügbarkeit
     const first = hourly.rows.length ? new Date(hourly.rows[0].h).getTime() : now;

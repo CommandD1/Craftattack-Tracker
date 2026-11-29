@@ -175,7 +175,6 @@ async function Boards(props: PageProps<"/bestenlisten">) {
           : key === "tracked" || isRestKey(key)
             ? null
             : (key as Metric);
-  const graphLink = graphMetric ? graphHref(graphMetric, rows.slice(0, 5).map((r) => r.id)) : null;
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
   const spanHref = (s: Span) =>
     key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s);
@@ -252,12 +251,7 @@ async function Boards(props: PageProps<"/bestenlisten">) {
                 </h2>
                 <p className="st-board__sub">
                   {b.sub}
-                  {graphLink && (
-                    <>
-                      {" · "}
-                      <Link href={graphLink}>Im Graph</Link>
-                    </>
-                  )}
+
                 </p>
               </div>
             </header>
