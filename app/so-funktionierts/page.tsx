@@ -218,7 +218,10 @@ export default function HowItWorks() {
               <dd>
                 Je Minute bilden die Listen, die sich mehr gleichen als unterscheiden, eine Gruppe. Eine Gruppe behält ihre Farbe, solange sie ungefähr dieselbe bleibt
                 oder sich nach einer Pause von höchstens 30 Minuten fast gleich neu bildet; erst eine neue Gruppe bekommt die nächste Farbe. Strittige Minuten fehlen. Der Tag
-                läuft wie im übrigen Zeitstrahl von 0 bis 24 Uhr; blass im Hintergrund steht die Zeit auf dem Server.
+                läuft wie im übrigen Zeitstrahl von 0 bis 24 Uhr; blass im Hintergrund steht die Zeit auf dem Server. Wer in einer Gruppe ist,
+                muss auf dem Server sein: Listen aus Streams, deren Streamer gerade nicht auf CraftAttack war (z. B. auf einem anderen Server mit
+                Simple Voice Chat), zählen nicht, ein Kopf darf nur Spielern zugeordnet werden, die da online waren, und gezeigt wird nur Zeit
+                innerhalb einer Sitzung. Ausnahme sind Tracker-Aussetzer (schraffiert), in denen keine Serverdaten vorliegen.
               </dd>
               <dt>Spricht</dt>
               <dd>Anteil der Bilder mit weißem Rahmen um den Kopf (Mikro aktiv), „hört nicht zu“: durchgestrichener Lautsprecher am Kopf.</dd>
