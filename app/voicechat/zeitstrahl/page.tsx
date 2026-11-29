@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { VoiceGroupsTimeline } from "@/components/VoiceGroupsTimeline";
 import { VoicePlayerPick } from "@/components/VoicePlayerPick";
+import { VoiceSubNav } from "@/components/VoiceSubNav";
 import { loadTracker } from "@/lib/data";
 import { isVoiceDay, loadVoicePublicIndex } from "@/lib/voiceSummary";
 import "../voicechat.css";
@@ -51,8 +52,9 @@ async function Inner({ searchParams }: { searchParams: Promise<Record<string, st
           <h1 className="t-1">Voicechat-Zeitstrahl</h1>
           <p className="lead">
             Wer war wann mit wem in einer Gruppe von Simple Voice Chat, je Spieltag (06:00 bis 06:00). Jede Gruppe hat ihre Farbe, solange sie zusammenbleibt. Ein
-            Klick auf einen Balken springt an die Stelle im VOD.
+            Klick auf einen Balken markiert die Stelle und führt ins VOD.
           </p>
+          <VoiceSubNav current="zeitstrahl" />
         </div>
       </section>
       <section className="block block--tight">

@@ -30,3 +30,9 @@
   .vc-bars li { grid-template-columns: minmax(0, 1fr) 4.5em }
   .vc-bars .vc-bar { grid-column: 1 / -1; grid-row: 2 }
 }
+/* Umschalter Übersicht / Zeitstrahl (components/VoiceSubNav.tsx) */
+.vsub { display: inline-flex; margin-top: 16px }
+.vsub a { padding: 6px 14px; border: 2px solid var(--paper); color: var(--paper); text-decoration: none; font-family: var(--font-display); font-size: 0.8rem; text-transform: uppercase }
+.vsub a + a { border-left: 0 }
+.vsub a[aria-current] { background: var(--paper); color: var(--ink) }
+.vsub a:not([aria-current]):hover { background: color-mix(in srgb, var(--paper) 15%, transparent) }

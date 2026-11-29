@@ -7,7 +7,8 @@ import type { VoicePublicDay, VoicePublicSeg } from "@/lib/voiceSummary";
 /**
  * Öffentlicher Voicechat-Zeitstrahl eines Spieltags: Zeilen = Spieler, Balken = Zeit in einer Gruppe, Farbe = Gruppe.
  * Eine Gruppe behält ihre Farbe, solange sie ungefähr dieselbe bleibt; erst eine neue Gruppe bekommt die nächste Farbe
- * (berechnet im Export, scripts/chat/export-voice-public.mjs). Klick auf einen Balken öffnet das VOD an dieser Minute.
+ * (berechnet im Export, scripts/chat/export-voice-public.mjs). Klick auf einen Balken setzt einen weißen Marker und zeigt die
+ * Gruppe dieser Minute samt Link ins VOD.
  * Mit `player`: er oben, darunter alle, mit denen er an dem Tag in einer Gruppe war; Zeiten ohne ihn blass.
  */
 
@@ -30,6 +31,8 @@ export function VoiceGroupsTimeline({ day, players, player, hrefFor }: { day: st
   const [data, setData] = useState<VoicePublicDay | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  // angeklickte Stelle: Spieler, Minute, Abschnitt (weißer Marker + Kasten mit VOD-Link)
+  const [sel, setSel] = useState<{ p: string; m: number; s: VoicePublicSeg } | null>(null);
 
   useEffect(() => {
     let off = false;
@@ -121,6 +124,37 @@ export function VoiceGroupsTimeline({ day, players, player, hrefFor }: { day: st
           </>
         )}
       </p>
+      {!sel && (
+        <div className="box vg-panel vg-panel--empty" data-tone="white">
+          <p className="muted">Auf einen Balken klicken: Die Stelle wird mit einem weißen Strich markiert, hier erscheinen die Gruppe und der Link ins VOD.</p>
+        </div>
+      )}
+      {sel && (
+        <div className="box vg-panel" data-tone="white" role="status">
+          <p className="vg-panel__head">
+            <b>{name(sel.p)}</b> um {hm(sel.m)} Uhr
+            <button type="button" className="linkish" onClick={() => setSel(null)}>
+              schließen
+            </button>
+          </p>
+          <p className="vg-panel__who">
+            In der Gruppe:{" "}
+            {members(sel.s[2], sel.m).map((n, i, arr) => (
+              <span key={n}>
+                {n}
+                {i < arr.length - 1 ? ", " : ""}
+              </span>
+            ))}
+          </p>
+          {sel.s[3] ? (
+            <a className="btn btn--small" data-tone="twitch" href={vodUrl(sel.s[3], sel.s[4] + (sel.m - sel.s[0]) * 60)} target="_blank" rel="noopener noreferrer">
+              ▶ VOD an dieser Stelle öffnen
+            </a>
+          ) : (
+            <p className="muted">Für diese Stelle gibt es kein VOD mehr.</p>
+          )}
+        </div>
+      )}
       <div className="vg-scroll">
         <svg width={LEFT + width + 10} height={rows.length * ROW + 24} className="vg-svg" role="img" aria-label={`Voicechat-Gruppen am ${day}`}>
           {hours.map((h) => (
@@ -165,17 +199,19 @@ export function VoiceGroupsTimeline({ day, players, player, hrefFor }: { day: st
                       height={ROW - 6}
                       fill={VOICE_COLORS[(data.colors[s[2]] ?? s[2]) % VOICE_COLORS.length]}
                       opacity={apart ? 0.2 : 1}
-                      className={s[3] ? "vg-cell vg-cell--vod" : "vg-cell"}
+                      className="vg-cell"
                       onClick={(e) => {
-                        if (!s[3]) return;
                         const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
                         const m = Math.max(a, Math.min(b, view.from + Math.floor((e.clientX - box.left - LEFT) / PX)));
-                        window.open(vodUrl(s[3], s[4] + (m - s[0]) * 60), "_blank", "noopener,noreferrer");
+                        setSel({ p, m, s });
                       }}
                     >
-                      <title>{`${name(p)} ${hm(a)}–${hm(b + 1)} (${dur(b - a + 1)}): ${members(s[2], a).join(", ")}${apart ? ` · ohne ${name(player!)}` : ""}${s[3] ? " · Klick öffnet das VOD" : ""}`}</title>
+                      <title>{`${name(p)} ${hm(a)}–${hm(b + 1)} (${dur(b - a + 1)}): ${members(s[2], a).join(", ")}${apart ? ` · ohne ${name(player!)}` : ""} · Klick für Details und VOD`}</title>
                     </rect>
                   ))}
+                {sel?.p === p && sel.m >= view.from && sel.m <= view.to && (
+                  <rect x={LEFT + (sel.m - view.from) * PX - 2} y={y} width={PX + 4} height={ROW - 2} className="vg-mark" pointerEvents="none" />
+                )}
               </g>
             );
           })}
@@ -183,7 +219,7 @@ export function VoiceGroupsTimeline({ day, players, player, hrefFor }: { day: st
       </div>
       <p className="muted vg-legend">
         Farbe = Gruppe: Sie bleibt gleich, solange die Gruppe ungefähr dieselbe ist (auch nach einer kurzen Pause); erst eine neue Gruppe bekommt eine neue Farbe.
-        {player && <> Blass = in dieser Zeit ohne {name(player)}.</>} Klick auf einen Balken öffnet das VOD an dieser Stelle, Klick auf einen Namen zeigt nur dessen Gruppen.
+        {player && <> Blass = in dieser Zeit ohne {name(player)}.</>} Klick auf einen Balken markiert die Stelle (weißer Strich) und zeigt darunter die Gruppe und den Link ins VOD; Klick auf einen Namen zeigt nur dessen Gruppen.
         Zu sehen ist nur, was ein gescannter Streamer im Bild hatte.
       </p>
     </div>

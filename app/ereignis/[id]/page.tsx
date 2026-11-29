@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { berlinDay } from "@/lib/berlin";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -198,6 +199,13 @@ async function Detail(props: PageProps<"/ereignis/[id]">) {
               <li>
                 <Link className="tag" data-tone="amethyst" href="/voicechat">
                   Voicechat-Übersicht
+                </Link>
+              </li>
+            )}
+            {e.type.startsWith("voice_") && e.player && (
+              <li>
+                <Link className="tag" data-tone="amethyst" href={`/voicechat/zeitstrahl?tag=${berlinDay(Date.parse(e.at) - 6 * 3600_000)}&spieler=${encodeURIComponent(e.player)}`}>
+                  Im Voicechat-Zeitstrahl
                 </Link>
               </li>
             )}

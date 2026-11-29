@@ -14,7 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "29.11.",
     title: "Voicechat-Zeitstrahl",
-    text: "Wer war wann mit wem im Voicechat: je Spieltag ein Zeitstrahl aller Gruppen. Jede Gruppe behält ihre Farbe, solange sie zusammenbleibt, nach Spieler filterbar, und ein Klick auf einen Balken springt an die Stelle im VOD.",
+    text: "Wer war wann mit wem im Voicechat: je Spieltag ein Zeitstrahl aller Gruppen. Jede Gruppe behält ihre Farbe, solange sie zusammenbleibt, nach Spieler filterbar, ein Klick auf einen Balken markiert die Stelle und führt ins VOD. Auch von jeder Voicechat-Sitzung und vom Profil aus erreichbar.",
     href: "/voicechat/zeitstrahl",
   },
   {
