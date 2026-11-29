@@ -6,6 +6,7 @@ import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
+import { VoiceSubNav } from "@/components/VoiceSubNav";
 import { loadTracker } from "@/lib/data";
 import { num } from "@/lib/format";
 import { compareHref } from "@/lib/compareHref";
@@ -65,8 +66,9 @@ async function Voicechat() {
           </p>
           <p className="muted">
             Stand {dt.format(new Date(v.made))} Uhr ·{" "}
-            <Link href="/voicechat/zeitstrahl">Zeitstrahl: wer wann mit wem</Link> · <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link>
+            <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link>
           </p>
+          <VoiceSubNav current="uebersicht" />
         </div>
       </section>
 
@@ -174,6 +176,9 @@ async function Voicechat() {
                       Hört nicht zu
                     </th>
                     <th scope="col">Meist mit</th>
+                    <th scope="col">
+                      <span className="sr-only">Zeitstrahl</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -194,6 +199,11 @@ async function Voicechat() {
                             ))}
                         </span>
                       </td>
+                      <td>
+                        <Link href={`/voicechat/zeitstrahl?spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
+                          Zeitstrahl
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -207,11 +217,14 @@ async function Voicechat() {
         <div className="wrap vc-cols">
           <div className="box" data-tone="white">
             <h2 className="t-3">Je Tag</h2>
+            <p className="vc-note">Tag anklicken = Zeitstrahl dieses Tages.</p>
             <ShowMore height={560} label="Tage">
               <ol className="vc-bars">
                 {v.days.map((d) => (
                   <li key={d.day}>
-                    <span>{dayFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
+                    <Link href={`/voicechat/zeitstrahl?tag=${d.day}`} title="Diesen Tag im Zeitstrahl ansehen">
+                      {dayFmt.format(new Date(`${d.day}T12:00:00Z`))}
+                    </Link>
                     <span className="vc-bar" style={{ "--w": `${(d.groupHours / maxDay) * 100}%` } as React.CSSProperties} />
                     <span className="vc-num" title={`Ø ${d.avgSize.toLocaleString("de-DE")} Spieler je Gruppe, ${d.players} Spieler`}>
                       {h(d.groupHours)}
