@@ -5,29 +5,40 @@ import { Sparkline } from "./Sparkline";
 import { METRIC_TONE } from "@/lib/statTone";
 import { Head } from "@/components/Head";
 import { graphHref } from "@/lib/graphQuery";
+import { ShowMore } from "@/components/ShowMore";
 
 const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const dayShort = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
 const dayLabel = (day: string) => dayShort.format(new Date(`${day}T12:00:00Z`));
 
-function Card({ title, sub, children, wide = false, tone = "white", href }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean; tone?: string; href?: string }) {
+function Card({ title, sub, children, wide = false, tone = "white" }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean; tone?: string }) {
   return (
     <section className="box stat-card" data-tone={tone} style={wide ? { gridColumn: "1 / -1" } : undefined}>
       <header className="stat-card__head">
-        <h3 className="t-3">
-          {title}
-          {href && (
-            <Link href={href} className="chart__link stat-card__graph" title={`${title} im Graphen öffnen`}>
-              Graph <span aria-hidden="true">→</span>
-            </Link>
-          )}
-        </h3>
+        <h3 className="t-3">{title}</h3>
         {sub && <p className="muted">{sub}</p>}
       </header>
       {children}
     </section>
   );
 }
+
+/** Diagramm, das als Ganzes den großen Graphen öffnet (kein eigener „Graph →“-Link) */
+function ChartLink({ href, title, children }: { href: string; title: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="chart-link" title={title} aria-label={title}>
+      {children}
+    </Link>
+  );
+}
+
+/** Treue: Gruppen nach „zuletzt gesehen“, Farbe je Gruppe in Balken, Legende und Kopfrahmen */
+const LOYALTY = [
+  { key: "h24", label: "≤ 24 h", color: "var(--grass)", test: (d: number) => d < 1 },
+  { key: "d3", label: "1–3 Tage", color: "var(--gold)", test: (d: number) => d >= 1 && d < 3 },
+  { key: "d7", label: "3–7 Tage", color: "var(--lava)", test: (d: number) => d >= 3 && d < 7 },
+  { key: "gone", label: "> 7 Tage", color: "var(--redstone)", test: (d: number) => d >= 7 },
+] as const;
 
 function Person({ id, name, uuid, right }: { id: string; name: string; uuid: string; right: React.ReactNode }) {
   return (
@@ -121,7 +132,8 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
       </dl>
 
       <div className="grid stat-grid" style={{ "--min": "340px" } as React.CSSProperties}>
-        <Card title="Tag für Tag" href={graphHref(["playtimeSeconds", "afkSeconds"], [], "alle", { modus: "zuwachs", raster: "1440" })} sub="Jeder Tag der Staffel, soweit der Tracker ihn gesehen hat" wide>
+        <Card title="Tag für Tag" sub="Jeder Tag der Staffel, soweit der Tracker ihn gesehen hat – neueste zuerst" wide>
+          <ShowMore height={420} label="Tage">
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
@@ -156,10 +168,13 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
               </tbody>
             </table>
           </div>
+          </ShowMore>
         </Card>
 
-        <Card title="Wann ist der Server voll?" href={graphHref("onlineCount", [], "7d")} sub="Ø Spieler online je Wochentag und Stunde (Berliner Zeit) – je grauer, desto mehr davon AFK">
-          <Heatmap values={d.heatmap} afk={d.heatmapAfk} />
+        <Card title="Wann ist der Server voll?" sub="Ø Spieler online je Wochentag und Stunde (Berliner Zeit) – je grauer, desto mehr davon AFK">
+          <ChartLink href={graphHref("onlineCount", [], "7d")} title="Spieler online im Graphen öffnen">
+            <Heatmap values={d.heatmap} afk={d.heatmapAfk} />
+          </ChartLink>
         </Card>
 
         <Card title="Vollste Momente" sub="Mindestens zwei Stunden auseinander">
@@ -187,8 +202,10 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ol>
         </Card>
 
-        <Card title="Wann wird gespielt?" href={graphHref(["playtimeSeconds", "afkSeconds"], [], "3d", { modus: "zuwachs", raster: "60" })} sub="Spielerstunden je Tagesstunde (Berliner Zeit), über alle Tage – der graue Teil ist AFK" tone="white">
+        <Card title="Wann wird gespielt?" sub="Spielerstunden je Tagesstunde (Berliner Zeit), über alle Tage – der graue Teil ist AFK" tone="white">
+          <ChartLink href={graphHref(["playtimeSeconds", "afkSeconds"], [], "3d", { modus: "zuwachs", raster: "60" })} title="Spielzeit je Stunde im Graphen öffnen">
           <HourBars values={d.playHours.map((p) => ({ hour: p.hour, v: p.hours, afk: p.afkHours, title: `${num(p.hours)} Spielerstunden${p.afkHours > 0 ? ` · davon ${num(p.afkHours)} AFK` : ""}` }))} unit="Spielerstunden je Tagesstunde, AFK-Anteil in Gold" tone="sky" />
+          </ChartLink>
         </Card>
 
         <Card title="Marathon-Sessions" sub="Die längsten Sessions am Stück laut Tracker">
@@ -200,7 +217,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ol>
         </Card>
 
-        <Card title="AFK-Zeit" href={graphHref("afkSeconds", d.afk.perPlayer.slice(0, 5).map((p) => p.id))} sub="Laut Server: online, aber mindestens 5 Minuten keine Bewegung – mit Anteil an der Online-Zeit">
+        <Card title="AFK-Zeit" sub="Laut Server: online, aber mindestens 5 Minuten keine Bewegung – mit Anteil an der Online-Zeit">
           <ol className="plist">
             {d.afk.perPlayer.map((r) => (
               <Person key={r.id} id={r.id} name={r.name} uuid={r.uuid} right={`${duration(r.seconds)} · ${Math.round(r.share * 100)} %`} />
@@ -209,7 +226,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ol>
         </Card>
 
-        <Card title="AFK-Farmen" href={graphHref(["afkMobsSeconds", "afkBlocksSeconds"])} sub="AFK-Zeit, in der trotzdem Mobs starben oder Blöcke fielen (ab zehn pro Minute) – wer steht am längsten an der Farm?" tone="white">
+        <Card title="AFK-Farmen" sub="AFK-Zeit, in der trotzdem Mobs starben oder Blöcke fielen (ab zehn pro Minute) – wer steht am längsten an der Farm?" tone="white">
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
             {(["mobs", "blocks"] as const).map((kind) => (
               <div key={kind}>
@@ -227,7 +244,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </div>
         </Card>
 
-        <Card title="Todesrate" href={graphHref("deaths")} sub="Tode pro Online-Stunde laut Tracker, ab zwei Toden und einer Stunde">
+        <Card title="Todesrate" sub="Tode pro Online-Stunde laut Tracker, ab zwei Toden und einer Stunde">
           <ol className="plist">
             {d.deathRate.map((r) => (
               <Person key={r.id} id={r.id} name={r.name} uuid={r.uuid} right={`${r.perHour.toLocaleString("de-DE")} / h · ${num(r.deaths)} in ${r.hours.toLocaleString("de-DE")} h`} />
@@ -236,38 +253,68 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ol>
         </Card>
 
-        <Card title="Treue" href={graphHref("onlineCount", [], "alle", { raster: "1440" })} sub="Wie viele Spieler pro Tag da waren und wer länger fehlt">
-          {d.loyalty.perDay.length > 1 && <Sparkline points={d.loyalty.perDay.map((p) => ({ at: `${p.day}T12:00:00Z`, v: p.players }))} width={320} height={80} step label="Spieler pro Tag" />}
-          <ul className="filters" style={{ margin: "12px 0" }}>
-            <li>
-              <span className="tag" data-tone="grass">
-                ≤ 24 h: {num(d.loyalty.groups.h24)}
-              </span>
-            </li>
-            <li>
-              <span className="tag">1–3 Tage: {num(d.loyalty.groups.d3)}</span>
-            </li>
-            <li>
-              <span className="tag">3–7 Tage: {num(d.loyalty.groups.d7)}</span>
-            </li>
-            <li>
-              <span className="tag" data-tone="redstone">
-                &gt; 7 Tage: {num(d.loyalty.groups.gone)}
-              </span>
-            </li>
-          </ul>
-          <h4 className="eyebrow" style={{ margin: "8px 0" }}>
-            Seit über drei Tagen nicht gesehen
-          </h4>
-          <ol className="plist">
-            {d.loyalty.gone.slice(0, 10).map((p) => (
-              <Person key={p.id} id={p.id} name={p.name} uuid={p.uuid} right={`seit ${num(p.days)} Tagen · zuletzt ${dayLabel(p.lastSeen.slice(0, 10))}`} />
-            ))}
-            {d.loyalty.gone.length === 0 && <li className="muted">Alle sind noch dabei.</li>}
-          </ol>
+        <Card title="Treue" sub="Wie viele Spieler pro Tag da waren und wann jeder zuletzt gesehen wurde">
+          {d.loyalty.perDay.length > 1 && (
+            <ChartLink href={graphHref("onlineCount", [], "alle", { raster: "1440" })} title="Spieler online im Graphen öffnen">
+              <Sparkline points={d.loyalty.perDay.map((p) => ({ at: `${p.day}T12:00:00Z`, v: p.players }))} width={320} height={80} step label="Spieler pro Tag" />
+            </ChartLink>
+          )}
+          {(() => {
+            const seen = d.loyalty.seen;
+            const count = (g: (typeof LOYALTY)[number]) => (seen ? seen.filter((p) => g.test(p.days)).length : d.loyalty.groups[g.key]);
+            const total = LOYALTY.reduce((n, g) => n + count(g), 0) || 1;
+            return (
+              <>
+                <p className="eyebrow" style={{ margin: "14px 0 6px" }}>
+                  Zuletzt gesehen
+                </p>
+                <div className="loy__bar" role="img" aria-label={LOYALTY.map((g) => `${g.label}: ${count(g)}`).join(", ")}>
+                  {LOYALTY.map((g) => (count(g) > 0 ? <span key={g.key} style={{ flexGrow: count(g) / total, background: g.color }} /> : null))}
+                </div>
+                {seen ? (
+                  <div className="loy__groups">
+                    {LOYALTY.map((g) => {
+                      const list = seen.filter((p) => g.test(p.days));
+                      return (
+                        <div key={g.key} className="loy__group" style={{ "--loy": g.color } as React.CSSProperties}>
+                          <p className="loy__label">
+                            <i aria-hidden="true" /> {g.label} <span className="num muted">{num(list.length)}</span>
+                          </p>
+                          {list.length > 0 && (
+                            <ul className="loy__heads">
+                              {list.map((p) => (
+                                <li key={p.id}>
+                                  <Link
+                                    href={`/spieler/${encodeURIComponent(p.id)}`}
+                                    className="tip"
+                                    data-tip={`${p.name} · zuletzt ${dayLabel(p.lastSeen.slice(0, 10))} · an ${num(p.activeDays)} ${p.activeDays === 1 ? "Tag" : "Tagen"} da`}
+                                    aria-label={`${p.name}, zuletzt ${dayLabel(p.lastSeen.slice(0, 10))}`}
+                                  >
+                                    <Head id={p.id} uuid={p.uuid} name={p.name} size={24} decorative />
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <ul className="loy__legend">
+                    {LOYALTY.map((g) => (
+                      <li key={g.key} style={{ "--loy": g.color } as React.CSSProperties}>
+                        <i aria-hidden="true" /> {g.label}: {num(count(g))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            );
+          })()}
         </Card>
 
-        <Card title="Server-Verfügbarkeit" href={graphHref("onlineCount")} sub="Ausfälle laut Stats-API und Lücken in der Aufzeichnung">
+        <Card title="Server-Verfügbarkeit" sub="Ausfälle laut Stats-API und Lücken in der Aufzeichnung">
           <ol className="plist">
             {d.availability.outages.map((o) => (
               <li className="plist__row" key={o.from}>

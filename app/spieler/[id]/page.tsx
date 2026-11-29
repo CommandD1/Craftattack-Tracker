@@ -352,11 +352,10 @@ async function StatsSection({ params }: { params: Params }) {
               return (
                 <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.followers}>
                   <dt className="pstat">
-                    <Link className="pstat__label pstat__link" href={graphHref(k)} title={`Follower von ${p.name} im Graphen der Statistik öffnen`}>
+                    <span className="pstat__label" title={`Follower von ${p.name}`}>
                       <Icon.users width={18} height={18} aria-hidden="true" />
                       <span>Follower</span>
-                      <span className="pstat__go" aria-hidden="true">↗</span>
-                    </Link>
+                    </span>
                     {followerRankIndex >= 0 && (
                       <span className="pstat__meta">
                         <Link className="tag" data-tone="ink" href={boardHref("followers")} title={`Platz ${followerRankIndex + 1} von ${followerBoard.length} in der Bestenliste „Fanmagnet“ (Follower-Zuwachs auf dem Server)`}>
@@ -383,11 +382,10 @@ async function StatsSection({ params }: { params: Params }) {
               return (
                 <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchBits}>
                   <dt className="pstat">
-                    <Link className="pstat__label pstat__link" href={graphHref(k)} title="Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war · im Graphen öffnen">
+                    <span className="pstat__label" title="Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war">
                       <Icon.bits width={18} height={18} aria-hidden="true" />
                       <span>Twitch Bits</span>
-                      <span className="pstat__go" aria-hidden="true">↗</span>
-                    </Link>
+                    </span>
                     {cheerRankIndex >= 0 && (
                       <span className="pstat__meta">
                         <Link
@@ -421,11 +419,10 @@ async function StatsSection({ params }: { params: Params }) {
               return (
                 <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchSubs}>
                   <dt className="pstat">
-                    <Link className="pstat__label pstat__link" href={graphHref(k)} title={`Twitch-Subs von ${p.name} im Graphen der Statistik öffnen`}>
+                    <span className="pstat__label" title={`Twitch-Subs von ${p.name}`}>
                       <Icon.gift width={18} height={18} aria-hidden="true" />
                       <span>Twitch Subs</span>
-                      <span className="pstat__go" aria-hidden="true">↗</span>
-                    </Link>
+                    </span>
                     {subscriptionRankIndex >= 0 && (
                       <span className="pstat__meta">
                         <Link
@@ -461,15 +458,13 @@ async function StatsSection({ params }: { params: Params }) {
               return (
                 <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchEarnings}>
                   <dt className="pstat">
-                    <Link
-                      className="pstat__label pstat__link"
-                      href={graphHref(k)}
-                      title="Geschätzt aus Abos und Bits, während der Streamer auf dem Server war; ohne Werbung. Im Graphen öffnen"
+                    <span
+                      className="pstat__label"
+                      title="Geschätzt aus Abos und Bits, während der Streamer auf dem Server war; ohne Werbung"
                     >
                       <Icon.coin width={18} height={18} aria-hidden="true" />
                       <span>Twitch-Einnahmen</span>
-                      <span className="pstat__go" aria-hidden="true">↗</span>
-                    </Link>
+                    </span>
                     <span className="pstat__meta">
                       <span
                         className="tag"
@@ -503,11 +498,10 @@ async function StatsSection({ params }: { params: Params }) {
             return (
               <div key={k} className="box st-fig st-fig--spark" data-tone={TONE[k]}>
                 <dt className="pstat">
-                  <Link className="pstat__label pstat__link" href={graphHref(k)} title={`${LABEL[k]} von ${p.name} im Graphen der Statistik öffnen`}>
+                  <span className="pstat__label" title={`${LABEL[k]} von ${p.name}`}>
                     <IconCmp width={18} height={18} aria-hidden="true" />
                     <span>{LABEL[k]}</span>
-                    <span className="pstat__go" aria-hidden="true">↗</span>
-                  </Link>
+                  </span>
                   {(ranks[k] || fromTracker) && (
                     <span className="pstat__meta">
                       {ranks[k] && (
@@ -723,9 +717,7 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
               {history.some((h) => h.viewers !== null) && (
                 <div style={{ marginTop: 12 }}>
                   <p className="eyebrow" style={{ marginBottom: 6 }}>
-                    <Link href={graphHref("viewers")} title="Zuschauer im Graphen der Statistik öffnen" style={{ textDecoration: "none" }}>
-                      Zuschauer <span aria-hidden="true">↗</span>
-                    </Link>
+                    Zuschauer
                   </p>
                   <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
                 </div>

@@ -74,11 +74,10 @@ function MiniTrend({ values }: { values: number[] }) {
 
 const DAY_MS = 24 * 3600_000;
 
-/** Zusatzwerte aus /api/player/<id> im Profil: nach Rubrik gruppiert, jede Zeile öffnet den Graphen. */
+/** Zusatzwerte aus /api/player/<id> im Profil: nach Rubrik gruppiert; die Mini-Kurven öffnen den Graphen. */
 export function PlayerDetails({
   id,
   detail,
-  name,
   now,
   topHistory = [],
   totals = {},
@@ -137,11 +136,7 @@ export function PlayerDetails({
                       const rank = detail.ranks[k];
                       return (
                         <div key={k} className="pdetail__row">
-                          <dt>
-                            <Link href={toGraph(meta.metric)} title={`${meta.label} von ${name} im Graphen öffnen`}>
-                              {meta.label}
-                            </Link>
-                          </dt>
+                          <dt>{meta.label}</dt>
                           <dd className="num">{FORMATTERS[meta.format](detail.stats[k])}</dd>
                           <dd className="pdetail__rank">
                             {rank && (

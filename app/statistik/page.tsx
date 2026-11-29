@@ -75,13 +75,7 @@ function Chart({
     <div className="box chart chart--big" data-tone={tone}>
       <div className="chart__head">
         <span className="eyebrow">
-          {href ? (
-            <Link href={href} className="chart__link">
-              {label} <span aria-hidden="true">↗</span>
-            </Link>
-          ) : (
-            label
-          )}
+          {label}
           {sub && <span className="muted"> · {sub}</span>}
         </span>
         <span className="num chart__val">{current}</span>
@@ -208,13 +202,6 @@ async function Stats(props: PageProps<"/statistik">) {
         </div>
       </section>
 
-      <section className="block block--tight" data-tone="paper" style={{ paddingTop: 0 }}>
-        <div className="wrap">
-          <Link className="btn" data-tone="white" href="/graph">
-            Eigenen Graphen bauen →
-          </Link>
-        </div>
-      </section>
 
       <section className="block block--tight" data-tone="ink" aria-labelledby="rec-h">
         <div className="wrap">
