@@ -204,7 +204,7 @@ async function Detail(props: PageProps<"/ereignis/[id]">) {
             )}
             {e.type.startsWith("voice_") && e.player && (
               <li>
-                <Link className="tag" data-tone="amethyst" href={`/voicechat/zeitstrahl?tag=${berlinDay(Date.parse(e.at) - 6 * 3600_000)}&spieler=${encodeURIComponent(e.player)}`}>
+                <Link className="tag" data-tone="amethyst" href={`/zeitstrahl?ansicht=voicechat&tag=${berlinDay(Date.parse(e.at))}&spieler=${encodeURIComponent(e.player)}`}>
                   Im Voicechat-Zeitstrahl
                 </Link>
               </li>

@@ -20,6 +20,8 @@ interface Props {
   tip: string;
   /** Stream lief auf YouTube (roter Balken) statt auf Twitch */
   youtube?: boolean;
+  /** Eigene Klasse statt Live-Balken (z. B. Voicechat-Gruppe im Zeitstrahl), „tip“ wird angehängt */
+  className?: string;
 }
 
 function vodUrl(vod: LiveVod, offset: number) {
@@ -31,9 +33,9 @@ function vodUrl(vod: LiveVod, offset: number) {
   return `https://www.twitch.tv/videos/${encodeURIComponent(vod.id)}?t=${hours}h${minutes}m${remainder}s`;
 }
 
-export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, tip, youtube }: Props) {
+export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, tip, youtube, className }: Props) {
   const [cursorRatio, setCursorRatio] = useState<number | null>(null);
-  const cls = youtube ? "gantt__live gantt__live--youtube tip" : "gantt__live tip";
+  const cls = className ? `${className} tip` : youtube ? "gantt__live gantt__live--youtube tip" : "gantt__live tip";
   if (!vod || startOffset === null) {
     return <span className={cls} style={style} data-edge={edge} data-tip={tip} tabIndex={0} />;
   }

@@ -2320,6 +2320,47 @@ a.spark-card--link:hover .eyebrow {
   width: 2px;
   background: var(--ink);
 }
+/* Zeitstrahl, Ansicht Voicechat: Online-Zeit blass im Hintergrund, Gruppen als farbige Balken (Farbe je Gruppe
+   inline, app/zeitstrahl/VoiceView.tsx); Klick = VOD wie bei den Live-Balken */
+.gantt__presence {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--presence) 28%, transparent);
+}
+.gantt__voice {
+  position: absolute;
+  top: 4px;
+  height: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gantt__voice .gantt__live-cursor {
+  top: -3px;
+  height: 22px;
+}
+.legend__voice {
+  background: linear-gradient(90deg, #4e79a7 0 33%, #f28e2b 33% 66%, #59a14f 66%);
+}
+.legend__presence {
+  background: color-mix(in srgb, var(--presence) 28%, transparent);
+}
+/* gewählter Spieler (?spieler=) */
+.gantt__row[data-me] {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+/* Zeitstrahl: Ansicht + Spielerauswahl */
+.zs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.zs-bar__pick {
+  flex: 0 1 340px;
+  min-width: 0;
+}
 .gantt__sum {
   text-align: right;
   font-size: 0.9375rem;

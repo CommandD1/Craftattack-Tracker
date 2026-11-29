@@ -14,6 +14,9 @@ import { getYoutubeLives } from "@/lib/youtubeLive";
 import type { LiveVod } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
 import { HowLink } from "@/components/HowLink";
+import { PlayerMemory } from "@/components/PlayerMemory";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { VoiceView } from "./VoiceView";
 
 export const metadata: Metadata = { title: "Zeitstrahl" };
 
@@ -34,14 +37,26 @@ const sortValue = (r: { seconds: number; afkSeconds: number; afkMobsSeconds: num
   key === "aktiv" ? r.seconds - r.afkSeconds : key === "afk" ? r.afkSeconds : key === "afkmobs" ? r.afkMobsSeconds : key === "afkblocks" ? r.afkBlocksSeconds : key === "live" ? r.liveSeconds : r.seconds;
 const AFK_TIP: Record<string, string> = { mobs: "AFK, farmt Mobs", blocks: "AFK, baut Blöcke ab" };
 
+/** Ansichten (?ansicht=…): Standard = auf dem Server und live, dazu die Voicechat-Gruppen */
+const VIEWS = [
+  { key: "online", label: "Online & Live", hint: "Wer wann auf dem Server, AFK und live war, mit Zeitraffer" },
+  { key: "voicechat", label: "Voicechat", hint: "Wer mit wem in einer Gruppe von Simple Voice Chat war" },
+] as const;
+type ViewKey = (typeof VIEWS)[number]["key"];
+
 async function Timeline(props: PageProps<"/zeitstrahl">) {
   const sp = await props.searchParams;
   const { state } = await loadTracker();
   const tag = typeof sp.tag === "string" ? sp.tag : undefined;
   const sort: SortKey = SORTS.find((s) => s.key === sp.sortieren)?.key ?? "spielzeit";
-  const [{ nav, rows: unsorted, now }, lapse] = await Promise.all([getDayTimeline(tag), getTimelapse(tag)]);
-  // Nach gewähltem Wert sortieren, Gleichstand nach Spielzeit, dann Name
-  const rows = [...unsorted].sort((a, b) => sortValue(b, sort) - sortValue(a, sort) || b.seconds - a.seconds || a.name.localeCompare(b.name, "de"));
+  const view: ViewKey = VIEWS.find((v) => v.key === sp.ansicht)?.key ?? "online";
+  // gewählter Spieler (seitenübergreifend gemerkt, components/PlayerMemory.tsx); leer = bewusst alle
+  const player = typeof sp.spieler === "string" && state.players[sp.spieler] ? sp.spieler : null;
+  const [{ nav, rows: unsorted, now }, lapse] = await Promise.all([getDayTimeline(tag), view === "online" ? getTimelapse(tag) : null]);
+  // Nach gewähltem Wert sortieren, Gleichstand nach Spielzeit, dann Name; der gewählte Spieler oben
+  const rows = [...unsorted].sort(
+    (a, b) => Number(b.id === player) - Number(a.id === player) || sortValue(b, sort) - sortValue(a, sort) || b.seconds - a.seconds || a.name.localeCompare(b.name, "de"),
+  );
   const lives = await getYoutubeLives();
   /** YouTube-Livestream des Spielers, der sich mit [a, b] überschneidet, mit Position am Zeitpunkt a */
   const ytOver = (player: string, a: number, b: number): { vod: LiveVod; offset: number } | null => {
@@ -49,8 +64,9 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
     return l ? { vod: { kind: "youtube", id: l.id }, offset: Math.max(0, (a - l.start) / 1000) } : null;
   };
   // Twitch-VOD zuerst; fehlt es (gelöscht oder nie gespeichert), der gleichzeitige YouTube-Livestream
+  // VOD-Stellen nur für die Live-Balken der Standardansicht
   const vodOffsets = await Promise.all(
-    rows.map(async (r) => {
+    (view === "online" ? rows : []).map(async (r) => {
       const login = state.players[r.id]?.twitchLogin ?? state.players[r.id]?.live?.login;
       return Promise.all(
         r.live.map(async ([a, b]) => {
@@ -72,23 +88,27 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
       })
       .filter((x) => x.b > x.a),
   );
-  const sortHref = (key: SortKey) => {
+  /** Adresse mit den aktuellen Einstellungen, einzelne überschrieben (null = weglassen) */
+  const href = (o: { tag?: string | null; sortieren?: string | null; ansicht?: string | null; spieler?: string | null; alle?: string | null } = {}) => {
     const q = new URLSearchParams();
-    if (tag) q.set("tag", tag);
-    if (key !== "spielzeit") q.set("sortieren", key);
+    const put = (k: keyof typeof o, cur: string | null | undefined) => {
+      const v = k in o ? o[k] : cur;
+      if (v !== null && v !== undefined) q.set(k, v);
+    };
+    put("tag", tag ?? null);
+    put("sortieren", sort !== "spielzeit" ? sort : null);
+    put("ansicht", view !== "online" ? view : null);
+    // ohne Spieler ein leeres „spieler=“, damit der gemerkte nicht wieder eingesetzt wird
+    put("spieler", player ?? (typeof sp.spieler === "string" ? "" : null));
+    put("alle", null);
     const s = q.toString();
-    return `/zeitstrahl${s ? `?${s}` : ""}#balken`;
+    return `/zeitstrahl${s ? `?${s}` : ""}`;
   };
-  // Tag wechseln, Sortierung behalten
-  const dayHrefs = Object.fromEntries(
-    dayRange(nav.firstDay, nav.today).map((d) => {
-      const q = new URLSearchParams();
-      if (d !== nav.today) q.set("tag", d);
-      if (sort !== "spielzeit") q.set("sortieren", sort);
-      const s = q.toString();
-      return [d, `/zeitstrahl${s ? `?${s}` : ""}`];
-    }),
-  );
+  const sortHref = (key: SortKey) => `${href({ sortieren: key === "spielzeit" ? null : key })}#balken`;
+  // Tag wechseln, Ansicht, Sortierung und Spieler behalten
+  const dayHrefs = Object.fromEntries(dayRange(nav.firstDay, nav.today).map((d) => [d, href({ tag: d === nav.today ? null : d })]));
+  const pick = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid }));
+  const names = Object.fromEntries(pick.map((p) => [p.id, { name: p.name, uuid: p.uuid ?? "" }]));
   const span = nav.to - nav.from;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - nav.from) / span) * 100));
   const nowPct = now < nav.to && now > nav.from ? pct(now) : null;
@@ -100,7 +120,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
   const afkTotal = rows.reduce((s, r) => s + r.afkSeconds, 0);
   const farmTotal = rows.reduce((s, r) => s + r.afkMobsSeconds + r.afkBlocksSeconds, 0);
   const liveCount = rows.filter((r) => r.live.length).length;
-  const peak = lapse.frames.reduce((m, f) => Math.max(m, f.online.length), 0);
+  const peak = lapse ? lapse.frames.reduce((m, f) => Math.max(m, f.online.length), 0) : null;
 
   return (
     <>
@@ -109,7 +129,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
           <p className="eyebrow">Ein Tag auf dem Server</p>
           <h1 className="t-1">Zeitstrahl</h1>
           <p>
-            Wer an diesem Tag wann auf dem Server und live war – im Zeitraffer und als Balken.
+            Wer an diesem Tag wann auf dem Server, live und im Voicechat war – im Zeitraffer und als Balken.
             {nav.dataFrom && <> Daten an diesem Tag ab {time(new Date(nav.dataFrom).toISOString())} Uhr.</>}
           </p>
         </div>
@@ -121,18 +141,37 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             <div>
               <h2 className="t-2">{dayLong.format(nav.from + 12 * 3600_000)}</h2>
               <p className="muted num" style={{ marginTop: 8 }}>
-                {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream · Spitze {num(peak)} gleichzeitig
+                {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream
+                {peak !== null && <> · Spitze {num(peak)} gleichzeitig</>}
               </p>
             </div>
             <DayPicker hrefs={dayHrefs} day={nav.day} today={nav.today} />
           </div>
 
+          <div className="zs-bar">
+            <div className="gb__seg" role="group" aria-label="Ansicht">
+              {VIEWS.map((v) => (
+                <Link key={v.key} href={href({ ansicht: v.key === "online" ? null : v.key })} aria-current={view === v.key ? "true" : undefined} title={v.hint} scroll={false}>
+                  {v.label}
+                </Link>
+              ))}
+            </div>
+            <div className="zs-bar__pick">
+              <PlayerPickNav players={pick} value={player} base={href({ spieler: null })} label={view === "voicechat" ? "Spieler (mit seinen Gruppen)" : "Spieler hervorheben"} />
+            </div>
+          </div>
+          <PlayerMemory value={player} known={pick.map((p) => p.id)} />
+
+          {view === "voicechat" ? (
+            <VoiceView nav={nav} now={now} online={unsorted} names={names} player={player} all={sp.alle === "1"} allHref={`${href({ alle: "1" })}#voicechat`} />
+          ) : (
+          <>
           <div className="box" data-tone="white" id="zeitraffer" style={{ marginBottom: 24 }}>
             <div className="stat-card__head">
               <h3 className="t-3">Zeitraffer</h3>
               <p className="muted">Alle fünf Minuten ein Bild. Abspielen oder mit dem Regler durch den Tag ziehen.</p>
             </div>
-            <Timelapse data={lapse} />
+            {lapse && <Timelapse data={lapse} />}
           </div>
 
           <div className="box" data-tone="white" id="balken">
@@ -190,7 +229,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
                   <span className="gantt__sum muted">{sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label}</span>
                 </div>
                 {rows.map((r, rowIndex) => (
-                  <div className="gantt__row" role="row" key={r.id}>
+                  <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
                     <Link className="gantt__name" href={`/spieler/${encodeURIComponent(r.id)}`} role="rowheader">
                       <Head id={r.id} uuid={r.uuid} name={r.name} size={24} decorative />
                       <span>{r.name}</span>
@@ -252,6 +291,8 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             )}
           </div>
           <HowLink section="afk">Wie Sessions und AFK erkannt werden</HowLink>
+          </>
+          )}
         </div>
       </section>
     </>

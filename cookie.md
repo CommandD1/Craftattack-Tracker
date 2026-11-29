@@ -30,6 +30,7 @@ löschen; `sessionStorage` verschwindet mit dem Schließen des Tabs.
 | `ac.verbindungen.offen` | localStorage | Welche Einstellungsbereiche auf „Verbindungen“ aufgeklappt sind | Bedienung | bis zum Löschen | live |
 | `ac.scroll.v1` | sessionStorage | Pfad und Scroll-Position | Beim automatischen Aktualisieren (höchstens einmal pro Minute) bleibt die Position erhalten; wird danach sofort gelöscht | Sekunden | live |
 | `ac.adv.tab` | sessionStorage | Gewählter Reiter der Fortschritte im Spielerprofil | Bedienung | bis der Tab geschlossen wird | live |
+| `ac.spieler` | localStorage | Kennung des zuletzt gewählten Spielers (z. B. `castcrafter`) | Der gewählte Spieler bleibt auf Zeitstrahl, Verbindungen und Zuschauer ausgewählt; „Alle Spieler“ löscht ihn | bis zum Löschen | 29.11.2026 |
 | `ca:besuch` | localStorage | Zwei Zeitpunkte: Ende des vorigen Besuchs, zuletzt aktiv | „Neu seit deinem letzten Besuch“: Zahl an „Verlauf“, Linie im Feed, „Neu für dich“ im Changelog; „Alles gesehen“ setzt ihn neu | bis zum Löschen | PR #130 (noch nicht live) |
 
 Hinweise zu `ca:besuch`: Es werden nur Uhrzeiten gespeichert, keine Kennung, keine besuchten Seiten. Die Zahl neuer

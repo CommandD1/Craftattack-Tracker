@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlayerMemory } from "@/components/PlayerMemory";
 import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -454,6 +455,7 @@ async function StreamerView({
 
   return (
     <>
+      <PlayerMemory value={wanted && streamers.includes(wanted) ? wanted : null} known={streamers} />
       <form className="mig__pick" method="get" action="/zuschauer">
         <input type="hidden" name="ansicht" value="streamer" />
         {caParam(caOfRequest().mode) && <input type="hidden" name="ca" value={caParam(caOfRequest().mode)} />}

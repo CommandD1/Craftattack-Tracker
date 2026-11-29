@@ -1,5 +1,6 @@
 "use client";
 
+import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/selectedPlayer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetzView, NaeheView } from "./CommunityViews";
@@ -92,6 +93,11 @@ export function CommunityExplorer({
     if (saved || initialGroups !== null) setS({ ...(saved ?? SETTINGS_DEFAULTS), ...(initialGroups !== null ? { groups: initialGroups } : {}) });
     setOpen({ ...(narrow ? OPEN_NARROW : OPEN_WIDE), ...(o && !narrow ? (o as Record<Section, boolean>) : {}) });
     if (o?.leiste === false && !narrow) setSidebar(false);
+    // ohne ?spieler= den seitenübergreifend gewählten Spieler übernehmen (lib/selectedPlayer.ts)
+    if (!initialFocus && !new URL(window.location.href).searchParams.has("spieler")) {
+      const stored = readSelectedPlayer();
+      if (stored && nodes.some((n) => n.id === stored)) setFocus(stored);
+    }
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,6 +107,11 @@ export function CommunityExplorer({
   useEffect(() => {
     if (loaded && !window.matchMedia("(width < 1100px)").matches) saveOpen({ ...open, leiste: sidebar });
   }, [open, sidebar, loaded]);
+
+  // gewählten Spieler für die anderen Seiten merken („Alle Spieler“ vergisst ihn)
+  useEffect(() => {
+    if (loaded) writeSelectedPlayer(focus || null);
+  }, [focus, loaded]);
 
   // Ansicht, Filter und Spieler in der Adresse halten
   useEffect(() => {

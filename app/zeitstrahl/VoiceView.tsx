@@ -1,0 +1,136 @@
+import Link from "next/link";
+import { GanttLiveSegment } from "@/components/GanttLiveSegment";
+import { Head } from "@/components/Head";
+import { duration, num, time } from "@/lib/format";
+import type { DayNav, TimelineRow } from "@/lib/analytics";
+import { getVoiceGantt } from "@/lib/voiceGantt";
+
+const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
+/** Mitspieler mit weniger gemeinsamer Zeit erst auf Wunsch (Spielerfilter) */
+const MIN_SHARED = 10;
+
+type Names = Record<string, { name: string; uuid: string }>;
+
+/**
+ * Voicechat-Ansicht des Zeitstrahls: je Spieler die Gruppen des Tages (Farbe = Gruppe), dahinter blass die
+ * Online-Zeit. Tooltip = Gruppe, Klick = VOD an dieser Stelle (wie die Live-Balken). Daten: lib/voiceGantt.ts.
+ */
+export async function VoiceView({
+  nav,
+  now,
+  online,
+  names,
+  player,
+  all,
+  allHref,
+}: {
+  nav: DayNav;
+  now: number;
+  online: TimelineRow[];
+  names: Names;
+  player: string | null;
+  all: boolean;
+  allHref: string;
+}) {
+  const { rows: allRows, groups, hasData } = await getVoiceGantt(nav.day, nav.from, Math.min(nav.to, now), player);
+  const name = (id: string) => names[id]?.name ?? id;
+  const rows = player && !all ? allRows.filter((r) => r.id === player || r.shared >= MIN_SHARED) : allRows;
+  const hidden = allRows.length - rows.length;
+  const onlineOf = new Map(online.map((r) => [r.id, r.online]));
+  const span = nav.to - nav.from;
+  const pct = (t: number) => Math.max(0, Math.min(100, ((t - nav.from) / span) * 100));
+  const edge = (a: number, b: number) => ((pct(a) + pct(b)) / 2 > 72 ? "right" : (pct(a) + pct(b)) / 2 < 18 ? "left" : undefined);
+  const hm = (t: number) => time(new Date(t).toISOString());
+  const total = allRows.reduce((s, r) => s + r.minutes, 0);
+  const me = player ? allRows.find((r) => r.id === player) : null;
+
+  return (
+    <div className="box" data-tone="white" id="voicechat">
+      <div className="stat-card__head">
+        <h3 className="t-3">Wer war mit wem im Voicechat</h3>
+        <p className="muted">
+          {!hasData
+            ? "Für diesen Tag gibt es keine Voicechat-Daten."
+            : player
+              ? me
+                ? `${name(player)}: ${duration(me.minutes * 60)} in Gruppen, mit ${num(allRows.length - 1)} Spielern.`
+                : `${name(player)} war an diesem Tag in keiner erkannten Gruppe.`
+              : `${num(allRows.length)} Spieler in Gruppen · ${num(groups)} Gruppen · ${duration(total * 60)} zusammen.`}
+          {hidden > 0 && (
+            <>
+              {" "}
+              <Link href={allHref} scroll={false}>
+                {num(hidden)} mit weniger als {MIN_SHARED} Min zeigen
+              </Link>
+            </>
+          )}
+        </p>
+      </div>
+      <ul className="legend" style={{ marginBottom: 12 }}>
+        <li>
+          <i className="legend__voice" /> in einer Gruppe, Farbe = Gruppe (bleibt, solange es ungefähr dieselbe ist)
+        </li>
+        {player && (
+          <li>
+            <i className="legend__voice" style={{ opacity: 0.3 }} /> ohne {name(player)}
+          </li>
+        )}
+        <li>
+          <i className="legend__presence" /> auf dem Server
+        </li>
+      </ul>
+      {rows.length > 0 && (
+        <div className="gantt" role="table" aria-label="Voicechat-Gruppen pro Spieler">
+          <div className="gantt__row gantt__head" role="row">
+            <span />
+            <div className="gantt__axis num" aria-hidden="true">
+              {HOURS.map((h) => (
+                <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
+                  {String(h).padStart(2, "0")}
+                </span>
+              ))}
+            </div>
+            <span className="gantt__sum muted">{player ? `mit ${name(player)}` : "im Voicechat"}</span>
+          </div>
+          {rows.map((r) => (
+            <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
+              <Link className="gantt__name" href={`/spieler/${encodeURIComponent(r.id)}`} role="rowheader">
+                <Head id={r.id} uuid={names[r.id]?.uuid ?? ""} name={name(r.id)} size={24} decorative />
+                <span>{name(r.id)}</span>
+              </Link>
+              <div className="gantt__track" role="cell">
+                {(onlineOf.get(r.id) ?? []).map(([a, b], k) => (
+                  <span key={`o${k}`} className="gantt__presence" style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} aria-hidden="true" />
+                ))}
+                {r.bars.map((v, k) => {
+                  const tip = `${name(r.id)} · ${hm(v.a)}–${hm(v.b)} · ${duration((v.b - v.a) / 1000)} · ${v.with.length ? `mit ${v.with.map(name).join(", ")}` : "Gruppe"}${v.dim ? ` · ohne ${name(player!)}` : ""}`;
+                  return (
+                    <GanttLiveSegment
+                      key={`v${k}`}
+                      className="gantt__voice"
+                      vod={v.vod ? { kind: "twitch", id: v.vod } : null}
+                      startOffset={v.vod ? v.offset : null}
+                      start={v.a}
+                      end={v.b}
+                      style={{ left: `${pct(v.a)}%`, width: `${Math.max(0.3, pct(v.b) - pct(v.a))}%`, background: v.color, opacity: v.dim ? 0.3 : undefined }}
+                      edge={edge(v.a, v.b)}
+                      tip={tip}
+                    />
+                  );
+                })}
+              </div>
+              <span className="gantt__sum num" role="cell">
+                {duration((player && r.id !== player ? r.shared : r.minutes) * 60)}
+                {player && r.id !== player && <small className="gantt__afk-sum">{duration(r.minutes * 60)} insgesamt</small>}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: "0.875rem", marginTop: 8 }}>
+        Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte. Klick auf einen Balken öffnet das VOD an dieser Stelle.{" "}
+        <Link href="/voicechat">Mehr zum Voicechat</Link>
+      </p>
+    </div>
+  );
+}
