@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
       { source: "/intern/gruppen/:id", destination: "/verbindungen?gruppen=1&spieler=:id", permanent: false },
       { source: "/intern/zuschauerwanderung", destination: "/zuschauer", permanent: false },
       { source: "/netz", destination: "/verbindungen", permanent: false },
+      // Voicechat-Zeitstrahl ist seit 29.11. eine Ansicht des Zeitstrahls (tag/spieler werden mitgegeben)
+      { source: "/voicechat/zeitstrahl", destination: "/zeitstrahl?ansicht=voicechat", permanent: false },
     ];
   },
   // Abwechselnd .next-a / .next-b (scripts/deploy.sh): die neue Version baut, während die alte weiterläuft

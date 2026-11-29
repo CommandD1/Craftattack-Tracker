@@ -190,4 +190,5 @@ export const PROJECT_MILESTONES: ProjectMilestone[] = [
   { at: "2026-11-25T23:00", title: "Voicechat-Zeitstrahl", text: "Je Spieltag, wer mit wem in der Gruppe war; Konflikte zwischen den Listen zeigen falsch erkannte Köpfe, die sich per Klick korrigieren lassen.", area: "video" },
   { at: "2026-11-28T12:00", title: "Voicechat öffentlich", text: "Mehrheitsabgleich der Listen, dann Voicechat als neue Datenquelle: eigene Seite, Sitzungen als Ereignisse mit Sprung ins VOD, Abschnitt im Profil.", area: "video" },
   { at: "2026-11-29T12:00", title: "Zeitstrahl öffentlich", text: "Voicechat-Gruppen je Spieltag für alle, Farbe je Gruppe, Sprung ins VOD; Overlay-Fehlkalibrierungen einzelner VODs erkannt und neu gelesen.", area: "video" },
+  { at: "2026-11-29T21:00", title: "Voicechat im Zeitstrahl", text: "Die Voicechat-Gruppen werden eine Ansicht des normalen Zeitstrahls (0–24 Uhr, Online-Zeit im Hintergrund, Klick ins VOD); der gewählte Spieler bleibt seitenübergreifend ausgewählt.", area: "tracker" },
 ];

@@ -6,7 +6,6 @@ import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
-import { VoiceSubNav } from "@/components/VoiceSubNav";
 import { loadTracker } from "@/lib/data";
 import { num } from "@/lib/format";
 import { compareHref } from "@/lib/compareHref";
@@ -66,9 +65,9 @@ async function Voicechat() {
           </p>
           <p className="muted">
             Stand {dt.format(new Date(v.made))} Uhr ·{" "}
-            <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link>
+            <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link> ·{" "}
+            <Link href="/zeitstrahl?ansicht=voicechat">Gruppen je Tag im Zeitstrahl</Link>
           </p>
-          <VoiceSubNav current="uebersicht" />
         </div>
       </section>
 
@@ -200,7 +199,7 @@ async function Voicechat() {
                         </span>
                       </td>
                       <td>
-                        <Link href={`/voicechat/zeitstrahl?spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
+                        <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
                           Zeitstrahl
                         </Link>
                       </td>
@@ -222,7 +221,7 @@ async function Voicechat() {
               <ol className="vc-bars">
                 {v.days.map((d) => (
                   <li key={d.day}>
-                    <Link href={`/voicechat/zeitstrahl?tag=${d.day}`} title="Diesen Tag im Zeitstrahl ansehen">
+                    <Link href={`/zeitstrahl?ansicht=voicechat&tag=${d.day}`} title="Diesen Tag im Zeitstrahl ansehen">
                       {dayFmt.format(new Date(`${d.day}T12:00:00Z`))}
                     </Link>
                     <span className="vc-bar" style={{ "--w": `${(d.groupHours / maxDay) * 100}%` } as React.CSSProperties} />

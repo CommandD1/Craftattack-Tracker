@@ -651,7 +651,7 @@ export async function getPlayerAfkSpans(id: string): Promise<Span[]> {
 
 /* ============================================================ Zeitstrahl */
 
-interface TimelineRow {
+export interface TimelineRow {
   id: string;
   name: string;
   uuid: string;

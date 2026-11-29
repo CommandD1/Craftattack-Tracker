@@ -1063,7 +1063,7 @@ async function VoiceSection({ params }: { params: Params }) {
               <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=voice&spieler=${encodeURIComponent(id)}`}>
                 Alle Sitzungen
               </Link>{" "}
-              <Link className="btn btn--small" data-tone="white" href={`/voicechat/zeitstrahl?spieler=${encodeURIComponent(id)}`}>
+              <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(id)}`}>
                 Zeitstrahl
               </Link>{" "}
               <Link className="btn btn--small" data-tone="white" href="/voicechat">
