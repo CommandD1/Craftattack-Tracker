@@ -1,0 +1,96 @@
+import "server-only";
+import { getDb } from "./db";
+import { createSwrCache } from "./swrCache";
+import { getYoutubeInsights, type YoutubeInsights } from "./youtubeInsights";
+
+/**
+ * Daten für die Seite /youtube: alle Uploads zu CraftAttack 14 (gut 1.000 Zeilen, kompakt), Kanäle mit Abos, Zahl aller
+ * Uploads seit Staffelbeginn je Spieler (für den CraftAttack-Anteil) und Twitch-Stream-Zeit je Spieler und Tag (aus den
+ * Twitch-VODs, nach Starttag). Die Seite rechnet daraus Gesamt- und Spieleransicht; einmal für alle Besucher zwischengespeichert.
+ */
+const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
+const TWITCH_FROM = "2026-10-01";
+
+export type YtFormat = "video" | "short" | "livestream";
+
+export interface YtVideo {
+  id: string;
+  player: string;
+  channel: string;
+  /** Veröffentlichung (ms) */
+  at: number;
+  title: string;
+  format: YtFormat;
+  /** Länge in Sekunden */
+  dur: number | null;
+  views: number;
+  likes: number | null;
+  comments: number | null;
+  /** Livestream: Dauer live in Sekunden */
+  liveS: number | null;
+}
+
+export interface YtChannel {
+  id: string;
+  player: string;
+  title: string;
+  handle: string | null;
+  subs: number | null;
+}
+
+export interface YoutubePageData {
+  videos: YtVideo[];
+  channels: YtChannel[];
+  /** Alle Uploads seit Staffelbeginn je Spieler (auch ohne CraftAttack) */
+  seasonUploads: Record<string, number>;
+  /** Twitch-Stream-Sekunden je Spieler und Tag (Europe/Berlin, nach Start des VODs) */
+  twitchDays: Record<string, Record<string, number>>;
+  insights: YoutubeInsights;
+  made: number;
+}
+
+const swr = createSwrCache({ maxEntries: 2 });
+
+export function getYoutubePage(): Promise<YoutubePageData> {
+  return swr("page", 15 * 60_000, async () => {
+    const db = await getDb();
+    const [videos, channels, season, twitch, insights] = await Promise.all([
+      db.query<{ id: string; player: string; channel_id: string; published_at: Date; title: string; format: YtFormat; duration_s: number | null; views: string; likes: number | null; comments: number | null; live_s: number | null }>(
+        `SELECT id, player, channel_id, published_at, title, format, duration_s, views, likes, comments,
+                CASE WHEN format = 'livestream' AND live_start IS NOT NULL
+                     THEN extract(epoch FROM coalesce(live_end, live_start + make_interval(secs => coalesce(duration_s, 0))) - live_start)::int END AS live_s
+           FROM youtube_videos WHERE ca14 ORDER BY published_at`,
+      ),
+      db.query<{ id: string; player: string; title: string; handle: string | null; subs: number | null }>(`SELECT id, player, title, handle, subs FROM youtube_channels`),
+      db.query<{ player: string; n: string }>(`SELECT player, count(*) AS n FROM youtube_videos WHERE published_at >= $1 GROUP BY player`, [SEASON_START]),
+      db.query<{ player: string; day: string; s: string }>(
+        `SELECT player, to_char(created_at AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day, sum(duration_s) AS s
+           FROM twitch_vods WHERE created_at >= $1::date GROUP BY 1, 2`,
+        [TWITCH_FROM],
+      ),
+      getYoutubeInsights(),
+    ]);
+    const twitchDays: YoutubePageData["twitchDays"] = {};
+    for (const r of twitch.rows) (twitchDays[r.player] ??= {})[r.day] = Number(r.s);
+    return {
+      videos: videos.rows.map((r) => ({
+        id: r.id,
+        player: r.player,
+        channel: r.channel_id,
+        at: r.published_at.getTime(),
+        title: r.title,
+        format: r.format,
+        dur: r.duration_s,
+        views: Number(r.views),
+        likes: r.likes,
+        comments: r.comments,
+        liveS: r.live_s,
+      })),
+      channels: channels.rows,
+      seasonUploads: Object.fromEntries(season.rows.map((r) => [r.player, Number(r.n)])),
+      twitchDays,
+      insights,
+      made: Date.now(),
+    };
+  });
+}

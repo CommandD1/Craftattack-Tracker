@@ -3,7 +3,7 @@ import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 
 /**
- * YouTube-Auswertungen für /vorschau/<key>/youtube (aus `youtube_videos` von lib/youtube.ts):
+ * YouTube-Auswertungen für /youtube (aus `youtube_videos` von lib/youtube.ts):
  * 1. Tagesverlauf: Uploads zu CraftAttack 14 je Format neben Twitch-Zuschauern und Spielern online (`history`)
  * 2. CraftAttack-Bonus: Median-Aufrufe der CraftAttack-Videos gegen die übrigen Videos desselben Creators
  * 3. Live-Zeit über beide Plattformen: Twitch (Tracker) + YouTube-Livestreams, davon nur auf YouTube

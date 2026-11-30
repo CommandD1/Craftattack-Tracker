@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "YouTube",
+    text: "Eigene Seite unter „Jetzt“: Uploads je Tag neben Twitch, Aufrufe, die meistgesehenen Videos, alle Creator im Vergleich, Formate, wann hochgeladen wird, Länge gegen Aufrufe, wer wen im Titel nennt, ob sich CraftAttack auf YouTube lohnt und die Live-Zeit auf beiden Plattformen. Mit Spielerauswahl für die Einzelansicht.",
+    href: "/youtube",
+  },
+  {
+    date: "30.11.",
     title: "Mindestwerte je Art in Verbindungen",
     text: "Unter Filter gibt es jetzt für jede Art einen eigenen Mindestwert: etwa Voicechat erst ab einer Stunde gemeinsam, Raids erst ab dreien oder Chat ab 20 Nachrichten. Was darunter liegt, zählt für das Paar nicht, die anderen Arten schon. Die Mindeststärke steht am Ende und lässt sich feiner einstellen.",
     href: "/verbindungen",
