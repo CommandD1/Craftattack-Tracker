@@ -391,6 +391,8 @@ async function Youtube(props: PageProps<"/youtube">) {
   // Bonus und Live-Zeit (lib/youtubeInsights.ts)
   const bonus = data.insights.bonus.filter((r) => !player || r.player === player);
   const medianBonus = data.insights.bonus.length ? median(data.insights.bonus.map((r) => r.factor)) : null;
+  const bonusSkipped = data.insights.bonusSkipped.filter((r) => (!player || r.player === player) && state.players[r.player]);
+  const bonusUp = data.insights.bonus.filter((r) => r.factor >= 1).length;
   const liveRows = data.insights.live.filter((r) => r.youtubeS > 0 && (!player || r.player === player)).sort((a, b) => b.youtubeS - a.youtubeS);
   const maxLive = Math.max(1, ...liveRows.map((r) => r.twitchS + r.youtubeOnlyS));
 
@@ -733,9 +735,19 @@ async function Youtube(props: PageProps<"/youtube">) {
             Hat sich CraftAttack auf YouTube gelohnt?
           </h2>
           <p className="yt-lead">
-            Typische Aufrufe (Median) der CraftAttack-Videos gegen die übrigen Videos desselben Creators seit Staffelbeginn, nur normale Videos (keine Shorts und
-            Livestreams), mindestens fünf je Seite.
-            {medianBonus !== null && <> Im Mittel aller Creator holte CraftAttack {factor(medianBonus)} so viele Aufrufe.</>}
+            Verglichen wird <strong>je Kanal</strong>: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat
+            andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Shorts und Livestreams), mindestens
+            drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen nicht.
+          </p>
+          <p className="yt-lead">
+            „Typisch“ ist der Median: Ein einzelnes Video mit sehr vielen Aufrufen verschiebt ihn kaum, anders als den Durchschnitt. „Darüber“ zeigt zusätzlich, wie viele
+            CraftAttack-Videos mehr Aufrufe hatten als das typische andere Video.
+            {medianBonus !== null && (
+              <>
+                {" "}
+                Auf {num(bonusUp)} von {num(data.insights.bonus.length)} Kanälen lief CraftAttack besser, im Mittel mit {factor(medianBonus)} so vielen Aufrufen.
+              </>
+            )}
           </p>
           {bonus.length ? (
             <div className="yt-scroll">
@@ -743,8 +755,10 @@ async function Youtube(props: PageProps<"/youtube">) {
                 <thead>
                   <tr>
                     <th>Creator</th>
+                    <th>Kanal</th>
                     <th className="yt-num">CraftAttack</th>
                     <th className="yt-num">Andere</th>
+                    <th className="yt-num" title="CraftAttack-Videos mit mehr Aufrufen als das typische andere Video">Darüber</th>
                     <th className="yt-num">Faktor</th>
                     <th aria-hidden="true" />
                   </tr>
@@ -753,13 +767,17 @@ async function Youtube(props: PageProps<"/youtube">) {
                   {bonus.map((r) => {
                     const f = Math.max(-1, Math.min(1, Math.log10(r.factor) / 1.3));
                     return (
-                      <tr key={r.player}>
+                      <tr key={r.channel}>
                         <td>{who(r.player)}</td>
+                        <td>{r.channelTitle}</td>
                         <td className="yt-num">
                           {num(Math.round(r.caMedian))} <small>({r.ca} Videos)</small>
                         </td>
                         <td className="yt-num">
                           {num(Math.round(r.otherMedian))} <small>({r.other})</small>
+                        </td>
+                        <td className="yt-num">
+                          {r.above} von {r.ca}
                         </td>
                         <td className="yt-num">
                           <strong data-up={r.factor >= 1 ? "" : undefined}>{factor(r.factor)}</strong>
@@ -776,7 +794,20 @@ async function Youtube(props: PageProps<"/youtube">) {
               </table>
             </div>
           ) : (
-            <p className="muted">Zu wenige Videos für einen Vergleich (mindestens fünf CraftAttack- und fünf andere Videos seit Staffelbeginn).</p>
+            <p className="muted">Zu wenige Videos für einen Vergleich (mindestens fünf CraftAttack- und fünf andere Videos auf einem Kanal seit Staffelbeginn).</p>
+          )}
+          {bonusSkipped.length > 0 && (
+            <p className="yt-lead muted">
+              Nicht vergleichbar, weil auf dem Kanal zu wenige Videos der einen oder anderen Art liegen (CraftAttack / andere):{" "}
+              {bonusSkipped.map((r, i) => (
+                <span key={r.channelTitle + r.player}>
+                  {i ? ", " : ""}
+                  {r.channelTitle}
+                  {r.channelTitle.toLowerCase().includes(name(r.player).toLowerCase()) ? "" : ` (${name(r.player)})`} {r.ca}/{r.other}
+                </span>
+              ))}
+              . Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle) lassen sich so nicht bewerten.
+            </p>
           )}
         </div>
       </section>

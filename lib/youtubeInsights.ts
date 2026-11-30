@@ -5,7 +5,9 @@ import { createSwrCache } from "./swrCache";
 /**
  * YouTube-Auswertungen für /youtube (aus `youtube_videos` von lib/youtube.ts):
  * 1. Tagesverlauf: Uploads zu CraftAttack 14 je Format neben Twitch-Zuschauern und Spielern online (`history`)
- * 2. CraftAttack-Bonus: Median-Aufrufe der CraftAttack-Videos gegen die übrigen Videos desselben Creators
+ * 2. CraftAttack-Bonus je KANAL: Median-Aufrufe der Staffel-14-Videos gegen die Videos ohne CraftAttack auf demselben
+ *    Kanal (ein Zweitkanal hat andere Zuschauerzahlen als der Hauptkanal). Videos zu alten Staffeln (Rundtouren von
+ *    CraftAttack 13 u. a.) zählen auf keiner Seite; nur normale Videos, mindestens BONUS_MIN_AGE alt.
  * 3. Live-Zeit über beide Plattformen: Twitch (Tracker) + YouTube-Livestreams, davon nur auf YouTube
  */
 const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
@@ -13,6 +15,8 @@ const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
 const CHART_FROM = "2026-10-01";
 /** Mindestens so viele Videos je Seite, damit der Median etwas aussagt */
 const BONUS_MIN = 5;
+/** Ganz frische Videos sammeln noch Aufrufe → erst ab diesem Alter vergleichen */
+const BONUS_MIN_AGE = "3 days";
 
 export interface YtDay {
   day: string;
@@ -28,11 +32,23 @@ export interface YtDay {
 
 export interface YtBonus {
   player: string;
+  channel: string;
+  channelTitle: string;
   ca: number;
   other: number;
   caMedian: number;
   otherMedian: number;
   factor: number;
+  /** So viele der CraftAttack-Videos liegen über dem Median der anderen */
+  above: number;
+}
+
+/** Kanäle mit CraftAttack-Videos, aber zu wenigen zum Vergleichen (z. B. reine CraftAttack- oder VOD-Kanäle) */
+export interface YtBonusSkip {
+  player: string;
+  channelTitle: string;
+  ca: number;
+  other: number;
 }
 
 export interface YtLiveTime {
@@ -47,6 +63,7 @@ export interface YtLiveTime {
 export interface YoutubeInsights {
   days: YtDay[];
   bonus: YtBonus[];
+  bonusSkipped: YtBonusSkip[];
   live: YtLiveTime[];
 }
 
@@ -67,12 +84,10 @@ export function getYoutubeInsights(): Promise<YoutubeInsights> {
            FROM history WHERE at >= $1::date GROUP BY 1`,
         [CHART_FROM],
       ),
-      db.query<{ player: string; ca: string; other: string; ca_median: number; other_median: number }>(
-        `SELECT player, count(*) FILTER (WHERE ca) AS ca, count(*) FILTER (WHERE NOT ca) AS other,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY views) FILTER (WHERE ca) AS ca_median,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY views) FILTER (WHERE NOT ca) AS other_median
-           FROM youtube_videos WHERE format = 'video' AND published_at >= $1 GROUP BY player`,
-        [SEASON_START],
+      db.query<{ player: string; channel_id: string; title: string; ca14: boolean; views: string }>(
+        `SELECT v.player, v.channel_id, c.title, v.ca14, v.views FROM youtube_videos v JOIN youtube_channels c ON c.id = v.channel_id
+          WHERE v.format = 'video' AND v.published_at >= $1 AND v.published_at < now() - $2::interval AND (v.ca14 OR NOT v.ca)`,
+        [SEASON_START, BONUS_MIN_AGE],
       ),
       db.query<{ player: string; twitch_s: string; youtube_s: string; youtube_only_s: string; streams: string }>(
         `WITH yt AS (
@@ -99,12 +114,32 @@ export function getYoutubeInsights(): Promise<YoutubeInsights> {
       x.views += Number(r.views);
     }
     for (const r of twitch.rows) Object.assign(day(r.day), { viewersAvg: r.viewers_avg, viewersMax: r.viewers_max, onlineMax: r.online_max });
+    // je Kanal: Aufrufe der CraftAttack-14-Videos und der übrigen
+    const perChannel = new Map<string, { player: string; title: string; ca: number[]; other: number[] }>();
+    for (const r of bonus.rows) {
+      let c = perChannel.get(r.channel_id);
+      if (!c) perChannel.set(r.channel_id, (c = { player: r.player, title: r.title, ca: [], other: [] }));
+      (r.ca14 ? c.ca : c.other).push(Number(r.views));
+    }
+    const med = (a: number[]) => {
+      const x = [...a].sort((p, q) => p - q);
+      return x.length % 2 ? x[(x.length - 1) / 2] : (x[x.length / 2 - 1] + x[x.length / 2]) / 2;
+    };
+    const bonusRows: YtBonus[] = [];
+    const bonusSkipped: YtBonusSkip[] = [];
+    for (const [channel, c] of perChannel) {
+      if (!c.ca.length) continue;
+      if (c.ca.length < BONUS_MIN || c.other.length < BONUS_MIN || med(c.other) <= 0) {
+        bonusSkipped.push({ player: c.player, channelTitle: c.title, ca: c.ca.length, other: c.other.length });
+        continue;
+      }
+      const caMedian = med(c.ca), otherMedian = med(c.other);
+      bonusRows.push({ player: c.player, channel, channelTitle: c.title, ca: c.ca.length, other: c.other.length, caMedian, otherMedian, factor: caMedian / otherMedian, above: c.ca.filter((v) => v > otherMedian).length });
+    }
     return {
       days: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)),
-      bonus: bonus.rows
-        .filter((r) => Number(r.ca) >= BONUS_MIN && Number(r.other) >= BONUS_MIN && r.other_median > 0)
-        .map((r) => ({ player: r.player, ca: Number(r.ca), other: Number(r.other), caMedian: r.ca_median, otherMedian: r.other_median, factor: r.ca_median / r.other_median }))
-        .sort((a, b) => b.factor - a.factor),
+      bonus: bonusRows.sort((a, b) => b.factor - a.factor),
+      bonusSkipped: bonusSkipped.sort((a, b) => b.ca - a.ca),
       live: live.rows
         .map((r) => ({ player: r.player, twitchS: Number(r.twitch_s), youtubeS: Number(r.youtube_s), youtubeOnlyS: Number(r.youtube_only_s), youtubeStreams: Number(r.streams) }))
         .filter((r) => r.twitchS + r.youtubeOnlyS > 0)
