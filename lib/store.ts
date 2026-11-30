@@ -1638,9 +1638,22 @@ export async function getPlayerHistory(id: string, limit = 3000): Promise<Player
   return cached(`playerHistory:${id}:${limit}`, 30000, async () => {
     await ensureLoaded();
     const db = await getDb();
-    const rows = (
+    let rows = (
       await db.query<PlayerPointRow>(`SELECT * FROM player_history WHERE player = $1 ORDER BY at DESC LIMIT $2`, [id, limit])
     ).rows;
+    // Serverwerte (Strecke, Mobs, …) gibt es nur bei Messpunkten online. Wer lange nicht auf dem Server war, aber
+    // weiter streamt, hat in den letzten `limit` Punkten keine davon → die letzten Online-Punkte davor dazunehmen,
+    // sonst bleiben die Kacheln leer (LesleyBunny, 30.11.2026)
+    if (rows.filter((r) => r.distance !== null).length < 2 && rows.length >= limit) {
+      const oldest = rows[rows.length - 1].at;
+      const older = (
+        await db.query<PlayerPointRow>(
+          `SELECT * FROM player_history WHERE player = $1 AND at < $2 AND distance IS NOT NULL ORDER BY at DESC LIMIT $3`,
+          [id, oldest, Math.round(limit / 2)],
+        )
+      ).rows;
+      rows = [...rows, ...older];
+    }
     return rows.reverse().map((r) => ({
       at: iso(r.at)!,
       online: r.online,
