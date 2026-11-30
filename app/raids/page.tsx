@@ -85,7 +85,7 @@ async function Raids(props: PageProps<"/raids">) {
       <section className="block page-head" data-tone="ender">
         <div className="wrap">
           <p className="eyebrow">
-            <Link href="/verbindungen">Community</Link> · Raids
+            <Link href="/twitch">Twitch</Link> · Raids
           </p>
           <h1 className="t-1">Wer raidet wen?</h1>
           <p>
@@ -250,7 +250,7 @@ async function Raids(props: PageProps<"/raids">) {
 export default function Page(props: PageProps<"/raids">) {
   return (
     <div className="vs">
-      <Suspense fallback={<PageSkeleton eyebrow="Community" title="Raids" />}>
+      <Suspense fallback={<PageSkeleton eyebrow="Twitch" title="Raids" />}>
       <Raids {...props} />
       </Suspense>
     </div>

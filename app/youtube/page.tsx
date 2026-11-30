@@ -403,7 +403,7 @@ async function Youtube(props: PageProps<"/youtube">) {
     <>
       <section className="block page-head" data-tone="ender">
         <div className="wrap">
-          <p className="eyebrow">Jetzt</p>
+          <p className="eyebrow">Uploads</p>
           <h1 className="t-1">{player ? `${name(player)} auf YouTube` : "YouTube"}</h1>
           <p className="lead">
             Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
@@ -873,7 +873,7 @@ async function Youtube(props: PageProps<"/youtube">) {
 
 export default function Page(props: PageProps<"/youtube">) {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Jetzt" title="YouTube" />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Uploads" title="YouTube" />}>
       <Youtube {...props} />
     </Suspense>
   );

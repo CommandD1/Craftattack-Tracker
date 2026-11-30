@@ -1,6 +1,11 @@
+import type { SourceKey } from "./sources";
+
 /**
- * Hauptnavigation: fünf Bereiche, jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
+ * Hauptnavigation: sechs Bereiche, jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
  * die Bereiche fassen sie nur zusammen (Reiterleiste unter dem Kopf).
+ *
+ * Aufbau (30.11.2026): Chronik (wann), Spieler (wer), dann je Datenquelle ein Bereich in deren Farbe
+ * (lib/sources.ts) – dieselbe Reihenfolge und Farbe wie die Abschnitte der Spielerseite.
  */
 export interface HubTab {
   href: string;
@@ -11,51 +16,65 @@ export interface HubTab {
 export interface Hub {
   key: string;
   label: string;
+  /** Datenquelle: färbt den Bereich in der Navigation */
+  src?: SourceKey;
   tabs: HubTab[];
 }
 
 export const HUBS: Hub[] = [
   {
-    key: "jetzt",
-    label: "Jetzt",
+    key: "chronik",
+    label: "Chronik",
     tabs: [
-      { href: "/", label: "Übersicht" },
-      { href: "/twitch", label: "Twitch", also: ["/live"] },
-      { href: "/events", label: "Events" },
-      { href: "/youtube", label: "YouTube" },
+      { href: "/", label: "Heute" },
+      { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
+      { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"] },
     ],
   },
   {
     key: "spieler",
     label: "Spieler",
     tabs: [
-      { href: "/spieler", label: "Spieler" },
-      { href: "/spielertypen", label: "Spielertypen" },
+      { href: "/spieler", label: "Alle Spieler" },
+      { href: "/bestenlisten", label: "Bestenlisten" },
       { href: "/vergleich", label: "Vergleich" },
-    ],
-  },
-  { key: "bestenlisten", label: "Bestenlisten", tabs: [{ href: "/bestenlisten", label: "Bestenlisten" }] },
-  {
-    key: "verlauf",
-    label: "Verlauf",
-    tabs: [
-      { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
-      { href: "/zeitstrahl", label: "Zeitstrahl" },
+      { href: "/spielertypen", label: "Spielertypen" },
       { href: "/graph", label: "Graph" },
-      { href: "/statistik", label: "Statistik" },
     ],
   },
+  {
+    key: "server",
+    label: "Server",
+    src: "server",
+    tabs: [
+      { href: "/statistik", label: "Statistik" },
+      { href: "/events", label: "Events" },
+    ],
+  },
+  {
+    key: "twitch",
+    label: "Twitch",
+    src: "twitch",
+    tabs: [
+      { href: "/twitch", label: "Übersicht", also: ["/live"] },
+      { href: "/zuschauer", label: "Zuschauer" },
+      { href: "/raids", label: "Raids" },
+    ],
+  },
+  { key: "youtube", label: "YouTube", src: "youtube", tabs: [{ href: "/youtube", label: "YouTube" }] },
   {
     key: "community",
     label: "Community",
+    src: "community",
     tabs: [
       { href: "/verbindungen", label: "Verbindungen", also: ["/gruppen"] },
-      { href: "/zuschauer", label: "Zuschauer" },
-      { href: "/raids", label: "Raids" },
       { href: "/voicechat", label: "Voicechat" },
     ],
   },
 ];
+
+/** Seiten mit dem Filter „Nur CraftAttack“ (?ca=): der Filter bleibt beim Wechsel zwischen ihnen erhalten */
+export const CA_FILTER_PAGES = ["/verbindungen", "/zuschauer", "/raids"];
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 

@@ -275,7 +275,7 @@ async function Twitch(props: PageProps<"/twitch">) {
     <div className="tw-page">
       <section className="block page-head" data-tone="ender">
         <div className="wrap">
-          <p className="eyebrow">Jetzt</p>
+          <p className="eyebrow">Streams</p>
           <h1 className="t-1">{player ? `${pname} auf Twitch` : "Twitch"}</h1>
           <p className="lead">
             {player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}: wer gerade live ist, wann und wie lange gestreamt wird, wie viele
@@ -648,7 +648,7 @@ async function Rekorde({ peakOn }: { peakOn: { id: string; mxOn: number } | null
 /** Öffnet sofort mit Überschrift und Platzhaltern; die Daten werden nachgestreamt. */
 export default function Page(props: PageProps<"/twitch">) {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Jetzt" title="Twitch" />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Streams" title="Twitch" />}>
       <Twitch {...props} />
     </Suspense>
   );
