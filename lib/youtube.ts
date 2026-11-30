@@ -62,10 +62,25 @@ interface ApiVideo {
   liveStreamingDetails?: { actualStartTime?: string; actualEndTime?: string };
 }
 
+/**
+ * Premieren: Ein fertiges Video läuft einmal „live“ – mit liveStreamingDetails wie ein Livestream, aber das Live-Fenster
+ * ist Länge + Countdown (meist 2 Minuten, gemessen 113–121 s, auch 3–5 Minuten), bei echten Livestreams weicht es meist
+ * nur Sekunden ab. Lange Livestreams (über 2 Std) weichen manchmal stärker ab, darum nur kürzere Videos. Das sind
+ * Videos, keine Aufzeichnungen: kein „Live an/aus“ und kein Sprung an Momente (Musik-Premieren täglich 19:00).
+ */
+const PREMIERE_GAP_S = [105, 600] as const;
+const PREMIERE_MAX_S = 2 * 3600;
+const isPremiere = (dur: number | null, start?: string, end?: string) => {
+  if (dur === null || !start || !end || dur > PREMIERE_MAX_S) return false;
+  const gap = (Date.parse(end) - Date.parse(start)) / 1000 - dur;
+  return gap >= PREMIERE_GAP_S[0] && gap <= PREMIERE_GAP_S[1];
+};
+
 function classify(v: ApiVideo) {
   const { title, description, publishedAt } = v.snippet;
   const dur = isoDur(v.contentDetails.duration);
-  const live = v.liveStreamingDetails?.actualStartTime ? v.liveStreamingDetails : null;
+  const ls = v.liveStreamingDetails;
+  const live = ls?.actualStartTime && !isPremiere(dur, ls.actualStartTime, ls.actualEndTime) ? ls : null;
   const format = live ? "livestream" : dur !== null && dur <= 180 && (dur <= 60 || /#shorts?\b/i.test(`${title} ${description}`)) ? "short" : "video";
   const ca = CA.test(title) || CA14.test(description);
   const ca14 = ca && (CA14.test(title) || CA14.test(description) || (publishedAt >= CA14_FROM && !OLD_SEASON.test(title)));
@@ -138,6 +153,18 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
     }
   }
 
+  // Aufräumen: Kanäle, die nicht mehr in der Liste stehen (z. B. Fremdkanäle), und ältere Premieren, die noch als
+  // Livestream gespeichert sind (vor der Premieren-Erkennung abgerufen, werden nicht mehr aktualisiert)
+  const listed = YOUTUBE_CHANNELS.map((c) => c.id);
+  await db.query(`DELETE FROM youtube_videos WHERE NOT (channel_id = ANY($1))`, [listed]);
+  await db.query(`DELETE FROM youtube_channels WHERE NOT (id = ANY($1))`, [listed]);
+  await db.query(
+    `UPDATE youtube_videos SET format = 'video', live_start = NULL, live_end = NULL
+      WHERE format = 'livestream' AND live_end IS NOT NULL AND duration_s <= $1
+        AND extract(epoch FROM live_end - live_start) - duration_s BETWEEN $2 AND $3`,
+    [PREMIERE_MAX_S, PREMIERE_GAP_S[0], PREMIERE_GAP_S[1]],
+  );
+
   // 4. Ereignisse für CraftAttack 14: Video bzw. Short zum Upload; Livestream als „Live an“ (Start) und „Live aus“ (Ende)
   const rows = (
     await db.query<{ id: string; player: string; published_at: Date; live_start: Date | null; live_end: Date | null; title: string; format: string; duration_s: number | null; views: string; channel: string; name: string; uuid: string; also_twitch: boolean }>(
@@ -170,10 +197,16 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   }
   // Aufrufe bestehender Ereignisse nachziehen
   for (const e of pending) await db.query(`UPDATE events SET value = $2 WHERE id = $1 AND value IS DISTINCT FROM $2`, [e.id, e.value]);
-  // Nicht mehr als CraftAttack 14 erkannt (z. B. Titel geändert) → Ereignisse entfernen
+  // Nicht mehr als CraftAttack 14 erkannt (z. B. Titel geändert), doch kein Livestream (Premiere) oder Video nicht
+  // mehr gespeichert (Kanal entfernt) → Ereignisse entfernen
   await db.query(
     `DELETE FROM events e USING youtube_videos v
-      WHERE e.type LIKE 'youtube\\_%' AND e.id IN ('yt-' || v.id, 'yts-' || v.id, 'yte-' || v.id) AND NOT v.ca14`,
+      WHERE e.type LIKE 'youtube\\_%' AND e.id IN ('yt-' || v.id, 'yts-' || v.id, 'yte-' || v.id)
+        AND (NOT v.ca14 OR (e.id <> 'yt-' || v.id) <> (v.format = 'livestream'))`,
+  );
+  await db.query(
+    `DELETE FROM events e WHERE e.type LIKE 'youtube\\_%'
+        AND NOT EXISTS (SELECT 1 FROM youtube_videos v WHERE e.id IN ('yt-' || v.id, 'yts-' || v.id, 'yte-' || v.id))`,
   );
   const events = await insertPastEvents(pending);
   const linked = await linkYoutubeMoments();
@@ -196,7 +229,6 @@ async function linkYoutubeMoments(): Promise<number> {
       `SELECT player, id, live_start, live_end, duration_s FROM youtube_videos WHERE format = 'livestream' AND live_start IS NOT NULL`,
     )
   ).rows.map((r) => ({ player: r.player, id: r.id, start: r.live_start.getTime(), end: r.live_end?.getTime() ?? r.live_start.getTime() + (r.duration_s ?? 0) * 1000 }));
-  if (!lives.length) return 0;
   const byPlayer = Map.groupBy(lives, (l) => l.player);
   const state = await getState();
   // Je YouTube-Livestream einmal: gibt es bei Twitch (noch) ein VOD zur selben Zeit?
@@ -217,7 +249,14 @@ async function linkYoutubeMoments(): Promise<number> {
     if (!who) continue;
     const at = Date.parse(e.at);
     const l = byPlayer.get(who)?.find((x) => at >= x.start - 60_000 && at <= x.end + 60_000);
-    if (!l) continue;
+    if (!l) {
+      // Link auf etwas, das nicht (mehr) als Livestream gilt (Premiere, Fremdkanal) → entfernen, Twitch zählt wieder
+      if (typeof e.meta?.ytUrl === "string") {
+        await updateEventMeta(e, { ytUrl: null, vodGone: null });
+        n++;
+      }
+      continue;
+    }
     const hasTwitch = typeof e.meta?.vodUrl === "string";
     const gone = hasTwitch && !(await aliveFor(who, l));
     if (hasTwitch && !gone) continue;
