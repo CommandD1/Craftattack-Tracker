@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "30.11.",
+    title: "Mindestwerte je Art in Verbindungen",
+    text: "Unter Filter gibt es jetzt für jede Art einen eigenen Mindestwert: etwa Voicechat erst ab einer Stunde gemeinsam, Raids erst ab dreien oder Chat ab 20 Nachrichten. Was darunter liegt, zählt für das Paar nicht, die anderen Arten schon. Die Mindeststärke steht am Ende und lässt sich feiner einstellen.",
+    href: "/verbindungen",
+  },
+  {
     date: "29.11.",
     title: "Voicechat im Zeitstrahl",
     text: "Der Zeitstrahl hat eine zweite Ansicht: Voicechat. Je Tag, wer wann mit wem in einer Gruppe war, jede Gruppe in ihrer eigenen Farbe, dahinter blass die Zeit auf dem Server. Tooltip zeigt die Gruppe, ein Klick öffnet das VOD an der Stelle. Ein gewählter Spieler bleibt auf Zeitstrahl, Verbindungen und Zuschauer ausgewählt.",

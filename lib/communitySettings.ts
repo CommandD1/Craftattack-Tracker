@@ -2,7 +2,7 @@
  * Gemeinsame Einstellungen der Verbindungs-Seite (Netz, Nähe, Gruppen): eine Gewichtung, ein Filter, eine
  * Gruppeneinteilung für alle Ansichten. Bleibt im Browser gespeichert.
  */
-import { DEFAULT_WEIGHTS, LINK_KINDS, type Weights } from "./connectionWeights";
+import { DEFAULT_WEIGHTS, LINK_KINDS, NO_MINS, type Mins, type Weights } from "./connectionWeights";
 import type { Direction } from "./network";
 
 export type Show = "alle" | "online" | "live";
@@ -12,6 +12,8 @@ export interface CommunitySettings {
   weights: Weights;
   /** Verbindungen unter so vielen Punkten ausblenden (überall, auch für die Gruppen) */
   min: number;
+  /** Mindestwert je Art (Raids, Stunden, Nachrichten): darunter zählt die Art für das Paar nicht */
+  mins: Mins;
   /** Nur Spieler, die gerade online oder live sind */
   show: Show;
   /** Nur Verbindungen, die in beide Richtungen gehen */
@@ -34,6 +36,7 @@ export interface CommunitySettings {
 export const SETTINGS_DEFAULTS: CommunitySettings = {
   weights: DEFAULT_WEIGHTS,
   min: 0,
+  mins: NO_MINS,
   show: "alle",
   mutual: false,
   dir: "von",
@@ -59,9 +62,13 @@ export function parseSettings(raw: Record<string, unknown> | null): CommunitySet
   const w = { ...DEFAULT_WEIGHTS };
   const rw = raw.weights as Partial<Weights> | undefined;
   for (const k of LINK_KINDS) w[k] = range(rw?.[k], 0, 5, w[k]);
+  const mins = { ...NO_MINS };
+  const rm = raw.mins as Partial<Mins> | undefined;
+  for (const k of LINK_KINDS) mins[k] = range(rm?.[k], 0, 1000, 0);
   return {
     weights: w,
     min: range(raw.min, 0, 500, d.min),
+    mins,
     show: pick(raw.show, ["alle", "online", "live"] as const, d.show),
     mutual: raw.mutual === true,
     dir: pick(raw.dir, ["von", "zu", "gegenseitig"] as const, d.dir),

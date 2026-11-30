@@ -7169,6 +7169,12 @@ a.st-board__mvlink:focus-visible {
   font-weight: 600;
   font-size: 0.875rem;
 }
+.cs__row--min {
+  grid-template-columns: 9.5rem minmax(0, 1fr) 5.25rem;
+}
+.cs__sub {
+  font-size: 0.8125rem;
+}
 .cs__row input[type="range"] {
   width: 100%;
   min-width: 0;

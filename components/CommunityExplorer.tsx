@@ -12,7 +12,7 @@ import type { GraphEdge, GraphNode } from "./ConnectionGraph";
 import type { CommunityCtx } from "./communityCtx";
 import { sumDays, type DailyNetwork } from "@/lib/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/onlineSpans";
-import { DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, weigh } from "@/lib/connectionWeights";
+import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, weigh } from "@/lib/connectionWeights";
 import { analyzeGroups, resolutionForCount } from "@/lib/groups";
 import { isMutual, type Direction } from "@/lib/network";
 import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/communitySettings";
@@ -38,7 +38,7 @@ const DIRECTIONS: { key: Direction; label: string; hint: string }[] = [
 ];
 
 /** Mindeststärke in Stufen: fein bei kleinen Werten, bis zu den stärksten Verbindungen */
-const MIN_STEPS = [0, 0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500];
+const MIN_STEPS = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500];
 
 const dec = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 const DAY = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
@@ -137,9 +137,10 @@ export function CommunityExplorer({
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const name = useCallback((id: string) => byId.get(id)?.name ?? id, [byId]);
 
-  // Ein Filter für alle Ansichten: Spieler (online/live), Mindeststärke, gegenseitig
+  // Ein Filter für alle Ansichten: Mindestwerte je Art, Spieler (online/live), Mindeststärke, gegenseitig
   const filter = useCallback(
-    (edges: ReturnType<typeof sumDays>) => {
+    (all: ReturnType<typeof sumDays>) => {
+      const edges = all.map((e) => applyMins(e, s.mins));
       const visible = (id: string) => {
         const n = byId.get(id);
         return !!n && (s.show === "alle" || (s.show === "online" ? n.online : n.live));
@@ -150,10 +151,12 @@ export function CommunityExplorer({
         return w > 0 && w >= s.min && (!s.mutual || isMutual(e, s.weights));
       });
     },
-    [byId, s.show, s.weights, s.min, s.mutual],
+    [byId, s.show, s.weights, s.min, s.mins, s.mutual],
   );
-  const raw = useMemo(() => (last < 0 ? [] : sumDays(data, from, to)), [data, from, to, last]);
-  const counts = useMemo(() => filter(raw), [filter, raw]);
+  const summed = useMemo(() => (last < 0 ? [] : sumDays(data, from, to)), [data, from, to, last]);
+  // Nach den Mindestwerten je Art (darauf beziehen sich Mindeststärke-Stufen und „von … Verbindungen“)
+  const raw = useMemo(() => summed.map((e) => applyMins(e, s.mins)), [summed, s.mins]);
+  const counts = useMemo(() => filter(summed), [filter, summed]);
   // Mindeststärke-Stufen bis zur stärksten Verbindung (darüber bliebe nichts übrig)
   const minSteps = useMemo(() => {
     const top = Math.max(0, ...raw.map((e) => weigh(e, s.weights).weight));
@@ -192,6 +195,7 @@ export function CommunityExplorer({
   const sizes = analysis.groups.map((g) => g.members.length);
   const changed = JSON.stringify(s) !== JSON.stringify(parseSettings(null)) || from !== 0 || to !== last;
   const fg = s.groups && focus ? analysis.groupOf.get(focus) : undefined;
+  const minCount = LINK_KINDS.filter((k) => s.mins[k] > 0).length;
   const linkedFocus = !!focus && counts.some((e) => e.a === focus || e.b === focus);
 
   // Verteilung: Name anklicken = nur das zählt, nochmal anklicken = wieder ausgewogen
@@ -380,8 +384,37 @@ export function CommunityExplorer({
             {sec(
               "filter",
               "Filter",
-              [s.min ? `ab ${dec.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
+              [minCount ? `${minCount} Mindestwert${minCount === 1 ? "" : "e"}` : null, s.min ? `ab ${dec.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
               <>
+                <span className="cs__sub muted">Mindestwert je Paar: darunter zählt die Art nicht</span>
+                {LINK_KINDS.map((k) => {
+                  const st = MIN_INFO[k].steps;
+                  const v = s.mins[k];
+                  return (
+                    <label key={k} className="cs__row cs__row--min" data-off={s.weights[k] === 0 || undefined} title={MIN_INFO[k].hint}>
+                      <span className="cs__kind">
+                        <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={st.length - 1}
+                        step={1}
+                        value={Math.max(0, st.findIndex((x) => x >= v))}
+                        onChange={(e) => set({ mins: { ...s.mins, [k]: st[Number(e.target.value)] } })}
+                        aria-label={`Mindestwert ${KIND_INFO[k].label}`}
+                        aria-valuetext={v === 0 ? "alle" : `ab ${MIN_INFO[k].label(v)}`}
+                      />
+                      <b className="num">{v === 0 ? "alle" : MIN_INFO[k].label(v)}</b>
+                    </label>
+                  );
+                })}
+                <div className="cs__toggles">
+                  <Seg label="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
+                  <Toggle on={s.mutual} onClick={() => set({ mutual: !s.mutual })} title="Nur, wenn beide etwas für den anderen tun: raiden sich, schreiben beieinander, nennen sich im Titel oder teilen einen Chat">
+                    Nur gegenseitige
+                  </Toggle>
+                </div>
                 <label className="cs__row" title="Schwächere Verbindungen ausblenden (gilt auch für Distanz und Gruppen)">
                   <span>Mindeststärke</span>
                   <input
@@ -395,12 +428,6 @@ export function CommunityExplorer({
                   />
                   <b className="num">{s.min === 0 ? "alle" : `${dec.format(s.min)} P.`}</b>
                 </label>
-                <div className="cs__toggles">
-                  <Seg label="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
-                  <Toggle on={s.mutual} onClick={() => set({ mutual: !s.mutual })} title="Nur, wenn beide etwas für den anderen tun: raiden sich, schreiben beieinander, nennen sich im Titel oder teilen einen Chat">
-                    Nur gegenseitige
-                  </Toggle>
-                </div>
               </>,
             )}
             {changed && (

@@ -116,3 +116,33 @@ export const WEIGHT_PRESETS: { label: string; w: Weights }[] = [
   { label: "Nur Titel", w: { raid: 0, shared: 0, voice: 0, title: 1, msgs: 0 } },
   { label: "Nur Chat", w: { raid: 0, shared: 0, voice: 0, title: 0, msgs: 1 } },
 ];
+
+/** Mindestwert je Art in ihrer eigenen Einheit (Raids, Stunden, Nachrichten); 0 = jeder Wert zählt */
+export type Mins = Record<LinkKind, number>;
+export const NO_MINS: Mins = { raid: 0, shared: 0, voice: 0, title: 0, msgs: 0 };
+
+const hrs = (v: number) => (v < 1 ? `${Math.round(v * 60)} Min` : `${dec.format(v)} Std`);
+/** Regler-Stufen je Art: fein bei kleinen Werten (eine Viertelstunde Voicechat ist oft nur Vorbeischauen) */
+const HOUR_STEPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15, 20, 30, 40, 50, 75, 100];
+export const MIN_INFO: Record<LinkKind, { steps: number[]; label: (v: number) => string; hint: string }> = {
+  raid: { steps: [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30], label: (v) => `${dec.format(v)} ${v === 1 ? "Raid" : "Raids"}`, hint: "Raids zählen erst ab so vielen (beide Richtungen zusammen)" },
+  shared: { steps: HOUR_STEPS, label: hrs, hint: "Geteilter Chat zählt erst ab so viel gemeinsamer Zeit" },
+  voice: { steps: HOUR_STEPS, label: hrs, hint: "Voicechat zählt erst ab so viel gemeinsamer Zeit in einer Gruppe" },
+  title: { steps: HOUR_STEPS, label: hrs, hint: "Titel zählen erst ab so viel Stream-Zeit mit Namen im Titel (beide Richtungen zusammen)" },
+  msgs: { steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], label: (v) => `${dec.format(v)} Nachr.`, hint: "Chat-Nachrichten zählen erst ab so vielen (beide Richtungen zusammen)" },
+};
+
+/** Arten unter ihrem Mindestwert fallen für dieses Paar weg (die anderen Arten zählen weiter) */
+export function applyMins(e: LinkCounts, m: Mins): LinkCounts {
+  if (!LINK_KINDS.some((k) => m[k] > 0)) return e;
+  const x = { ...e };
+  if (m.raid && e.raidsAB + e.raidsBA < m.raid) x.raidsAB = x.raidsBA = 0;
+  if (m.shared && e.chatSeconds < m.shared * 3600) {
+    x.chatSeconds = 0;
+    x.chats = 0;
+  }
+  if (m.voice && (e.voiceSeconds ?? 0) < m.voice * 3600) x.voiceSeconds = 0;
+  if (m.title && e.titleAB + e.titleBA < m.title * 3600) x.titleAB = x.titleBA = 0;
+  if (m.msgs && e.msgsAB + e.msgsBA < m.msgs) x.msgsAB = x.msgsBA = 0;
+  return x;
+}
