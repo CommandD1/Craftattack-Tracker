@@ -28,6 +28,9 @@ export async function register() {
     // YouTube-Uploads der Teilnehmer (offizielle Data API, nur mit YOUTUBE_API_KEY), auch rückwirkend
     const { startYoutubeSync } = await import("./lib/youtube");
     startYoutubeSync();
+    // Abo-Verlauf der YouTube-Kanäle (stündlich offiziell, alle 6 Std Mixerno-Schätzung), noch ohne Anzeige
+    const { startYoutubeSubsTracking } = await import("./lib/youtubeSubs");
+    startYoutubeSubsTracking();
     // Voicechat-Sitzungen aus dem VOD-Scan des Videoprojekts (voice-events.json), sobald die Datei neu ist
     const { startVoiceSync } = await import("./lib/voiceChat");
     startVoiceSync();

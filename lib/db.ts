@@ -417,6 +417,18 @@ async function migrate(db: Db) {
       fetched_at   timestamptz NOT NULL
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS youtube_videos_player_idx ON youtube_videos (player, published_at)`);
+  // Abo-Verlauf je Kanal (lib/youtubeSubs.ts): offiziell stündlich (subs gerundet), Mixerno-Schätzung alle 6 Std (est_*)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS youtube_channel_history (
+      channel_id text NOT NULL,
+      at         timestamptz NOT NULL,
+      subs       integer,
+      views      bigint,
+      videos     integer,
+      est_subs   bigint,
+      est_views  bigint,
+      PRIMARY KEY (channel_id, at)
+    )`);
   // Früherer Sammeltyp „youtube_upload“ (24.11.) → eigene Typen für Video, Short, Live an/aus; lib/youtube.ts legt sie neu an
   await db.query(`DELETE FROM events WHERE type = 'youtube_upload'`);
   // Live beobachtete „Gemeinsam streamen“-Sessions (Twitch Stream Together) der Spieler-Kanäle, siehe lib/costream.ts
