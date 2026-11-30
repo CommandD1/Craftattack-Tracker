@@ -40,7 +40,7 @@ const MIN_POOL_SHOWN = 150;
 
 export default function Page(props: PageProps<"/zuschauer">) {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Community" title="Zuschauer" tone="ender" />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Twitch" title="Zuschauer" tone="ender" />}>
       <Viewers searchParams={props.searchParams} />
     </Suspense>
   );
@@ -74,7 +74,7 @@ async function Viewers({ searchParams }: { searchParams: PageProps<"/zuschauer">
     <>
       <section className="block page-head" data-tone="ender">
         <div className="wrap">
-          <p className="eyebrow">Community</p>
+          <p className="eyebrow">Twitch</p>
           <h1 className="t-1">Zuschauer</h1>
           <p>
             Wohin Zuschauer gehen, wenn ein Stream endet, einbricht oder raidet, und ob sie bleiben. <MethodNote />{" "}

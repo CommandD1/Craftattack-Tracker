@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "Neue Navigation",
+    text: "Oben stehen jetzt sechs Bereiche: Chronik (Heute, Ereignisse, Zeitstrahl), Spieler (mit Bestenlisten, Vergleich und Graph) und je einer für Server, Twitch, YouTube und Community – in denselben Farben wie die Abschnitte auf der Spielerseite. Zuschauer und Raids stehen unter Twitch. Alle Adressen bleiben gleich.",
+    href: "/",
+  },
+  {
+    date: "30.11.",
     title: "Spielerseite nach Quellen",
     text: "Das Spielerprofil ist jetzt nach Quellen geordnet: Server, Twitch, YouTube und Community, jede mit eigener Farbe und Links auf die passenden Seiten. Oben zeigen vier Kacheln das Wichtigste je Quelle und springen zum Abschnitt; am Ende steht die Chronik mit Sessions, Streams und Ereignissen.",
     href: "/spieler",

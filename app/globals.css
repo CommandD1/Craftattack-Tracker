@@ -8153,3 +8153,8 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .src-tile__val .unit { font-size: 0.6em; }
 .src-tile__sub { opacity: 0.75; }
 .src-tile[data-empty] .src-tile__val { opacity: 0.45; }
+
+/* Navigation: Bereiche einer Datenquelle tragen deren Farbe (Strich unten, aktiver Reiter) */
+.nav a[data-src] { box-shadow: inset 0 -4px 0 var(--src); }
+.nav a[data-src][aria-current="page"] { box-shadow: inset 0 -4px 0 var(--src); }
+.subnav[data-src] a[aria-current="page"] { border-bottom-color: var(--src); }

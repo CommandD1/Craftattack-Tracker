@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
-import { HUBS, hubOf } from "@/lib/hubs";
+import { CA_FILTER_PAGES, HUBS, hubOf } from "@/lib/hubs";
 
 function List({ path }: { path: string | null }) {
   const current = hubOf(path);
@@ -11,7 +11,7 @@ function List({ path }: { path: string | null }) {
     <ul className="nav">
       {HUBS.map((h) => (
         <li key={h.key}>
-          <Link href={h.tabs[0].href} aria-current={current?.hub.key === h.key ? "page" : undefined}>
+          <Link href={h.tabs[0].href} data-src={h.src} aria-current={current?.hub.key === h.key ? "page" : undefined}>
             {h.label}
           </Link>
         </li>
@@ -45,15 +45,15 @@ export function HubTabs() {
   const sp = useSearchParams();
   const current = hubOf(path);
   if (!current || current.hub.tabs.length < 2) return <span />;
-  // Community: die Auswahl „CraftAttack / Alles“ (?ca=) gilt für alle Reiter und bleibt beim Wechsel
-  const ca = current.hub.key === "community" ? sp.get("ca") : null;
-  const keep = ca === "alle" || ca === "beide" ? `?ca=${ca}` : "";
+  // Die Auswahl „CraftAttack / Alles“ (?ca=) bleibt beim Wechsel zwischen den Seiten, die sie kennen
+  const ca = CA_FILTER_PAGES.includes(current.tab.href) ? sp.get("ca") : null;
+  const keep = (href: string) => (CA_FILTER_PAGES.includes(href) && (ca === "alle" || ca === "beide") ? `?ca=${ca}` : "");
   return (
-    <nav className="subnav" aria-label={current.hub.label}>
+    <nav className="subnav" data-src={current.hub.src} aria-label={current.hub.label}>
       <ul className="subnav__in">
         {current.hub.tabs.map((t) => (
           <li key={t.href}>
-            <Link href={t.href + keep} aria-current={t.href === current.tab.href ? "page" : undefined}>
+            <Link href={t.href + keep(t.href)} aria-current={t.href === current.tab.href ? "page" : undefined}>
               {t.label}
             </Link>
           </li>
