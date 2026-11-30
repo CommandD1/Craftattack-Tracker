@@ -1,4 +1,4 @@
-/* Versteckte Seite /vorschau/<key>/youtube (YouTube-Auswertungen) */
+/* Seite /youtube (Reiter unter „Jetzt“) */
 .yt-lead { max-width: 70ch; margin: 8px 0 16px }
 .yt-chart { margin: 0 }
 .yt-chart svg { width: 100%; height: auto; display: block; background: var(--white); border: 3px solid var(--ink) }
@@ -37,3 +37,32 @@
 .yt-key { display: inline-block; width: 12px; height: 12px; margin: 0 4px 0 10px; vertical-align: -1px }
 .yt-key--tw { background: var(--twitch); margin-left: 0 }
 .yt-key--yt { background: var(--youtube) }
+.yt-key--video { background: var(--youtube) }
+.yt-key--short { background: color-mix(in srgb, var(--youtube) 55%, var(--white)) }
+.yt-key--livestream { background: color-mix(in srgb, var(--youtube) 60%, var(--ink)) }
+.yt-key--video, .yt-key--short, .yt-key--livestream { margin-left: 0 }
+.yt-pick { max-width: 420px; margin-top: 16px }
+.yt-title { min-width: 260px; max-width: 520px }
+.yt-title a { color: inherit }
+.yt-barcell { width: 22%; min-width: 90px }
+.yt-bar { display: inline-block; width: 100%; height: 10px; vertical-align: middle; background: color-mix(in srgb, var(--ink) 8%, transparent) }
+.yt-bar i { display: block; height: 100%; background: var(--youtube) }
+.yt-bar--short i { background: color-mix(in srgb, var(--youtube) 55%, var(--white)) }
+.yt-bar--livestream i { background: color-mix(in srgb, var(--youtube) 60%, var(--ink)) }
+.yt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px; align-items: start }
+.yt-channels { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 12px }
+.yt-channels li { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px }
+.yt-channels a { color: inherit }
+.yt-rank { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px }
+.yt-rank li { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 3rem; align-items: center; gap: 10px }
+.yt-heat { margin: 0 }
+.yt-heat__grid { display: grid; grid-template-columns: 2rem repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 0.7rem }
+.yt-heat__row { display: contents }
+.yt-heat__hour { text-align: left; opacity: 0.7 }
+.yt-heat__wd { font-weight: 700 }
+.yt-heat__cell { aspect-ratio: 1; min-height: 10px; background: color-mix(in srgb, var(--youtube) calc(var(--a) * 100%), color-mix(in srgb, var(--ink) 6%, transparent)) }
+.yt-dot { stroke: var(--white); stroke-width: 1 }
+.yt-dot--video { fill: var(--youtube) }
+.yt-dot--short { fill: color-mix(in srgb, var(--youtube) 55%, var(--white)) }
+.yt-dot--livestream { fill: color-mix(in srgb, var(--youtube) 60%, var(--ink)) }
+.yt-dot[data-dim] { opacity: 0.18 }
