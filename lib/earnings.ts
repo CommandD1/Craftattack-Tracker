@@ -517,6 +517,12 @@ export async function getEarningStreams(id: string, mode: ShareMode): Promise<Ea
     .reverse();
 }
 
+/** Alle CraftAttack-Streams (mindestens MIN_STREAM_MIN Minuten auf dem Server), älteste zuerst; für /twitch */
+export async function getAllEarningStreams(mode: ShareMode = "auto"): Promise<EarningStream[]> {
+  const b = await getBase();
+  return b.streams.filter((s) => s.serverMin >= MIN_STREAM_MIN).map((s) => value(b, s, channelShare(b, s.player, mode)));
+}
+
 /* ------------------------------------------------------------------ Kennzahl für Graph und Spielerseite */
 
 /** Aufsummierte Einnahmen auf dem Server bis `t` (automatischer Anteil) */

@@ -722,6 +722,11 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
                   <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
                 </div>
               )}
+              {streamSeconds > 0 && (
+                <p style={{ marginTop: 12 }}>
+                  <Link href={`/twitch?spieler=${encodeURIComponent(p.id)}`}>Alles zu {p.name} auf Twitch →</Link>
+                </p>
+              )}
             </div>
             <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="b-with">
               <header className="pbox__head">
@@ -1146,8 +1151,8 @@ async function YoutubeSection({ params }: { params: Params }) {
           titleId="youtube-h"
           title="YouTube"
           aside={
-            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=youtube&spieler=${encodeURIComponent(id)}`}>
-              Alle Uploads
+            <Link className="btn btn--small" data-tone="white" href={`/youtube?spieler=${encodeURIComponent(id)}`}>
+              Alles zu YouTube
             </Link>
           }
         >

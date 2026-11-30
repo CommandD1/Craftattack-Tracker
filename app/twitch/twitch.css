@@ -1,0 +1,12 @@
+/* Seite /twitch (Reiter unter „Jetzt“). Baut auf den Klassen von app/youtube/youtube.css auf; --src färbt sie lila. */
+.tw-page { --src: var(--twitch) }
+.tw-chart__on { fill: var(--twitch); background: var(--twitch) }
+.tw-chart__off { fill: color-mix(in srgb, var(--twitch) 30%, var(--white)); background: color-mix(in srgb, var(--twitch) 30%, var(--white)) }
+.tw-chart__avg { fill: none; stroke: var(--ink); stroke-width: 3 }
+.tw-legend__avg { border-color: var(--ink) }
+.tw-live-sum { max-width: 80ch; margin: 0 0 16px }
+.tw-more { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) }
+.tw-more a { display: flex; flex-direction: column; gap: 4px; padding: 16px; color: inherit; text-decoration: none; height: 100% }
+.tw-more a:hover b { text-decoration: underline }
+.tw-live-off { margin: 32px 0 12px }
+.tw-chart__dot { fill: var(--ink) }

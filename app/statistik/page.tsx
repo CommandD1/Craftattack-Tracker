@@ -6,120 +6,23 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { loadTracker } from "@/lib/data";
-import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll, getSeries, getTwitchSubscriptionBoard, getTwitchSubscriptionMinuteRecord } from "@/lib/store";
-import { boardValue, dateTime, duration, eur, num } from "@/lib/format";
-import { getEarningsTotals } from "@/lib/earnings";
-import { Sparkline, type SparkPoint } from "@/components/Sparkline";
+import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll } from "@/lib/store";
+import { boardValue, dateTime, duration, num } from "@/lib/format";
+import { type SparkPoint } from "@/components/Sparkline";
+import { Chart, Record } from "@/components/StatCards";
 import { dayKey, getStatsExtras } from "@/lib/analytics";
 import { StatsExtras } from "@/components/StatsExtras";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
-import { Head } from "@/components/Head";
 import { HowLink } from "@/components/HowLink";
 import { graphHref } from "@/lib/graphQuery";
 
 
 export const metadata: Metadata = { title: "Statistik" };
 
-const dayLabel = (day: string) => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" }).format(new Date(`${day}T12:00:00+02:00`));
-const dtf = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-
-type Kind = "num" | "eur" | "playtimeSeconds" | "distance" | "damageDealt";
 /** Graph-Einstellung der „pro Tag“-Charts: Zuwachs je Tag */
 const DAILY = { modus: "zuwachs", raster: "1440" } as const;
-const fmt = (kind: Kind, v: number) => (kind === "num" ? num(v) : kind === "eur" ? eur(v) : boardValue(kind, v));
 
-function Chart({
-  label,
-  tone,
-  points,
-  kind = "num",
-  step = false,
-  sub,
-  href,
-}: {
-  label: string;
-  tone: string;
-  points: SparkPoint[];
-  kind?: Kind;
-  step?: boolean;
-  sub?: string;
-  /** Link auf den großen Graphen */
-  href?: string;
-}) {
-  const current = points.length ? fmt(kind, points[points.length - 1].v) : "–";
-  let body: React.ReactNode;
-  if (points.length < 2) {
-    body = <p className="chart__empty">{points.length === 0 ? "Noch keine Daten." : "Erst ein Messpunkt, Graph folgt."}</p>;
-  } else {
-    const t0 = Date.parse(points[0].at);
-    const t1 = Date.parse(points[points.length - 1].at);
-    const max = Math.max(...points.map((p) => p.v));
-    body = (
-      <>
-        {href ? (
-          <Link href={href} className="chart__body-link" title={`${label} im Graphen öffnen`}>
-            <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} />
-          </Link>
-        ) : (
-          <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} />
-        )}
-        <div className="chart__axis">
-          <span>{dtf.format(t0)}</span>
-          <span className="chart__max">max {fmt(kind, max)}</span>
-          <span>{dtf.format(t1)}</span>
-        </div>
-      </>
-    );
-  }
-  return (
-    <div className="box chart chart--big" data-tone={tone}>
-      <div className="chart__head">
-        <span className="eyebrow">
-          {label}
-          {sub && <span className="muted"> · {sub}</span>}
-        </span>
-        <span className="num chart__val">{current}</span>
-      </div>
-      {body}
-    </div>
-  );
-}
-
-function Record({
-  label,
-  value,
-  who,
-  uuid,
-  when,
-  whenLabel,
-  tone = "white",
-}: {
-  label: string;
-  value: string;
-  who?: { id: string; name: string } | null;
-  uuid?: string;
-  when?: string | null;
-  /** Fertiger Text statt Datum+Uhrzeit */
-  whenLabel?: string | null;
-  tone?: string;
-}) {
-  return (
-    <div className="box record" data-tone={tone}>
-      <dt>{label}</dt>
-      <dd>
-        <span className="num record__val">{value}</span>
-        {who && (
-          <Link className="record__who" href={`/spieler/${encodeURIComponent(who.id)}`}>
-            <Head id={who.id} uuid={uuid} name={who.name} size={24} decorative />
-            <span>{who.name}</span>
-          </Link>
-        )}
-        {(whenLabel ?? when) && <small className="muted">{whenLabel ?? dateTime(when!)}</small>}
-      </dd>
-    </div>
-  );
-}
-
+const dayLabel = (day: string) => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" }).format(new Date(`${day}T12:00:00+02:00`));
 async function Stats(props: PageProps<"/statistik">) {
   const sp = await props.searchParams;
   // Alte Links auf den Graphen (/statistik?metric=…#graph) führen jetzt auf die eigene Graph-Seite
@@ -128,7 +31,7 @@ async function Stats(props: PageProps<"/statistik">) {
     redirect(`/graph?${q}`);
   }
   const { state, now } = await loadTracker();
-  const [extras, hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood, subscriptionBoard, subscriptionSeries, subscriptionMinuteRecord, earningsSeries, earningsTotals] = await Promise.all([
+  const [extras, hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
     getStatsExtras(),
     getHistoryAll(),
     getBoardTotalsOverTime(),
@@ -139,11 +42,6 @@ async function Stats(props: PageProps<"/statistik">) {
     getBiggestEvents("damageDealt"),
     getBiggestEvents("totemsUsed"),
     getBiggestEvents("foodEaten"),
-    getTwitchSubscriptionBoard(),
-    getSeries({ metric: "twitchSubs", players: [], from: null, to: now, bucketMinutes: null, mode: "wert" }),
-    getTwitchSubscriptionMinuteRecord(),
-    getSeries({ metric: "twitchEarnings", players: [], from: null, to: now, bucketMinutes: null, mode: "wert" }),
-    getEarningsTotals(),
   ]);
 
   const players = Object.values(state.players);
@@ -153,11 +51,7 @@ async function Stats(props: PageProps<"/statistik">) {
   const longest = top(players.filter((p) => p.longestSession > 0), (p) => p.longestSession);
   const mostTracked = top(players, tracked);
   const mostSessions = top(players, (p) => p.sessions);
-  const topViewers = top(players.filter((p) => p.peakViewers > 0), (p) => p.peakViewers);
   const mostDeaths = top(players.filter((p) => p.stats.deaths !== undefined), (p) => p.stats.deaths ?? 0);
-  const mostSubscriptions = subscriptionBoard[0] ?? null;
-  const topEarner = [...earningsTotals].sort((a, b) => b[1] - a[1])[0];
-  const topEarnerPlayer = topEarner ? state.players[topEarner[0]] : undefined;
   const busiestDay = top(extras.days, (d) => d.playerHours);
   const mostAfk = extras.afk.perPlayer[0] ?? null;
 
@@ -181,7 +75,8 @@ async function Stats(props: PageProps<"/statistik">) {
           <p className="eyebrow">Alles, was der Tracker je gemessen hat</p>
           <h1 className="t-1">Statistik</h1>
           <p>
-            Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu.
+            Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu, alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen
+            auf der Seite <Link href="/twitch">Twitch</Link>.
           </p>
         </div>
       </section>
@@ -222,38 +117,6 @@ async function Stats(props: PageProps<"/statistik">) {
                 <Record label="Meiste Sessions" tone={METRIC_TONE.sessions} value={mostSessions ? num(mostSessions.sessions) : "–"} who={who(mostSessions)} uuid={mostSessions?.uuid} />
               </dl>
             </section>
-            <section className="records-group" aria-labelledby="rec-twitch">
-              <h3 className="eyebrow records-group__h" id="rec-twitch">
-                Twitch
-              </h3>
-              <dl className="grid records-grid">
-                <Record label="Gleichzeitig live" tone={METRIC_TONE.liveCount} value={state.records.peakLive ? num(state.records.peakLive.value) : "–"} when={state.records.peakLive?.at} />
-                <Record label="Zuschauer gesamt" tone={METRIC_TONE.viewers} value={state.records.peakViewers ? num(state.records.peakViewers.value) : "–"} when={state.records.peakViewers?.at} />
-                <Record label="Meiste Zuschauer (ein Stream)" tone={METRIC_TONE.viewers} value={topViewers ? num(topViewers.peakViewers) : "–"} who={who(topViewers)} uuid={topViewers?.uuid} />
-                <Record
-                  label="Meiste Twitch Subs"
-                  tone={METRIC_TONE.twitchSubs}
-                  value={mostSubscriptions ? num(mostSubscriptions.value) : "–"}
-                  who={mostSubscriptions ? { id: mostSubscriptions.id, name: mostSubscriptions.name } : null}
-                  uuid={mostSubscriptions?.uuid}
-                />
-                <Record
-                  label="Höchste Twitch-Einnahmen (geschätzt)"
-                  tone={METRIC_TONE.twitchEarnings}
-                  value={topEarner ? eur(topEarner[1]) : "–"}
-                  who={topEarner ? { id: topEarner[0], name: topEarnerPlayer?.name ?? topEarner[0] } : null}
-                  uuid={topEarnerPlayer?.uuid}
-                />
-                <Record
-                  label="Meiste Subs in einer Minute"
-                  tone={METRIC_TONE.twitchSubs}
-                  value={subscriptionMinuteRecord ? num(subscriptionMinuteRecord.value) : "–"}
-                  who={subscriptionMinuteRecord ? { id: subscriptionMinuteRecord.id, name: subscriptionMinuteRecord.name } : null}
-                  uuid={subscriptionMinuteRecord?.uuid}
-                  when={subscriptionMinuteRecord?.at}
-                />
-              </dl>
-            </section>
             <section className="records-group" aria-labelledby="rec-afk">
               <h3 className="eyebrow records-group__h" id="rec-afk">
                 AFK
@@ -288,8 +151,6 @@ async function Stats(props: PageProps<"/statistik">) {
           <Fold id="statistik.server-h" titleId="server-h" title="Server" aside={<p className="muted num">{num(h.length)} Punkte · {hist.bucketMinutes} Min je Punkt</p>}>
           <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
             <Chart label="Spieler online" href={graphHref("onlineCount")} tone={METRIC_TONE.onlineCount} points={series("onlineCount")} />
-            <Chart label="Streams live" href={graphHref("liveCount")} tone={METRIC_TONE.liveCount} points={series("liveCount")} />
-            <Chart label="Zuschauer gesamt" href={graphHref("viewers")} tone={METRIC_TONE.viewers} points={series("viewers")} />
             <Chart label="Spielzeit gesamt" href={graphHref("playtimeSeconds")} tone={BOARD_TONE.playtimeSeconds} points={series("playtimeSeconds")} kind="playtimeSeconds" step sub="Top 10 der API" />
             <Chart label="Spielzeit pro Tag" href={graphHref("playtimeSeconds", [], "alle", DAILY)} tone={METRIC_TONE.tracked} points={playPoints} kind="playtimeSeconds" step sub="alle Spieler, laut Tracker" />
             <Chart label="AFK pro Tag" href={graphHref("afkSeconds", [], "alle", DAILY)} tone={METRIC_TONE.afkSeconds} points={afkPoints} kind="playtimeSeconds" step sub="Teil der Spielzeit" />
@@ -310,16 +171,6 @@ async function Stats(props: PageProps<"/statistik">) {
             <Chart label="Schaden" href={graphHref("damageDealt")} tone={BOARD_TONE.damageDealt} points={tseries("damageDealt")} kind="damageDealt" step sub="Ausgeteilter Schaden in Herzen" />
             <Chart label="Totems benutzt" href={graphHref("totemsUsed")} tone={BOARD_TONE.totemsUsed} points={tseries("totemsUsed")} step />
             <Chart label="Essen gegessen" href={graphHref("foodEaten")} tone={BOARD_TONE.foodEaten} points={tseries("foodEaten")} step />
-            <Chart label="Twitch Subs" href={graphHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} points={subscriptionSeries.series[0]?.points ?? []} step sub="während Spieler online waren" />
-            <Chart
-              label="Twitch-Einnahmen"
-              href={graphHref("twitchEarnings")}
-              tone={METRIC_TONE.twitchEarnings}
-              points={earningsSeries.series[0]?.points ?? []}
-              kind="eur"
-              step
-              sub="geschätzt aus Abos und Bits auf dem Server"
-            />
           </div>
           <HowLink section="zeitstrahl" />
           </Fold>
