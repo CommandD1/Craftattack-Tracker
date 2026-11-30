@@ -40,6 +40,8 @@ const h = (s: number) => `${dec(s / 3600)} h`;
 const factor = (f: number) => `×${f.toLocaleString("de-DE", { maximumFractionDigits: f >= 10 ? 0 : 1, minimumFractionDigits: f >= 10 ? 0 : 1 })}`;
 const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 0)} Tsd.` : num(n));
 const len = (s: number | null) => (s === null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} h` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+/** Für Kacheln: Zahl und Einheit getrennt (lange Zahlen schrumpfen sonst) */
+const fig = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(n), undefined]);
 const watch = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 const median = (a: number[]) => {
   if (!a.length) return 0;
@@ -420,15 +422,15 @@ async function Youtube(props: PageProps<"/youtube">) {
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Summe der aktuellen Aufrufe aller CraftAttack-Uploads">Aufrufe</dt>
-              <FigValue>{compact(views)}</FigValue>
+              <FigValue unit={fig(views)[1]}>{fig(views)[0]}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>Likes</dt>
-              <FigValue>{compact(likes)}</FigValue>
+              <FigValue unit={fig(likes)[1]}>{fig(likes)[0]}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>Kommentare</dt>
-              <FigValue>{compact(comments)}</FigValue>
+              <FigValue unit={fig(comments)[1]}>{fig(comments)[0]}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Live-Zeit der CraftAttack-Livestreams auf YouTube">Live auf YouTube</dt>
@@ -436,7 +438,7 @@ async function Youtube(props: PageProps<"/youtube">) {
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)">Abos</dt>
-              <FigValue>{compact(subs)}</FigValue>
+              <FigValue unit={fig(subs)[1]}>{fig(subs)[0]}</FigValue>
             </div>
             {player && me ? (
               <div className="box st-fig" data-tone="white">
@@ -638,6 +640,7 @@ async function Youtube(props: PageProps<"/youtube">) {
             <h2 className="t-2" id="yt-formate">
               Formate
             </h2>
+            <div className="yt-scroll">
             <table className="yt-table">
               <thead>
                 <tr>
@@ -664,6 +667,7 @@ async function Youtube(props: PageProps<"/youtube">) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           <div>
             <h2 className="t-2">Wann hochgeladen wird</h2>
