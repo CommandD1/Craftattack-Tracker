@@ -93,6 +93,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "krokoboss", id: "UCpq4K23qGWKC7PjPIeVb8Lg", title: "Kroko" },
   { player: "krokoboss", id: "UCvm4VlQOzk4l0KdJ0yphjGQ", title: "Krokoboss Gaming" },
   { player: "larslp", id: "UCY7Hnlx3TTQanNjzuZ8h3-w", title: "LarsLP" },
+  { player: "lesleybunny", id: "UCKu1c8z9e0MVjdeOnoTeXXw", title: "LesleyBunny" },
   { player: "letshugo", id: "UCCa-NzJvg29TwNXPTG2_3PA", title: "LetsHugo Uncut" },
   { player: "letshugo", id: "UCGrEhW-D986zSjijnnhq5hg", title: "LetsHugo" },
   { player: "letshugo", id: "UCVS_nTldKZRF86bvidnjiwA", title: "LetsHugo Live" },
