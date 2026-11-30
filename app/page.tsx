@@ -125,11 +125,11 @@ async function Dashboard() {
               <dt>Online</dt>
               <FigValue>{s ? num(s.onlineCount) : "–"}</FigValue>
             </Link>
-            <Link href="/live" className="box st-fig" data-tone={METRIC_TONE.liveCount}>
+            <Link href="/twitch" className="box st-fig" data-tone={METRIC_TONE.liveCount}>
               <dt>Live auf Twitch</dt>
               <FigValue>{s ? num(liveList.length) : "–"}</FigValue>
             </Link>
-            <Link href="/live" className="box st-fig" data-tone={METRIC_TONE.viewers}>
+            <Link href="/twitch" className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt>Zuschauer</dt>
               <FigValue>{s ? num(viewers) : "–"}</FigValue>
             </Link>

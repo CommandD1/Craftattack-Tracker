@@ -20,7 +20,7 @@ export const HUBS: Hub[] = [
     label: "Jetzt",
     tabs: [
       { href: "/", label: "Übersicht" },
-      { href: "/live", label: "Live" },
+      { href: "/twitch", label: "Twitch", also: ["/live"] },
       { href: "/events", label: "Events" },
       { href: "/youtube", label: "YouTube" },
     ],

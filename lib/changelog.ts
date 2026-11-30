@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "Twitch",
+    text: "Eigene Seite unter „Jetzt“ statt „Live“: wer gerade streamt, Stream-Stunden je Tag auf dem Server und daneben, Ø Zuschauer, wann gestreamt wird, alle Streamer im Vergleich mit Zuschauerstunden, Subs und Einnahmen, die größten Streams mit VOD, Verläufe und Rekorde. Mit Spielerauswahl für die Einzelansicht. Die Statistik zeigt dafür nur noch den Server.",
+    href: "/twitch",
+  },
+  {
+    date: "30.11.",
     title: "Abozuwachs auf YouTube",
     text: "Die YouTube-Seite zeigt jetzt, wie viele Abonnenten die Kanäle je Monat dazubekamen: Oktober und November gegen den Schnitt von April bis September, für alle oder je Spieler und Kanal.",
     href: "/youtube#yt-abos",
