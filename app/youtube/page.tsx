@@ -10,6 +10,8 @@ import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/data";
 import { num } from "@/lib/format";
 import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtubePage";
+import { getYoutubeSubs } from "@/lib/youtubeSubsView";
+import { SubsSection } from "./SubsSection";
 import "./youtube.css";
 
 export const metadata: Metadata = {
@@ -276,7 +278,7 @@ function Bar({ v, max, cls = "" }: { v: number; max: number; cls?: string }) {
 
 async function Youtube(props: PageProps<"/youtube">) {
   const sp = await props.searchParams;
-  const [data, { state }] = await Promise.all([getYoutubePage(), loadTracker()]);
+  const [data, { state }, subsHist] = await Promise.all([getYoutubePage(), loadTracker(), getYoutubeSubs()]);
   const name = (id: string) => state.players[id]?.name ?? id;
   const who = (id: string, size = 24) => (
     <Link className="yt-who" href={`/youtube?spieler=${encodeURIComponent(id)}`} scroll={false}>
@@ -728,6 +730,8 @@ async function Youtube(props: PageProps<"/youtube">) {
           </div>
         </div>
       </section>
+
+      <SubsSection subs={subsHist} channels={data.channels} players={creators} player={player} who={(id) => who(id)} name={name} />
 
       <section className="block" data-tone="paper" aria-labelledby="yt-bonus">
         <div className="wrap">

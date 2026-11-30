@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "Abozuwachs auf YouTube",
+    text: "Die YouTube-Seite zeigt jetzt, wie viele Abonnenten die Kanäle je Monat dazubekamen: Oktober und November gegen den Schnitt von April bis September, für alle oder je Spieler und Kanal.",
+    href: "/youtube#yt-abos",
+  },
+  {
+    date: "30.11.",
     title: "YouTube",
     text: "Eigene Seite unter „Jetzt“: Uploads je Tag neben Twitch, Aufrufe, die meistgesehenen Videos, alle Creator im Vergleich, Formate, wann hochgeladen wird, Länge gegen Aufrufe, wer wen im Titel nennt, ob sich CraftAttack auf YouTube lohnt und die Live-Zeit auf beiden Plattformen. Mit Spielerauswahl für die Einzelansicht.",
     href: "/youtube",
