@@ -1950,12 +1950,15 @@ export async function getDailyEventSum(type: TrackerEvent["type"]): Promise<DayC
 }
 
 /** Die größten Einzel-Ereignisse eines Typs (z. B. größter Diamanten-Fund auf einmal). */
-export async function getBiggestEvents(type: TrackerEvent["type"], limit = 1): Promise<TrackerEvent[]> {
-  return cached(`biggest:${type}:${limit}`, 60_000, async () => {
+/** Größte Ereignisse einer Art (nach `delta`); mit `player` nur die dieses Spielers */
+export async function getBiggestEvents(type: TrackerEvent["type"], limit = 1, player?: string): Promise<TrackerEvent[]> {
+  return cached(`biggest:${type}:${limit}:${player ?? ""}`, 60_000, async () => {
     await ensureLoaded();
     const db = await getDb();
     const rows = (
-      await db.query<EventRow>(`SELECT * FROM events WHERE type = $1 AND player IS NOT NULL ORDER BY delta DESC NULLS LAST LIMIT $2`, [type, limit])
+      player
+        ? await db.query<EventRow>(`SELECT * FROM events WHERE type = $1 AND player = $3 ORDER BY delta DESC NULLS LAST LIMIT $2`, [type, limit, player])
+        : await db.query<EventRow>(`SELECT * FROM events WHERE type = $1 AND player IS NOT NULL ORDER BY delta DESC NULLS LAST LIMIT $2`, [type, limit])
     ).rows;
     return rows.map(rowToEvent);
   });

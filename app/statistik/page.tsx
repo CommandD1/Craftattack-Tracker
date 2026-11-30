@@ -6,11 +6,14 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { loadTracker } from "@/lib/data";
-import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll } from "@/lib/store";
+import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll, getSeries, type SeriesMetric } from "@/lib/store";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMemory } from "@/components/PlayerMemory";
+import type { PlayerState } from "@/lib/types";
 import { boardValue, dateTime, duration, num } from "@/lib/format";
 import { type SparkPoint } from "@/components/Sparkline";
 import { Chart, Record } from "@/components/StatCards";
-import { dayKey, getStatsExtras } from "@/lib/analytics";
+import { dayKey, getAfkSeries, getStatsExtras } from "@/lib/analytics";
 import { StatsExtras } from "@/components/StatsExtras";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
 import { HowLink } from "@/components/HowLink";
@@ -31,6 +34,19 @@ async function Stats(props: PageProps<"/statistik">) {
     redirect(`/graph?${q}`);
   }
   const { state, now } = await loadTracker();
+  // Spieleransicht (?spieler=): Verläufe und Rekorde eines Spielers statt aller
+  const known = Object.values(state.players).filter((p) => p.trackedSeconds > 0 || p.online);
+  const pick = known.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, alias: p.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const chosen = typeof sp.spieler === "string" ? state.players[sp.spieler] : undefined;
+  const picker = (
+    <>
+      <div className="page-pick">
+        <PlayerPickNav players={pick} value={chosen?.id ?? null} base="/statistik" label="Spieler" />
+      </div>
+      <PlayerMemory value={chosen?.id ?? null} known={known.map((p) => p.id)} />
+    </>
+  );
+  if (chosen) return <PlayerStats p={chosen} now={now} picker={picker} />;
   const [extras, hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
     getStatsExtras(),
     getHistoryAll(),
@@ -76,8 +92,9 @@ async function Stats(props: PageProps<"/statistik">) {
           <h1 className="t-1">Statistik</h1>
           <p>
             Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu, alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen
-            auf der Seite <Link href="/twitch">Twitch</Link>.
+            auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe und Rekorde.
           </p>
+          {picker}
         </div>
       </section>
 
@@ -174,6 +191,96 @@ async function Stats(props: PageProps<"/statistik">) {
           </div>
           <HowLink section="zeitstrahl" />
           </Fold>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** Kennzahlen je Spieler in der Spieleransicht: Graph-Kennzahl, Titel, Format */
+const PLAYER_CHARTS: { k: SeriesMetric; label: string; kind?: "playtimeSeconds" | "distance" | "damageDealt"; tone: string }[] = [
+  { k: "playtimeSeconds", label: "Spielzeit", kind: "playtimeSeconds", tone: BOARD_TONE.playtimeSeconds },
+  { k: "afkSeconds", label: "AFK-Zeit", kind: "playtimeSeconds", tone: METRIC_TONE.afkSeconds },
+  { k: "deaths", label: "Tode", tone: BOARD_TONE.deaths },
+  { k: "diamonds", label: "Diamanten", tone: BOARD_TONE.diamonds },
+  { k: "blocksBroken", label: "Abgebaute Blöcke", tone: BOARD_TONE.blocksBroken },
+  { k: "mobsKilled", label: "Erledigte Mobs", tone: BOARD_TONE.mobsKilled },
+  { k: "distance", label: "Gelaufene Strecke", kind: "distance", tone: BOARD_TONE.distance },
+  { k: "damageDealt", label: "Schaden", kind: "damageDealt", tone: BOARD_TONE.damageDealt },
+  { k: "totemsUsed", label: "Totems benutzt", tone: BOARD_TONE.totemsUsed },
+  { k: "foodEaten", label: "Essen gegessen", tone: BOARD_TONE.foodEaten },
+];
+const BIGGEST: { type: "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "totemsUsed" | "damageDealt" | "foodEaten"; label: string; unit: (v: number) => string; tone: string }[] = [
+  { type: "diamonds", label: "Größter Diamanten-Fund", unit: (v) => num(v), tone: BOARD_TONE.diamonds },
+  { type: "blocksBroken", label: "Größter Abriss am Stück", unit: (v) => `${num(v)} Blöcke`, tone: BOARD_TONE.blocksBroken },
+  { type: "mobsKilled", label: "Größte Mob-Schlacht am Stück", unit: (v) => `${num(v)} Mobs`, tone: BOARD_TONE.mobsKilled },
+  { type: "distance", label: "Weitester Marsch am Stück", unit: (v) => boardValue("distance", v), tone: BOARD_TONE.distance },
+  { type: "totemsUsed", label: "Meiste Totems am Stück", unit: (v) => `${num(v)} Totems`, tone: BOARD_TONE.totemsUsed },
+  { type: "damageDealt", label: "Größter Schaden am Stück", unit: (v) => boardValue("damageDealt", v), tone: BOARD_TONE.damageDealt },
+  { type: "foodEaten", label: "Meistes Essen am Stück", unit: (v) => `${num(v)} Essen`, tone: BOARD_TONE.foodEaten },
+];
+
+/** Spieleransicht: dieselben Verläufe und Rekorde wie für alle, nur für einen Spieler */
+async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; picker: React.ReactNode }) {
+  const ids = [p.id];
+  const [lines, bigs] = await Promise.all([
+    Promise.all(
+      PLAYER_CHARTS.map((c) =>
+        // AFK kommt aus den AFK-Phasen, nicht aus einer Spalte
+        c.k === "afkSeconds"
+          ? getAfkSeries({ players: ids, from: null, to: now, bucketMinutes: null, mode: "wert" })
+          : getSeries({ metric: c.k, players: ids, from: null, to: now, bucketMinutes: null, mode: "wert" }),
+      ),
+    ),
+    Promise.all(BIGGEST.map((b) => getBiggestEvents(b.type, 1, p.id))),
+  ]);
+  const tracked = p.trackedSeconds + (p.online && p.sessionStart ? (now - Date.parse(p.sessionStart)) / 1000 : 0);
+  const me = { id: p.id, name: p.name };
+  const q = encodeURIComponent(p.id);
+  return (
+    <>
+      <section className="block page-head" data-tone="ender">
+        <div className="wrap">
+          <p className="eyebrow">
+            <Link href="/statistik?spieler=">Statistik</Link> · Spieler
+          </p>
+          <h1 className="t-1">{p.name} auf dem Server</h1>
+          <p>
+            Verläufe und Rekorde von {p.name} über die ganze Staffel. Mehr auf dem <Link href={`/spieler/${q}#quelle-server`}>Profil</Link>, in den{" "}
+            <Link href="/bestenlisten">Bestenlisten</Link> und im <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>.
+          </p>
+          {picker}
+        </div>
+      </section>
+
+      <section className="block block--tight" data-tone="ink" aria-labelledby="prec-h">
+        <div className="wrap">
+          <h2 className="t-2" id="prec-h" style={{ marginBottom: 16 }}>
+            Rekorde von {p.name}
+          </h2>
+          <dl className="grid records-grid">
+            <Record label="Online-Zeit" tone={METRIC_TONE.tracked} value={tracked > 0 ? duration(tracked) : "–"} who={me} uuid={p.uuid} />
+            <Record label="Längste Session" tone={METRIC_TONE.tracked} value={p.longestSession > 0 ? duration(p.longestSession) : "–"} who={me} uuid={p.uuid} />
+            <Record label="Sessions" tone={METRIC_TONE.sessions} value={num(p.sessions)} who={me} uuid={p.uuid} />
+            <Record label="Tode" tone={BOARD_TONE.deaths} value={p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"} who={me} uuid={p.uuid} />
+            {BIGGEST.map((b, i) => {
+              const e = bigs[i][0];
+              return <Record key={b.type} label={b.label} tone={b.tone} value={e?.delta ? b.unit(e.delta) : "–"} who={e ? me : null} uuid={p.uuid} when={e?.at} />;
+            })}
+          </dl>
+        </div>
+      </section>
+
+      <section className="block" data-tone="paper" aria-labelledby="pchart-h">
+        <div className="wrap">
+          <h2 className="t-2" id="pchart-h">
+            Verläufe
+          </h2>
+          <div className="grid charts__grid" style={{ "--min": "320px", marginTop: 16 } as React.CSSProperties}>
+            {PLAYER_CHARTS.map((c, i) => (
+              <Chart key={c.k} label={c.label} href={graphHref(c.k, ids)} tone={c.tone} points={lines[i].series[0]?.points ?? []} kind={c.kind} step />
+            ))}
+          </div>
         </div>
       </section>
     </>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { boardHref } from "@/lib/leaderboards";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -420,14 +421,14 @@ async function Youtube(props: PageProps<"/youtube">) {
       <section className="block block--tight" data-tone="ink">
         <div className="wrap">
           <dl className="grid st-figs st-figs--7">
-            <div className="box st-fig" data-tone="youtube">
+            <Link href={boardHref("youtubeUploads")} className="box st-fig" data-tone="youtube">
               <dt>Uploads</dt>
               <FigValue>{num(mine.length)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
+            </Link>
+            <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
               <dt title="Summe der aktuellen Aufrufe aller CraftAttack-Uploads">Aufrufe</dt>
               <FigValue unit={fig(views)[1]}>{fig(views)[0]}</FigValue>
-            </div>
+            </Link>
             <div className="box st-fig" data-tone="white">
               <dt>Likes</dt>
               <FigValue unit={fig(likes)[1]}>{fig(likes)[0]}</FigValue>
@@ -436,24 +437,24 @@ async function Youtube(props: PageProps<"/youtube">) {
               <dt>Kommentare</dt>
               <FigValue unit={fig(comments)[1]}>{fig(comments)[0]}</FigValue>
             </div>
-            <div className="box st-fig" data-tone="white">
+            <Link href={"#yt-live"} className="box st-fig" data-tone="white">
               <dt title="Live-Zeit der CraftAttack-Livestreams auf YouTube">Live auf YouTube</dt>
               <FigValue unit="h">{dec(liveS / 3600, 0)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
+            </Link>
+            <Link href={"#yt-abos"} className="box st-fig" data-tone="white">
               <dt title="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)">Abos</dt>
               <FigValue unit={fig(subs)[1]}>{fig(subs)[0]}</FigValue>
-            </div>
+            </Link>
             {player && me ? (
-              <div className="box st-fig" data-tone="white">
+              <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
                 <dt title="Platz nach Aufrufen unter allen Creators mit CraftAttack-Uploads">Platz</dt>
                 <FigValue unit={`von ${per.length}`}>{num(rank)}</FigValue>
-              </div>
+              </Link>
             ) : (
-              <div className="box st-fig" data-tone="white">
+              <Link href={"#yt-creator"} className="box st-fig" data-tone="white">
                 <dt>Creator</dt>
                 <FigValue>{num(creators.length)}</FigValue>
-              </div>
+              </Link>
             )}
           </dl>
         </div>

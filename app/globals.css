@@ -8158,3 +8158,8 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .nav a[data-src] { box-shadow: inset 0 -4px 0 var(--src); }
 .nav a[data-src][aria-current="page"] { box-shadow: inset 0 -4px 0 var(--src); }
 .subnav[data-src] a[aria-current="page"] { border-bottom-color: var(--src); }
+/* Bestenlisten: Auswahl „Quelle“ mit Farbpunkt */
+.tag.bl-src::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--src); vertical-align: middle; }
+/* Spielerauswahl im Seitenkopf (?spieler=) */
+.page-pick { max-width: 420px; margin-top: 16px; }
+.event-card__heads li[data-mark] { outline: 3px solid var(--gold); outline-offset: 1px; }

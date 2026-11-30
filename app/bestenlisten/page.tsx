@@ -6,7 +6,12 @@ import { loadTracker } from "@/lib/data";
 import { getFullBoard, getTwitchCheerBoard, getTwitchSubscriptionBoard } from "@/lib/store";
 import { getAfkBoard, getAfkRanksBefore, getBoardRanksBefore, getExtraRanksBefore, getFollowerRanksBefore, getTopRanksBefore, getTrackedRanksBefore } from "@/lib/analytics";
 import { BOARD_KEYS, type AfkKind, type BoardKey } from "@/lib/types";
-import { ago, boardValue, duration, num } from "@/lib/format";
+import { ago, boardValue, duration, eur, num } from "@/lib/format";
+import { getEarningsTotals } from "@/lib/earnings";
+import { getTwitchPage } from "@/lib/twitchPage";
+import { getYoutubePage } from "@/lib/youtubePage";
+import { SOURCES } from "@/lib/sources";
+import type { SpecialKey } from "@/lib/leaderboards";
 import { BoardValue } from "@/components/BoardValue";
 import { BoardMove } from "@/components/BoardMove";
 import { BoardValLink } from "@/components/BoardValLink";
@@ -22,7 +27,10 @@ import {
   LEADERBOARDS,
   LEADERBOARD_GROUPS,
   LEADERBOARD_KEYS,
+  BOARD_SOURCES,
+  NO_HISTORY_KEYS,
   boardHref,
+  groupSource,
   isLeaderboardKey,
   itemBoardMeta,
   itemOptions,
@@ -77,7 +85,9 @@ async function Boards(props: PageProps<"/bestenlisten">) {
   const span: Span = typeof sp.seit === "string" && sp.seit in SPANS ? (sp.seit as Span) : "24h";
   const hours = SPANS[span].hours;
   // ▲▼ gibt es überall, wo der Tracker einen früheren Stand kennt (Twitch-Abos zählen erst seit der IRC-Erfassung)
-  const hasMovement = key !== "twitchSubs" && key !== "twitchBits";
+  const hasMovement = key !== "twitchSubs" && key !== "twitchBits" && key !== "twitchEarnings" && !NO_HISTORY_KEYS.includes(key as SpecialKey);
+  // Auswahl „Quelle“: zeigt nur die Rubriken dieser Quelle; ohne = alle
+  const quelle = BOARD_SOURCES.find((q) => q === sp.quelle) ?? null;
   const [{ state, now }, ranksBefore]: [{ state: Awaited<ReturnType<typeof loadTracker>>["state"]; now: number }, Record<string, number>] = await Promise.all([
     loadTracker(),
     key === "tracked"
@@ -103,6 +113,14 @@ async function Boards(props: PageProps<"/bestenlisten">) {
 
   let rows: Row[];
   let fmt: (v: number) => string = num;
+  /** [Spieler, Wert] → Zeilen (nur bekannte Spieler, Wert > 0, absteigend) */
+  const rowsFrom = (pairs: [string, number][]): Row[] =>
+    pairs
+      .flatMap(([id, value]) => {
+        const p = state.players[id];
+        return p && value > 0 ? [{ id, name: p.name, uuid: p.uuid, value, at: null, online: p.online }] : [];
+      })
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "de"));
   if (key === "playtimeSeconds") {
     rows = await getBoardRows("playtimeSeconds", state, now);
     fmt = (v) => boardValue("playtimeSeconds", v);
@@ -128,6 +146,18 @@ async function Boards(props: PageProps<"/bestenlisten">) {
     rows = await getTwitchCheerBoard();
   } else if (key === "followers") {
     rows = await getFullBoard("followers");
+  } else if (key === "twitchEarnings") {
+    rows = rowsFrom([...(await getEarningsTotals())].map(([id, v]) => [id, Math.round(v * 100) / 100]));
+    fmt = eur;
+  } else if (key === "streamHours" || key === "viewerHours") {
+    const sums = new Map<string, number>();
+    for (const h of (await getTwitchPage()).hours) sums.set(h.player, (sums.get(h.player) ?? 0) + (key === "streamHours" ? h.so : h.vhOn));
+    rows = rowsFrom([...sums].map(([id, v]) => [id, Math.round(v)]));
+    fmt = key === "streamHours" ? duration : (v) => `${num(v)} h`;
+  } else if (key === "youtubeViews" || key === "youtubeUploads") {
+    const sums = new Map<string, number>();
+    for (const v of (await getYoutubePage()).videos) sums.set(v.player, (sums.get(v.player) ?? 0) + (key === "youtubeViews" ? v.views : 1));
+    rows = rowsFrom([...sums]);
   } else if (isBoardKey(key)) {
     rows = await getBoardRows(key, state, now);
     fmt = (v) => boardValue(key, v);
@@ -172,12 +202,12 @@ async function Boards(props: PageProps<"/bestenlisten">) {
         ? (EXTRA_STATS[key].metric as Metric)
         : isAfkKey(key)
           ? key === "afk" ? "afkSeconds" : key === "afkmobs" ? "afkMobsSeconds" : "afkBlocksSeconds"
-          : key === "tracked" || isRestKey(key)
+          : key === "tracked" || isRestKey(key) || NO_HISTORY_KEYS.includes(key as SpecialKey)
             ? null
             : (key as Metric);
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
   const spanHref = (s: Span) =>
-    key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s);
+    key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s, quelle);
   const meta = (e: Row) => {
     if (e.note) return e.note;
     if (isAfkKey(key)) return e.afkNow ? (key === "afk" ? "gerade AFK" : "farmt gerade") : "";
@@ -203,7 +233,29 @@ async function Boards(props: PageProps<"/bestenlisten">) {
           {/* Auswahl links, die Liste daneben sofort sichtbar (schmal: Liste zuerst) */}
           <aside className="bl-side" id="listen" aria-label="Liste wählen">
           <div className="ev-filters">
-            {LEADERBOARD_GROUPS.map((g) => {
+            <div className="ev-filters__row">
+              <p className="eyebrow">Quelle</p>
+              <ul className="filters" aria-label="Quelle">
+                <li>
+                  <Link className="tag" data-tone="white" aria-current={!quelle ? "true" : undefined} href={key === "top" ? spanHref(span) : boardHref(key, span)}>
+                    Alle
+                  </Link>
+                </li>
+                {BOARD_SOURCES.map((q) => {
+                  // Gehört die gewählte Liste nicht zur Quelle, springt die Auswahl auf deren erste Liste
+                  const own = key !== "top" && groupSource(LEADERBOARDS[key].group) === q;
+                  const first = LEADERBOARD_KEYS.find((k) => groupSource(LEADERBOARDS[k].group) === q)!;
+                  return (
+                    <li key={q}>
+                      <Link className="tag bl-src" data-tone="white" data-src={q} aria-current={quelle === q ? "true" : undefined} href={boardHref(own ? (key as Key) : first, span, q)}>
+                        {SOURCES[q].label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {LEADERBOARD_GROUPS.filter((g) => !quelle || groupSource(g.key) === quelle).map((g) => {
               const keys = LEADERBOARD_KEYS.filter((k) => LEADERBOARDS[k].group === g.key);
               if (keys.length === 0) return null;
               return (
@@ -212,7 +264,7 @@ async function Boards(props: PageProps<"/bestenlisten">) {
                   <ul className="filters" aria-label={`Listen: ${g.label}`}>
                     {keys.map((k) => (
                       <li key={k}>
-                        <Link className="tag" data-tone="white" aria-current={k === key ? "true" : undefined} href={boardHref(k, span)} title={LEADERBOARDS[k].sub}>
+                        <Link className="tag" data-tone="white" aria-current={k === key ? "true" : undefined} href={boardHref(k, span, quelle)} title={LEADERBOARDS[k].sub}>
                           <span className="swatch" data-tone={LEADERBOARDS[k].tone} aria-hidden="true" />
                           {LEADERBOARDS[k].title}
                         </Link>
@@ -222,10 +274,12 @@ async function Boards(props: PageProps<"/bestenlisten">) {
                 </div>
               );
             })}
+            {(!quelle || quelle === "server") && (
             <div className="ev-filters__row">
               <p className="eyebrow">Einzeln</p>
               <ItemPicker options={options} selected={item ? [`${item.category}|${item.key}`] : []} hrefPrefix="/bestenlisten?liste=top&item=" initialCategory={item?.category} />
             </div>
+            )}
           </div>
           {hasMovement && (
             <ul className="filters" aria-label="Vergleichszeitraum" style={{ marginTop: 8 }}>

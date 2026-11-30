@@ -624,9 +624,10 @@ async function BandFor({ src, params }: { src: "server" | "twitch" | "youtube" |
         src="server"
         text={`Was ${p.name} auf dem Server macht: Spielzeit, Bestenlisten-Werte, Ränge, Fortschritte und Lieblings-Items.`}
         links={[
+          { href: `/statistik?spieler=${q}`, label: "Statistik" },
+          { href: `/events?spieler=${q}`, label: "Events" },
           { href: `/zeitstrahl?spieler=${q}`, label: "Zeitstrahl" },
-          { href: graphHref("playtimeSeconds", [id]), label: "Graph" },
-          { href: "/bestenlisten", label: "Bestenlisten" },
+          { href: "/bestenlisten?quelle=server", label: "Bestenlisten" },
         ]}
       />
     );
@@ -638,11 +639,15 @@ async function BandFor({ src, params }: { src: "server" | "twitch" | "youtube" |
         links={[
           { href: `/twitch?spieler=${q}`, label: "Alles zu Twitch" },
           { href: `/zuschauer?ansicht=streamer&spieler=${q}`, label: "Zuschauer" },
+          { href: "/bestenlisten?liste=viewerHours&quelle=twitch", label: "Bestenlisten" },
         ]}
       />
     );
   if (src === "youtube")
-    return <SourceBand src="youtube" text={`Was ${p.name} zu CraftAttack 14 auf YouTube hochlädt.`} links={[{ href: `/youtube?spieler=${q}`, label: "Alles zu YouTube" }]} />;
+    return <SourceBand src="youtube" text={`Was ${p.name} zu CraftAttack 14 auf YouTube hochlädt.`} links={[
+          { href: `/youtube?spieler=${q}`, label: "Alles zu YouTube" },
+          { href: "/bestenlisten?liste=youtubeViews&quelle=youtube", label: "Bestenlisten" },
+        ]} />;
   if (src === "community")
     return (
       <SourceBand

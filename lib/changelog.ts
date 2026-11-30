@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "Bestenlisten nach Quelle, Statistik und Events je Spieler",
+    text: "Die Bestenlisten lassen sich nach Server, Twitch und YouTube filtern und haben neue Listen: Stream-Stunden auf dem Server, Zuschauerstunden, geschätzte Einnahmen, YouTube-Aufrufe und CraftAttack-Uploads. Statistik und Events haben eine Spielerauswahl: eigene Verläufe und Rekorde bzw. die Events, bei denen jemand dabei war. Die Kennzahlen auf Twitch und YouTube führen per Klick zur passenden Liste.",
+    href: "/bestenlisten?quelle=twitch",
+  },
+  {
+    date: "30.11.",
     title: "Neue Navigation",
     text: "Oben stehen jetzt sechs Bereiche: Chronik (Heute, Ereignisse, Zeitstrahl), Spieler (mit Bestenlisten, Vergleich und Graph) und je einer für Server, Twitch, YouTube und Community – in denselben Farben wie die Abschnitte auf der Spielerseite. Zuschauer und Raids stehen unter Twitch. Alle Adressen bleiben gleich.",
     href: "/",
