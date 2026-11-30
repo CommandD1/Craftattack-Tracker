@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { boardHref } from "@/lib/leaderboards";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -291,46 +292,46 @@ async function Twitch(props: PageProps<"/twitch">) {
       <section className="block block--tight" data-tone="ink">
         <div className="wrap">
           <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="twitch">
+            <Link href={"#tw-streams"} className="box st-fig" data-tone="twitch">
               <dt title="Streams mit mindestens 10 Minuten auf dem Server">CraftAttack-Streams</dt>
               <FigValue>{num(streams.length)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.liveCount}>
+            </Link>
+            <Link href={boardHref("streamHours")} className="box st-fig" data-tone={METRIC_TONE.liveCount}>
               <dt title="Stream-Zeit, während der Streamer auf dem Server war">Live auf dem Server</dt>
               <FigValue unit="h">{dec(total.so / 3600, 0)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.viewers}>
+            </Link>
+            <Link href={boardHref("viewerHours")} className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt title="Zuschauer × Stunden, solange der Streamer auf dem Server war">Zuschauerstunden</dt>
               <FigValue unit={fig(total.vhOn)[1]}>{fig(total.vhOn)[0]}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.viewers}>
+            </Link>
+            <Link href={"#tw-streamer"} className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt title="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">Ø Zuschauer</dt>
               <FigValue>{num(Math.round(avgOn(total)))}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.viewers}>
+            </Link>
+            <Link href={player ? "#tw-streams" : "#tw-rekorde"} className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt title={player ? "Höchste Zuschauerzahl, während er auf dem Server war" : "Zuschauer aller Streamer auf dem Server zusammen, Höchstwert"}>
                 {player ? "Höchstwert" : "Höchstwert gleichzeitig"}
               </dt>
               <FigValue>{num(player ? total.mxOn : (state.records.peakViewers?.value ?? 0))}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.twitchSubs}>
+            </Link>
+            <Link href={boardHref("twitchSubs")} className="box st-fig" data-tone={METRIC_TONE.twitchSubs}>
               <dt title="Abos, während der Streamer auf dem Server war">Subs</dt>
               <FigValue>{num(sumSubs)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone={METRIC_TONE.twitchEarnings}>
+            </Link>
+            <Link href={boardHref("twitchEarnings")} className="box st-fig" data-tone={METRIC_TONE.twitchEarnings}>
               <dt title="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung">Einnahmen (geschätzt)</dt>
               <FigValue>{eur(sumEur)}</FigValue>
-            </div>
+            </Link>
             {player && me ? (
-              <div className="box st-fig" data-tone="white">
+              <Link href={boardHref("viewerHours")} className="box st-fig" data-tone="white">
                 <dt title="Platz nach Zuschauerstunden auf dem Server">Platz</dt>
                 <FigValue unit={`von ${per.length}`}>{num(rank)}</FigValue>
-              </div>
+              </Link>
             ) : (
-              <div className="box st-fig" data-tone={METRIC_TONE.followers}>
+              <Link href={boardHref("followers")} className="box st-fig" data-tone={METRIC_TONE.followers}>
                 <dt title="Follower-Zuwachs, während die Streamer auf dem Server waren">Follower auf dem Server</dt>
                 <FigValue>{num(per.reduce((x, r) => x + r.followers, 0))}</FigValue>
-              </div>
+              </Link>
             )}
           </dl>
         </div>

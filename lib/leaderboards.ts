@@ -3,6 +3,7 @@ import { BOARD_ICON, EVENT_ICON, SPECIAL_ICON, type IconName } from "./iconNames
 import { EXTRA_STATS, EXTRA_STAT_KEYS, TOP_LABELS, type ExtraStatKey, type StatGroup } from "./playerStats";
 import { BOARD_TONE, GROUP_TONE, METRIC_TONE, type Tone } from "./statTone";
 import type { BoardKey, PlayerState } from "./types";
+import type { SourceKey } from "./sources";
 
 /**
  * Alle Bestenlisten an einem Ort: Titel, Untertitel, Ton, Icon und Rubrik. Genutzt von /bestenlisten und von
@@ -18,7 +19,21 @@ export const TOP_CATEGORIES = ["blocksBroken", "blocksPlaced", "mobsKilled", "an
 export type TopCategory = (typeof TOP_CATEGORIES)[number];
 export const isTopCategory = (v: string): v is TopCategory => (TOP_CATEGORIES as readonly string[]).includes(v);
 
-export type SpecialKey = "tracked" | "followers" | "twitchSubs" | "twitchBits" | "afk" | "afkmobs" | "afkblocks";
+export type SpecialKey =
+  | "tracked"
+  | "followers"
+  | "twitchSubs"
+  | "twitchBits"
+  | "streamHours"
+  | "viewerHours"
+  | "twitchEarnings"
+  | "youtubeViews"
+  | "youtubeUploads"
+  | "afk"
+  | "afkmobs"
+  | "afkblocks";
+/** Listen ohne früheren Stand (kein ▲▼) und ohne eigenen Verlauf im Graphen */
+export const NO_HISTORY_KEYS: readonly SpecialKey[] = ["streamHours", "viewerHours", "youtubeViews", "youtubeUploads"];
 export type RestKey = `rest-${TopCategory}`;
 export type ItemKey = "top";
 export type LeaderboardKey = BoardKey | SpecialKey | ExtraStatKey | RestKey | ItemKey;
@@ -32,7 +47,7 @@ export interface LeaderboardMeta {
   group: LeaderboardGroup;
 }
 
-export type LeaderboardGroup = "zeit" | StatGroup | "twitch";
+export type LeaderboardGroup = "zeit" | StatGroup | "twitch" | "youtube";
 
 /** Rubriken in der Reihenfolge der Auswahl */
 export const LEADERBOARD_GROUPS: { key: LeaderboardGroup; label: string }[] = [
@@ -43,6 +58,7 @@ export const LEADERBOARD_GROUPS: { key: LeaderboardGroup; label: string }[] = [
   { key: "items", label: "Items & Handel" },
   { key: "tiere", label: "Tiere & Natur" },
   { key: "twitch", label: "Twitch" },
+  { key: "youtube", label: "YouTube" },
   { key: "afk", label: "AFK" },
 ];
 
@@ -111,6 +127,11 @@ export const LEADERBOARDS: Record<Exclude<LeaderboardKey, ItemKey>, LeaderboardM
   followers: { title: "Fanmagnet", sub: "Neue Twitch-Follower, während der Streamer auf dem Server war", tone: METRIC_TONE.followers, icon: SPECIAL_ICON.followers, group: "twitch" },
   twitchSubs: { title: "Sub-Stars", sub: "Twitch-Abos auf dem Server seit Beginn der IRC-Erfassung", tone: METRIC_TONE.twitchSubs, icon: SPECIAL_ICON.twitchSubs, group: "twitch" },
   twitchBits: { title: "Bit-Regen", sub: "Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchBits, icon: SPECIAL_ICON.twitchBits, group: "twitch" },
+  twitchEarnings: { title: "Goldesel", sub: "Geschätzte Twitch-Einnahmen aus Abos und Bits, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchEarnings, icon: SPECIAL_ICON.twitchEarnings, group: "twitch" },
+  streamHours: { title: "Dauersender", sub: "Stunden live auf Twitch, während der Streamer auf dem Server war", tone: "twitch", icon: "video", group: "twitch" },
+  viewerHours: { title: "Publikumsmagnet", sub: "Zuschauerstunden (Zuschauer × Stunden), während der Streamer auf dem Server war", tone: "twitch", icon: "eye", group: "twitch" },
+  youtubeViews: { title: "Klickkönig", sub: "Aufrufe aller CraftAttack-14-Uploads auf den eigenen YouTube-Kanälen", tone: "youtube", icon: "youtube", group: "youtube" },
+  youtubeUploads: { title: "Fließband", sub: "Uploads zu CraftAttack 14 auf YouTube: Videos, Shorts und Livestreams", tone: "youtube", icon: "clapper", group: "youtube" },
   afk: { title: "Standbilder", sub: "AFK-Zeit seit Tracker-Start laut Server: ab 5 Min ohne Bewegung", tone: METRIC_TONE.afkSeconds, icon: SPECIAL_ICON.afk, group: "afk" },
   afkmobs: { title: "Mob-Farmer", sub: "AFK-Zeit, in der trotzdem ≥ 10 Mobs pro Minute gestorben sind (AFK-Mobfarm)", tone: METRIC_TONE.afkMobsSeconds, icon: SPECIAL_ICON.afkmobs, group: "afk" },
   afkblocks: { title: "Block-Farmer", sub: "AFK-Zeit, in der trotzdem ≥ 10 Blöcke pro Minute abgebaut wurden (AFK-Blockfarm)", tone: METRIC_TONE.afkBlocksSeconds, icon: SPECIAL_ICON.afkblocks, group: "afk" },
@@ -153,10 +174,11 @@ export const LEADERBOARD_KEYS = Object.keys(LEADERBOARDS) as Exclude<Leaderboard
 export const isLeaderboardKey = (v: string): v is Exclude<LeaderboardKey, ItemKey> => v in LEADERBOARDS;
 
 /** Link auf eine Bestenliste */
-export function boardHref(key: Exclude<LeaderboardKey, ItemKey>, span?: string): string {
+export function boardHref(key: Exclude<LeaderboardKey, ItemKey>, span?: string, quelle?: SourceKey | null): string {
   const q = new URLSearchParams();
   if (key !== "playtimeSeconds") q.set("liste", key);
   if (span && span !== "24h") q.set("seit", span);
+  if (quelle) q.set("quelle", quelle);
   const qs = q.toString();
   return qs ? `/bestenlisten?${qs}` : "/bestenlisten";
 }
@@ -225,3 +247,7 @@ export function itemOptions(players: PlayerState[]): ItemOptions {
   }
   return out;
 }
+
+/** Datenquelle einer Rubrik (Auswahl „Quelle“ auf /bestenlisten): Twitch, YouTube, sonst Server */
+export const groupSource = (g: LeaderboardGroup): SourceKey => (g === "twitch" ? "twitch" : g === "youtube" ? "youtube" : "server");
+export const BOARD_SOURCES: SourceKey[] = ["server", "twitch", "youtube"];

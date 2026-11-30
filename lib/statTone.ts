@@ -9,7 +9,7 @@ import type { StatGroup } from "./playerStats";
  * Farbe immer "welche Kennzahl". Kacheln einer Reihe sollten nie teils farbig, teils neutral sein.
  * Zusatzwerte erben den Ton ihrer Gruppe; AFK-Farmen den Ton dessen, was gefarmt wird.
  */
-export type Tone = "sky" | "diamond" | "redstone" | "gold" | "grass" | "pink" | "amethyst" | "lava" | "ender" | "twitch" | "idle" | "white" | "paper";
+export type Tone = "sky" | "diamond" | "redstone" | "gold" | "grass" | "pink" | "amethyst" | "lava" | "ender" | "twitch" | "youtube" | "idle" | "white" | "paper";
 
 export const BOARD_TONE: Record<BoardKey, Tone> = {
   playtimeSeconds: "sky",
