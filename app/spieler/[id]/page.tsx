@@ -13,7 +13,8 @@ import { getFeedFilter } from "@/lib/feedThresholds";
 import { thinHistory } from "@/lib/thinHistory";
 import { BOARD_KEYS, type BoardKey, type TrackerEvent } from "@/lib/types";
 import { ago, boardParts, dateTime, duration, eur, num, skinUrl } from "@/lib/format";
-import { getPlayerEarnings, getStreamTotals } from "@/lib/earnings";
+import { getPlayerEarnings, getStreamTotals, getSubsTotals } from "@/lib/earnings";
+import { SourceBand, SourceTile } from "@/components/SourceBand";
 import { getStreamFollowerGains } from "@/lib/streamFollowers";
 import { EventFeed } from "@/components/EventFeed";
 import { BOARD_ICON, Icon } from "@/components/Icons";
@@ -89,8 +90,8 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       <Suspense fallback={<HeadSkeleton />}>
         <HeadSection params={params} />
       </Suspense>
-      <Suspense fallback={<TilesSkeleton />}>
-        <StatsSection params={params} />
+      <Suspense fallback={null}>
+        <SourcesSection params={params} />
       </Suspense>
       <Suspense fallback={<InsightsSkeleton />}>
         <InsightsSection params={params} />
@@ -98,33 +99,59 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       <Suspense fallback={null}>
         <HighlightsSection params={params} searchParams={searchParams} />
       </Suspense>
+
+      {/* Je Quelle ein Abschnitt in fester Reihenfolge und Farbe (lib/sources.ts), oben verlinkt aus SourcesSection */}
+      <Suspense fallback={null}>
+        <BandFor src="server" params={params} />
+      </Suspense>
+      <Suspense fallback={<TilesSkeleton />}>
+        <StatsSection params={params} part="server" />
+      </Suspense>
       <Suspense fallback={<RanksSkeleton />}>
         <ActivitySection params={params} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton title="Verbindungen" height={180} />}>
-        <NetworkSection params={params} searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<SectionSkeleton title="Fortschritte" height={360} />}>
         <AdvancementsSection params={params} />
       </Suspense>
-      <Suspense fallback={<TimelineSkeleton />}>
-        <TimelineSection params={params} searchParams={searchParams} />
-      </Suspense>
       <Suspense fallback={<DetailsSkeleton />}>
         <DetailsSection params={params} />
       </Suspense>
-      <Suspense fallback={<ChatSkeleton />}>
-        <ChatSection params={params} searchParams={searchParams} />
+
+      <Suspense fallback={null}>
+        <BandFor src="twitch" params={params} />
       </Suspense>
       <Suspense fallback={null}>
-        <VoiceSection params={params} />
+        <StatsSection params={params} part="twitch" />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClipsSection params={params} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <BandFor src="youtube" params={params} />
       </Suspense>
       <Suspense fallback={null}>
         <YoutubeSection params={params} />
       </Suspense>
-      {/* Clips zuletzt: schön anzusehen, aber keine Daten, die man sonst nicht sieht */}
+
       <Suspense fallback={null}>
-        <ClipsSection params={params} />
+        <BandFor src="community" params={params} />
+      </Suspense>
+      <Suspense fallback={<SectionSkeleton title="Verbindungen" height={180} />}>
+        <NetworkSection params={params} searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <VoiceSection params={params} />
+      </Suspense>
+      <Suspense fallback={<ChatSkeleton />}>
+        <ChatSection params={params} searchParams={searchParams} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <BandFor src="chronik" params={params} />
+      </Suspense>
+      <Suspense fallback={<TimelineSkeleton />}>
+        <TimelineSection params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -306,23 +333,29 @@ async function HeadSection({ params }: { params: Params }) {
   );
 }
 
-async function StatsSection({ params }: { params: Params }) {
+/** Kennzahl-Kacheln: `server` = Bestenlisten-Werte, `twitch` = Follower, Subs, Bits, Einnahmen (je eigener Quellen-Abschnitt) */
+async function StatsSection({ params, part }: { params: Params; part: "server" | "twitch" }) {
   const { id, state, now, p } = await ctxFor(params);
   if (!p) return null;
+  const tw = part === "twitch";
+  if (tw && !p.twitchLogin && !p.live && !p.followersAt)
+    return <BandNote text={`Für ${p.name} ist kein Twitch-Kanal bekannt.`} />;
   const streamStartedAt = p.live ? p.live.startedAt ?? p.liveSince ?? null : null;
+  // Twitch-Abfragen nur im Twitch-Teil (der Server-Teil braucht nur den Verlauf)
+  const only = <T,>(f: () => Promise<T>) => (tw ? f() : Promise.resolve(null));
   const [history, subscriptions, subscriptionBoard, cheerBoard, followerBoard, cheers, earnings, streamTotals, followerGains] = await Promise.all([
     getPlayerHistory(id),
-    getTwitchSubscriptionProfile(id, streamStartedAt),
-    getTwitchSubscriptionBoard(),
-    getTwitchCheerBoard(),
-    getFullBoard("followers"),
-    getTwitchCheerProfile(id, streamStartedAt),
-    getPlayerEarnings(id),
-    getStreamTotals([{ player: id, startedAt: streamStartedAt }]),
-    getStreamFollowerGains([p]),
+    only(() => getTwitchSubscriptionProfile(id, streamStartedAt)),
+    only(() => getTwitchSubscriptionBoard()),
+    only(() => getTwitchCheerBoard()),
+    only(() => getFullBoard("followers")),
+    only(() => getTwitchCheerProfile(id, streamStartedAt)),
+    only(() => getPlayerEarnings(id)),
+    only(() => getStreamTotals([{ player: id, startedAt: streamStartedAt }])),
+    only(() => getStreamFollowerGains([p])),
   ]);
-  const thisStream = streamTotals.get(id);
-  const followerGain = followerGains.get(id) ?? null;
+  const thisStream = streamTotals?.get(id);
+  const followerGain = followerGains?.get(id) ?? null;
   // Für die Sparklines im Browser reichen ~300 Punkte; der volle Verlauf bleibt auf dem Server
   const sparkHistory = thinHistory(history);
   const playtime = playtimeOf(p, now);
@@ -336,16 +369,16 @@ async function StatsSection({ params }: { params: Params }) {
       return [k, pos > 0 ? { rank: pos, of: null } : null];
     }),
   ) as Record<BoardKey, { rank: number; of: number | null } | null>;
-  const subscriptionRankIndex = subscriptionBoard.findIndex((entry) => entry.id === id);
-  const cheerRankIndex = cheerBoard.findIndex((entry) => entry.id === id);
-  const followerRankIndex = followerBoard.findIndex((entry) => entry.id === id);
-  const profileStatKeys = [...BOARD_KEYS, "followers", "twitchSubs", "twitchBits", "twitchEarnings"] as const;
+  const subscriptionRankIndex = subscriptionBoard?.findIndex((entry) => entry.id === id) ?? -1;
+  const cheerRankIndex = cheerBoard?.findIndex((entry) => entry.id === id) ?? -1;
+  const followerRankIndex = followerBoard?.findIndex((entry) => entry.id === id) ?? -1;
+  const profileStatKeys = tw ? (["followers", "twitchSubs", "twitchBits", "twitchEarnings"] as const) : BOARD_KEYS;
   return (
     <EstimatePlayer id={id}>
     <section className="block block--tight" data-tone="ink">
       <div className="wrap">
-        <h2 className="sr-only">Statistiken</h2>
-        <PlayerEstimateSummary />
+        <h2 className="sr-only">{tw ? "Twitch-Kennzahlen" : "Server-Kennzahlen"}</h2>
+        {!tw && <PlayerEstimateSummary />}
         <dl className="grid st-figs st-figs--auto">
           {profileStatKeys.map((k) => {
             if (k === "followers") {
@@ -358,9 +391,9 @@ async function StatsSection({ params }: { params: Params }) {
                     </span>
                     {followerRankIndex >= 0 && (
                       <span className="pstat__meta">
-                        <Link className="tag" data-tone="ink" href={boardHref("followers")} title={`Platz ${followerRankIndex + 1} von ${followerBoard.length} in der Bestenliste „Fanmagnet“ (Follower-Zuwachs auf dem Server)`}>
+                        <Link className="tag" data-tone="ink" href={boardHref("followers")} title={`Platz ${followerRankIndex + 1} von ${followerBoard!.length} in der Bestenliste „Fanmagnet“ (Follower-Zuwachs auf dem Server)`}>
                           Platz {followerRankIndex + 1}
-                          <span className="muted"> / {followerBoard.length}</span>
+                          <span className="muted"> / {followerBoard!.length}</span>
                         </Link>
                       </span>
                     )}
@@ -392,25 +425,25 @@ async function StatsSection({ params }: { params: Params }) {
                           className="tag"
                           data-tone="ink"
                           href={boardHref("twitchBits")}
-                          title={`Platz ${cheerRankIndex + 1} von ${cheerBoard.length} in der Bestenliste „Bit-Regen“`}
+                          title={`Platz ${cheerRankIndex + 1} von ${cheerBoard!.length} in der Bestenliste „Bit-Regen“`}
                         >
                           Platz {cheerRankIndex + 1}
-                          <span className="muted"> / {cheerBoard.length}</span>
+                          <span className="muted"> / {cheerBoard!.length}</span>
                         </Link>
                       </span>
                     )}
                   </dt>
                   <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{num(cheers.onServer)}</FigValue>
+                    <FigValue>{num(cheers!.onServer)}</FigValue>
                   </Link>
-                  <StatSpark data={sparkRows(cheers.history)} k="twitchBits" label="Twitch Bits" href={graphHref(k)} />
+                  <StatSpark data={sparkRows(cheers!.history)} k="twitchBits" label="Twitch Bits" href={graphHref(k)} />
                   <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
-                    {cheers.count === 0
+                    {cheers!.count === 0
                       ? "Noch kein Cheer erfasst"
-                      : cheers.biggest
-                        ? `Größter Cheer: ${num(cheers.biggest.bits)} von ${cheers.biggest.fromName}`
-                        : `${num(cheers.total)} Bits, nicht auf dem Server`}
-                    {p.live && cheers.currentStream > 0 ? ` · Dieser Stream: ${num(cheers.currentStream)}` : ""}
+                      : cheers!.biggest
+                        ? `Größter Cheer: ${num(cheers!.biggest.bits)} von ${cheers!.biggest.fromName}`
+                        : `${num(cheers!.total)} Bits, nicht auf dem Server`}
+                    {p.live && cheers!.currentStream > 0 ? ` · Dieser Stream: ${num(cheers!.currentStream)}` : ""}
                   </p>
                 </div>
               );
@@ -429,18 +462,18 @@ async function StatsSection({ params }: { params: Params }) {
                           className="tag"
                           data-tone="ink"
                           href={boardHref("twitchSubs")}
-                          title={`Platz ${subscriptionRankIndex + 1} von ${subscriptionBoard.length} in der Twitch-Subs-Bestenliste`}
+                          title={`Platz ${subscriptionRankIndex + 1} von ${subscriptionBoard!.length} in der Twitch-Subs-Bestenliste`}
                         >
                           Platz {subscriptionRankIndex + 1}
-                          <span className="muted"> / {subscriptionBoard.length}</span>
+                          <span className="muted"> / {subscriptionBoard!.length}</span>
                         </Link>
                       </span>
                     )}
                   </dt>
                   <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{num(subscriptions.total)}</FigValue>
+                    <FigValue>{num(subscriptions!.total)}</FigValue>
                   </Link>
-                  <StatSpark data={sparkRows(subscriptions.history)} k="twitchSubs" label="Twitch Subs" href={graphHref(k)} />
+                  <StatSpark data={sparkRows(subscriptions!.history)} k="twitchSubs" label="Twitch Subs" href={graphHref(k)} />
                   {p.live && thisStream && (
                     <p
                       className="muted"
@@ -469,18 +502,18 @@ async function StatsSection({ params }: { params: Params }) {
                       <span
                         className="tag"
                         data-tone="ink"
-                        title={`Anteil des Streamers an bezahlten Abos, geschätzt aus ca. ${num(earnings.points)} Plus Points im Monat (Untergrenze). Prime zählt immer 50 %.`}
+                        title={`Anteil des Streamers an bezahlten Abos, geschätzt aus ca. ${num(earnings!.points)} Plus Points im Monat (Untergrenze). Prime zählt immer 50 %.`}
                       >
-                        {earnings.share} %
+                        {earnings!.share} %
                       </span>
                     </span>
                   </dt>
                   <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{eur(earnings.total)}</FigValue>
+                    <FigValue>{eur(earnings!.total)}</FigValue>
                   </Link>
-                  <StatSpark data={sparkRows(earnings.history)} k="twitchEarnings" label="Twitch-Einnahmen" href={graphHref(k)} />
+                  <StatSpark data={sparkRows(earnings!.history)} k="twitchEarnings" label="Twitch-Einnahmen" href={graphHref(k)} />
                   <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
-                    {earnings.perHour !== null ? `ca. ${eur(earnings.perHour)} je Stunde auf dem Server` : "Geschätzt, ohne Werbung"}
+                    {earnings!.perHour !== null ? `ca. ${eur(earnings!.perHour)} je Stunde auf dem Server` : "Geschätzt, ohne Werbung"}
                     {p.live && thisStream ? ` · Dieser Stream: ${eur(thisStream.eur)}` : ""}
                   </p>
                 </div>
@@ -526,10 +559,108 @@ async function StatsSection({ params }: { params: Params }) {
             );
           })}
         </dl>
-        <HowLink section="profil" />
+        {!tw && <HowLink section="profil" />}
       </div>
     </section>
     </EstimatePlayer>
+  );
+}
+
+const compactViews = (n: number) =>
+  n >= 1e6 ? `${(n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Mio.` : n >= 10_000 ? `${Math.round(n / 1000).toLocaleString("de-DE")} Tsd.` : num(n);
+
+/** Quellen-Übersicht unter dem Kopf: je Quelle eine Kachel mit der wichtigsten Zahl, Klick springt zum Abschnitt */
+async function SourcesSection({ params }: { params: Params }) {
+  const { id, now, p } = await ctxFor(params);
+  if (!p) return null;
+  const [subs, yt, voice, net] = await Promise.all([getSubsTotals(), getYoutubeStats(id), getVoiceProfile(id), getNetworkSummary("ca")]);
+  const playtime = playtimeOf(p, now);
+  const streamOn = p.streamOnServerSeconds ?? 0;
+  const partners = new Set(net.edges.flatMap((e) => (e.a === id ? [e.b] : e.b === id ? [e.a] : []))).size;
+  const hours = (sec: number) => Math.round(sec / 3600).toLocaleString("de-DE");
+  return (
+    <section className="block block--tight" data-tone="ink" aria-label="Quellen im Überblick">
+      <div className="wrap">
+        <nav className="src-strip" aria-label="Zu den Abschnitten">
+          <SourceTile
+            src="server"
+            value={playtime.seconds > 0 ? hours(playtime.seconds) : "–"}
+            unit={playtime.seconds > 0 ? "h" : undefined}
+            sub={`Spielzeit${p.online ? " · gerade online" : ` · zuletzt ${ago(p.lastSeen)}`}`}
+          />
+          <SourceTile
+            src="twitch"
+            empty={streamOn === 0}
+            value={streamOn > 0 ? hours(streamOn) : "–"}
+            unit={streamOn > 0 ? "h" : undefined}
+            sub={streamOn > 0 ? `live auf dem Server · ${num(subs.get(id)?.value ?? 0)} Subs${p.live ? " · gerade live" : ""}` : p.twitchLogin ? "noch nicht auf dem Server gestreamt" : "kein Twitch-Kanal bekannt"}
+          />
+          <SourceTile
+            src="youtube"
+            empty={!yt}
+            value={yt ? num(yt.uploads) : "–"}
+            sub={yt ? `CraftAttack-Uploads · ${compactViews(yt.views)} Aufrufe` : "keine CraftAttack-Uploads"}
+          />
+          <SourceTile
+            src="community"
+            empty={partners === 0}
+            value={num(partners)}
+            sub={`Verbindungen${voice ? ` · ${duration(Math.round(voice.hours * 3600))} Voicechat` : ""}`}
+          />
+        </nav>
+      </div>
+    </section>
+  );
+}
+
+/** Kopfzeile eines Quellen-Abschnitts mit den Links auf die Seiten dieser Quelle */
+async function BandFor({ src, params }: { src: "server" | "twitch" | "youtube" | "community" | "chronik"; params: Params }) {
+  const { id, p } = await ctxFor(params);
+  if (!p) return null;
+  const q = encodeURIComponent(id);
+  if (src === "server")
+    return (
+      <SourceBand
+        src="server"
+        text={`Was ${p.name} auf dem Server macht: Spielzeit, Bestenlisten-Werte, Ränge, Fortschritte und Lieblings-Items.`}
+        links={[
+          { href: `/zeitstrahl?spieler=${q}`, label: "Zeitstrahl" },
+          { href: graphHref("playtimeSeconds", [id]), label: "Graph" },
+          { href: "/bestenlisten", label: "Bestenlisten" },
+        ]}
+      />
+    );
+  if (src === "twitch")
+    return (
+      <SourceBand
+        src="twitch"
+        text={`Die Streams von ${p.name}, gezählt während der Zeit auf dem Server: Follower, Subs, Bits, Einnahmen und die beliebtesten Clips.`}
+        links={[
+          { href: `/twitch?spieler=${q}`, label: "Alles zu Twitch" },
+          { href: `/zuschauer?ansicht=streamer&spieler=${q}`, label: "Zuschauer" },
+        ]}
+      />
+    );
+  if (src === "youtube")
+    return <SourceBand src="youtube" text={`Was ${p.name} zu CraftAttack 14 auf YouTube hochlädt.`} links={[{ href: `/youtube?spieler=${q}`, label: "Alles zu YouTube" }]} />;
+  if (src === "community")
+    return (
+      <SourceBand
+        src="community"
+        text={`Mit wem ${p.name} zu tun hat: Raids, geteilte Chats, Voicechat und Nachrichten zwischen den Teilnehmern.`}
+        links={[
+          { href: `/verbindungen?spieler=${q}`, label: "Verbindungen" },
+          { href: "/voicechat", label: "Voicechat" },
+          { href: compareHref(id), label: "Vergleichen" },
+        ]}
+      />
+    );
+  return (
+    <SourceBand
+      src="chronik"
+      text={`Alles der Reihe nach: Sessions auf dem Server, Streams und YouTube-Livestreams, dazu alle Ereignisse mit ${p.name}.`}
+      links={[{ href: `/ereignisse?spieler=${q}`, label: "Alle Ereignisse" }]}
+    />
   );
 }
 
@@ -721,11 +852,6 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
                   </p>
                   <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
                 </div>
-              )}
-              {streamSeconds > 0 && (
-                <p style={{ marginTop: 12 }}>
-                  <Link href={`/twitch?spieler=${encodeURIComponent(p.id)}`}>Alles zu {p.name} auf Twitch →</Link>
-                </p>
               )}
             </div>
             <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="b-with">
@@ -994,6 +1120,17 @@ async function NetworkSection({ params, searchParams }: { params: Params; search
 }
 
 /** Abschnitt ohne Inhalt: Überschrift bleibt (statt dass der Platzhalter verschwindet und die Seite springt) */
+/** Hinweis unter einer Quellen-Kopfzeile, wenn es für die Quelle nichts gibt */
+function BandNote({ text }: { text: string }) {
+  return (
+    <section className="block block--tight" data-tone="paper">
+      <div className="wrap">
+        <p className="muted">{text}</p>
+      </div>
+    </section>
+  );
+}
+
 function EmptySection({ title, text }: { title: string; text: string }) {
   return (
     <section className="block block--tight" data-tone="paper">
@@ -1129,7 +1266,8 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { t
 async function YoutubeSection({ params }: { params: Params }) {
   const { id, p } = await ctxFor(params);
   const yt = await getYoutubeStats(id);
-  if (!yt || !p) return null;
+  if (!p) return null;
+  if (!yt) return <BandNote text={`Von ${p.name} sind keine Uploads zu CraftAttack 14 auf einem selbst verlinkten YouTube-Kanal bekannt.`} />;
   const share = yt.uploadsSeason > 0 ? Math.round((yt.ca14Season / yt.uploadsSeason) * 100) : null;
   const tiles: { label: string; value: number; sub: string | null }[] = [
     { label: "Videos", value: yt.formats.video.n, sub: `${num(yt.formats.video.views)} Aufrufe` },
@@ -1149,10 +1287,10 @@ async function YoutubeSection({ params }: { params: Params }) {
         <Fold
           id="profil.youtube"
           titleId="youtube-h"
-          title="YouTube"
+          title="CraftAttack-Uploads"
           aside={
-            <Link className="btn btn--small" data-tone="white" href={`/youtube?spieler=${encodeURIComponent(id)}`}>
-              Alles zu YouTube
+            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=youtube&spieler=${encodeURIComponent(id)}`}>
+              Alle Uploads
             </Link>
           }
         >

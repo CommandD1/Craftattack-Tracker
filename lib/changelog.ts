@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
+    title: "Spielerseite nach Quellen",
+    text: "Das Spielerprofil ist jetzt nach Quellen geordnet: Server, Twitch, YouTube und Community, jede mit eigener Farbe und Links auf die passenden Seiten. Oben zeigen vier Kacheln das Wichtigste je Quelle und springen zum Abschnitt; am Ende steht die Chronik mit Sessions, Streams und Ereignissen.",
+    href: "/spieler",
+  },
+  {
+    date: "30.11.",
     title: "Twitch",
     text: "Eigene Seite unter „Jetzt“ statt „Live“: wer gerade streamt, Stream-Stunden je Tag auf dem Server und daneben, Ø Zuschauer, wann gestreamt wird, alle Streamer im Vergleich mit Zuschauerstunden, Subs und Einnahmen, die größten Streams mit VOD, Verläufe und Rekorde. Mit Spielerauswahl für die Einzelansicht. Die Statistik zeigt dafür nur noch den Server.",
     href: "/twitch",

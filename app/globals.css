@@ -8124,3 +8124,32 @@ a.box.news-card {
 .yt-top a {
   font-weight: 600;
 }
+
+/* ---------- Datenquellen (lib/sources.ts): eine Farbe je Quelle, überall gleich ---------- */
+[data-src="server"] { --src: var(--grass); }
+[data-src="twitch"] { --src: var(--twitch); }
+[data-src="youtube"] { --src: var(--youtube); }
+[data-src="community"] { --src: var(--sky); }
+[data-src="chronik"] { --src: var(--ink); }
+
+/* Kopfzeile eines Quellen-Abschnitts auf der Spielerseite */
+.src-band { background: var(--paper); padding-block: 40px 8px; scroll-margin-top: 72px; }
+.src-band__in { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; border-top: 6px solid var(--src); padding-top: 20px; }
+.src-band__icon { display: grid; place-items: center; width: 52px; height: 52px; background: var(--src); color: var(--on-tone); flex: none; }
+:is([data-src="twitch"], [data-src="youtube"]) :is(.src-band__icon, .src-tile__label svg) { color: #fff; }
+[data-src="chronik"] .src-band__icon { color: var(--paper); }
+.src-band__text { flex: 1 1 320px; min-width: 0; }
+.src-band__text p { margin: 4px 0 0; max-width: 70ch; }
+.src-band__links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Quellen-Übersicht unter dem Profilkopf */
+.src-strip { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (width >= 900px) { .src-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-top: 6px solid var(--src); color: var(--ink); background: var(--white); text-decoration: none; min-width: 0; }
+.src-tile:hover .src-tile__label, .src-tile:focus-visible .src-tile__label { text-decoration: underline; }
+.src-tile__label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.src-tile__label svg { box-sizing: content-box; padding: 4px; background: var(--src); color: var(--on-tone); }
+.src-tile__val { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.1; overflow-wrap: anywhere; }
+.src-tile__val .unit { font-size: 0.6em; }
+.src-tile__sub { opacity: 0.75; }
+.src-tile[data-empty] .src-tile__val { opacity: 0.45; }
