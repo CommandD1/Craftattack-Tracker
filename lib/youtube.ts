@@ -35,6 +35,7 @@ const REFRESH_RECENT_MS = 7 * 86400_000;
 
 const CA = /craft\s*-?\s*attack|#ca1[0-4]\b|\bca\s?1[0-4]\b/i;
 const CA14 = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14|#ca14\b|\bca\s?14\b/i;
+const CA14_NAMED = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14\b/i;
 const OLD_SEASON = /craft\s*-?\s*attack\s*-?\s*(1[0-3]|[1-9])\b|#craftattack(1[0-3]|[1-9])\b|\bca\s?1[0-3]\b/i;
 
 let units = 0;
@@ -83,7 +84,10 @@ function classify(v: ApiVideo) {
   const live = ls?.actualStartTime && !isPremiere(dur, ls.actualStartTime, ls.actualEndTime) ? ls : null;
   const format = live ? "livestream" : dur !== null && dur <= 180 && (dur <= 60 || /#shorts?\b/i.test(`${title} ${description}`)) ? "short" : "video";
   const ca = CA.test(title) || CA14.test(description);
-  const ca14 = ca && (CA14.test(title) || CA14.test(description) || (publishedAt >= CA14_FROM && !OLD_SEASON.test(title)));
+  // Nennt der Titel eine alte Staffel („Craft Attack 13 Rundtour“), ist es kein Staffel-14-Video – auch wenn die
+  // Beschreibung oder ein Chat-Befehl im Titel („!ca14“) Staffel 14 erwähnt; nur „Craft Attack 14“ ausgeschrieben zählt dann
+  const oldSeason = OLD_SEASON.test(title) && !CA14_NAMED.test(title);
+  const ca14 = ca && !oldSeason && (CA14.test(title) || CA14.test(description) || publishedAt >= CA14_FROM);
   return { dur, live, format, ca, ca14 };
 }
 
