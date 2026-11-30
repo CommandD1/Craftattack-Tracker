@@ -66,3 +66,9 @@
 .yt-dot--short { fill: color-mix(in srgb, var(--youtube) 55%, var(--white)) }
 .yt-dot--livestream { fill: color-mix(in srgb, var(--youtube) 60%, var(--ink)) }
 .yt-dot[data-dim] { opacity: 0.18 }
+.yt-subs__base { fill: color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--ink) 30%, transparent) }
+.yt-subs__diff { font-weight: 700 }
+.yt-subs__diff[data-up] { color: var(--youtube) }
+.yt-subs__bars { width: 18%; min-width: 100px }
+.yt-subs__bars .yt-bar { display: block; height: 6px; margin: 2px 0 }
+.yt-subs__b i { background: color-mix(in srgb, var(--ink) 35%, transparent) }
