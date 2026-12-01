@@ -33,6 +33,20 @@ export interface ChatQuality {
   raw?: { used: string; n: number }[];
   tracker?: { kind: string; chat: number; chatInTracker: number; precision: number; tracker: number; trackerInChat: number; recall: number }[];
   byDay?: { d: string; frames: number; ocr: number; with_lines: number; events: number; chat: number; players: number }[];
+  /** Insider „liege wie“ (= geh schlafen): Häufigkeit, wer, wann, Wellen, ob danach mehr Leute offline gehen */
+  liege?: {
+    n: number;
+    players: number;
+    share: number;
+    top: { player: string; n: number; share: number }[];
+    first: { at: string; player: string; text: string }[];
+    byDay: { day: string; n: number; share: number }[];
+    byHour: { hour: number; n: number; share: number | null }[];
+    waves: number;
+    bigWaves: number;
+    biggest: { at: string; players: string[]; n: number; min: number }[];
+    leaves: { after: number; before: number; bigAfter: number; bigBefore: number };
+  };
   samples?: {
     gut: { at: string; player: string; text: string; reads: number }[];
     eineLesung: { at: string; player: string; text: string; reads: number }[];
