@@ -78,10 +78,12 @@ interface TwDay {
   fillOn: number;
   fillOff: number;
   avg: number | null;
+  /** Ø enthält geschätzte Zuschauer (Tracker-Lücke) */
+  est: boolean;
 }
 
 /** Stream-Stunden je Tag (auf dem Server / daneben) und Ø Zuschauer als Linie; Staffelstart und Todestag markiert */
-function DayChart({ data }: { data: TwDay[] }) {
+function DayChart({ data, href, active }: { data: TwDay[]; href: (day: string) => string; active: string | null }) {
   const W = 1000, H = 300, top = 16, bottom = 28;
   const ch = H - top - bottom;
   const bw = W / Math.max(1, data.length);
@@ -125,9 +127,10 @@ function DayChart({ data }: { data: TwDay[] }) {
           ];
           let acc = 0;
           const fillText = d.fillOn + d.fillOff > 0 ? ` (davon aus VODs ergänzt: ${dec(d.fillOn)} h auf dem Server laut Titel, ${dec(d.fillOff)} h daneben)` : "";
+          const live = d.on + d.off + d.fillOn + d.fillOff > 0;
           return (
-            <g key={d.day}>
-              <title>{`${long(d.day)}: ${dec(d.on + d.fillOn)} h auf dem Server, ${dec(d.off + d.fillOff)} h daneben${fillText}${d.avg !== null ? ` · Ø ${num(Math.round(d.avg))} Zuschauer` : ""}`}</title>
+            <a key={d.day} href={live ? href(d.day) : undefined} className="tw-chart__day" data-active={d.day === active ? "" : undefined}>
+              <title>{`${long(d.day)}: ${dec(d.on + d.fillOn)} h auf dem Server, ${dec(d.off + d.fillOff)} h daneben${fillText}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer${d.est ? " (teils geschätzt)" : ""}` : ""}${live ? " – klicken für den Tag" : ""}`}</title>
               {segs.map(([v, cls]) => {
                 if (v <= 0) return null;
                 const y0 = y(acc + v, maxBar);
@@ -135,12 +138,12 @@ function DayChart({ data }: { data: TwDay[] }) {
                 acc += v;
                 return <rect key={cls} className={cls} x={x} y={y0} width={w} height={Math.max(0, y1 - y0)} />;
               })}
-              <rect x={i * bw} y={top} width={bw} height={ch} fill="transparent" />
-            </g>
+              <rect x={i * bw} y={top} width={bw} height={ch} className="tw-chart__hit" />
+            </a>
           );
         })}
         <path className="tw-chart__avg" d={line} />
-        {data.map((d, i) => (d.avg !== null ? <circle key={d.day} className="tw-chart__dot" cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={3.5} /> : null))}
+        {data.map((d, i) => (d.avg !== null ? <circle key={d.day} className={d.est ? "tw-chart__dot tw-chart__dot--est" : "tw-chart__dot"} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={3.5} /> : null))}
         {marks.map(([i, t]) =>
           i >= 0 ? (
             <g key={t}>
@@ -177,6 +180,62 @@ function DayChart({ data }: { data: TwDay[] }) {
         )}
         <span>
           <i className="yt-legend__line tw-legend__avg" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(Math.round(maxAvg))})
+        </span>
+        {data.some((d) => d.est) && (
+          <span>
+            <i className="tw-legend__est" /> Ø teils geschätzt (Zuschauer in Tracker-Lücken aus dem Schnitt)
+          </span>
+        )}
+        <span>Tag anklicken für seine Streams</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Ein Tag in Stunden: dieselben Stapel wie im Tagesdiagramm, Ø Zuschauer als Punkte */
+function HourChart({ data }: { data: TwDay[] }) {
+  const W = 1000, H = 220, top = 12, bottom = 26;
+  const ch = H - top - bottom;
+  const bw = W / 24;
+  const maxBar = Math.max(1 / 60, ...data.map((d) => d.on + d.off + d.fillOn + d.fillOff));
+  const maxAvg = Math.max(1, ...data.map((d) => d.avg ?? 0));
+  const y = (v: number, max: number) => top + ch - (v / (max * 1.05)) * ch;
+  return (
+    <figure className="yt-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stream-Stunden je Stunde des Tages">
+        {data.map((d, i) => {
+          let acc = 0;
+          const segs: [number, string][] = [
+            [d.on, "tw-chart__on"],
+            [d.fillOn, "tw-chart__fillon"],
+            [d.off, "tw-chart__off"],
+            [d.fillOff, "tw-chart__filloff"],
+          ];
+          return (
+            <g key={i}>
+              <title>{`${i}–${i + 1} Uhr: ${dec((d.on + d.fillOn) * 60, 0)} Min. auf dem Server, ${dec((d.off + d.fillOff) * 60, 0)} Min. daneben${d.fillOn + d.fillOff > 0 ? " (teils aus VODs)" : ""}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer` : ""}`}</title>
+              {segs.map(([v, cls]) => {
+                if (v <= 0) return null;
+                const y0 = y(acc + v, maxBar);
+                const y1 = y(acc, maxBar);
+                acc += v;
+                return <rect key={cls} className={cls} x={i * bw + bw * 0.12} y={y0} width={bw * 0.76} height={Math.max(0, y1 - y0)} />;
+              })}
+              <rect x={i * bw} y={top} width={bw} height={ch} className="tw-chart__hit" />
+              {i % 3 === 0 && (
+                <text className="yt-chart__axis" x={i * bw + bw / 2} y={H - 8} textAnchor="middle">
+                  {i}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {data.map((d, i) => (d.avg !== null ? <circle key={i} className={d.est ? "tw-chart__dot tw-chart__dot--est" : "tw-chart__dot"} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={4} /> : null))}
+      </svg>
+      <figcaption className="yt-legend">
+        <span>Balken: Stream-Zeit je Stunde (voll = 60 Min. eines Streamers)</span>
+        <span>
+          <i className="tw-legend__dot" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(Math.round(maxAvg))})
         </span>
       </figcaption>
     </figure>
@@ -249,20 +308,33 @@ async function Twitch(props: PageProps<"/twitch">) {
   const hours = player ? (byPlayer.get(player) ?? []) : data.hours.filter((r) => state.players[r.player]);
   const streams = data.streams.filter((s) => state.players[s.player] && (!player || s.player === player));
   const total = agg(hours);
+  const pname = player ? name(player) : "";
+  const P = player ? encodeURIComponent(player) : "";
   // Aus VODs ergänzte Stream-Zeit in Tracker-Lücken (lib/twitchPage.ts vodFill), je Spieler
   const fills = data.fill.filter((f) => state.players[f.player] && (!player || f.player === player));
-  const fillOf = new Map<string, { s: number; so: number }>();
+  const fillOf = new Map<string, { s: number; so: number; vh: number }>();
   for (const f of data.fill) {
-    const a = fillOf.get(f.player) ?? { s: 0, so: 0 };
-    fillOf.set(f.player, { s: a.s + f.s, so: a.so + f.so });
+    const a = fillOf.get(f.player) ?? { s: 0, so: 0, vh: 0 };
+    fillOf.set(f.player, { s: a.s + f.s, so: a.so + f.so, vh: a.vh + f.vhEst });
   }
-  const fillTotal = fills.reduce((a, f) => ({ s: a.s + f.s, so: a.so + f.so }), { s: 0, so: 0 });
+  const fillTotal = fills.reduce((a, f) => ({ s: a.s + f.s, so: a.so + f.so, vh: a.vh + f.vhEst }), { s: 0, so: 0, vh: 0 });
+  /** Zuschauerstunden mit „≈“, wenn mindestens 5 % davon geschätzt sind */
+  const vhText = (measured: number, est: number) => (
+    <span title={est > 0 ? `davon ${compact(est)} geschätzt (Tracker-Lücke, Schnitt des Streamers)` : undefined}>
+      {est > 0 && est >= 0.05 * (measured + est) ? "≈ " : ""}
+      {compact(measured + est)}
+    </span>
+  );
 
   // Je CraftAttack-Stream: Ø und Höchstwert der Zuschauer aus den Stunden-Zeilen
   const streamStats = (s: (typeof streams)[number]) => {
     const from = Math.floor(s.start / HOUR) * HOUR;
     const a = agg((byPlayer.get(s.player) ?? []).filter((r) => r.h >= from && r.h < s.end));
-    return { ...s, avg: avgOn(a), peak: a.mxOn, vhOn: a.vhOn };
+    const fs = data.fill.filter((f) => f.player === s.player && f.h >= from && f.h < s.end);
+    const est = fs.reduce((x, f) => x + f.vhEst, 0);
+    // Zeit auf dem Server in Tracker-Lücken (aus dem VOD, laut Titel)
+    const estMin = fs.reduce((x, f) => x + f.so, 0) / 60;
+    return { ...s, avg: avgOn(a), peak: a.mxOn, vhOn: a.vhOn, est, estMin };
   };
 
   // Je Streamer (Tabelle) und Platz des gewählten
@@ -272,17 +344,17 @@ async function Twitch(props: PageProps<"/twitch">) {
       const a = agg(byPlayer.get(id)!);
       const st = data.streams.filter((s) => s.player === id);
       // Subs und Einnahmen wie auf Spielerseite und Graph: alles auf dem Server, nicht nur Streams ab 10 Minuten
-      const f = fillOf.get(id) ?? { s: 0, so: 0 };
-      // Stunden mit Ergänzung aus VODs; Zuschauer-Werte nur gemessen
-      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, followers: followers(id) };
+      const f = fillOf.get(id) ?? { s: 0, so: 0, vh: 0 };
+      // Stunden mit Ergänzung aus VODs; Zuschauerstunden in Lücken geschätzt (est), Ø und Höchstwert nur gemessen
+      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, followers: followers(id) };
     })
-    .sort((a, b) => b.vhOn - a.vhOn);
+    .sort((a, b) => b.vhAll - a.vhAll);
   const me = player ? per.find((r) => r.id === player) : undefined;
   const rank = me ? per.indexOf(me) + 1 : 0;
   const mine = player ? (me ? [me] : []) : per;
   const sumSubs = mine.reduce((x, r) => x + r.subs, 0);
   const sumEur = mine.reduce((x, r) => x + r.eur, 0);
-  const maxVh = Math.max(1, ...per.map((r) => r.vhOn));
+  const maxVh = Math.max(1, ...per.map((r) => r.vhAll));
 
   // Tage seit dem 1.10.
   const today = berlinDay.format(new Date(now));
@@ -292,17 +364,45 @@ async function Twitch(props: PageProps<"/twitch">) {
     const a = perDay.get(d) ?? { s: 0, so: 0, vh: 0, vhOn: 0, mxOn: 0 };
     perDay.set(d, { s: a.s + r.s, so: a.so + r.so, vh: a.vh + r.vh, vhOn: a.vhOn + r.vhOn, mxOn: Math.max(a.mxOn, r.mxOn) });
   }
-  const fillDay = new Map<string, { s: number; so: number }>();
+  const fillDay = new Map<string, { s: number; so: number; vh: number }>();
   for (const f of fills) {
     const d = berlinDay.format(new Date(f.h));
-    const a = fillDay.get(d) ?? { s: 0, so: 0 };
-    fillDay.set(d, { s: a.s + f.s, so: a.so + f.so });
+    const a = fillDay.get(d) ?? { s: 0, so: 0, vh: 0 };
+    fillDay.set(d, { s: a.s + f.s, so: a.so + f.so, vh: a.vh + f.vhEst });
   }
   const chartDays: TwDay[] = days("2026-10-01", today).map((d) => {
     const a = perDay.get(d);
-    const f = fillDay.get(d) ?? { s: 0, so: 0 };
-    return { day: d, on: (a?.so ?? 0) / 3600, off: a ? (a.s - a.so) / 3600 : 0, fillOn: f.so / 3600, fillOff: (f.s - f.so) / 3600, avg: a && a.so > 0 ? avgOn(a) : null };
+    const f = fillDay.get(d) ?? { s: 0, so: 0, vh: 0 };
+    // Ø über gemessene und geschätzte Stunden auf dem Server
+    const so = (a?.so ?? 0) + (f.vh > 0 ? f.so : 0);
+    const vh = (a?.vhOn ?? 0) + f.vh;
+    return { day: d, on: (a?.so ?? 0) / 3600, off: a ? (a.s - a.so) / 3600 : 0, fillOn: f.so / 3600, fillOff: (f.s - f.so) / 3600, avg: so > 0 ? vh / (so / 3600) : null, est: f.vh > 0 };
   });
+  // Gewählter Tag (?tag=, Klick im Diagramm)
+  const tag = typeof sp.tag === "string" && chartDays.some((d) => d.day === sp.tag && d.on + d.off + d.fillOn + d.fillOff > 0) ? sp.tag : null;
+  const dayHref = (d: string) => `/twitch?${player ? `spieler=${P}&` : ""}tag=${d}#tw-tag`;
+  const inDay = (ms: number) => berlinDay.format(new Date(ms)) === tag;
+  // Stunden des gewählten Tages (Berlin): erst den Tag herausfiltern, dann je Stunde bündeln
+  const hourOf = (ms: number) => Number(berlinParts.formatToParts(new Date(ms)).find((x) => x.type === "hour")!.value);
+  const dayHours: TwDay[] = [];
+  if (tag) {
+    const near = (h: number) => h >= Date.parse(`${tag}T00:00:00Z`) - 3 * HOUR && h < Date.parse(`${tag}T00:00:00Z`) + 27 * HOUR && inDay(h);
+    const hs = Array.from({ length: 24 }, () => [] as TwHour[]);
+    for (const r of hours) if (near(r.h)) hs[hourOf(r.h)].push(r);
+    const fs = Array.from({ length: 24 }, () => ({ s: 0, so: 0, vh: 0 }));
+    for (const f of fills) if (near(f.h)) {
+      const x = fs[hourOf(f.h)];
+      x.s += f.s;
+      x.so += f.so;
+      x.vh += f.vhEst;
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = agg(hs[i]);
+      const f = fs[i];
+      const so = a.so + (f.vh > 0 ? f.so : 0);
+      dayHours.push({ day: `${tag}|${i}`, on: a.so / 3600, off: (a.s - a.so) / 3600, fillOn: f.so / 3600, fillOff: (f.s - f.so) / 3600, avg: so > 0 ? (a.vhOn + f.vh) / (so / 3600) : null, est: f.vh > 0 });
+    }
+  }
   const busiest = [...chartDays].sort((a, b) => b.on + b.fillOn - (a.on + a.fillOn))[0];
 
   // Laufende Streams
@@ -319,9 +419,68 @@ async function Twitch(props: PageProps<"/twitch">) {
     .slice(0, 30);
 
   const shownStreams = streams.map(streamStats);
-  const topStreams = [...shownStreams].sort((a, b) => b.vhOn - a.vhOn).slice(0, 15);
-  const pname = player ? name(player) : "";
-  const P = player ? encodeURIComponent(player) : "";
+  const streamTable = (list: typeof shownStreams, withPlayer: boolean) => (
+            <div className="yt-scroll">
+              <table className="yt-table">
+                <thead>
+                  <tr>
+                    {withPlayer && <th>Streamer</th>}
+                    <th>Beginn</th>
+                    <th className="yt-num">Dauer</th>
+                    <th className="yt-num" title="Davon auf dem Server">Server</th>
+                    <th className="yt-num">Zuschauerstd.</th>
+                    <th className="yt-num">Ø Zuschauer</th>
+                    <th className="yt-num">Höchstwert</th>
+                    <th className="yt-num">Subs</th>
+                    <th className="yt-num">Einnahmen</th>
+                    <th>VOD</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((s) => (
+                    <tr key={`${s.player}-${s.start}`}>
+                      {withPlayer && <td>{who(s.player)}</td>}
+                      <td>
+                        {streamFmt.format(new Date(s.start))}
+                        {s.running && (
+                          <>
+                            {" "}
+                            <span className="tag" data-tone="twitch">
+                              live
+                            </span>
+                          </>
+                        )}
+                      </td>
+                      <td className="yt-num">{hm(s.streamMin)}</td>
+                      <td className="yt-num" title={s.estMin > 0 ? `davon ${hm(s.estMin)} aus dem VOD ergänzt (Tracker-Lücke)` : undefined}>
+                        {s.estMin > 0 ? "≈ " : ""}
+                        {hm(Math.min(s.streamMin, s.serverMin + s.estMin))}
+                      </td>
+                      <td className="yt-num">
+                        <strong>{vhText(s.vhOn, s.est)}</strong>
+                      </td>
+                      <td className="yt-num">{num(Math.round(s.avg))}</td>
+                      <td className="yt-num">{num(s.peak)}</td>
+                      <td className="yt-num">{num(s.subs)}</td>
+                      <td className="yt-num">{eur(s.eur)}</td>
+                      <td>
+                        {s.vod ? (
+                          <a href={s.vod} target="_blank" rel="noopener noreferrer">
+                            ansehen
+                          </a>
+                        ) : (
+                          <span className="muted">–</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+  );
+  const topStreams = [...shownStreams].sort((a, b) => b.vhOn + b.est - (a.vhOn + a.est)).slice(0, 15);
+  // Streams des gewählten Tages (Beginn oder Ende an diesem Tag), alle Streamer bzw. der gewählte
+  const dayStreams = tag ? shownStreams.filter((s) => inDay(s.start) || inDay(s.end)).sort((a, b) => a.start - b.start) : [];
 
   return (
     <div className="tw-page">
@@ -353,7 +512,7 @@ async function Twitch(props: PageProps<"/twitch">) {
             </Link>
             <Link href={boardHref("viewerHours")} className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt title="Zuschauer × Stunden, solange der Streamer auf dem Server war">Zuschauerstunden</dt>
-              <FigValue unit={fig(total.vhOn)[1]}>{fig(total.vhOn)[0]}</FigValue>
+              <FigValue unit={fig(total.vhOn + fillTotal.vh)[1]}>{`${fillTotal.vh >= 0.05 * (total.vhOn + fillTotal.vh) ? "≈" : ""}${fig(total.vhOn + fillTotal.vh)[0]}`}</FigValue>
             </Link>
             <Link href={"#tw-streamer"} className="box st-fig" data-tone={METRIC_TONE.viewers}>
               <dt title="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">Ø Zuschauer</dt>
@@ -418,9 +577,45 @@ async function Twitch(props: PageProps<"/twitch">) {
               ` ${dec(fillTotal.s / 3600, 0)} h davon fallen in Zeiten, in denen der Tracker keine Twitch-Daten aufgezeichnet hat; sie stammen aus den Twitch-VODs. Ob auf dem Server, sagt dort der Titel, wenn auch die Server-Daten fehlen (am Offday 26.10. war niemand online).`}{" "}
             Balken antippen für Einzelwerte.
           </p>
-          <DayChart data={chartDays} />
+          <DayChart data={chartDays} href={dayHref} active={tag} />
+          {fillTotal.vh > 0 && (
+            <p className="tw-est">
+              Zuschauer in Tracker-Lücken sind geschätzt: Dort fehlen Zuschauerzahlen, also gilt der Ø des Streamers auf dem Server an diesem Tag (ohne Messwert an dem Tag:
+              über die ganze Staffel). Das sind {compact(fillTotal.vh)} der {compact(total.vhOn + fillTotal.vh)} Zuschauerstunden; Werte mit nennenswertem Anteil stehen mit „≈“.
+            </p>
+          )}
         </div>
       </section>
+
+      {tag && (
+        <section className="block tw-day" data-tone="paper" aria-labelledby="tw-tag" id="tw-tag">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 className="t-2" id="tw-tag">
+                {long(tag)}
+                {player ? ` · ${pname}` : ""}
+              </h2>
+              <div className="tw-day__links">
+                <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?tag=${tag}${player ? `&spieler=${P}` : ""}`}>
+                  Zeitstrahl des Tages
+                </Link>
+                <Link className="btn btn--small" data-tone="white" href={`/twitch${player ? `?spieler=${P}` : ""}#tw-tage`} scroll={false}>
+                  Schließen
+                </Link>
+              </div>
+            </div>
+            <p className="yt-lead">Stream-Stunden je Stunde des Tages (deutsche Zeit) und die Streams, die an diesem Tag liefen.</p>
+            <HourChart data={dayHours} />
+            {dayStreams.length > 0 ? (
+              <div style={{ marginTop: 24 }}>{streamTable(dayStreams, !player)}</div>
+            ) : (
+              <p className="muted" style={{ marginTop: 16 }}>
+                Kein CraftAttack-Stream mit mindestens 10 Minuten auf dem Server an diesem Tag.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="block" data-tone="paper" aria-labelledby="tw-rhythmus">
         <div className="wrap">
@@ -470,10 +665,10 @@ async function Twitch(props: PageProps<"/twitch">) {
                         <td className="yt-num">{dec(r.soAll / 3600, 0)}</td>
                         <td className="yt-num">{r.sAll > 0 ? `${Math.round((r.soAll / r.sAll) * 100)} %` : "–"}</td>
                         <td className="yt-num">
-                          <strong>{compact(r.vhOn)}</strong>
+                          <strong>{vhText(r.vhOn, r.est)}</strong>
                         </td>
                         <td className="yt-barcell">
-                          <Bar v={r.vhOn} max={maxVh} />
+                          <Bar v={r.vhAll} max={maxVh} />
                         </td>
                         <td className="yt-num">{num(Math.round(r.avg))}</td>
                         <td className="yt-num">{num(r.mxOn)}</td>
@@ -501,60 +696,7 @@ async function Twitch(props: PageProps<"/twitch">) {
               : "Die 15 CraftAttack-Streams mit den meisten Zuschauerstunden auf dem Server."}
           </p>
           <ShowMore height={720} label="Streams">
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    {!player && <th>Streamer</th>}
-                    <th>Beginn</th>
-                    <th className="yt-num">Dauer</th>
-                    <th className="yt-num" title="Davon auf dem Server">Server</th>
-                    <th className="yt-num">Zuschauerstd.</th>
-                    <th className="yt-num">Ø Zuschauer</th>
-                    <th className="yt-num">Höchstwert</th>
-                    <th className="yt-num">Subs</th>
-                    <th className="yt-num">Einnahmen</th>
-                    <th>VOD</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(player ? [...shownStreams].reverse() : topStreams).map((s) => (
-                    <tr key={`${s.player}-${s.start}`}>
-                      {!player && <td>{who(s.player)}</td>}
-                      <td>
-                        {streamFmt.format(new Date(s.start))}
-                        {s.running && (
-                          <>
-                            {" "}
-                            <span className="tag" data-tone="twitch">
-                              live
-                            </span>
-                          </>
-                        )}
-                      </td>
-                      <td className="yt-num">{hm(s.streamMin)}</td>
-                      <td className="yt-num">{hm(s.serverMin)}</td>
-                      <td className="yt-num">
-                        <strong>{compact(s.vhOn)}</strong>
-                      </td>
-                      <td className="yt-num">{num(Math.round(s.avg))}</td>
-                      <td className="yt-num">{num(s.peak)}</td>
-                      <td className="yt-num">{num(s.subs)}</td>
-                      <td className="yt-num">{eur(s.eur)}</td>
-                      <td>
-                        {s.vod ? (
-                          <a href={s.vod} target="_blank" rel="noopener noreferrer">
-                            ansehen
-                          </a>
-                        ) : (
-                          <span className="muted">–</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {streamTable(player ? [...shownStreams].reverse() : topStreams, !player)}
           </ShowMore>
         </div>
       </section>

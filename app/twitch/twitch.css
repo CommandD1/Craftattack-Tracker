@@ -16,3 +16,15 @@
 .tw-hatch__bg { fill: var(--white); }
 .tw-hatch__on { fill: var(--twitch); }
 .tw-hatch__off { fill: color-mix(in srgb, var(--twitch) 30%, var(--white)); }
+/* Tage im Diagramm anklickbar (öffnen den Tag), gewählter Tag hervorgehoben */
+.tw-chart__hit { fill: transparent; }
+.tw-chart__day { cursor: pointer; }
+.tw-chart__day:hover .tw-chart__hit, .tw-chart__day:focus-visible .tw-chart__hit { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tw-chart__day[data-active] .tw-chart__hit { fill: color-mix(in srgb, var(--gold) 35%, transparent); }
+/* Geschätzte Zuschauer (Tracker-Lücke): hohler Punkt */
+.tw-chart__dot--est { fill: var(--white); stroke: var(--ink); stroke-width: 2; }
+.tw-legend__est { border-radius: 50%; width: 10px !important; height: 10px !important; border: 2px solid var(--ink); background: var(--white); }
+.tw-legend__dot { border-radius: 50%; width: 10px !important; height: 10px !important; background: var(--ink); }
+.tw-est { max-width: 80ch; margin: 12px 0 0; font-size: 0.9rem; opacity: 0.85; }
+.tw-day { scroll-margin-top: 72px; }
+.tw-day__links { display: flex; flex-wrap: wrap; gap: 8px; }

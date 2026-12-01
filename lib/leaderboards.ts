@@ -129,7 +129,7 @@ export const LEADERBOARDS: Record<Exclude<LeaderboardKey, ItemKey>, LeaderboardM
   twitchBits: { title: "Bit-Regen", sub: "Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchBits, icon: SPECIAL_ICON.twitchBits, group: "twitch" },
   twitchEarnings: { title: "Goldesel", sub: "Geschätzte Twitch-Einnahmen aus Abos und Bits, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchEarnings, icon: SPECIAL_ICON.twitchEarnings, group: "twitch" },
   streamHours: { title: "Dauersender", sub: "Stunden live auf Twitch, während der Streamer auf dem Server war (Tracker-Lücken aus VODs ergänzt, Server laut Titel)", tone: "twitch", icon: "video", group: "twitch" },
-  viewerHours: { title: "Publikumsmagnet", sub: "Zuschauerstunden (Zuschauer × Stunden), während der Streamer auf dem Server war", tone: "twitch", icon: "eye", group: "twitch" },
+  viewerHours: { title: "Publikumsmagnet", sub: "Zuschauerstunden (Zuschauer × Stunden), während der Streamer auf dem Server war; in Tracker-Lücken aus seinem Schnitt geschätzt", tone: "twitch", icon: "eye", group: "twitch" },
   youtubeViews: { title: "Klickkönig", sub: "Aufrufe aller CraftAttack-14-Uploads auf den eigenen YouTube-Kanälen", tone: "youtube", icon: "youtube", group: "youtube" },
   youtubeUploads: { title: "Fließband", sub: "Uploads zu CraftAttack 14 auf YouTube: Videos, Shorts und Livestreams", tone: "youtube", icon: "clapper", group: "youtube" },
   afk: { title: "Standbilder", sub: "AFK-Zeit seit Tracker-Start laut Server: ab 5 Min ohne Bewegung", tone: METRIC_TONE.afkSeconds, icon: SPECIAL_ICON.afk, group: "afk" },

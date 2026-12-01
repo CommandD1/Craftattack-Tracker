@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "01.12.",
+    title: "Twitch: einzelne Tage öffnen",
+    text: "Im Diagramm „Stream-Stunden je Tag“ öffnet ein Klick auf einen Tag seine Stunden und Streams, für alle oder einen Streamer. Zuschauer in Tracker-Lücken werden jetzt aus dem Schnitt des Streamers geschätzt und mit „≈“ bzw. hohlem Punkt gekennzeichnet.",
+    href: "/twitch#tw-tage",
+  },
+  {
     date: "30.11.",
     title: "Bestenlisten nach Quelle, Statistik und Events je Spieler",
     text: "Die Bestenlisten lassen sich nach Server, Twitch und YouTube filtern und haben neue Listen: Stream-Stunden auf dem Server, Zuschauerstunden, geschätzte Einnahmen, YouTube-Aufrufe und CraftAttack-Uploads. Statistik und Events haben eine Spielerauswahl: eigene Verläufe und Rekorde bzw. die Events, bei denen jemand dabei war. Die Kennzahlen auf Twitch und YouTube führen per Klick zur passenden Liste.",
