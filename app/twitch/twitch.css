@@ -10,3 +10,9 @@
 .tw-more a:hover b { text-decoration: underline }
 .tw-live-off { margin: 32px 0 12px }
 .tw-chart__dot { fill: var(--ink) }
+/* Aus VODs ergänzte Stunden (Tracker-Lücken): schraffiert */
+.tw-chart__fillon { fill: url(#tw-hatch-on); background: repeating-linear-gradient(135deg, var(--twitch) 0 3px, var(--white) 3px 6px); }
+.tw-chart__filloff { fill: url(#tw-hatch-off); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--twitch) 30%, var(--white)) 0 3px, var(--white) 3px 6px); }
+.tw-hatch__bg { fill: var(--white); }
+.tw-hatch__on { fill: var(--twitch); }
+.tw-hatch__off { fill: color-mix(in srgb, var(--twitch) 30%, var(--white)); }
