@@ -22,7 +22,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat">) {
             in vielen Streams gleichzeitig – jede Lesung mit anderen Fehlern. Lesungen eines Ereignisses sind hier
             zusammengefasst. Übrig sind Ereignisse, bei denen der Spieler nicht sicher ist, gebündelt nach dem gelesenen
             Namen: eine Wahl gilt für alle Ereignisse mit diesem Namen, auch für künftige Scans. Einzelne Ereignisse lassen
-            sich darunter abweichend zuordnen. Wie gut die Erkennung insgesamt ist: <Link href={`${root}/chat/qualitaet`}>Chat-Qualität</Link>.
+            sich darunter abweichend zuordnen. Wie gut die Erkennung insgesamt ist: <Link href={`${root}/chat/qualitaet`}>Chat-Qualität</Link>; alle gelesenen Namen je Spieler: <Link href={`${root}/chat/namen`}>Ingame-Namen</Link>.
           </p>
         </div>
       </section>
