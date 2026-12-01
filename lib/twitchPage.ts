@@ -41,6 +41,14 @@ export interface TwFill {
   h: number;
   s: number;
   so: number;
+  /**
+   * Geschätzte Zuschauerstunden auf dem Server (Zuschauer gibt es in der Lücke nicht): `so` × Ø Zuschauer des Streamers
+   * auf dem Server an diesem Tag (Berlin), sonst über die ganze Staffel; 0 ohne jeden Messwert. Die Seite zeigt sie
+   * als geschätzt an.
+   */
+  vhEst: number;
+  /** Woher der Schnitt stammt */
+  estFrom: "tag" | "staffel" | null;
 }
 
 export interface TwitchPageData {
@@ -148,11 +156,37 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[] }> {
   next.set(mins.rows.map((r) => r.m), keptMin.length);
   minutes = next;
   packed = pack(rows, Math.max(from, rows.length ? rows[rows.length - 1].h : from));
-  return { k: packed, fill: await vodFill() };
+  return { k: packed, fill: estimateViewers(await vodFill(), rows) };
+}
+
+const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** Zuschauer für die aus VODs ergänzten Stunden aus dem Schnitt des Streamers schätzen (TwFill.vhEst) */
+function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour[]): TwFill[] {
+  const day = new Map<string, { vh: number; so: number }>();
+  const all = new Map<string, { vh: number; so: number }>();
+  const add = (m: Map<string, { vh: number; so: number }>, k: string, r: TwHour) => {
+    const a = m.get(k) ?? { vh: 0, so: 0 };
+    a.vh += r.vhOn;
+    a.so += r.so;
+    m.set(k, a);
+  };
+  for (const r of rows) {
+    if (!r.so) continue;
+    add(day, `${r.player}|${berlinDay.format(new Date(r.h))}`, r);
+    add(all, r.player, r);
+  }
+  // Ein Tag zählt erst ab einer gemessenen Stunde auf dem Server, sonst schwankt der Schnitt zu stark
+  return fill.map((f) => {
+    const d = day.get(`${f.player}|${berlinDay.format(new Date(f.h))}`);
+    const a = all.get(f.player);
+    const [src, from] = d && d.so >= 3600 ? [d, "tag" as const] : a && a.so > 0 ? [a, "staffel" as const] : [null, null];
+    return { ...f, vhEst: src && f.so > 0 ? Math.round((f.so / 3600) * (src.vh / (src.so / 3600)) * 10) / 10 : 0, estFrom: f.so > 0 ? from : null };
+  });
 }
 
 /** Lücken ohne Aufzeichnung (ms), dazu je VOD die Stream-Zeit darin, nach Stunden aufgeteilt */
-async function vodFill(): Promise<TwFill[]> {
+async function vodFill(): Promise<Omit<TwFill, "vhEst" | "estFrom">[]> {
   const gaps: [number, number][] = [];
   for (let i = 1; i < minutes.length; i++) if (minutes[i] - minutes[i - 1] > GAP_MIN) gaps.push([(minutes[i - 1] + 1) * 60_000, minutes[i] * 60_000]);
   if (!gaps.length) return [];
@@ -172,7 +206,7 @@ async function vodFill(): Promise<TwFill[]> {
       [new Date(SEASON_FROM)],
     )
   ).rows;
-  const out = new Map<string, TwFill>();
+  const out = new Map<string, Omit<TwFill, "vhEst" | "estFrom">>();
   for (const v of vods) {
     const a = v.st.getTime();
     const b = a + v.secs * 1000;
