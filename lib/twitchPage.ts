@@ -11,6 +11,7 @@ import { ensureLoaded } from "./store";
 import { createSwrCache } from "./swrCache";
 import { ON_SERVER_GAP } from "./onServer";
 import { getAllEarningStreams, type EarningStream } from "./earnings";
+import { CA_TITLE } from "./craftScope";
 
 const SEASON_FROM = Date.parse("2026-10-01T00:00:00Z");
 const HOUR = 3600_000;
@@ -29,10 +30,27 @@ export interface TwHour {
   mxOn: number;
 }
 
+/**
+ * Stream-Zeit aus Twitch-VODs für Zeiten, in denen der Tracker nichts aufgezeichnet hat (Ausfälle, Offday): ein Spieler,
+ * eine Stunde, Sekunden live und davon „auf dem Server“. Auf dem Server ist geschätzt: Ohne Minecraft-Daten zählt wie im
+ * CraftAttack-Filter (lib/craftScope.ts) der Titel des VODs, aber nur, wo auch die Minecraft-Daten fehlen („CraftAttack“ im Titel lag außerhalb von Lücken zu 96 %
+ * wirklich auf dem Server). Zuschauer gibt es dafür nicht.
+ */
+export interface TwFill {
+  player: string;
+  h: number;
+  s: number;
+  so: number;
+}
+
 export interface TwitchPageData {
   hours: TwHour[];
+  fill: TwFill[];
   streams: EarningStream[];
 }
+
+/** Ab so viel Minuten ohne eine Zeile in player_history gilt die Zeit als Lücke */
+const GAP_MIN = 15;
 
 /**
  * Stunden-Zeilen kompakt (je Zeile ~22 Byte statt eines Objekts mit Feldnamen); die Seite bekommt je Aufruf
@@ -85,8 +103,10 @@ function unpack(k: Packed): TwHour[] {
 
 const swr = createSwrCache({ maxEntries: 1 });
 let packed: Packed | null = null;
+/** Minuten (seit 1970) mit mindestens einer Zeile in player_history, aufsteigend; ~6 KB je Tag */
+let minutes: Int32Array = new Int32Array(0);
 
-async function loadHours(): Promise<Packed> {
+async function loadHours(): Promise<{ k: Packed; fill: TwFill[] }> {
   await ensureLoaded();
   const db = await getDb();
   // Ab der vorletzten Stunde neu rechnen: die laufende und die letzte könnten noch Zeilen bekommen haben
@@ -119,8 +139,60 @@ async function loadHours(): Promise<Packed> {
   }));
   const kept = packed ? unpack(packed).filter((x) => x.h < from) : [];
   const rows = [...kept, ...fresh].sort((a, b) => a.h - b.h);
+  // Abgedeckte Minuten (für die Lücken) im selben Zeitraum nachziehen
+  const fromMin = Math.floor(from / 60_000);
+  const mins = await db.query<{ m: number }>(`SELECT DISTINCT (extract(epoch FROM at) / 60)::int AS m FROM player_history WHERE at >= $1 ORDER BY 1`, [new Date(from)]);
+  const keptMin = minutes.filter((m) => m < fromMin);
+  const next = new Int32Array(keptMin.length + mins.rows.length);
+  next.set(keptMin);
+  next.set(mins.rows.map((r) => r.m), keptMin.length);
+  minutes = next;
   packed = pack(rows, Math.max(from, rows.length ? rows[rows.length - 1].h : from));
-  return packed;
+  return { k: packed, fill: await vodFill() };
+}
+
+/** Lücken ohne Aufzeichnung (ms), dazu je VOD die Stream-Zeit darin, nach Stunden aufgeteilt */
+async function vodFill(): Promise<TwFill[]> {
+  const gaps: [number, number][] = [];
+  for (let i = 1; i < minutes.length; i++) if (minutes[i] - minutes[i - 1] > GAP_MIN) gaps.push([(minutes[i - 1] + 1) * 60_000, minutes[i] * 60_000]);
+  if (!gaps.length) return [];
+  const db = await getDb();
+  // Ob jemand auf dem Server war, ist nur unbekannt, wo auch die Minecraft-Daten fehlen (Tabelle history). Am Offday
+  // (26.10.) lief die Server-Abfrage weiter (niemand online), nur Twitch nicht: dort zählt der Titel nicht.
+  const mcGaps = (
+    await db.query<{ prev: Date; at: Date }>(
+      `SELECT prev, at FROM (SELECT at, lag(at) OVER (ORDER BY at) AS prev FROM history WHERE at >= $1) x WHERE at - prev > make_interval(mins => $2)`,
+      [new Date(SEASON_FROM), GAP_MIN],
+    )
+  ).rows.map((r) => [r.prev.getTime(), r.at.getTime()] as const);
+  const mcUnknown = (a: number, b: number) => mcGaps.some(([g0, g1]) => a >= g0 && b <= g1);
+  const vods = (
+    await db.query<{ player: string; st: Date; secs: number; title: string }>(
+      `SELECT player, created_at AS st, duration_s AS secs, title FROM twitch_vods WHERE created_at >= $1 ORDER BY created_at`,
+      [new Date(SEASON_FROM)],
+    )
+  ).rows;
+  const out = new Map<string, TwFill>();
+  for (const v of vods) {
+    const a = v.st.getTime();
+    const b = a + v.secs * 1000;
+    const on = CA_TITLE.test(v.title);
+    for (const [g0, g1] of gaps) {
+      let x = Math.max(a, g0);
+      const y = Math.min(b, g1);
+      while (x < y) {
+        const h = Math.floor(x / HOUR) * HOUR;
+        const e = Math.min(y, h + HOUR);
+        const key = `${v.player}|${h}`;
+        const f = out.get(key) ?? { player: v.player, h, s: 0, so: 0 };
+        f.s += (e - x) / 1000;
+        if (on && mcUnknown(x, e)) f.so += (e - x) / 1000;
+        out.set(key, f);
+        x = e;
+      }
+    }
+  }
+  return [...out.values()].map((f) => ({ ...f, s: Math.round(f.s), so: Math.round(f.so) }));
 }
 
 /**
@@ -128,6 +200,6 @@ async function loadHours(): Promise<Packed> {
  * lib/earnings.ts ohnehin zwischengespeichert; sie werden je Aufruf daraus gelesen statt hier ein zweites Mal gehalten.
  */
 export async function getTwitchPage(): Promise<TwitchPageData> {
-  const [k, streams] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams()]);
-  return { hours: unpack(k), streams };
+  const [{ k, fill }, streams] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams()]);
+  return { hours: unpack(k), fill, streams };
 }

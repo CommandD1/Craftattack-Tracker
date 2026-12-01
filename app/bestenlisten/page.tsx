@@ -151,7 +151,10 @@ async function Boards(props: PageProps<"/bestenlisten">) {
     fmt = eur;
   } else if (key === "streamHours" || key === "viewerHours") {
     const sums = new Map<string, number>();
-    for (const h of (await getTwitchPage()).hours) sums.set(h.player, (sums.get(h.player) ?? 0) + (key === "streamHours" ? h.so : h.vhOn));
+    const tw = await getTwitchPage();
+    for (const h of tw.hours) sums.set(h.player, (sums.get(h.player) ?? 0) + (key === "streamHours" ? h.so : h.vhOn));
+    // Stream-Stunden inkl. Ergänzung aus VODs in Tracker-Lücken (wie auf /twitch)
+    if (key === "streamHours") for (const f of tw.fill) sums.set(f.player, (sums.get(f.player) ?? 0) + f.so);
     rows = rowsFrom([...sums].map(([id, v]) => [id, Math.round(v)]));
     fmt = key === "streamHours" ? duration : (v) => `${num(v)} h`;
   } else if (key === "youtubeViews" || key === "youtubeUploads") {
