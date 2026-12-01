@@ -1,0 +1,18 @@
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { serveImage, webImage } from "@/lib/imageCache";
+
+/**
+ * Vorschaubild eines YouTube-Uploads (320×180). Der Server holt es bei i.ytimg.com und legt es im Bild-Zwischenspeicher
+ * ab (lib/imageCache.ts); der Browser verbindet sich dadurch nicht selbst mit YouTube. Nur für Uploads, die in
+ * youtube_videos stehen, keine beliebigen IDs.
+ */
+export async function GET(_req: Request, ctx: RouteContext<"/api/yt-thumb/[id]">) {
+  await connection();
+  const { id } = await ctx.params;
+  if (!/^[\w-]{11}$/.test(id)) return new Response(null, { status: 404 });
+  const db = await getDb();
+  const known = (await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE id = $1`, [id]).catch(() => ({ rows: [] }))).rows.length > 0;
+  if (!known) return new Response(null, { status: 404 });
+  return serveImage([webImage(`yt-thumb:${id}`, `https://i.ytimg.com/vi/${id}/mqdefault.jpg`)]);
+}

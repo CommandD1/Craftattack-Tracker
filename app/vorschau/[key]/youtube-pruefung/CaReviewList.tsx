@@ -75,6 +75,9 @@ export function CaReviewList({ items, endpoint }: { items: CaCandidate[]; endpoi
         <ol className="cr__list">
           {shown.map((c) => (
             <li key={c.id} className="box cr__item" data-tone="white">
+              <a href={url(c)} target="_blank" rel="noopener noreferrer" className="cr__thumb" tabIndex={-1} aria-hidden="true">
+                <img src={`/api/yt-thumb/${c.id}`} alt="" width={160} height={90} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+              </a>
               <div className="cr__main">
                 <a href={url(c)} target="_blank" rel="noopener noreferrer" className="cr__title">
                   {c.title}

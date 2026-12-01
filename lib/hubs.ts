@@ -29,6 +29,7 @@ export const HUBS: Hub[] = [
       { href: "/", label: "Heute" },
       { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
       { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"] },
+      { href: "/graph", label: "Graph" },
     ],
   },
   {
@@ -39,7 +40,6 @@ export const HUBS: Hub[] = [
       { href: "/bestenlisten", label: "Bestenlisten" },
       { href: "/vergleich", label: "Vergleich" },
       { href: "/spielertypen", label: "Spielertypen" },
-      { href: "/graph", label: "Graph" },
     ],
   },
   {

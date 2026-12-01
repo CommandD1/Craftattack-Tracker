@@ -65,6 +65,9 @@ erforderlich im Sinne von § 25 Abs. 2 Nr. 2 TDDDG. Übersicht: https://develope
 
 - **Clip-Vorschaubilder** (Startseite „Top-Clips“, Spielerseite, Staffel-Rückblick) laden über den eigenen Server
   (`/api/clip-thumb/<id>`), der sie bei `static-cdn.jtvnw.net` holt. Der Browser verbindet sich dabei nicht mit Twitch.
+- **YouTube-Vorschaubilder** (bisher nur auf der versteckten Prüfseite `/vorschau/<key>/youtube-pruefung`) laden über
+  den eigenen Server (`/api/yt-thumb/<id>`), der sie bei `i.ytimg.com` holt. Der Browser verbindet sich dabei nicht mit
+  YouTube.
 - **Spielerköpfe und Skins** laden über den eigenen Server (`/api/head`, `/api/skin`), der sie bei craftattack.one,
   mc-heads.net oder minotar.net holt. Der Browser des Besuchers verbindet sich dabei nicht mit diesen Diensten.
 - **Schriften** liegen auf dem eigenen Server (`public/fonts`), keine Google Fonts.

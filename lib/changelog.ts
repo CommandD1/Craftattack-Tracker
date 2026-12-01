@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "30.11.",
     title: "Neue Navigation",
-    text: "Oben stehen jetzt sechs Bereiche: Chronik (Heute, Ereignisse, Zeitstrahl), Spieler (mit Bestenlisten, Vergleich und Graph) und je einer für Server, Twitch, YouTube und Community – in denselben Farben wie die Abschnitte auf der Spielerseite. Zuschauer und Raids stehen unter Twitch. Alle Adressen bleiben gleich.",
+    text: "Oben stehen jetzt sechs Bereiche: Chronik (Heute, Ereignisse, Zeitstrahl, Graph), Spieler (mit Bestenlisten und Vergleich) und je einer für Server, Twitch, YouTube und Community – in denselben Farben wie die Abschnitte auf der Spielerseite. Zuschauer und Raids stehen unter Twitch. Alle Adressen bleiben gleich.",
     href: "/",
   },
   {
