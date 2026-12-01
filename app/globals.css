@@ -8190,3 +8190,11 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .cq-cols span[data-death] { background: var(--lava); }
 .cq-cols small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-size: 0.65rem; white-space: nowrap; }
 .cq-cols:not(.cq-cols--hours) span:not(:nth-child(4n + 1)) small { display: none; }
+/* Vorschau: Ingame-Namen */
+.cn-table td { vertical-align: top; }
+.cn-table tr[data-sus] td:first-child, .cn-table tr[data-sus] td:nth-child(2) { box-shadow: inset 3px 0 0 var(--lava); }
+.cn-sim { display: inline-block; min-width: 3.5em; padding: 1px 6px; background: color-mix(in srgb, var(--grass) calc(var(--s) * 100%), var(--lava)); color: var(--on-tone); }
+.cn-table select { font: inherit; max-width: 12rem; }
+.cn-player { margin-top: 12px; }
+.cn-player summary { cursor: pointer; padding: 6px 0; }
+.cr__pick input { font: inherit; padding: 4px 6px; }
