@@ -6,6 +6,7 @@ import { FigValue } from "@/components/FigValue";
 import { previewGate } from "@/lib/preview";
 import { loadChatQuality, type QualityAgg } from "@/lib/chatQuality";
 import { num } from "@/lib/format";
+import { loadTracker } from "@/lib/data";
 import "../../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Chat-Qualität" };
@@ -64,9 +65,135 @@ function AggTable({ rows, label, keyOf }: { rows: QualityAgg[]; label: string; k
   );
 }
 
+/** Insider „liege wie“ (= geh schlafen) im Ingame-Chat */
+function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadChatQuality>>>["liege"] & object; name: (id: string) => string }) {
+  const maxDay = Math.max(1, ...l.byDay.map((d) => d.share));
+  const maxHour = Math.max(1, ...l.byHour.map((h) => h.share ?? 0));
+  const peakHour = [...l.byHour].sort((a, b) => (b.share ?? 0) - (a.share ?? 0))[0];
+  const ratio = (a: number, b: number) => (b > 0 ? (a / b).toLocaleString("de-DE", { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : "–");
+  const f = l.first[0];
+  return (
+    <section className="block cq-liege" data-tone="paper" aria-labelledby="cq-liege">
+      <div className="wrap">
+        <h2 className="t-2" id="cq-liege">
+          „liege wie“
+        </h2>
+        <p className="yt-lead">
+          Der Insider heißt „geh schlafen“. Gezählt sind alle Lesarten der Texterkennung („liege wie“, „liege uie“, „liege wis“, „liege …“). Zuerst{" "}
+          {f ? (
+            <>
+              von <b>{name(f.player)}</b> am {when.format(new Date(f.at))} Uhr, eine halbe Stunde nach Staffelstart
+            </>
+          ) : null}
+          ; die nächsten folgten innerhalb von Minuten.
+        </p>
+        <dl className="grid st-figs" style={{ marginTop: 16 }}>
+          <div className="box st-fig" data-tone="white">
+            <dt>Mal geschrieben</dt>
+            <FigValue>{num(l.n)}</FigValue>
+          </div>
+          <div className="box st-fig" data-tone="white">
+            <dt>von Spielern</dt>
+            <FigValue>{num(l.players)}</FigValue>
+          </div>
+          <div className="box st-fig" data-tone="white">
+            <dt>aller Nachrichten</dt>
+            <FigValue>{pct(l.share)}</FigValue>
+          </div>
+          <div className="box st-fig" data-tone="white">
+            <dt title="Nachrichten im Abstand von höchstens 3 Minuten">Wellen (≥ 3 Spieler)</dt>
+            <FigValue>{`${num(l.waves)} (${num(l.bigWaves)})`}</FigValue>
+          </div>
+        </dl>
+
+        <div className="cq-liege__grid">
+          <div>
+            <h3 className="t-3">Wer am meisten</h3>
+            <div className="yt-scroll">
+              <table className="yt-table">
+                <thead>
+                  <tr>
+                    <th>Spieler</th>
+                    <th className="yt-num">Mal</th>
+                    <th className="yt-num" title="Anteil an seinen eigenen Chatnachrichten">seiner Nachrichten</th>
+                    <th aria-hidden="true" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {l.top.map((t) => (
+                    <tr key={t.player}>
+                      <td>{name(t.player)}</td>
+                      <td className="yt-num">{num(t.n)}</td>
+                      <td className="yt-num">
+                        <strong>{pct(t.share)}</strong>
+                      </td>
+                      <td className="yt-barcell">
+                        <Bar v={t.share} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 className="t-3">Größte Wellen</h3>
+            <ul className="cq-liege__waves">
+              {l.biggest.map((w) => (
+                <li key={w.at}>
+                  <b>{when.format(new Date(w.at))}</b> · {w.players.length} Spieler, {num(w.n)} Nachrichten in {w.min} Min.
+                  <br />
+                  <small className="muted">{w.players.map(name).join(", ")}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <h3 className="t-3" style={{ marginTop: 32 }}>
+          Über die Staffel
+        </h3>
+        <p className="muted">Anteil an allen gelesenen Nachrichten des Tages (nur Tage mit mindestens 50 Nachrichten).</p>
+        <div className="cq-cols" role="img" aria-label="Anteil von liege wie je Tag">
+          {l.byDay.map((d) => (
+            <span key={d.day} title={`${dayFmt(d.day)}: ${pct(d.share)} (${num(d.n)}×)`} style={{ "--h": d.share / maxDay } as React.CSSProperties} data-death={d.day === "2026-11-01" ? "" : undefined}>
+              <small>{dayFmt(d.day)}</small>
+            </span>
+          ))}
+        </div>
+
+        <h3 className="t-3" style={{ marginTop: 32 }}>
+          Über den Tag
+        </h3>
+        <p className="muted">
+          Anteil an allen Nachrichten je Stunde (deutsche Zeit). Am höchsten um {peakHour.hour} Uhr ({pct(peakHour.share)}) – nicht spät abends.
+        </p>
+        <div className="cq-cols cq-cols--hours" role="img" aria-label="Anteil von liege wie je Stunde">
+          {l.byHour.map((h) => (
+            <span key={h.hour} title={`${h.hour}–${h.hour + 1} Uhr: ${pct(h.share)} (${num(h.n)}×)`} style={{ "--h": (h.share ?? 0) / maxHour } as React.CSSProperties}>
+              <small>{h.hour % 3 === 0 ? h.hour : ""}</small>
+            </span>
+          ))}
+        </div>
+
+        <h3 className="t-3" style={{ marginTop: 32 }}>
+          Schickt es wirklich jemanden schlafen?
+        </h3>
+        <p className="yt-lead">
+          Eher nicht: In den 10 Minuten nach Beginn einer Welle gehen nicht mehr Spieler offline als in den 10 Minuten davor – {num(l.leaves.after)} zu{" "}
+          {num(l.leaves.before)} Abgängen (Verhältnis {ratio(l.leaves.after, l.leaves.before)}), bei Wellen mit mindestens 3 Spielern {num(l.leaves.bigAfter)} zu{" "}
+          {num(l.leaves.bigBefore)} ({ratio(l.leaves.bigAfter, l.leaves.bigBefore)}). Zusammen mit dem Höhepunkt am Nachmittag: ein Running Gag, den man den ganzen Tag
+          schreibt.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
   const root = await previewGate(props.params);
-  const q = await loadChatQuality();
+  const [q, { state }] = await Promise.all([loadChatQuality(), loadTracker()]);
+  const name = (id: string) => state.players[id]?.name ?? id;
   if (!q)
     return (
       <section className="block">
@@ -295,6 +422,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
           </div>
         </section>
       )}
+
+      {q.liege && <LiegeWie l={q.liege} name={name} />}
 
       {q.samples && (
         <section className="block" data-tone="paper">

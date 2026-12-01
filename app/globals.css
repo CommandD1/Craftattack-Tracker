@@ -8182,3 +8182,11 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .cq-samples ul { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 4px; }
 .cq-mono { font-family: ui-monospace, monospace; font-size: 0.85rem; overflow-wrap: anywhere; }
 @media (width <= 600px) { .cq-raw li { grid-template-columns: 1fr; } }
+/* Chat-Qualität: „liege wie“ */
+.cq-liege__grid { display: grid; gap: 32px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-top: 32px; }
+.cq-liege__waves { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 10px; }
+.cq-cols { display: flex; align-items: flex-end; gap: 2px; height: 160px; margin-top: 8px; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.cq-cols span { flex: 1 1 0; position: relative; height: calc(var(--h) * 100%); min-height: 1px; background: var(--src); }
+.cq-cols span[data-death] { background: var(--lava); }
+.cq-cols small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-size: 0.65rem; white-space: nowrap; }
+.cq-cols:not(.cq-cols--hours) span:not(:nth-child(4n + 1)) small { display: none; }
