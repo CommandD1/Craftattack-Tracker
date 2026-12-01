@@ -19,6 +19,11 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
     return r;
   });
   const [msg, setMsg] = useState<string | null>(null);
+  // Auswahlfeld nur für die gerade bearbeitete Zeile (je Zeile ein Feld mit allen Spielern machte die Seite 7,5 MB groß)
+  const [editing, setEditing] = useState<string | null>(null);
+  const [limit, setLimit] = useState(200);
+  // Tabellen der Spieler erst beim Aufklappen rendern
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
   const nameOf = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
   const label = (id: string) => (id === "?" ? "fremd" : id === "x" ? "Unsinn" : (nameOf.get(id) ?? id));
 
@@ -76,16 +81,31 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
         <small>{n.also.length ? n.also.map(([p, c]) => `${label(p)} ${c}×`).join(", ") : <span className="muted">–</span>}</small>
       </td>
       <td>
-        <select aria-label={`Regel für ${n.raws[0]?.[0] ?? n.nk}`} value={rules[n.nk] ?? ""} onChange={(e) => setRule(n.nk, e.target.value || null)}>
-          <option value="">– automatisch –</option>
-          <option value="?">fremder Spieler</option>
-          <option value="x">Unsinn</option>
-          {players.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        {editing === `${owner}|${n.nk}` ? (
+          <select
+            autoFocus
+            aria-label={`Regel für ${n.raws[0]?.[0] ?? n.nk}`}
+            value={rules[n.nk] ?? ""}
+            onChange={(e) => {
+              setEditing(null);
+              void setRule(n.nk, e.target.value || null);
+            }}
+            onBlur={() => setEditing(null)}
+          >
+            <option value="">– automatisch –</option>
+            <option value="?">fremder Spieler</option>
+            <option value="x">Unsinn</option>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <button type="button" className="cn-rule" onClick={() => setEditing(`${owner}|${n.nk}`)} title="Regel ändern">
+            {rules[n.nk] ? label(rules[n.nk]!) : <span className="muted">automatisch</span>} ✎
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -135,23 +155,42 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
           <div className="yt-scroll">
             <table className="yt-table cn-table">
               {head(true)}
-              <tbody>{flat.filter(({ p }) => match(p)).map(({ p, n }) => row(p.id, n))}</tbody>
+              <tbody>{flat.filter(({ p }) => match(p)).slice(0, limit).map(({ p, n }) => row(p.id, n))}</tbody>
             </table>
           </div>
+          {flat.filter(({ p }) => match(p)).length > limit && (
+            <button type="button" className="btn btn--small" data-tone="white" style={{ marginTop: 12 }} onClick={() => setLimit((l) => l + 200)}>
+              200 weitere ({flat.filter(({ p }) => match(p)).length - limit} übrig)
+            </button>
+          )}
         </>
       ) : (
         data.players.filter(match).map((p) => (
-          <details key={p.id} className="cn-player">
+          <details
+            key={p.id}
+            className="cn-player"
+            onToggle={(e) => {
+              const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+              setOpen((o) => {
+                const next = new Set(o);
+                if (isOpen) next.add(p.id);
+                else next.delete(p.id);
+                return next;
+              });
+            }}
+          >
             <summary>
               <b>{p.name}</b> <span className="muted">Minecraft: {p.mc ?? "?"}</span> · {p.total} Lesungen, {p.names.length} Schreibweisen
               {p.names.some((n) => n.sim < SUSPICIOUS) && <span className="tag" data-tone="gold"> {p.names.filter((n) => n.sim < SUSPICIOUS).length} auffällig</span>}
             </summary>
-            <div className="yt-scroll">
-              <table className="yt-table cn-table">
-                {head(false)}
-                <tbody>{p.names.map((n) => row(p.id, n))}</tbody>
-              </table>
-            </div>
+            {open.has(p.id) && (
+              <div className="yt-scroll">
+                <table className="yt-table cn-table">
+                  {head(false)}
+                  <tbody>{p.names.map((n) => row(p.id, n))}</tbody>
+                </table>
+              </div>
+            )}
           </details>
         ))
       )}

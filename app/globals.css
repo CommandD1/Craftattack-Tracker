@@ -8198,3 +8198,4 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .cn-player { margin-top: 12px; }
 .cn-player summary { cursor: pointer; padding: 6px 0; }
 .cr__pick input { font: inherit; padding: 4px 6px; }
+.cn-rule { font: inherit; background: none; border: 0; padding: 2px 4px; cursor: pointer; text-align: left; color: inherit; } .cn-rule:hover { text-decoration: underline; }
