@@ -71,6 +71,8 @@ npx tsc --noEmit            # any error blocks the merge
 npm run lint
 # Touches pages, lib/ or caches: memory test against a production build (~10 min, see header of the script)
 npx next build && DATABASE_URL=… node scripts/memtest.mjs   # exit 1 = heap budget exceeded or grows per round
+# Over budget? Heap after GC page by page shows which page/cache keeps what:
+DATABASE_URL=… node scripts/memwho.mjs
 ```
 
 Running locally needs only `DATABASE_URL` (add `?sslmode=disable` for a local Postgres without TLS). Check UI
