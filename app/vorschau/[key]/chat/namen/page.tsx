@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { previewGate } from "@/lib/preview";
-import { loadChatNames } from "@/lib/chatNames";
+import { loadChatNames, type ChatNames } from "@/lib/chatNames";
 import { loadTracker } from "@/lib/data";
 import { num } from "@/lib/format";
 import { NameList } from "./NameList";
@@ -13,6 +13,12 @@ export const metadata: Metadata = { title: "Ingame-Namen" };
 
 const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const KIND: Record<string, string> = { chat: "Nachricht", advancement: "Erfolg", join: "Beitritt", leave: "Abgang", death: "Tod", waypoint: "Wegpunkt" };
+
+/** Für den Browser nur, was die Liste zeigt: 3 Schreibweisen, 3 „auch bei“, ohne Ereignisarten */
+const slim = (d: ChatNames): ChatNames => ({
+  made: d.made,
+  players: d.players.map((p) => ({ ...p, names: p.names.map((n) => ({ ...n, raws: n.raws.slice(0, 3), also: n.also.slice(0, 3), kinds: {} })) })),
+});
 
 async function Inner(props: PageProps<"/vorschau/[key]/chat/namen">) {
   const root = await previewGate(props.params);
@@ -38,7 +44,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/namen">) {
       </section>
       <section className="block">
         <div className="wrap">
-          {data ? <NameList data={data} players={players} endpoint={`${root}/chat/namen/daten`} /> : <p>Noch keine Daten (scripts/chat/export-chat-names.mjs).</p>}
+          {data ? <NameList data={slim(data)} players={players} endpoint={`${root}/chat/namen/daten`} /> : <p>Noch keine Daten (scripts/chat/export-chat-names.mjs).</p>}
         </div>
       </section>
       {data?.mixed && data.mixedStats && (
