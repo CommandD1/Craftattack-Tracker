@@ -417,6 +417,8 @@ async function migrate(db: Db) {
       fetched_at   timestamptz NOT NULL
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS youtube_videos_player_idx ON youtube_videos (player, published_at)`);
+  // CraftAttack-Zeilen der Beschreibung (lib/youtube.ts caLines); NULL = noch nicht geprüft, "" = keine
+  await db.query(`ALTER TABLE youtube_videos ADD COLUMN IF NOT EXISTS desc_ca text`);
   // Abo-Verlauf je Kanal (lib/youtubeSubs.ts): offiziell stündlich (subs gerundet), Mixerno-Schätzung alle 6 Std (est_*)
   await db.query(`
     CREATE TABLE IF NOT EXISTS youtube_channel_history (

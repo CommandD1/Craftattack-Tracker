@@ -1,4 +1,6 @@
 import "server-only";
+import { stat } from "node:fs/promises";
+import { CA_CANDIDATES_FROM, CA_REVIEW_FILE, loadCaReview } from "./youtubeCaReview";
 import { getDb } from "./db";
 import { getEvents, getState, insertPastEvents, updateEventMeta } from "./store";
 import { findVodAt, TWITCH_ENABLED } from "./twitch";
@@ -16,9 +18,12 @@ import { YOUTUBE_CHANNELS } from "./youtubeChannels";
  *   „YouTube-Live an“ (Start) und „YouTube-Live aus“ (Ende, mit Dauer). Aufrufe werden bei jedem Lauf nachgezogen.
  *
  * CraftAttack-Erkennung: „Craft Attack“/CA1x im Titel, oder in der Beschreibung ausdrücklich Staffel 14
- * („Craft Attack 14“, #craftattack14, CA14). Tags zählen nicht (SEO-Listen wie „craft attack 13“ unter jedem Short),
- * allgemeine Erwähnungen in der Beschreibung auch nicht (Textbausteine). Staffel 14 = ausdrücklich 14 oder ein
- * CraftAttack-Upload ab CA14_FROM ohne ältere Staffelnummer.
+ * („Craft Attack 14“, #craftattack14, CA14). Tags zählen nicht (SEO-Listen wie „craft attack 13“ unter jedem Short).
+ * Eine allgemeine Erwähnung in der Beschreibung („#craftattack“, „das macht Craft Attack doch aus“) zählt seit 1.12.2026
+ * ab Staffelstart auch, aber nur, wenn die Zeile kein Textbaustein des Kanals ist: nicht in einem Upload vor CA14_FROM und in weniger
+ * als BOILERPLATE_MIN Uploads des Kanals (applyExtraCa). Dazu kommen von Hand bestätigte Uploads
+ * (lib/youtubeCaReview.ts). Staffel 14 = ausdrücklich 14 oder ein CraftAttack-Upload ab CA14_FROM ohne ältere
+ * Staffelnummer.
  *
  * Kontingent: 10.000 Einheiten/Tag. Erster Lauf (rückwirkend) ≈ 600, danach ≈ 230 je Lauf (1 Einheit je 50 Kanäle,
  * je Playlist-Seite und je 50 Videos). MAX_UNITS begrenzt einen Lauf.
@@ -37,6 +42,19 @@ const CA = /craft\s*-?\s*attack|#ca1[0-4]\b|\bca\s?1[0-4]\b/i;
 const CA14 = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14|#ca14\b|\bca\s?14\b/i;
 const CA14_NAMED = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14\b/i;
 const OLD_SEASON = /craft\s*-?\s*attack\s*-?\s*(1[0-3]|[1-9])\b|#craftattack(1[0-3]|[1-9])\b|\bca\s?1[0-3]\b/i;
+/** So oft im selben Kanal = Textbaustein (Vorlage unter jedem Upload), keine Aussage über das Video */
+const BOILERPLATE_MIN = 3;
+/** Beschreibungen noch nicht geprüfter Uploads je Lauf nachholen (1 Einheit je 50) */
+const DESC_BACKFILL = 10_000;
+
+/** Zeilen der Beschreibung, die CraftAttack nennen (klein, getrimmt), ohne Zeilen mit älterer Staffelnummer; "" = keine */
+function caLines(description: string): string {
+  const lines = description
+    .split("\n")
+    .map((l) => l.trim().toLowerCase().replace(/\s+/g, " "))
+    .filter((l) => CA.test(l) && !(OLD_SEASON.test(l) && !CA14_NAMED.test(l)));
+  return [...new Set(lines)].join("\n");
+}
 
 let units = 0;
 async function api<T>(endpoint: string, params: Record<string, string>): Promise<T | null> {
@@ -88,7 +106,7 @@ function classify(v: ApiVideo) {
   // Beschreibung oder ein Chat-Befehl im Titel („!ca14“) Staffel 14 erwähnt; nur „Craft Attack 14“ ausgeschrieben zählt dann
   const oldSeason = OLD_SEASON.test(title) && !CA14_NAMED.test(title);
   const ca14 = ca && !oldSeason && (CA14.test(title) || CA14.test(description) || publishedAt >= CA14_FROM);
-  return { dur, live, format, ca, ca14 };
+  return { dur, live, format, ca, ca14, descCa: caLines(description) };
 }
 
 export async function syncYoutube(): Promise<{ channels: number; fetched: number; events: number; units: number; linked: number }> {
@@ -135,6 +153,9 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   // Bekannte Uploads, deren Zahlen sich noch ändern
   const refresh = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE ca OR published_at >= $1`, [new Date(Date.now() - REFRESH_RECENT_MS)]);
   for (const r of refresh.rows) ids.add(r.id);
+  // Uploads, deren Beschreibung noch nicht auf CraftAttack-Zeilen geprüft ist (einmalig nachholen)
+  const unchecked = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE desc_ca IS NULL ORDER BY published_at DESC LIMIT $1`, [DESC_BACKFILL]);
+  for (const r of unchecked.rows) ids.add(r.id);
 
   // 3. Videodetails
   const list = [...ids];
@@ -146,12 +167,12 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
       if (!player) continue;
       const c = classify(v);
       await db.query(
-        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, fetched_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,now())
-         ON CONFLICT (id) DO UPDATE SET title = $5, format = $6, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, fetched_at = now()`,
+        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, desc_ca, fetched_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
+         ON CONFLICT (id) DO UPDATE SET title = $5, format = $6, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, desc_ca = $15, fetched_at = now()`,
         [v.id, v.snippet.channelId, player, v.snippet.publishedAt, v.snippet.title, c.format, c.dur, Number(v.statistics.viewCount ?? 0),
           v.statistics.likeCount != null ? Number(v.statistics.likeCount) : null, v.statistics.commentCount != null ? Number(v.statistics.commentCount) : null,
-          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14],
+          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14, c.descCa],
       );
       fetched++;
     }
@@ -169,7 +190,50 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
     [PREMIERE_MAX_S, PREMIERE_GAP_S[0], PREMIERE_GAP_S[1]],
   );
 
-  // 4. Ereignisse für CraftAttack 14: Video bzw. Short zum Upload; Livestream als „Live an“ (Start) und „Live aus“ (Ende)
+  await applyExtraCa();
+  const events = await rebuildYoutubeEvents();
+  const linked = await linkYoutubeMoments();
+  return { channels: uploads.size, fetched, events, units, linked };
+}
+
+/**
+ * CraftAttack über die Beschreibung (Zeile kein Textbaustein) und von Hand geprüfte Uploads. Läuft nach jedem Abgleich
+ * (der Abgleich setzt `ca`/`ca14` nur aus Titel und ausdrücklicher Staffel 14) und wenn sich die Prüfdatei ändert.
+ * Gibt die Zahl geänderter Uploads zurück.
+ */
+async function applyExtraCa(): Promise<number> {
+  const db = await getDb();
+  const rows = (
+    await db.query<{ id: string; channel_id: string; published_at: Date; title: string; desc_ca: string }>(
+      `SELECT id, channel_id, published_at, title, desc_ca FROM youtube_videos WHERE desc_ca IS NOT NULL AND desc_ca <> ''`,
+    )
+  ).rows;
+  const count = new Map<string, number>();
+  const before = new Set<string>();
+  const from = Date.parse(CA14_FROM);
+  for (const r of rows)
+    for (const l of r.desc_ca.split("\n")) {
+      const k = `${r.channel_id}\n${l}`;
+      count.set(k, (count.get(k) ?? 0) + 1);
+      if (r.published_at.getTime() < from) before.add(k);
+    }
+  // Erst ab Staffelstart: davor nennen Kapitelmarken langer Streams CraftAttack nur als Gesprächsthema („Vorbereitung auf …“)
+  const season = Date.parse(CA_CANDIDATES_FROM);
+  const byDesc = rows
+    .filter((r) => r.published_at.getTime() >= season && !(OLD_SEASON.test(r.title) && !CA14_NAMED.test(r.title)))
+    .filter((r) => r.desc_ca.split("\n").some((l) => !before.has(`${r.channel_id}\n${l}`) && (count.get(`${r.channel_id}\n${l}`) ?? 0) < BOILERPLATE_MIN))
+    .map((r) => ({ id: r.id, ca14: true }));
+  let n = 0;
+  for (const r of byDesc) n += (await db.query(`UPDATE youtube_videos SET ca = true, ca14 = ca14 OR $2 WHERE id = $1 AND (NOT ca OR (NOT ca14 AND $2)) RETURNING id`, [r.id, r.ca14])).rows.length;
+  // Handprüfung zuletzt: sie gilt auch gegen die Beschreibung
+  for (const [id, rv] of Object.entries(await loadCaReview()))
+    n += (await db.query(`UPDATE youtube_videos SET ca = $2 OR ca, ca14 = $2 WHERE id = $1 AND ca14 IS DISTINCT FROM $2 RETURNING id`, [id, rv.ca])).rows.length;
+  return n;
+}
+
+/** Ereignisse für CraftAttack 14: Video bzw. Short zum Upload; Livestream als „Live an“ (Start) und „Live aus“ (Ende) */
+async function rebuildYoutubeEvents(): Promise<number> {
+  const db = await getDb();
   const rows = (
     await db.query<{ id: string; player: string; published_at: Date; live_start: Date | null; live_end: Date | null; title: string; format: string; duration_s: number | null; views: string; channel: string; name: string; uuid: string; also_twitch: boolean }>(
       `SELECT v.id, v.player, v.published_at, v.live_start, v.live_end, v.title, v.format, v.duration_s, v.views, c.title AS channel, p.name, p.uuid,
@@ -212,9 +276,7 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
     `DELETE FROM events e WHERE e.type LIKE 'youtube\\_%'
         AND NOT EXISTS (SELECT 1 FROM youtube_videos v WHERE e.id IN ('yt-' || v.id, 'yts-' || v.id, 'yte-' || v.id))`,
   );
-  const events = await insertPastEvents(pending);
-  const linked = await linkYoutubeMoments();
-  return { channels: uploads.size, fetched, events, units, linked };
+  return insertPastEvents(pending);
 }
 
 /** Ereignisse, die einen Link auf den Moment in der Aufzeichnung bekommen (wie bei Twitch-VODs) */
@@ -292,4 +354,24 @@ export function startYoutubeSync() {
   };
   setTimeout(run, 4 * 60_000).unref();
   setInterval(run, SYNC_MS).unref();
+  // Handprüfung (/vorschau/<key>/youtube) ohne API sofort übernehmen: Datei alle 2 Minuten auf Änderung prüfen
+  let seen = 0;
+  setInterval(async () => {
+    if (running) return;
+    const m = await stat(CA_REVIEW_FILE).then((s) => s.mtimeMs, () => 0);
+    if (!m || m === seen) return;
+    const first = seen === 0;
+    seen = m;
+    if (first) return; // beim Start übernimmt der erste Abgleich die Datei
+    running = true;
+    try {
+      const n = await applyExtraCa();
+      const e = await rebuildYoutubeEvents();
+      console.log(`[youtube] Handprüfung übernommen: ${n} Uploads geändert, ${e} neue Ereignisse`);
+    } catch (err) {
+      console.warn("[youtube] Handprüfung nicht übernommen:", err instanceof Error ? err.message : err);
+    } finally {
+      running = false;
+    }
+  }, 2 * 60_000).unref();
 }
