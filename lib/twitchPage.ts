@@ -7,7 +7,10 @@
  * nur mit der Staffel (~30 000 Stunden-Zeilen nach zwei Monaten, gepackt unter 1 MB).
  */
 import { getDb } from "./db";
-import { ensureLoaded } from "./store";
+import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { ensureLoaded, getAllSessions } from "./store";
 import { createSwrCache } from "./swrCache";
 import { ON_SERVER_GAP } from "./onServer";
 import { getAllEarningStreams, type EarningStream } from "./earnings";
@@ -41,6 +44,10 @@ export interface TwFill {
   h: number;
   s: number;
   so: number;
+  /** davon auf dem Server laut VOD-Scan (CraftAttack-Chat oder Voicechat-Gruppe im Bild) */
+  soScan: number;
+  /** davon, weil der Streamer direkt vor und nach der Lücke auf dem Server war (Rest: laut Titel) */
+  soEnds: number;
   /**
    * Geschätzte Zuschauerstunden auf dem Server (Zuschauer gibt es in der Lücke nicht): `so` × Ø Zuschauer des Streamers
    * auf dem Server an diesem Tag (Berlin), sonst über die ganze Staffel; 0 ohne jeden Messwert. Die Seite zeigt sie
@@ -54,6 +61,8 @@ export interface TwFill {
 export interface TwitchPageData {
   hours: TwHour[];
   fill: TwFill[];
+  /** Tracker-Lücken (ms): keine Zeile in player_history über GAP_MIN */
+  gaps: [number, number][];
   streams: EarningStream[];
 }
 
@@ -114,7 +123,7 @@ let packed: Packed | null = null;
 /** Minuten (seit 1970) mit mindestens einer Zeile in player_history, aufsteigend; ~6 KB je Tag */
 let minutes: Int32Array = new Int32Array(0);
 
-async function loadHours(): Promise<{ k: Packed; fill: TwFill[] }> {
+async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, number][] }> {
   await ensureLoaded();
   const db = await getDb();
   // Ab der vorletzten Stunde neu rechnen: die laufende und die letzte könnten noch Zeilen bekommen haben
@@ -156,7 +165,8 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[] }> {
   next.set(mins.rows.map((r) => r.m), keptMin.length);
   minutes = next;
   packed = pack(rows, Math.max(from, rows.length ? rows[rows.length - 1].h : from));
-  return { k: packed, fill: estimateViewers(await vodFill(), rows) };
+  const { fill, gaps } = await vodFill();
+  return { k: packed, fill: estimateViewers(fill, rows), gaps };
 }
 
 const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
@@ -185,11 +195,44 @@ function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour
   });
 }
 
-/** Lücken ohne Aufzeichnung (ms), dazu je VOD die Stream-Zeit darin, nach Stunden aufgeteilt */
-async function vodFill(): Promise<Omit<TwFill, "vhEst" | "estFrom">[]> {
+/**
+ * Ergebnis des Lücken-Scans in ~/craftattack-stats (scripts/chat/export-gap-presence.mjs): je Spieler Zeiträume (ms),
+ * in denen sein VOD in einer Tracker-Lücke CraftAttack zeigt (Chat mit Teilnehmern oder Voicechat-Gruppe mit ihnen).
+ * Fehlt die Datei, gilt nur die Regel davor/danach und der Titel.
+ */
+const PRESENCE_FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "gap-presence.json");
+let presenceCache: { mtime: number; byPlayer: Map<string, [number, number][]> } | null = null;
+async function gapPresence(): Promise<Map<string, [number, number][]>> {
+  const m = await stat(PRESENCE_FILE).then((x) => x.mtimeMs, () => 0);
+  if (!m) return new Map();
+  if (presenceCache?.mtime === m) return presenceCache.byPlayer;
+  try {
+    const j = JSON.parse(await readFile(PRESENCE_FILE, "utf8")) as { players?: Record<string, [number, number][]> };
+    presenceCache = { mtime: m, byPlayer: new Map(Object.entries(j.players ?? {})) };
+  } catch {
+    presenceCache = { mtime: m, byPlayer: new Map() };
+  }
+  return presenceCache.byPlayer;
+}
+
+/** Überschneidung (s) von [a, b) mit sortierten Zeiträumen */
+const overlapS = (iv: [number, number][] | undefined, a: number, b: number) =>
+  (iv ?? []).reduce((t, [x, y]) => t + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0) / 1000;
+
+/**
+ * Lücken ohne Aufzeichnung (ms), dazu je VOD die Stream-Zeit darin, nach Stunden aufgeteilt. „Auf dem Server“ in der
+ * Lücke, in dieser Reihenfolge: (1) laut VOD-Scan, (2) der Streamer war direkt vor und direkt nach der Lücke auf dem
+ * Server (eine Session spannt über sie), (3) „CraftAttack“ im Titel, wo auch die Minecraft-Daten fehlen.
+ */
+async function vodFill(): Promise<{ fill: Omit<TwFill, "vhEst" | "estFrom">[]; gaps: [number, number][] }> {
   const gaps: [number, number][] = [];
   for (let i = 1; i < minutes.length; i++) if (minutes[i] - minutes[i - 1] > GAP_MIN) gaps.push([(minutes[i - 1] + 1) * 60_000, minutes[i] * 60_000]);
-  if (!gaps.length) return [];
+  if (!gaps.length) return { fill: [], gaps };
+  const [presence, sessions] = await Promise.all([gapPresence(), getAllSessions()]);
+  const sessOf = new Map<string, [number, number][]>();
+  for (const x of sessions) (sessOf.get(x.player) ?? sessOf.set(x.player, []).get(x.player)!).push([Date.parse(x.start), x.end ? Date.parse(x.end) : Infinity]);
+  const onlineAt = (p: string, t: number) => (sessOf.get(p) ?? []).some(([a, b]) => a <= t && t <= b);
+  // Session-Ende wird erst beim ersten Abruf nach der Lücke erkannt: 3 Minuten Abstand zu beiden Rändern
   const db = await getDb();
   // Ob jemand auf dem Server war, ist nur unbekannt, wo auch die Minecraft-Daten fehlen (Tabelle history). Am Offday
   // (26.10.) lief die Server-Abfrage weiter (niemand online), nur Twitch nicht: dort zählt der Titel nicht.
@@ -211,22 +254,30 @@ async function vodFill(): Promise<Omit<TwFill, "vhEst" | "estFrom">[]> {
     const a = v.st.getTime();
     const b = a + v.secs * 1000;
     const on = CA_TITLE.test(v.title);
+    const seen = presence.get(v.player);
     for (const [g0, g1] of gaps) {
       let x = Math.max(a, g0);
       const y = Math.min(b, g1);
+      if (x >= y) continue;
+      const ends = onlineAt(v.player, g0 - 3 * 60_000) && onlineAt(v.player, g1 + 3 * 60_000);
       while (x < y) {
         const h = Math.floor(x / HOUR) * HOUR;
         const e = Math.min(y, h + HOUR);
         const key = `${v.player}|${h}`;
-        const f = out.get(key) ?? { player: v.player, h, s: 0, so: 0 };
-        f.s += (e - x) / 1000;
-        if (on && mcUnknown(x, e)) f.so += (e - x) / 1000;
+        const f = out.get(key) ?? { player: v.player, h, s: 0, so: 0, soScan: 0, soEnds: 0 };
+        const len = (e - x) / 1000;
+        // Scan nur, wo auch die Minecraft-Daten fehlen (Offday 26.10.: Server lief, niemand online – Voicechat dort = anderswo)
+        const scan = mcUnknown(x, e) ? Math.min(len, overlapS(seen, x, e)) : 0;
+        f.s += len;
+        f.soScan += scan;
+        if (ends) f.soEnds += len - scan;
+        f.so += scan + (ends || (on && mcUnknown(x, e)) ? len - scan : 0);
         out.set(key, f);
         x = e;
       }
     }
   }
-  return [...out.values()].map((f) => ({ ...f, s: Math.round(f.s), so: Math.round(f.so) }));
+  return { fill: [...out.values()].map((f) => ({ ...f, s: Math.round(f.s), so: Math.round(f.so), soScan: Math.round(f.soScan), soEnds: Math.round(f.soEnds) })), gaps };
 }
 
 /**
@@ -234,6 +285,6 @@ async function vodFill(): Promise<Omit<TwFill, "vhEst" | "estFrom">[]> {
  * lib/earnings.ts ohnehin zwischengespeichert; sie werden je Aufruf daraus gelesen statt hier ein zweites Mal gehalten.
  */
 export async function getTwitchPage(): Promise<TwitchPageData> {
-  const [{ k, fill }, streams] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams()]);
-  return { hours: unpack(k), fill, streams };
+  const [{ k, fill, gaps }, streams] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams()]);
+  return { hours: unpack(k), fill, gaps, streams };
 }

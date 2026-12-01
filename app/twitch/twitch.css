@@ -28,3 +28,5 @@
 .tw-est { max-width: 80ch; margin: 12px 0 0; font-size: 0.9rem; opacity: 0.85; }
 .tw-day { scroll-margin-top: 72px; }
 .tw-day__links { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tracker-Lücke im Stundendiagramm */
+.tw-chart__gap { fill: color-mix(in srgb, var(--ink) 9%, transparent); background: color-mix(in srgb, var(--ink) 12%, transparent); }
