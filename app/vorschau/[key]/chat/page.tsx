@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -21,7 +22,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat">) {
             in vielen Streams gleichzeitig – jede Lesung mit anderen Fehlern. Lesungen eines Ereignisses sind hier
             zusammengefasst. Übrig sind Ereignisse, bei denen der Spieler nicht sicher ist, gebündelt nach dem gelesenen
             Namen: eine Wahl gilt für alle Ereignisse mit diesem Namen, auch für künftige Scans. Einzelne Ereignisse lassen
-            sich darunter abweichend zuordnen.
+            sich darunter abweichend zuordnen. Wie gut die Erkennung insgesamt ist: <Link href={`${root}/chat/qualitaet`}>Chat-Qualität</Link>.
           </p>
         </div>
       </section>

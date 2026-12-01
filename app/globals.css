@@ -8173,3 +8173,12 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .cr__thumb img { width: 160px; height: 90px; object-fit: cover; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .cr__title { font-weight: 700; overflow-wrap: anywhere; }
 .cr__act { display: flex; gap: 8px; }
+/* Vorschau: Chat-Qualität */
+.cq { --src: var(--diamond); }
+.cq-note { margin: 16px 0 0; max-width: 80ch; }
+.cq-raw { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 720px; }
+.cq-raw li { display: grid; grid-template-columns: 14rem 1fr 10rem; gap: 12px; align-items: center; }
+.cq-samples { display: grid; gap: 32px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.cq-samples ul { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.cq-mono { font-family: ui-monospace, monospace; font-size: 0.85rem; overflow-wrap: anywhere; }
+@media (width <= 600px) { .cq-raw li { grid-template-columns: 1fr; } }
