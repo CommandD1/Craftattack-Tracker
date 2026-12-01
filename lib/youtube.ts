@@ -2,7 +2,7 @@ import "server-only";
 import { stat } from "node:fs/promises";
 import { CA_CANDIDATES_FROM, CA_REVIEW_FILE, loadCaReview } from "./youtubeCaReview";
 import { getDb } from "./db";
-import { getEvents, getState, insertPastEvents, updateEventMeta } from "./store";
+import { getEvents, getState, insertPastEvents, setEventTypes, updateEventMeta } from "./store";
 import { findVodAt, TWITCH_ENABLED } from "./twitch";
 import type { EventType, TrackerEvent } from "./types";
 import { youtubeMomentUrl } from "./youtubeLive";
@@ -79,6 +79,8 @@ interface ApiVideo {
   contentDetails: { duration: string };
   statistics: { viewCount?: string; likeCount?: string; commentCount?: string };
   liveStreamingDetails?: { actualStartTime?: string; actualEndTime?: string };
+  /** Eingebetteter Player in Originalgröße (maxHeight): verrät das Seitenverhältnis */
+  player?: { embedWidth?: string | number; embedHeight?: string | number };
 }
 
 /**
@@ -100,13 +102,20 @@ function classify(v: ApiVideo) {
   const dur = isoDur(v.contentDetails.duration);
   const ls = v.liveStreamingDetails;
   const live = ls?.actualStartTime && !isPremiere(dur, ls.actualStartTime, ls.actualEndTime) ? ls : null;
-  const format = live ? "livestream" : dur !== null && dur <= 180 && (dur <= 60 || /#shorts?\b/i.test(`${title} ${description}`)) ? "short" : "video";
+  // Shorts: hochkant (oder quadratisch) und höchstens 3 Minuten (seit Oktober 2024; vorher 60 s). Ohne Seitenverhältnis
+  // die alte Regel: bis 60 s, oder bis 3 Minuten mit #shorts
+  const w = Number(v.player?.embedWidth);
+  const h = Number(v.player?.embedHeight);
+  const aspect = w > 0 && h > 0 ? Math.round((w / h) * 1000) / 1000 : null;
+  const shortLen = dur !== null && dur <= 180;
+  const isShort = aspect !== null ? shortLen && aspect <= 1 : shortLen && (dur! <= 60 || /#shorts?\b/i.test(`${title} ${description}`));
+  const format = live ? "livestream" : isShort ? "short" : "video";
   const ca = CA.test(title) || CA14.test(description);
   // Nennt der Titel eine alte Staffel („Craft Attack 13 Rundtour“), ist es kein Staffel-14-Video – auch wenn die
   // Beschreibung oder ein Chat-Befehl im Titel („!ca14“) Staffel 14 erwähnt; nur „Craft Attack 14“ ausgeschrieben zählt dann
   const oldSeason = OLD_SEASON.test(title) && !CA14_NAMED.test(title);
   const ca14 = ca && !oldSeason && (CA14.test(title) || CA14.test(description) || publishedAt >= CA14_FROM);
-  return { dur, live, format, ca, ca14, descCa: caLines(description) };
+  return { dur, live, format, ca, ca14, descCa: caLines(description), aspect };
 }
 
 export async function syncYoutube(): Promise<{ channels: number; fetched: number; events: number; units: number; linked: number }> {
@@ -156,23 +165,26 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   // Uploads, deren Beschreibung noch nicht auf CraftAttack-Zeilen geprüft ist (einmalig nachholen)
   const unchecked = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE desc_ca IS NULL ORDER BY published_at DESC LIMIT $1`, [DESC_BACKFILL]);
   for (const r of unchecked.rows) ids.add(r.id);
+  // Kurze Uploads ohne bekanntes Seitenverhältnis (vor dem 1.12.2026 abgerufen): Short oder Video?
+  const noAspect = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE aspect IS NULL AND duration_s <= 180 ORDER BY published_at DESC LIMIT $1`, [DESC_BACKFILL]);
+  for (const r of noAspect.rows) ids.add(r.id);
 
   // 3. Videodetails
   const list = [...ids];
   let fetched = 0;
   for (let i = 0; i < list.length; i += 50) {
-    const j = await api<{ items: ApiVideo[] }>("videos", { part: "snippet,contentDetails,statistics,liveStreamingDetails", id: list.slice(i, i + 50).join(","), maxResults: "50" });
+    const j = await api<{ items: ApiVideo[] }>("videos", { part: "snippet,contentDetails,statistics,liveStreamingDetails,player", maxHeight: "8192", id: list.slice(i, i + 50).join(","), maxResults: "50" });
     for (const v of j?.items ?? []) {
       const player = owner.get(v.snippet.channelId);
       if (!player) continue;
       const c = classify(v);
       await db.query(
-        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, desc_ca, fetched_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
-         ON CONFLICT (id) DO UPDATE SET title = $5, format = $6, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, desc_ca = $15, fetched_at = now()`,
+        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, desc_ca, aspect, fetched_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now())
+         ON CONFLICT (id) DO UPDATE SET title = $5, format = $6, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, desc_ca = $15, aspect = coalesce($16, youtube_videos.aspect), fetched_at = now()`,
         [v.id, v.snippet.channelId, player, v.snippet.publishedAt, v.snippet.title, c.format, c.dur, Number(v.statistics.viewCount ?? 0),
           v.statistics.likeCount != null ? Number(v.statistics.likeCount) : null, v.statistics.commentCount != null ? Number(v.statistics.commentCount) : null,
-          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14, c.descCa],
+          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14, c.descCa, c.aspect],
       );
       fetched++;
     }
@@ -263,6 +275,10 @@ async function rebuildYoutubeEvents(): Promise<number> {
       });
     }
   }
+  // Video ↔ Short umgestuft (z. B. Seitenverhältnis nachgeholt): Typ bestehender Ereignisse angleichen
+  const want = new Map(pending.filter((e) => e.id.startsWith("yt-")).map((e) => [e.id, e.type]));
+  const have = (await db.query<{ id: string; type: EventType }>(`SELECT id, type FROM events WHERE type IN ('youtube_video', 'youtube_short')`)).rows;
+  await setEventTypes(have.filter((e) => want.has(e.id) && want.get(e.id) !== e.type).map((e) => ({ id: e.id, type: want.get(e.id)! })));
   // Aufrufe bestehender Ereignisse nachziehen
   for (const e of pending) await db.query(`UPDATE events SET value = $2 WHERE id = $1 AND value IS DISTINCT FROM $2`, [e.id, e.value]);
   // Nicht mehr als CraftAttack 14 erkannt (z. B. Titel geändert), doch kein Livestream (Premiere) oder Video nicht
