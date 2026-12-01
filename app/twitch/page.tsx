@@ -80,6 +80,8 @@ interface TwDay {
   avg: number | null;
   /** Ø enthält geschätzte Zuschauer (Tracker-Lücke) */
   est: boolean;
+  /** Woher „auf dem Server“ in der Lücke stammt (Tooltip im Stundendiagramm) */
+  why?: string;
 }
 
 /** Stream-Stunden je Tag (auf dem Server / daneben) und Ø Zuschauer als Linie; Staffelstart und Todestag markiert */
@@ -193,7 +195,7 @@ function DayChart({ data, href, active }: { data: TwDay[]; href: (day: string) =
 }
 
 /** Ein Tag in Stunden: dieselben Stapel wie im Tagesdiagramm, Ø Zuschauer als Punkte */
-function HourChart({ data }: { data: TwDay[] }) {
+function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number; label: string }[] }) {
   const W = 1000, H = 220, top = 12, bottom = 26;
   const ch = H - top - bottom;
   const bw = W / 24;
@@ -203,6 +205,12 @@ function HourChart({ data }: { data: TwDay[] }) {
   return (
     <figure className="yt-chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stream-Stunden je Stunde des Tages">
+        {gaps.map((g) => (
+          <g key={g.a}>
+            <title>{g.label}</title>
+            <rect className="tw-chart__gap" x={g.a * bw} y={top} width={Math.max(2, (g.b - g.a) * bw)} height={ch} />
+          </g>
+        ))}
         {data.map((d, i) => {
           let acc = 0;
           const segs: [number, string][] = [
@@ -213,7 +221,7 @@ function HourChart({ data }: { data: TwDay[] }) {
           ];
           return (
             <g key={i}>
-              <title>{`${i}–${i + 1} Uhr: ${dec((d.on + d.fillOn) * 60, 0)} Min. auf dem Server, ${dec((d.off + d.fillOff) * 60, 0)} Min. daneben${d.fillOn + d.fillOff > 0 ? " (teils aus VODs)" : ""}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer` : ""}`}</title>
+              <title>{`${i}–${i + 1} Uhr: ${dec((d.on + d.fillOn) * 60, 0)} Min. auf dem Server, ${dec((d.off + d.fillOff) * 60, 0)} Min. daneben${d.fillOn + d.fillOff > 0 ? ` (teils aus VODs${d.why ? `; auf dem Server ${d.why}` : ""})` : ""}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer` : ""}`}</title>
               {segs.map(([v, cls]) => {
                 if (v <= 0) return null;
                 const y0 = y(acc + v, maxBar);
@@ -234,6 +242,11 @@ function HourChart({ data }: { data: TwDay[] }) {
       </svg>
       <figcaption className="yt-legend">
         <span>Balken: Stream-Zeit je Stunde (voll = 60 Min. eines Streamers)</span>
+        {gaps.length > 0 && (
+          <span>
+            <i className="tw-chart__gap" /> {gaps.map((g) => g.label).join(", ")}: Stunden schraffiert aus den VODs
+          </span>
+        )}
         <span>
           <i className="tw-legend__dot" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(Math.round(maxAvg))})
         </span>
@@ -389,18 +402,22 @@ async function Twitch(props: PageProps<"/twitch">) {
     const near = (h: number) => h >= Date.parse(`${tag}T00:00:00Z`) - 3 * HOUR && h < Date.parse(`${tag}T00:00:00Z`) + 27 * HOUR && inDay(h);
     const hs = Array.from({ length: 24 }, () => [] as TwHour[]);
     for (const r of hours) if (near(r.h)) hs[hourOf(r.h)].push(r);
-    const fs = Array.from({ length: 24 }, () => ({ s: 0, so: 0, vh: 0 }));
+    const fs = Array.from({ length: 24 }, () => ({ s: 0, so: 0, vh: 0, scan: 0, ends: 0 }));
     for (const f of fills) if (near(f.h)) {
       const x = fs[hourOf(f.h)];
       x.s += f.s;
       x.so += f.so;
       x.vh += f.vhEst;
+      x.scan += f.soScan;
+      x.ends += f.soEnds;
     }
     for (let i = 0; i < 24; i++) {
       const a = agg(hs[i]);
       const f = fs[i];
       const so = a.so + (f.vh > 0 ? f.so : 0);
-      dayHours.push({ day: `${tag}|${i}`, on: a.so / 3600, off: (a.s - a.so) / 3600, fillOn: f.so / 3600, fillOff: (f.s - f.so) / 3600, avg: so > 0 ? (a.vhOn + f.vh) / (so / 3600) : null, est: f.vh > 0 });
+      const title = f.so - f.scan - f.ends;
+      const why = [f.scan > 0 && "laut VOD-Scan", f.ends > 0 && "weil davor und danach online", title > 0 && "laut Titel"].filter(Boolean).join(", ");
+      dayHours.push({ day: `${tag}|${i}`, on: a.so / 3600, off: (a.s - a.so) / 3600, fillOn: f.so / 3600, fillOff: (f.s - f.so) / 3600, avg: so > 0 ? (a.vhOn + f.vh) / (so / 3600) : null, est: f.vh > 0, why });
     }
   }
   const busiest = [...chartDays].sort((a, b) => b.on + b.fillOn - (a.on + a.fillOn))[0];
@@ -479,6 +496,18 @@ async function Twitch(props: PageProps<"/twitch">) {
             </div>
   );
   const topStreams = [...shownStreams].sort((a, b) => b.vhOn + b.est - (a.vhOn + a.est)).slice(0, 15);
+  // Tracker-Lücken des Tages als Stundenbereich (0–24) für das Stundendiagramm
+  const dayStartMs = (() => {
+    if (!tag) return 0;
+    const t = Date.parse(`${tag}T00:00:00Z`) - 2 * HOUR;
+    return hourOf(t) === 0 ? t : t + HOUR;
+  })();
+  const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+  const dayGaps = tag
+    ? data.gaps
+        .filter(([a, b]) => b > dayStartMs && a < dayStartMs + 24 * HOUR)
+        .map(([a, b]) => ({ a: Math.max(0, (a - dayStartMs) / HOUR), b: Math.min(24, (b - dayStartMs) / HOUR), label: `Tracker aus ${clock.format(new Date(a))}–${clock.format(new Date(b))}` }))
+    : [];
   // Streams des gewählten Tages (Beginn oder Ende an diesem Tag), alle Streamer bzw. der gewählte
   const dayStreams = tag ? shownStreams.filter((s) => inDay(s.start) || inDay(s.end)).sort((a, b) => a.start - b.start) : [];
 
@@ -605,7 +634,12 @@ async function Twitch(props: PageProps<"/twitch">) {
               </div>
             </div>
             <p className="yt-lead">Stream-Stunden je Stunde des Tages (deutsche Zeit) und die Streams, die an diesem Tag liefen.</p>
-            <HourChart data={dayHours} />
+            <HourChart data={dayHours} gaps={dayGaps} />
+            {dayStreams.some((x) => !inDay(x.start)) && (
+              <p className="tw-est">
+                Balken nach Mitternacht gehören zum Stream vom Vortag (Beginn {dayStreams.filter((x) => !inDay(x.start)).map((x) => streamFmt.format(new Date(x.start))).join(", ")}).
+              </p>
+            )}
             {dayStreams.length > 0 ? (
               <div style={{ marginTop: 24 }}>{streamTable(dayStreams, !player)}</div>
             ) : (
