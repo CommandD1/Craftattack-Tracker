@@ -1634,8 +1634,17 @@ function decodeExtraStats(values: (number | null)[] | null | undefined): Record<
   return out;
 }
 
+/**
+ * Eigener, kleiner Zwischenspeicher für den Spielerverlauf: Er bündelt nur die Abrufe der Abschnitte eines Profils
+ * (Kacheln, Auswertung, Verlauf …), gilt 30 s. Im allgemeinen Zwischenspeicher (48 Einträge, 30 Min.) lagen bis zu 48
+ * Profile mit je 3000 Punkten (~1,4 MB) – rund 70 MB des Heaps (scripts/memwho.mjs, 1.12.2026) – und verdrängten
+ * nebenbei die Bestenlisten.
+ */
+const historySwr = createSwrCache({ maxEntries: 4, idleMs: 2 * 60_000 });
+
 export async function getPlayerHistory(id: string, limit = 3000): Promise<PlayerPoint[]> {
-  return cached(`playerHistory:${id}:${limit}`, 30000, async () => {
+  await connection();
+  return historySwr(`playerHistory:${id}:${limit}`, 30000, async () => {
     await ensureLoaded();
     const db = await getDb();
     let rows = (
