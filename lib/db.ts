@@ -461,6 +461,9 @@ async function migrate(db: Db) {
       found_by     text NOT NULL,
       fetched_at   timestamptz NOT NULL
     )`);
+  // CraftAttack im Titel (sonst nur in der Beschreibung, oft eine Hashtag-Vorlage unter jedem Upload); in der Beschreibung genannte Teilnehmer
+  await db.query(`ALTER TABLE youtube_fan_videos ADD COLUMN IF NOT EXISTS ca_title boolean`);
+  await db.query(`ALTER TABLE youtube_fan_videos ADD COLUMN IF NOT EXISTS desc_players text[]`);
   await db.query(`CREATE INDEX IF NOT EXISTS youtube_fan_videos_channel_idx ON youtube_fan_videos (channel_id, published_at)`);
   await db.query(`ALTER TABLE tracker_meta ADD COLUMN IF NOT EXISTS youtube_fans_at timestamptz`);
   // Früherer Sammeltyp „youtube_upload“ (24.11.) → eigene Typen für Video, Short, Live an/aus; lib/youtube.ts legt sie neu an

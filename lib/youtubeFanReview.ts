@@ -54,6 +54,8 @@ export interface FanChannel {
   subs: number | null;
   /** gefundene CraftAttack-Uploads */
   count: number;
+  /** davon mit CraftAttack im Titel (der Rest nur in der Beschreibung) */
+  inTitle: number;
   shorts: number;
   views: number;
   last: string;
@@ -76,21 +78,22 @@ export async function getFanOverview(): Promise<FanOverview> {
   const [reviews, ch, vids, people, meta] = await Promise.all([
     loadFanReview(),
     db.query<{ id: string; title: string; handle: string | null; subs: number | null }>(`SELECT id, title, handle, subs FROM youtube_fan_channels`),
-    db.query<{ id: string; channel_id: string; title: string; published_at: Date; format: string; views: string; players: string[] }>(
-      `SELECT id, channel_id, title, published_at, format, views, players FROM youtube_fan_videos ORDER BY views DESC`,
+    db.query<{ id: string; channel_id: string; title: string; published_at: Date; format: string; views: string; players: string[]; ca_title: boolean | null }>(
+      `SELECT id, channel_id, title, published_at, format, views, players, ca_title FROM youtube_fan_videos ORDER BY views DESC`,
     ),
     db.query<{ id: string; name: string }>(`SELECT id, name FROM players`),
     db.query<{ youtube_fans_at: Date | null }>(`SELECT youtube_fans_at FROM tracker_meta WHERE id = 1`),
   ]);
   const nameOf = new Map(people.rows.map((p) => [p.id, p.name]));
   const by = new Map<string, FanChannel>();
-  for (const c of ch.rows) by.set(c.id, { ...c, count: 0, shorts: 0, views: 0, last: "", players: [], top: [], review: reviews[c.id]?.status ?? null });
+  for (const c of ch.rows) by.set(c.id, { ...c, count: 0, inTitle: 0, shorts: 0, views: 0, last: "", players: [], top: [], review: reviews[c.id]?.status ?? null });
   const mentions = new Map<string, Map<string, number>>();
   for (const v of vids.rows) {
     const c = by.get(v.channel_id);
     if (!c) continue;
     const at = v.published_at.toISOString();
     c.count++;
+    if (v.ca_title ?? /craft\s*-?\s*attack/i.test(v.title)) c.inTitle++;
     if (v.format === "short") c.shorts++;
     c.views += Number(v.views);
     if (at > c.last) c.last = at;

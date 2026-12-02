@@ -13,7 +13,8 @@ import { YOUTUBE_CHANNELS } from "./youtubeChannels";
  * Kontingent: eine Suche kostet 100 Einheiten (von 10.000 am Tag, der Upload-Abgleich der Teilnehmer braucht ≈ 1.000).
  * Je Tag: jede allgemeine Suche neueste zuerst (1 Seite), die wichtigsten auch nach Aufrufen (2 Seiten), dazu einige
  * Teilnehmer reihum („<Name> craftattack“) – zusammen ≈ 22 Suchen = 2.200 Einheiten, plus 1 Einheit je 50 Videos/Kanäle.
- * Treffer zählen nur, wenn Titel oder Beschreibung CraftAttack nennen (ohne ältere Staffel im Titel).
+ * Treffer zählen nur, wenn Titel oder Beschreibung CraftAttack nennen (ohne ältere Staffel im Titel); genannte Teilnehmer
+ * kommen aus dem Titel (`players`), die der Beschreibung stehen getrennt (`desc_players`, oft eine Vorlage).
  */
 
 const KEY = process.env.YOUTUBE_API_KEY ?? "";
@@ -80,8 +81,8 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
     await search(`${p.name} craftattack`, "date", 1, hits);
   }
 
-  // 2. Videodetails: neue Treffer und gespeicherte der letzten Wochen (Aufrufe)
-  const known = (await db.query<{ id: string }>(`SELECT id FROM youtube_fan_videos WHERE published_at >= $1`, [new Date(Date.now() - REFRESH_MS)])).rows;
+  // 2. Videodetails: neue Treffer und gespeicherte der letzten Wochen (Aufrufe), dazu einmalig die vor ca_title gespeicherten
+  const known = (await db.query<{ id: string }>(`SELECT id FROM youtube_fan_videos WHERE published_at >= $1 OR ca_title IS NULL`, [new Date(Date.now() - REFRESH_MS)])).rows;
   const ids = [...new Set([...hits.keys(), ...known.map((r) => r.id)])];
   const channels = new Set<string>();
   let saved = 0;
@@ -98,12 +99,13 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
       if (!(CA.test(title) || CA.test(description)) || (OLD_SEASON.test(title) && !CA14_NAMED.test(title))) continue;
       const c = classify(v);
       await db.query(
-        `INSERT INTO youtube_fan_videos (id, channel_id, published_at, title, format, duration_s, views, likes, comments, players, found_by, fetched_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
-         ON CONFLICT (id) DO UPDATE SET title = $4, format = $5, duration_s = $6, views = $7, likes = $8, comments = $9, players = $10, fetched_at = now()`,
+        `INSERT INTO youtube_fan_videos (id, channel_id, published_at, title, format, duration_s, views, likes, comments, players, found_by, ca_title, desc_players, fetched_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now())
+         ON CONFLICT (id) DO UPDATE SET title = $4, format = $5, duration_s = $6, views = $7, likes = $8, comments = $9, players = $10, ca_title = $12, desc_players = $13, fetched_at = now()`,
         [v.id, channelId, publishedAt, title, c.format, c.dur, Number(v.statistics.viewCount ?? 0),
           v.statistics.likeCount != null ? Number(v.statistics.likeCount) : null, v.statistics.commentCount != null ? Number(v.statistics.commentCount) : null,
-          match(`${title}\n${description}`, ""), hits.get(v.id) ?? "nachgezogen"],
+          // Teilnehmer nur aus dem Titel: Beschreibungen tragen oft dieselbe Hashtag-Liste unter jedem Upload
+          match(title, ""), hits.get(v.id) ?? "nachgezogen", CA.test(title), match(description, "")],
       );
       channels.add(channelId);
       saved++;
