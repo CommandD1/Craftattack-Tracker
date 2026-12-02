@@ -1,0 +1,157 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { PageSkeleton } from "@/components/Skeletons";
+import { FigValue } from "@/components/FigValue";
+import { loadTracker } from "@/lib/data";
+import { num } from "@/lib/format";
+import { previewGate } from "@/lib/preview";
+import { loadShortClips } from "@/lib/shortClips";
+import "../../../youtube/youtube.css";
+
+export const metadata: Metadata = { title: "Clip → Short" };
+
+const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+const ytUrl = (id: string, format: string) => (format === "short" ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`);
+const gap = (from: string, to: string) => {
+  const h = (Date.parse(to) - Date.parse(from)) / 3600_000;
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} Min.` : h < 48 ? `${Math.round(h)} Std.` : `${Math.round(h / 24)} Tage`;
+};
+
+async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
+  const root = await previewGate(props.params);
+  const [data, { state }] = await Promise.all([loadShortClips(), loadTracker()]);
+  const name = (id: string) => state.players[id]?.name ?? id;
+  const pairs = (data?.pairs ?? []).filter((p) => p.c).sort((a, b) => b.s.views - a.s.views);
+  const byLink = pairs.filter((p) => p.method === "link").length;
+  return (
+    <>
+      <section className="block page-head" data-tone="ender">
+        <div className="wrap">
+          <p className="eyebrow">
+            Vorschau · <Link href={`${root}/fan-pruefung`}>Fan-Kanäle</Link>
+          </p>
+          <h1>Welcher Clip wurde zum Short?</h1>
+          <p className="lead">
+            Nur sichere Paare: Die Beschreibung verlinkt den Twitch-Clip, oder der Bildabgleich passt mit klarem Abstand. Links die drei Standbilder, die YouTube aus dem
+            Upload erzeugt, rechts das Vorschaubild des Clips. Ein Bild je Clip zeigt oft eine andere Sekunde – deshalb findet der Bildabgleich nur einen Teil.
+            {data ? ` Stand ${when.format(new Date(data.made))} Uhr: ${num(data.tested)} von ${num(data.uploads)} Fan-Uploads mit bekanntem Streamer abgeglichen.` : ""}
+          </p>
+        </div>
+      </section>
+
+      {!data ? (
+        <section className="block">
+          <div className="wrap">
+            <p>Noch keine Daten (scripts/youtube/match-shorts.mjs im Videoprojekt).</p>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="block block--tight" data-tone="ink">
+            <div className="wrap">
+              <dl className="grid st-figs">
+                <div className="box st-fig" data-tone="white">
+                  <dt>Paare</dt>
+                  <FigValue>{num(pairs.length)}</FigValue>
+                </div>
+                <div className="box st-fig" data-tone="white">
+                  <dt>per Link in der Beschreibung</dt>
+                  <FigValue>{num(byLink)}</FigValue>
+                </div>
+                <div className="box st-fig" data-tone="white">
+                  <dt>per Bildabgleich</dt>
+                  <FigValue>{num(pairs.length - byLink)}</FigValue>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="block" data-tone="paper">
+            <div className="wrap">
+              <ol className="sc-list">
+                {pairs.map((p) => (
+                  <li key={`${p.short}-${p.clip}`} className="box sc-pair" data-tone="white">
+                    <a className="sc-frames" href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
+                      {[1, 2, 3].map((n) => (
+                        <img key={n} src={`/api/yt-thumb/${p.s.id}?f=sd${n}`} alt="" width={90} height={160} loading="lazy" decoding="async" />
+                      ))}
+                    </a>
+                    <a className="sc-clip" href={p.c!.url} target="_blank" rel="noopener noreferrer" title="Clip auf Twitch öffnen">
+                      {p.c!.thumb ? <img src={`/api/clip-thumb/${encodeURIComponent(p.c!.id)}`} alt="" width={284} height={160} loading="lazy" decoding="async" /> : <span />}
+                    </a>
+                    <div className="sc-text">
+                      <p>
+                        <span className="tag" data-tone={p.method === "link" ? "grass" : "gold"}>
+                          {p.method === "link" ? "Link" : `Bild ${p.score} zu ${p.second}`}
+                        </span>{" "}
+                        <a href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer">
+                          <b>{p.s.title}</b>
+                        </a>
+                      </p>
+                      <small className="muted">
+                        {p.s.ch} · {p.s.format === "short" ? "Short" : "Video"} · {when.format(new Date(p.s.at))} · {num(p.s.views)} Aufrufe
+                      </small>
+                      <p>
+                        ← Clip{" "}
+                        <a href={p.c!.url} target="_blank" rel="noopener noreferrer">
+                          „{p.c!.title}“
+                        </a>{" "}
+                        bei <Link href={`/twitch/clips?spieler=${encodeURIComponent(p.c!.player)}`}>{name(p.c!.player)}</Link>
+                      </p>
+                      <small className="muted">
+                        geclippt von {p.c!.creator ?? "?"} · {when.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
+                      </small>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          <section className="block" data-tone="paper">
+            <div className="wrap">
+              <h2 className="t-2">Wessen Clips nutzen die Kanäle?</h2>
+              <p className="yt-lead">
+                „Eigenes Konto“ = Twitch-Clipper mit fast gleichem Namen wie der YouTube-Kanal (mindestens 3 Clips). „Verlinkte Clips von“ = Ersteller der Clips, die der
+                Kanal in Beschreibungen verlinkt. Sammelkanäle nutzen meist Clips vieler Zuschauer, einzelne Clipper ihr eigenes Konto.
+              </p>
+              <div className="yt-scroll">
+                <table className="yt-table">
+                  <thead>
+                    <tr>
+                      <th>YouTube-Kanal</th>
+                      <th className="yt-num">Uploads</th>
+                      <th>eigenes Twitch-Konto</th>
+                      <th>verlinkte Clips von</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.accounts.map((a) => (
+                      <tr key={a.channel}>
+                        <td>
+                          <b>{a.title}</b> <small className="muted">{a.handle ?? ""}</small>
+                        </td>
+                        <td className="yt-num">{num(a.uploads)}</td>
+                        <td>{a.own ? `${a.own.name} (${num(a.own.clips)} Clips, Namensähnlichkeit ${Math.round(a.own.sim * 100)} %)` : <span className="muted">–</span>}</td>
+                        <td>{a.linked.length ? a.linked.map(([n, c]) => `${n}${c > 1 ? ` ${c}×` : ""}`).join(", ") : <span className="muted">–</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/vorschau/[key]/short-clips">) {
+  return (
+    <Suspense fallback={<PageSkeleton eyebrow="Vorschau" title="Clip → Short" figs={0} />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}
