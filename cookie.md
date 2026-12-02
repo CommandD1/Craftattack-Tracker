@@ -65,7 +65,7 @@ erforderlich im Sinne von § 25 Abs. 2 Nr. 2 TDDDG. Übersicht: https://develope
 
 - **Clip-Vorschaubilder** (Startseite „Top-Clips“, Spielerseite, Staffel-Rückblick) laden über den eigenen Server
   (`/api/clip-thumb/<id>`), der sie bei `static-cdn.jtvnw.net` holt. Der Browser verbindet sich dabei nicht mit Twitch.
-- **YouTube-Vorschaubilder** (bisher nur auf den versteckten Prüfseiten `/vorschau/<key>/youtube-pruefung` und `/fan-pruefung`) laden über
+- **YouTube-Vorschaubilder** (bisher nur auf den versteckten Seiten `/vorschau/<key>/youtube-pruefung`, `/fan-pruefung` und `/short-clips`; dort auch die drei automatischen Standbilder `?f=sd1|sd2|sd3`) laden über
   den eigenen Server (`/api/yt-thumb/<id>`), der sie bei `i.ytimg.com` holt. Der Browser verbindet sich dabei nicht mit
   YouTube.
 - **Spielerköpfe und Skins** laden über den eigenen Server (`/api/head`, `/api/skin`), der sie bei craftattack.one,
