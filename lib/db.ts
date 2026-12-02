@@ -361,6 +361,16 @@ async function migrate(db: Db) {
       fetched_at timestamptz NOT NULL
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS twitch_vods_player_idx ON twitch_vods (player, created_at)`);
+  // VODs vor Staffelbeginn (nur Zeit und Länge, für „Stunden live auf Twitch“ auf /youtube); getrennt von twitch_vods,
+  // damit Chat-Abruf, Lückenfüllung usw. sie nicht anfassen. Twitch löscht VODs je nach Kanal nach 7 bis 60 Tagen.
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_vods_pre (
+      id         text PRIMARY KEY,
+      player     text NOT NULL,
+      created_at timestamptz NOT NULL,
+      duration_s integer NOT NULL,
+      fetched_at timestamptz NOT NULL
+    )`);
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_clips (
       id           text PRIMARY KEY,

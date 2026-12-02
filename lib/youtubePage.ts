@@ -9,7 +9,8 @@ import { getYoutubeInsights, type YoutubeInsights } from "./youtubeInsights";
  * Twitch-VODs, nach Starttag). Die Seite rechnet daraus Gesamt- und Spieleransicht; einmal für alle Besucher zwischengespeichert.
  */
 const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
-const TWITCH_FROM = "2026-10-01";
+/** Twitch-Stunden ab hier (vor Staffelbeginn aus twitch_vods_pre, soweit Twitch die VODs noch hatte) */
+const TWITCH_FROM = "2026-09-01";
 
 export type YtFormat = "video" | "short" | "livestream";
 
@@ -45,6 +46,8 @@ export interface YoutubePageData {
   seasonUploads: Record<string, number>;
   /** Twitch-Stream-Sekunden je Spieler und Tag (Europe/Berlin, nach Start des VODs) */
   twitchDays: Record<string, Record<string, number>>;
+  /** erster Tag mit Twitch-VOD (davor keine Daten: Twitch löscht VODs nach 7 bis 60 Tagen) */
+  twitchFirst: string | null;
   insights: YoutubeInsights;
   made: number;
 }
@@ -65,13 +68,18 @@ export function getYoutubePage(): Promise<YoutubePageData> {
       db.query<{ player: string; n: string }>(`SELECT player, count(*) AS n FROM youtube_videos WHERE published_at >= $1 GROUP BY player`, [SEASON_START]),
       db.query<{ player: string; day: string; s: string }>(
         `SELECT player, to_char(created_at AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day, sum(duration_s) AS s
-           FROM twitch_vods WHERE created_at >= $1::date GROUP BY 1, 2`,
+           FROM (SELECT player, created_at, duration_s FROM twitch_vods UNION ALL SELECT player, created_at, duration_s FROM twitch_vods_pre) v
+          WHERE created_at >= $1::date GROUP BY 1, 2`,
         [TWITCH_FROM],
       ),
       getYoutubeInsights(),
     ]);
     const twitchDays: YoutubePageData["twitchDays"] = {};
-    for (const r of twitch.rows) (twitchDays[r.player] ??= {})[r.day] = Number(r.s);
+    let twitchFirst: string | null = null;
+    for (const r of twitch.rows) {
+      (twitchDays[r.player] ??= {})[r.day] = Number(r.s);
+      if (!twitchFirst || r.day < twitchFirst) twitchFirst = r.day;
+    }
     return {
       videos: videos.rows.map((r) => ({
         id: r.id,
@@ -89,6 +97,7 @@ export function getYoutubePage(): Promise<YoutubePageData> {
       channels: channels.rows,
       seasonUploads: Object.fromEntries(season.rows.map((r) => [r.player, Number(r.n)])),
       twitchDays,
+      twitchFirst,
       insights,
       made: Date.now(),
     };
