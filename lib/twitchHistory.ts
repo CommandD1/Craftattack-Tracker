@@ -18,6 +18,8 @@ import type { TrackerEvent } from "./types";
 
 /** Beginn der Staffel: ältere VODs und Clips sind uninteressant */
 const SEASON_START = Date.parse(process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z");
+/** VODs vor der Staffel ab hier (für den Vergleich auf /youtube, twitch_vods_pre) */
+const PRE_FROM = Date.parse("2026-09-01T00:00:00Z");
 const SYNC_MS = 3 * 3600_000;
 /**
  * VOD-Liste (Zeit, Länge, Titel) öfter: Manche Kanäle löschen VODs nach etwa einem Tag, dann wäre ohne frühe Abfrage
@@ -54,7 +56,7 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
   for (const p of players) {
     const uid = await userId(p.twitch_login).catch(() => null);
     if (!uid) continue;
-    // VODs: neueste zuerst, bis vor den Staffelbeginn
+    // VODs: neueste zuerst, bis vor PRE_FROM (ältere als Staffelbeginn nur in twitch_vods_pre)
     let cursor: string | null = null;
     for (let page = 0; page < 10; page++) {
       const res: { data: { id: string; created_at: string; duration: string; title: string; view_count: number }[]; cursor: string | null } = await helixPage<{ id: string; created_at: string; duration: string; title: string; view_count: number }>("videos", {
@@ -64,6 +66,14 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
         ...(cursor ? { after: cursor } : {}),
       });
       const keep = res.data.filter((v) => Date.parse(v.created_at) + parseDuration(v.duration) * 1000 >= SEASON_START);
+      // ältere (vor der Staffel) nur mit Zeit und Länge in twitch_vods_pre, solange Twitch sie noch hat
+      for (const v of res.data)
+        if (Date.parse(v.created_at) + parseDuration(v.duration) * 1000 < SEASON_START && Date.parse(v.created_at) >= PRE_FROM)
+          await db.query(
+            `INSERT INTO twitch_vods_pre (id, player, created_at, duration_s, fetched_at) VALUES ($1, $2, $3, $4, now())
+             ON CONFLICT (id) DO UPDATE SET duration_s = EXCLUDED.duration_s, fetched_at = now()`,
+            [v.id, p.id, new Date(v.created_at), parseDuration(v.duration)],
+          );
       for (const v of keep) {
         await db.query(
           `INSERT INTO twitch_vods (id, player, login, created_at, duration_s, title, view_count, fetched_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
@@ -73,7 +83,7 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
         vods++;
       }
       cursor = res.cursor;
-      if (!cursor || keep.length < res.data.length) break;
+      if (!cursor || res.data.some((v) => Date.parse(v.created_at) < PRE_FROM)) break;
       await pause(150);
     }
     if (!withClips) {

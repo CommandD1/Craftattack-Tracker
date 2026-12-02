@@ -22,7 +22,8 @@ export const metadata: Metadata = {
 
 const DEATH_DAY = "2026-11-01";
 const SEASON_DAY = "2026-10-10";
-const CHART_FROM = "2026-10-01";
+/** Tagesverlauf ab hier: einige Wochen vor Staffelbeginn zum Vergleich */
+const CHART_FROM = "2026-09-15";
 const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
   { key: "video", label: "Video", plural: "Videos" },
   { key: "short", label: "Short", plural: "Shorts" },
@@ -345,9 +346,11 @@ async function Youtube(props: PageProps<"/youtube">) {
   const insightDay = new Map(data.insights.days.map((d) => [d.day, d]));
   const twitchOf = (d: string) =>
     player ? (data.twitchDays[player]?.[d] ?? 0) / 3600 : creators.reduce((s, p) => s + (data.twitchDays[p]?.[d] ?? 0), 0) / 3600;
+  // vor dem ersten bekannten VOD: keine Daten (nicht 0)
+  const twitchKnown = (d: string) => (data.twitchFirst !== null && d >= data.twitchFirst ? twitchOf(d) : null);
   const chartDays: ChartDay[] = span.map((d) => {
     const x = byDay.get(d)!;
-    return { day: d, video: x.video, short: x.short, livestream: x.livestream, tip: `${long(d)}: ${x.video} Videos, ${x.short} Shorts, ${x.livestream} Livestreams · ${num(x.views)} Aufrufe · Twitch ${dec(twitchOf(d))} h` };
+    return { day: d, video: x.video, short: x.short, livestream: x.livestream, tip: `${long(d)}: ${x.video} Videos, ${x.short} Shorts, ${x.livestream} Livestreams · ${num(x.views)} Aufrufe · Twitch ${twitchKnown(d) === null ? "keine Daten" : `${dec(twitchOf(d))} h`}` };
   });
   const viewDays: ChartDay[] = span.map((d) => {
     const x = byDay.get(d)!;
@@ -506,15 +509,16 @@ async function Youtube(props: PageProps<"/youtube">) {
           <p className="yt-lead">
             Bis zum 31.10. im Schnitt <strong>{dec(perDay(SEASON_DAY, DEATH_DAY))}</strong> CraftAttack-Uploads am Tag, ab dem Todestag{" "}
             <strong>{dec(perDay(DEATH_DAY, "9999"))}</strong>
-            {peak && peak.n > 0 ? ` · am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"} Stunden live auf Twitch
-            {player ? "" : " und die meisten Spieler gleichzeitig online"}.
+            {peak && peak.n > 0 ? ` · am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"} Stunden live auf Twitch, auch vor der Staffel
+            {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
+            {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
           </p>
           <DayChart
             data={chartDays}
             label="CraftAttack-Uploads auf YouTube pro Tag neben Twitch-Stream-Zeit"
             barUnit={(v) => `${num(v)} Uploads`}
             lines={[
-              { cls: "yt-chart__viewers", label: "Stunden live auf Twitch", values: span.map(twitchOf), unit: (v) => `${dec(v, 0)} h` },
+              { cls: "yt-chart__viewers", label: "Stunden live auf Twitch", values: span.map(twitchKnown), unit: (v) => `${dec(v, 0)} h` },
               ...(player ? [] : [{ cls: "yt-chart__online", label: "Spieler online, Tageshöchstwert", values: span.map((d) => insightDay.get(d)?.onlineMax ?? null), unit: (v: number) => num(v) }]),
             ]}
           />
