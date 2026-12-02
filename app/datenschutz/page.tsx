@@ -260,6 +260,10 @@ export default function Datenschutz() {
                   <code>ac.scroll.v1</code>, <code>ac.adv.tab</code>: Scrollposition beim automatischen Aktualisieren und
                   gewählter Reiter, nur bis zum Schließen des Tabs
                 </li>
+                <li>
+                  <code>ac.spieler</code>: der zuletzt gewählte Spieler, damit er auf Zeitstrahl, Verbindungen und Zuschauer
+                  ausgewählt bleibt („Alle Spieler“ löscht den Eintrag)
+                </li>
               </ul>
               <p>
                 Diese Einträge verlassen deinen Browser nicht und werden nicht an uns übertragen. Sie sind für die von dir
@@ -281,10 +285,11 @@ export default function Datenschutz() {
                 Website, wofür die Log-Dateien nötig sind.
               </p>
 
-              <h3>Spielerköpfe, Skins und Clip-Vorschaubilder</h3>
+              <h3>Spielerköpfe, Skins und Vorschaubilder</h3>
               <p>
                 Minecraft-Köpfe und -Skins der Spieler lädt unser Server selbst von craftattack.one, mc-heads.net, minotar.net
-                bzw. visage.surgeplay.com, die Vorschaubilder von Twitch-Clips von Twitch, und liefert sie von hier aus. Dein
+                bzw. visage.surgeplay.com, die Vorschaubilder von Twitch-Clips von Twitch und die Vorschaubilder von
+                YouTube-Videos von YouTube, und liefert sie von hier aus. Dein
                 Browser verbindet sich dafür nicht mit diesen Diensten; deine IP-Adresse wird ihnen nicht übermittelt. Gleiches
                 gilt für die Schriftarten, die direkt von diesem Server kommen.
               </p>
@@ -335,11 +340,11 @@ export default function Datenschutz() {
 
             <section className="box how__section" data-tone="white" id="tracker" aria-labelledby="tracker-h">
               <h2 className="t-3" id="tracker-h">
-                6. Daten über CraftAttack-Spieler und Twitch-Kanäle
+                6. Daten über CraftAttack-Spieler, ihre Kanäle und Fan-Kanäle
               </h2>
               <p>
-                Unabhängig von deinem Besuch sammelt der Tracker Daten über die Teilnehmer von CraftAttack und deren Twitch-Kanäle,
-                um Statistiken, Bestenlisten und Verläufe darzustellen. Wie das im Detail funktioniert, steht unter{" "}
+                Unabhängig von deinem Besuch sammelt der Tracker Daten über die Teilnehmer von CraftAttack und deren Twitch- und
+                YouTube-Kanäle, um Statistiken, Bestenlisten und Verläufe darzustellen. Wie das im Detail funktioniert, steht unter{" "}
                 <Link href="/so-funktionierts">So funktioniert’s</Link>.
               </p>
               <h3>Welche Daten?</h3>
@@ -350,12 +355,30 @@ export default function Datenschutz() {
                 </li>
                 <li>
                   Von <strong>Twitch</strong> zu den Kanälen der Teilnehmer: Live-Status, Titel, Zuschauer- und Followerzahlen,
-                  VODs und Clips
+                  Raids, gemeinsame Streams, VODs (Zeit und Länge auch aus der Zeit vor Staffelbeginn) und Clips; daraus geschätzte
+                  Abo-Zahlen und Einnahmen
+                </li>
+                <li>
+                  Von <strong>YouTube</strong> (offizielle Schnittstelle) zu den Kanälen, die die Teilnehmer selbst verlinken:
+                  Uploads mit Titel, Datum, Länge und Aufrufen, Livestreams und Abozahlen; dazu Abo-Schätzungen von Mixerno
+                  (mixerno.space) und ältere Abo-Verläufe von den öffentlichen Statistikseiten von vidIQ
+                </li>
+                <li>
+                  Aus den öffentlichen <strong>Stream-Aufzeichnungen</strong> der Teilnehmer per Bildauswertung: wann ein
+                  Teilnehmer mit wem im Voicechat des Servers war (angezeigt unter „Voicechat“) sowie Namen und Zeitpunkte von
+                  Nachrichten im Spielchat. Ausgewertet werden nur Bildschirminhalte des Spiels, keine Gesichter und kein Ton
                 </li>
                 <li>
                   Aus den öffentlichen <strong>Twitch-Chats</strong> der Teilnehmer: Nachrichten, die ein Teilnehmer im Chat eines
                   anderen Teilnehmers schreibt; bei Cheers (Bits) und Abo-Meldungen der Twitch-Name des Absenders und der Umfang
-                  der Unterstützung; bei Clips der Name des Erstellers
+                  der Unterstützung; bei Clips der Twitch-Name des Erstellers. Unter „Clips“ zeigen wir, wer wie viele Clips
+                  erstellt hat, mit diesem öffentlichen Twitch-Namen
+                </li>
+                <li>
+                  <strong>Fan-Kanäle auf YouTube:</strong> Kanäle, die keine Teilnehmer sind, aber öffentlich Videos zu
+                  CraftAttack hochladen (gefunden über die YouTube-Suche). Gespeichert werden Kanalname, Handle und Abozahl sowie
+                  Titel, Datum, Länge, Aufrufe, Likes und Kommentarzahl dieser Uploads und, welcher Twitch-Clip in einem Upload
+                  verwendet wurde. Die Beschreibung wird nur nach genannten Teilnehmern und Clip-Links durchsucht, nicht gespeichert. Diese Daten zeigen wir bisher nicht öffentlich
                 </li>
                 <li>
                   Für die Zuschauerwanderung werden Twitch-Kennungen anderer Chat-Schreiber nur im Arbeitsspeicher und höchstens
@@ -376,7 +399,7 @@ export default function Datenschutz() {
               </p>
             </section>
 
-            <p className="muted">Stand: November 2026</p>
+            <p className="muted">Stand: Dezember 2026</p>
           </div>
         </div>
       </section>
