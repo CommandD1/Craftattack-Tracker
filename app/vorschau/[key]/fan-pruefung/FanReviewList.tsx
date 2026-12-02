@@ -85,9 +85,10 @@ export function FanReviewList({ items, endpoint }: { items: FanChannel[]; endpoi
                   <small className="muted">
                     {" "}
                     {c.subs !== null ? `${n(c.subs)} Abos · ` : ""}
-                    {n(c.count)} CraftAttack-Uploads{c.shorts ? ` (${n(c.shorts)} Shorts)` : ""} · {n(c.views)} Aufrufe · zuletzt {dateFmt.format(new Date(c.last))}
+                    {n(c.count)} CraftAttack-Uploads{c.shorts ? ` (${n(c.shorts)} Shorts)` : ""}, {c.inTitle === c.count ? "alle" : n(c.inTitle)} mit CraftAttack im Titel · {n(c.views)} Aufrufe · zuletzt {dateFmt.format(new Date(c.last))}
                   </small>
-                  {c.players.length > 0 && <small className="fr__players">nennt {c.players.map(([, name, k]) => `${name} ${k}×`).join(", ")}</small>}
+                  {c.inTitle === 0 && <small className="fr__players">CraftAttack nur in der Beschreibung – oft eine Hashtag-Vorlage, Titel prüfen</small>}
+                  {c.players.length > 0 && <small className="fr__players">Titel nennen {c.players.map(([, name, k]) => `${name} ${k}×`).join(", ")}</small>}
                 </div>
                 <div className="cr__act">
                   {state[c.id] === null ? (
