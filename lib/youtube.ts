@@ -38,10 +38,10 @@ const MAX_UNITS = 3000;
 /** Aufrufe dieser Uploads bei jedem Lauf aktualisieren: CraftAttack-Uploads und alles aus den letzten Tagen */
 const REFRESH_RECENT_MS = 7 * 86400_000;
 
-const CA = /craft\s*-?\s*attack|#ca1[0-4]\b|\bca\s?1[0-4]\b/i;
+export const CA = /craft\s*-?\s*attack|#ca1[0-4]\b|\bca\s?1[0-4]\b/i;
 const CA14 = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14|#ca14\b|\bca\s?14\b/i;
-const CA14_NAMED = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14\b/i;
-const OLD_SEASON = /craft\s*-?\s*attack\s*-?\s*(1[0-3]|[1-9])\b|#craftattack(1[0-3]|[1-9])\b|\bca\s?1[0-3]\b/i;
+export const CA14_NAMED = /craft\s*-?\s*attack\s*-?\s*14\b|#craftattack14\b/i;
+export const OLD_SEASON = /craft\s*-?\s*attack\s*-?\s*(1[0-3]|[1-9])\b|#craftattack(1[0-3]|[1-9])\b|\bca\s?1[0-3]\b/i;
 /** So oft im selben Kanal = Textbaustein (Vorlage unter jedem Upload), keine Aussage über das Video */
 const BOILERPLATE_MIN = 3;
 /** Beschreibungen noch nicht geprüfter Uploads je Lauf nachholen (1 Einheit je 50) */
@@ -73,7 +73,7 @@ const isoDur = (s: string | undefined) => {
   return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : null;
 };
 
-interface ApiVideo {
+export interface ApiVideo {
   id: string;
   snippet: { channelId: string; publishedAt: string; title: string; description: string };
   contentDetails: { duration: string };
@@ -97,7 +97,7 @@ const isPremiere = (dur: number | null, start?: string, end?: string) => {
   return gap >= PREMIERE_GAP_S[0] && gap <= PREMIERE_GAP_S[1];
 };
 
-function classify(v: ApiVideo) {
+export function classify(v: ApiVideo) {
   const { title, description, publishedAt } = v.snippet;
   const dur = isoDur(v.contentDetails.duration);
   const ls = v.liveStreamingDetails;
