@@ -59,6 +59,7 @@ export const HUBS: Hub[] = [
       { href: "/twitch", label: "Übersicht", also: ["/live"] },
       { href: "/zuschauer", label: "Zuschauer" },
       { href: "/raids", label: "Raids" },
+      { href: "/twitch/clips", label: "Clips" },
     ],
   },
   { key: "youtube", label: "YouTube", src: "youtube", tabs: [{ href: "/youtube", label: "YouTube" }] },
@@ -81,7 +82,11 @@ const matches = (path: string, href: string) => (href === "/" ? path === "/" : p
 /** Bereich und Reiter zu einem Pfad (null, wenn die Seite zu keinem Bereich gehört) */
 export function hubOf(path: string | null): { hub: Hub; tab: HubTab } | null {
   if (!path) return null;
+  // genauester Treffer gewinnt (/twitch/clips gehört zum Reiter „Clips“, nicht zu „Übersicht“ = /twitch)
+  let best: { hub: Hub; tab: HubTab; len: number } | null = null;
   for (const hub of HUBS)
-    for (const tab of hub.tabs) if (matches(path, tab.href) || tab.also?.some((a) => matches(path, a))) return { hub, tab };
-  return null;
+    for (const tab of hub.tabs)
+      for (const href of [tab.href, ...(tab.also ?? [])])
+        if (matches(path, href) && (!best || href.length > best.len)) best = { hub, tab, len: href.length };
+  return best && { hub: best.hub, tab: best.tab };
 }

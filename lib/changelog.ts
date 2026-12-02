@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "02.12.",
+    title: "Twitch-Clips",
+    text: "Neuer Reiter unter Twitch: die meistgeclippten Momente (nach Zahl der verschiedenen Clipper), Momente, die auf mehreren Streams gleichzeitig geclippt wurden, Streamer nach Clippern und die fleißigsten Clipper – für alle oder einen Streamer.",
+    href: "/twitch/clips",
+  },
+  {
     date: "01.12.",
     title: "Twitch: einzelne Tage öffnen",
     text: "Im Diagramm „Stream-Stunden je Tag“ öffnet ein Klick auf einen Tag seine Stunden und Streams, für alle oder einen Streamer. Zuschauer in Tracker-Lücken werden jetzt aus dem Schnitt des Streamers geschätzt und mit „≈“ bzw. hohlem Punkt gekennzeichnet.",
