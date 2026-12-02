@@ -433,6 +433,36 @@ async function migrate(db: Db) {
       est_views  bigint,
       PRIMARY KEY (channel_id, at)
     )`);
+  // Fan-Kanäle (lib/youtubeFans.ts): über die YouTube-Suche gefundene CraftAttack-Uploads fremder Kanäle (nicht in
+  // lib/youtubeChannels.ts); ob ein Kanal ein Fan-Kanal ist, entscheidet die Handprüfung (youtube-fan-review.json)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS youtube_fan_channels (
+      id         text PRIMARY KEY,
+      title      text NOT NULL,
+      handle     text,
+      subs       integer,
+      views      bigint,
+      videos     integer,
+      first_seen timestamptz NOT NULL,
+      fetched_at timestamptz NOT NULL
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS youtube_fan_videos (
+      id           text PRIMARY KEY,
+      channel_id   text NOT NULL,
+      published_at timestamptz NOT NULL,
+      title        text NOT NULL,
+      format       text NOT NULL,
+      duration_s   integer,
+      views        bigint NOT NULL DEFAULT 0,
+      likes        integer,
+      comments     integer,
+      players      text[] NOT NULL DEFAULT '{}',
+      found_by     text NOT NULL,
+      fetched_at   timestamptz NOT NULL
+    )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS youtube_fan_videos_channel_idx ON youtube_fan_videos (channel_id, published_at)`);
+  await db.query(`ALTER TABLE tracker_meta ADD COLUMN IF NOT EXISTS youtube_fans_at timestamptz`);
   // Früherer Sammeltyp „youtube_upload“ (24.11.) → eigene Typen für Video, Short, Live an/aus; lib/youtube.ts legt sie neu an
   await db.query(`DELETE FROM events WHERE type = 'youtube_upload'`);
   // Live beobachtete „Gemeinsam streamen“-Sessions (Twitch Stream Together) der Spieler-Kanäle, siehe lib/costream.ts
