@@ -24,6 +24,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
   const name = (id: string) => state.players[id]?.name ?? id;
   const pairs = (data?.pairs ?? []).filter((p) => p.c).sort((a, b) => b.s.views - a.s.views);
   const byLink = pairs.filter((p) => p.method === "link").length;
+  const byTon = pairs.filter((p) => p.method === "ton").length;
+  const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
   return (
     <>
       <section className="block page-head" data-tone="ender">
@@ -33,9 +35,11 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
           </p>
           <h1>Welcher Clip wurde zum Short?</h1>
           <p className="lead">
-            Nur sichere Paare: Die Beschreibung verlinkt den Twitch-Clip, oder der Bildabgleich passt mit klarem Abstand. Links die drei Standbilder, die YouTube aus dem
-            Upload erzeugt, rechts das Vorschaubild des Clips. Ein Bild je Clip zeigt oft eine andere Sekunde – deshalb findet der Bildabgleich nur einen Teil.
-            {data ? ` Stand ${when.format(new Date(data.made))} Uhr: ${num(data.tested)} von ${num(data.uploads)} Fan-Uploads mit bekanntem Streamer abgeglichen.` : ""}
+            Nur sichere Paare: Die Beschreibung verlinkt den Twitch-Clip, der Ton des Uploads enthält den Ton des Clips (Audio-Fingerabdruck, Rauschen liegt bei
+            höchstens 6 Punkten), oder der Bildabgleich passt mit klarem Abstand. Links die drei Standbilder, die YouTube aus dem Upload erzeugt, rechts das
+            Vorschaubild des Clips.
+            {data ? ` Bildabgleich ${when.format(new Date(data.made))} Uhr: ${num(data.tested)} von ${num(data.uploads)} Fan-Uploads.` : ""}
+            {data?.audio ? ` Tonabgleich ${when.format(new Date(data.audio.made))} Uhr: ${num(data.audio.uploads)} von ${num(data.audio.total)} Uploads.` : ""}
           </p>
         </div>
       </section>
@@ -60,8 +64,12 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                   <FigValue>{num(byLink)}</FigValue>
                 </div>
                 <div className="box st-fig" data-tone="white">
+                  <dt>per Ton</dt>
+                  <FigValue>{num(byTon)}</FigValue>
+                </div>
+                <div className="box st-fig" data-tone="white">
                   <dt>per Bildabgleich</dt>
-                  <FigValue>{num(pairs.length - byLink)}</FigValue>
+                  <FigValue>{num(pairs.length - byLink - byTon)}</FigValue>
                 </div>
               </dl>
             </div>
@@ -82,8 +90,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                     </a>
                     <div className="sc-text">
                       <p>
-                        <span className="tag" data-tone={p.method === "link" ? "grass" : "gold"}>
-                          {p.method === "link" ? "Link" : `Bild ${p.score} zu ${p.second}`}
+                        <span className="tag" data-tone={p.method === "link" ? "grass" : p.method === "ton" ? "diamond" : "gold"}>
+                          {p.method === "link" ? "Link" : p.method === "ton" ? `Ton ${num(p.score ?? 0)} zu ${p.second}` : `Bild ${p.score} zu ${p.second}`}
                         </span>{" "}
                         <a href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer">
                           <b>{p.s.title}</b>
@@ -101,6 +109,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                       </p>
                       <small className="muted">
                         geclippt von {p.c!.creator ?? "?"} · {when.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
+                        {p.method === "ton" && p.offS != null && ` · im Upload ab ${mmss(p.offS)}`}
+                        {p.alsoClips ? ` · ${p.alsoClips} weitere Clips desselben Moments` : ""}
                       </small>
                     </div>
                   </li>

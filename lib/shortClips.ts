@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 /**
  * Sichere Paare Twitch-Clip → Fan-Upload auf YouTube aus ~/craftattack-stats/scripts/youtube/match-shorts.mjs
- * (FACE_REVIEW_DIR/short-clips.json): Clip-Link in der Beschreibung oder Bildabgleich mit klarem Abstand. Dazu je
+ * (FACE_REVIEW_DIR/short-clips.json): Clip-Link in der Beschreibung, Bildabgleich mit klarem Abstand oder Audio-Fingerabdruck
+ * (scripts/youtube/audio-plan.mjs --export, Abgleich auf dem Laptop). Dazu je
  * Fan-Kanal das eigene Twitch-Konto (Name wie der Kanal) und die Ersteller der verlinkten Clips.
  * Nur für /vorschau/<key>/short-clips; je Aufruf gelesen (kleine Datei).
  */
@@ -14,9 +15,13 @@ const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", 
 export interface ShortClipPair {
   short: string;
   clip: string;
-  method: "link" | "bild";
+  method: "link" | "bild" | "ton";
   score: number | null;
   second: number | null;
+  /** nur „ton“: weitere Clips desselben Moments (andere Clipper), die ebenso passen */
+  alsoClips?: number;
+  /** nur „ton“: Stelle im Upload, an der der Clip beginnt (Sekunden, kann leicht negativ sein) */
+  offS?: number;
   s: { id: string; title: string; channel: string; ch: string; at: string; format: string; views: number };
   c: { id: string; player: string; title: string; views: number; at: string; creator: string | null; url: string; thumb: boolean } | null;
 }
@@ -34,6 +39,8 @@ export interface ShortClips {
   uploads: number;
   pairs: ShortClipPair[];
   accounts: ShortClipAccount[];
+  /** Audio-Abgleich (Laptop): abgeglichene und eingeplante Uploads */
+  audio?: { made: string; uploads: number; total: number };
 }
 
 export async function loadShortClips(): Promise<ShortClips | null> {
