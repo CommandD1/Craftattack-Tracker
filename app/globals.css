@@ -8232,3 +8232,26 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .sc-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .sc-act input { flex: 1 1 260px; min-width: 0; padding: 6px 8px; font: inherit; border: 2px solid var(--ink); background: var(--paper, #fff); color: inherit; }
 @media (max-width: 900px) { .sc-open { grid-template-columns: 1fr; } }
+
+/* /vorschau/<key>/namen */
+.nm-test label { display: grid; gap: 6px; }
+.nm-test input, .nm-bar input[type="search"], .nm-cell input { padding: 6px 8px; font: inherit; border: 2px solid var(--ink); background: var(--paper, #fff); color: inherit; min-width: 0; }
+.nm-test p { margin: 8px 0 0; }
+.nm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nm-bar input[type="search"] { flex: 1 1 240px; }
+.nm-legend { font-size: 0.875rem; }
+.nm-conf { columns: 3 14em; margin: 8px 0 0; padding-left: 1.2em; }
+.nm-tbl td { vertical-align: top; white-space: normal; }
+.nm-tbl td:first-child { white-space: nowrap; }
+.nm-ch { display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; min-width: 10em; }
+.nm-cell { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 12em; }
+.nm-cell input { width: 9em; padding: 3px 6px; font-size: 0.875rem; }
+.nm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font: inherit; font-size: 0.875rem; cursor: pointer;
+  border: 2px solid var(--ink); background: var(--white, #fff); color: var(--ink); }
+.nm-chip[data-kind="nick"] { background: color-mix(in srgb, var(--amethyst, #9a5cc6) 22%, var(--white, #fff)); }
+.nm-chip[data-kind="abbr"] { background: color-mix(in srgb, var(--diamond, #4fd1c5) 22%, var(--white, #fff)); }
+.nm-chip[data-off] { opacity: 0.45; text-decoration: line-through; }
+.nm-chip[data-clash] { border-color: var(--redstone, #c0392b); border-style: dashed; }
+.nm-chip small { opacity: 0.7; font-size: 0.75rem; }
+.nm-chip:disabled { cursor: wait; }
+.nm-warn { color: var(--redstone, #c0392b); font-weight: 700; }

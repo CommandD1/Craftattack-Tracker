@@ -37,7 +37,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
       <section className="block page-head" data-tone="ender">
         <div className="wrap">
           <p className="eyebrow">
-            Vorschau · <Link href={`${root}/fan-pruefung`}>Fan-Kanäle</Link>
+            Vorschau · <Link href={`${root}/fan-pruefung`}>Fan-Kanäle</Link> · <Link href={`${root}/namen`}>Namen und Spitznamen</Link>
           </p>
           <h1>Welcher Clip wurde zum Short?</h1>
           <p className="lead">
