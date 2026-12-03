@@ -15,7 +15,7 @@ const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", 
 export interface ShortClipPair {
   short: string;
   clip: string;
-  method: "link" | "bild" | "ton";
+  method: "link" | "bild" | "ton" | "hand";
   score: number | null;
   second: number | null;
   /** nur „ton“: weitere Clips desselben Moments (andere Clipper), die ebenso passen */
@@ -24,6 +24,15 @@ export interface ShortClipPair {
   offS?: number;
   s: { id: string; title: string; channel: string; ch: string; at: string; format: string; views: number };
   c: { id: string; player: string; title: string; views: number; at: string; creator: string | null; url: string; thumb: boolean } | null;
+}
+export interface ShortClipOpen {
+  s: { id: string; title: string; channel: string; ch: string; at: string; format: string; views: number; dur: number | null; players: string[] };
+  /** warum kein Paar (Text aus dem Export) */
+  why: string;
+  tested: number;
+  gone: number;
+  /** beste Ton-Kandidaten unter der Schwelle (Grauzone, Punkte ≥ 10) */
+  sugg: { clip: string; score: number; player: string; title: string; views: number; at: string }[];
 }
 export interface ShortClipAccount {
   channel: string;
@@ -41,6 +50,8 @@ export interface ShortClips {
   accounts: ShortClipAccount[];
   /** Audio-Abgleich (Laptop): abgeglichene und eingeplante Uploads */
   audio?: { made: string; uploads: number; total: number };
+  /** Uploads ohne sicheres Paar (meistgesehene zuerst, höchstens 200) für die Handprüfung */
+  open?: ShortClipOpen[];
 }
 
 export async function loadShortClips(): Promise<ShortClips | null> {
