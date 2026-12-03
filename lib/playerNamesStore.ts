@@ -2,7 +2,8 @@ import "server-only";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { normName, type PlayerNameEntry, type PlayerNames } from "./playerNames";
+import { getDb } from "./db";
+import { normName, type PersonRow, type PlayerNameEntry, type PlayerNames } from "./playerNames";
 
 /**
  * Gepflegte Spitznamen und Abkürzungen der Teilnehmer: FACE_REVIEW_DIR/player-names.json (schreibt die Seite
@@ -52,3 +53,27 @@ export function savePlayerNames(id: string, value: { nick?: unknown; abbr?: unkn
   chain = run.catch(() => {});
   return run;
 }
+
+export interface PersonInfo {
+  id: string;
+  /** Profilname auf craftattack.one */
+  name: string;
+  login: string | null;
+  /** Ingame-Name (Minecraft), neuester aus dem Feed von craftattack.one; null = unbekannt */
+  mc: string | null;
+}
+/** Teilnehmer mit Profilname, Twitch-Login und Ingame-Name (wie scripts/chat/lib.mjs roster() in ~/craftattack-stats) */
+export async function loadPeople(): Promise<PersonInfo[]> {
+  const db = await getDb();
+  const { rows } = await db.query<PersonInfo>(
+    `SELECT p.id, p.name, p.twitch_login AS login, f.mc
+       FROM players p
+       LEFT JOIN (SELECT DISTINCT ON (data->'player'->>'id') data->'player'->>'id' AS id, data->'player'->>'minecraft' AS mc
+                    FROM feed_items WHERE data->'player'->>'minecraft' IS NOT NULL
+                   ORDER BY data->'player'->>'id', at DESC) f ON f.id = p.id
+      WHERE p.tracked_seconds > 0
+      ORDER BY lower(p.name)`,
+  );
+  return rows;
+}
+export const personRows = (people: PersonInfo[]): PersonRow[] => people.map((p) => [p.id, p.name, p.login, p.mc]);
