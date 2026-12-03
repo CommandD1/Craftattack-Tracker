@@ -126,6 +126,12 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
           Number(c.statistics.viewCount ?? 0), Number(c.statistics.videoCount ?? 0)],
       );
   }
+  // 4. Teilnehmer aller gespeicherten Titel neu bestimmen (die Namenserkennung ändert sich, z. B. neue Kurzformen)
+  const stored = (await db.query<{ id: string; title: string; players: string[] }>(`SELECT id, title, players FROM youtube_fan_videos`)).rows;
+  for (const r of stored) {
+    const now = match(r.title, "");
+    if (now.length !== r.players.length || now.some((p) => !r.players.includes(p))) await db.query(`UPDATE youtube_fan_videos SET players = $2 WHERE id = $1`, [r.id, now]);
+  }
   await db.query(`UPDATE tracker_meta SET youtube_fans_at = now() WHERE id = 1`);
   return { found: hits.size, saved, channels: channels.size, units };
 }
