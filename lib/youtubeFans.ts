@@ -1,7 +1,9 @@
 import "server-only";
 import { getDb } from "./db";
 import { CA, CA14_NAMED, classify, OLD_SEASON, YOUTUBE_ENABLED, type ApiVideo } from "./youtube";
-import { CA_CANDIDATES_FROM, nameMatcher } from "./youtubeCaReview";
+import { nameMatcher } from "./playerNames";
+import { loadPlayerNames, playerNamesMtime } from "./playerNamesStore";
+import { CA_CANDIDATES_FROM } from "./youtubeCaReview";
 import { YOUTUBE_CHANNELS } from "./youtubeChannels";
 
 /**
@@ -67,7 +69,7 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
   const db = await getDb();
   const own = new Set(YOUTUBE_CHANNELS.map((c) => c.id));
   const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0 ORDER BY id`)).rows;
-  const match = nameMatcher(people.map((p) => [p.id, p.name, p.twitch_login]));
+  const match = nameMatcher(people.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
 
   // 1. Suchen
   const hits = new Map<string, string>(); // Video → Suchbegriff
@@ -126,14 +128,30 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
           Number(c.statistics.viewCount ?? 0), Number(c.statistics.videoCount ?? 0)],
       );
   }
-  // 4. Teilnehmer aller gespeicherten Titel neu bestimmen (die Namenserkennung ändert sich, z. B. neue Kurzformen)
-  const stored = (await db.query<{ id: string; title: string; players: string[] }>(`SELECT id, title, players FROM youtube_fan_videos`)).rows;
-  for (const r of stored) {
-    const now = match(r.title, "");
-    if (now.length !== r.players.length || now.some((p) => !r.players.includes(p))) await db.query(`UPDATE youtube_fan_videos SET players = $2 WHERE id = $1`, [r.id, now]);
-  }
+  // 4. Teilnehmer aller gespeicherten Titel neu bestimmen (Namenserkennung kann sich geändert haben)
+  await refreshFanPlayers();
   await db.query(`UPDATE tracker_meta SET youtube_fans_at = now() WHERE id = 1`);
   return { found: hits.size, saved, channels: channels.size, units };
+}
+
+/**
+ * Teilnehmer aller gespeicherten Fan-Titel neu bestimmen (ohne API-Kosten): nach jeder Fan-Suche und wenn sich
+ * player-names.json ändert (Seite /vorschau/<key>/namen). Gibt die Zahl der geänderten Uploads zurück.
+ */
+export async function refreshFanPlayers(): Promise<number> {
+  const db = await getDb();
+  const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0`)).rows;
+  const match = nameMatcher(people.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
+  const stored = (await db.query<{ id: string; title: string; players: string[] }>(`SELECT id, title, players FROM youtube_fan_videos`)).rows;
+  let changed = 0;
+  for (const r of stored) {
+    const now = match(r.title, "");
+    if (now.length !== r.players.length || now.some((p) => !r.players.includes(p))) {
+      await db.query(`UPDATE youtube_fan_videos SET players = $2 WHERE id = $1`, [r.id, now]);
+      changed++;
+    }
+  }
+  return changed;
 }
 
 /** Einmal am Tag (Zeitpunkt in tracker_meta, übersteht Neustarts); Prüfung stündlich */
@@ -160,4 +178,22 @@ export function startYoutubeFanSearch() {
   };
   setTimeout(tick, 20 * 60_000).unref();
   setInterval(tick, 3600_000).unref();
+
+  // Namensliste geändert (Seite /vorschau/<key>/namen) → Teilnehmer der Fan-Titel innerhalb von 2 min neu setzen
+  let namesAt = -1;
+  setInterval(async () => {
+    if (running) return;
+    const m = await playerNamesMtime();
+    if (m === namesAt) return;
+    running = true;
+    try {
+      const n = await refreshFanPlayers();
+      namesAt = m;
+      if (n) console.log(`[youtube-fans] Namensliste geändert: ${n} Fan-Uploads mit neuen Teilnehmern`);
+    } catch (err) {
+      console.warn("[youtube-fans] Teilnehmer neu setzen fehlgeschlagen:", err instanceof Error ? err.message : err);
+    } finally {
+      running = false;
+    }
+  }, 2 * 60_000).unref();
 }

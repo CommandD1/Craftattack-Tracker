@@ -11,6 +11,8 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
+import { nameMatcher } from "./playerNames";
+import { loadPlayerNames } from "./playerNamesStore";
 
 const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 export const CA_REVIEW_FILE = join(DIR, "youtube-ca-review.json");
@@ -46,65 +48,6 @@ export function saveCaReview(id: string, ca: boolean | null): Promise<Record<str
   return run;
 }
 
-/** Spitznamen, die sich nicht aus ID/Name/Login ableiten lassen (Fan-Titel, Stand 3.12.2026) */
-const NICKNAMES: Record<string, string> = {
-  rewi: "rewinside",
-  spark: "sparkofphoenixtv",
-  marcant: "vollmarcant",
-  rose: "rosemondy",
-  gtime: "gamerstime",
-  monte: "montanablack88",
-  spacex: "spacemitx",
-  kroko: "krokoboss",
-  noreax: "nooreax",
-  esxl: "exsl95",
-  elina: "awesomeelina",
-};
-
-/** Kurzformen eines Namens: Zahlen und tv/yt/lp/hd/live am Ende weg, x/yt/lets/its/not am Anfang weg (exsl95 → exsl,
- *  xrohat → rohat, letshugo → hugo, tridanyt → tridan) */
-export function shortForms(w: string): string[] {
-  const out = new Set<string>();
-  let cur = [w.toLowerCase()];
-  for (let pass = 0; pass < 3; pass++) {
-    const next: string[] = [];
-    for (const v of cur) {
-      for (const t of [v.replace(/[_-]?\d+$/, ""), v.replace(/[_-]?(tv|yt|lp|hd|live)$/, ""), v.replace(/^(x|yt|lets|its|not)(?=[a-z]{4})/, "")]) {
-        if (t !== v && t.length >= 4 && !out.has(t)) { out.add(t); next.push(t); }
-      }
-    }
-    cur = next;
-  }
-  return [...out];
-}
-
-/**
- * Sucht Teilnehmer in Titeln (ohne den Kanalinhaber): Spieler-ID, Name oder Twitch-Login, ab 4 Zeichen, als ganzes
- * Wort, auch mit @ davor; dazu Kurzformen (shortForms) und NICKNAMES, sofern eindeutig (passt eine Kurzform auf zwei
- * Spieler, fällt sie weg). `people` = [Spieler-ID, Name, Twitch-Login]; gibt eine Funktion (Titel, Inhaber) → IDs.
- */
-export function nameMatcher(people: [string, string, string | null][]): (title: string, owner: string) => string[] {
-  const words = new Map<string, string>();
-  for (const [id, name, login] of people) for (const w of [id, name, login]) if (w && w.length >= 4) words.set(w.toLowerCase(), id);
-  const short = new Map<string, string | null>(); // null = mehrdeutig
-  const ids = new Set(people.map(([id]) => id));
-  for (const [id, name, login] of people)
-    for (const w of [id, name, login]) for (const f of w ? shortForms(w) : []) short.set(f, short.has(f) && short.get(f) !== id ? null : id);
-  for (const [nick, id] of Object.entries(NICKNAMES)) if (ids.has(id)) short.set(nick, short.has(nick) && short.get(nick) !== id ? null : id);
-  for (const [f, id] of short) if (id && !words.has(f)) words.set(f, id);
-  if (!words.size) return () => [];
-  const alt = [...words.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const re = new RegExp(`(?<![\\p{L}\\p{N}_])@?(${alt})(?![\\p{L}\\p{N}_])`, "giu");
-  return (title, owner) => {
-    const hit = new Set<string>();
-    for (const m of title.matchAll(re)) {
-      const id = words.get(m[1].toLowerCase());
-      if (id && id !== owner) hit.add(id);
-    }
-    return [...hit];
-  };
-}
-
 export interface CaCandidate {
   id: string;
   player: string;
@@ -137,7 +80,7 @@ export async function getCaCandidates(): Promise<CaCandidate[]> {
     db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0`),
   ]);
   const nameOf = new Map(people.rows.map((p) => [p.id, p.name]));
-  const match = nameMatcher(people.rows.map((p) => [p.id, p.name, p.twitch_login]));
+  const match = nameMatcher(people.rows.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
   return videos.rows.flatMap((v) => {
     const names = match(v.title, v.player);
     const review = reviews[v.id]?.ca ?? null;
