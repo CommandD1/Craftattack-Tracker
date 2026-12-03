@@ -7,6 +7,8 @@ import { loadTracker } from "@/lib/data";
 import { num } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import { loadShortClips } from "@/lib/shortClips";
+import { handPairs, loadShortReview } from "@/lib/shortClipReview";
+import { OpenList } from "./OpenList";
 import "../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Clip → Short" };
@@ -20,11 +22,15 @@ const gap = (from: string, to: string) => {
 
 async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
   const root = await previewGate(props.params);
-  const [data, { state }] = await Promise.all([loadShortClips(), loadTracker()]);
+  const [data, { state }, review] = await Promise.all([loadShortClips(), loadTracker(), loadShortReview()]);
   const name = (id: string) => state.players[id]?.name ?? id;
-  const pairs = (data?.pairs ?? []).filter((p) => p.c).sort((a, b) => b.s.views - a.s.views);
+  const hand = data ? await handPairs(data, review) : [];
+  const pairs = [...(data?.pairs ?? []), ...hand].filter((p) => p.c).sort((a, b) => b.s.views - a.s.views);
   const byLink = pairs.filter((p) => p.method === "link").length;
   const byTon = pairs.filter((p) => p.method === "ton").length;
+  const byHand = hand.length;
+  const open = data?.open ?? [];
+  const names = Object.fromEntries([...new Set(open.flatMap((o) => [...o.s.players, ...o.sugg.map((g) => g.player)]))].map((id) => [id, name(id)]));
   const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
   return (
     <>
@@ -69,11 +75,29 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                 </div>
                 <div className="box st-fig" data-tone="white">
                   <dt>per Bildabgleich</dt>
-                  <FigValue>{num(pairs.length - byLink - byTon)}</FigValue>
+                  <FigValue>{num(pairs.length - byLink - byTon - byHand)}</FigValue>
+                </div>
+                <div className="box st-fig" data-tone="white">
+                  <dt>von Hand</dt>
+                  <FigValue>{num(byHand)}</FigValue>
                 </div>
               </dl>
             </div>
           </section>
+
+          {open.length > 0 && (
+            <section className="block" data-tone="paper" id="offen">
+              <div className="wrap">
+                <h2 className="t-2">Ohne sicheres Paar</h2>
+                <p className="yt-lead">
+                  Die {num(open.length)} meistgesehenen Fan-Uploads, zu denen weder Link noch Ton noch Bild einen Clip sicher zuordnen. Clip-Link einfügen (der
+                  Upload erscheint dann oben als Paar „Hand“), „Mehrere Clips“ für Zusammenschnitte (Links optional) oder „Nicht zuordenbar“. „Passt“ übernimmt einen
+                  Ton-Kandidaten unter der Schwelle. Speichert sofort.
+                </p>
+                <OpenList items={open} review={review} names={names} endpoint={`${root}/short-clips/daten`} />
+              </div>
+            </section>
+          )}
 
           <section className="block" data-tone="paper">
             <div className="wrap">
@@ -90,8 +114,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                     </a>
                     <div className="sc-text">
                       <p>
-                        <span className="tag" data-tone={p.method === "link" ? "grass" : p.method === "ton" ? "diamond" : "gold"}>
-                          {p.method === "link" ? "Link" : p.method === "ton" ? `Ton ${num(p.score ?? 0)} zu ${p.second}` : `Bild ${p.score} zu ${p.second}`}
+                        <span className="tag" data-tone={p.method === "link" ? "grass" : p.method === "ton" ? "diamond" : p.method === "hand" ? "amethyst" : "gold"}>
+                          {p.method === "link" ? "Link" : p.method === "ton" ? `Ton ${num(p.score ?? 0)} zu ${p.second}` : p.method === "hand" ? "Hand" : `Bild ${p.score} zu ${p.second}`}
                         </span>{" "}
                         <a href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer">
                           <b>{p.s.title}</b>
@@ -105,7 +129,11 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                         <a href={p.c!.url} target="_blank" rel="noopener noreferrer">
                           „{p.c!.title}“
                         </a>{" "}
-                        bei <Link href={`/twitch/clips?spieler=${encodeURIComponent(p.c!.player)}`}>{name(p.c!.player)}</Link>
+                        {p.c!.player && (
+                          <>
+                            bei <Link href={`/twitch/clips?spieler=${encodeURIComponent(p.c!.player)}`}>{name(p.c!.player)}</Link>
+                          </>
+                        )}
                       </p>
                       <small className="muted">
                         geclippt von {p.c!.creator ?? "?"} · {when.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
