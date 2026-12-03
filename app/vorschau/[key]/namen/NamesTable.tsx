@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { buildNameTable, cleanMc, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/playerNames";
 import type { NamesPageData } from "@/lib/playerNamesPage";
 
@@ -18,6 +18,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [editMc, setEditMc] = useState<string | null>(null);
+  const cancelMc = useRef(false);
 
   const people = useMemo(() => data.people.map((p): [string, string, string | null, string | null] => [p.id, p.name, p.login, p.mc]), [data.people]);
   const nameOf = useMemo(() => new Map(data.people.map((p) => [p.id, p.name])), [data.people]);
@@ -31,8 +32,15 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
     setError(null);
     setNames((s) => ({ ...s, [id]: next }));
     try {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...next }) });
-      const j = (await r.json().catch(() => ({}))) as { error?: string; entry?: PlayerNameEntry };
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, ...next }),
+      });
+      const j = (await r.json().catch(() => ({}))) as {
+        error?: string;
+        entry?: PlayerNameEntry;
+      };
       if (!r.ok || !j.entry) throw new Error(j.error ?? `Fehler ${r.status}`);
       setNames((s) => ({ ...s, [id]: j.entry! }));
     } catch (e) {
@@ -47,9 +55,14 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
       setBusy(null);
     }
   }
-  function addWords(id: string, kind: "nick" | "abbr") {
+  /** Eingabe übernehmen (Enter, „Fertig“ auf dem Handy oder Feld verlassen); leeres Feld beim Verlassen = nichts tun */
+  function addWords(id: string, kind: "nick" | "abbr", leaving = false) {
     const k = `${id}:${kind}`;
-    const words = (input[k] ?? "").split(",").map(normName).filter((w): w is string => !!w);
+    if (leaving && !(input[k] ?? "").trim()) return;
+    const words = (input[k] ?? "")
+      .split(",")
+      .map(normName)
+      .filter((w): w is string => !!w);
     if (!words.length) {
       setError("Wörter brauchen mindestens 3 Zeichen; mehrere mit Komma trennen.");
       return;
@@ -67,6 +80,10 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
       return;
     }
     const parts = raw.split(/[\s,]+/).filter(Boolean);
+    if (parts.join(",") === mcOf({ id, mc: data.people.find((p) => p.id === id)?.mc ?? null }).join(",")) {
+      setEditMc(null); // unverändert
+      return;
+    }
     const list = parts.map(cleanMc).filter((x): x is string => !!x);
     if (!list.length || list.length !== parts.length) {
       setError("Ingame-Namen: 3–16 Zeichen, nur Buchstaben, Ziffern und _; mehrere mit Komma trennen.");
@@ -82,7 +99,13 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
     const forms = table.forms.get(p.id) ?? [];
     if (filter === "konflikt" && !forms.some((f) => f.clash.length)) return false;
     if (filter === "ohne" && (names[p.id]?.nick.length ?? 0) + (names[p.id]?.abbr.length ?? 0) > 0) return false;
-    return !ql || forms.some((f) => f.form.includes(ql)) || p.name.toLowerCase().includes(ql) || mcOf(p).some((m) => m.toLowerCase().includes(ql)) || p.channels.some((c) => c.title.toLowerCase().includes(ql));
+    return (
+      !ql ||
+      forms.some((f) => f.form.includes(ql)) ||
+      p.name.toLowerCase().includes(ql) ||
+      mcOf(p).some((m) => m.toLowerCase().includes(ql)) ||
+      p.channels.some((c) => c.title.toLowerCase().includes(ql))
+    );
   });
   const nConflict = data.people.filter((p) => (table.forms.get(p.id) ?? []).some((f) => f.clash.length)).length;
 
@@ -98,10 +121,23 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
         : "Entfernen";
     const onClick = () =>
       kind === "auto"
-        ? save(id, { ...e, off: e.off.includes(form) ? e.off.filter((x) => x !== form) : [...e.off, form] })
+        ? save(id, {
+            ...e,
+            off: e.off.includes(form) ? e.off.filter((x) => x !== form) : [...e.off, form],
+          })
         : save(id, { ...e, [kind]: e[kind].filter((x) => x !== form) });
     return (
-      <button key={`${kind}:${form}`} type="button" className="nm-chip" data-kind={kind} data-off={!active || undefined} data-clash={clash.length > 0 || undefined} title={title} disabled={busy === id} onClick={onClick}>
+      <button
+        key={`${kind}:${form}`}
+        type="button"
+        className="nm-chip"
+        data-kind={kind}
+        data-off={!active || undefined}
+        data-clash={clash.length > 0 || undefined}
+        title={title}
+        disabled={busy === id}
+        onClick={onClick}
+      >
         {form}
         {n > 0 && <small>{n}</small>}
         {kind !== "auto" && <span aria-hidden="true">×</span>}
@@ -158,7 +194,20 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
         </p>
       )}
       <p className="muted nm-legend">
-        Zahl am Wort = Fan-Titel mit diesem Wort ({data.titles.length.toLocaleString("de-DE")} gespeichert). Graue Kurzformen sind abgeschaltet, rot umrandete passen auf mehrere Spieler.
+        Farben:{" "}
+        <span className="nm-chip nm-key" data-kind="auto">
+          ohne Farbe
+        </span>{" "}
+        automatisch aus den Namen abgeleitete Kurzform (Tippen schaltet sie ab, dann durchgestrichen),{" "}
+        <span className="nm-chip nm-key" data-kind="nick">
+          violett
+        </span>{" "}
+        Spitzname,{" "}
+        <span className="nm-chip nm-key" data-kind="abbr">
+          türkis
+        </span>{" "}
+        Abkürzung; rot gestrichelt = passt auf mehrere Spieler. Ingame-Name grau = wie der Profilname, fett = abweichend. Die Zahl am Wort = Fan-Titel mit diesem Wort (
+        {data.titles.length.toLocaleString("de-DE")} gespeichert). Eingaben werden mit Enter bzw. „Fertig“ oder beim Verlassen des Felds gespeichert.
       </p>
 
       <div className="tbl-wrap">
@@ -180,57 +229,74 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
               const fixed = forms.filter((f) => f.kind === "fest");
               return (
                 <tr key={p.id}>
-                  <td>
+                  <td data-label="Spieler">
                     <a href={`/spieler/${p.id}`} target="_blank" rel="noopener noreferrer">
                       <b>{p.name}</b>
                     </a>
                     {p.id !== p.name.toLowerCase() && <small className="muted"> · ID {p.id}</small>}
                     {fixed.some((f) => f.clash.length) && <small className="nm-warn"> Name doppelt</small>}
                   </td>
-                  <td>
-                    {editMc === p.id ? (
-                      <div className="nm-cell">
-                        <input
-                          type="text"
-                          autoFocus
-                          defaultValue={mcOf(p).join(", ")}
-                          aria-label={`Ingame-Name für ${p.name}`}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") saveMc(p.id, e.currentTarget.value);
-                            if (e.key === "Escape") setEditMc(null);
-                          }}
-                          onBlur={() => setEditMc(null)}
-                          placeholder="Enter speichert, Esc bricht ab"
-                        />
-                      </div>
-                    ) : (
-                      <button type="button" className="nm-mc" title="Ingame-Namen bearbeiten (mehrere mit Komma)" disabled={busy === p.id} onClick={() => setEditMc(p.id)}>
-                        {mcOf(p).length ? (
-                          mcOf(p).map((m) =>
-                            m.toLowerCase() === p.name.toLowerCase() ? (
-                              <span key={m} className="muted">
-                                {m}
-                              </span>
-                            ) : (
-                              <b key={m}>{m}</b>
-                            ),
-                          )
-                        ) : (
-                          <span className="muted">unbekannt</span>
-                        )}
-                        <span aria-hidden="true" className="nm-pen">✎</span>
-                      </button>
-                    )}
-                    {names[p.id]?.mc?.length ? (
-                      <small className="muted nm-feed">
-                        von Hand · Feed: {p.mc ?? "–"}{" "}
-                        <button type="button" className="nm-link" disabled={busy === p.id} onClick={() => saveMc(p.id, null)}>
-                          zurücksetzen
+                  <td data-label="Ingame-Name">
+                    <div>
+                      {editMc === p.id ? (
+                        <div className="nm-cell">
+                          <input
+                            type="text"
+                            autoFocus
+                            defaultValue={mcOf(p).join(", ")}
+                            aria-label={`Ingame-Name für ${p.name}`}
+                            enterKeyHint="done"
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") e.currentTarget.blur();
+                              if (e.key === "Escape") {
+                                cancelMc.current = true;
+                                setEditMc(null);
+                              }
+                            }}
+                            onBlur={(e) => {
+                              if (cancelMc.current) cancelMc.current = false;
+                              else saveMc(p.id, e.currentTarget.value);
+                            }}
+                            placeholder="Ingame-Name(n), mit Komma"
+                          />
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="nm-mc"
+                          title="Ingame-Namen bearbeiten (mehrere mit Komma)"
+                          disabled={busy === p.id}
+                          onClick={() => setEditMc(p.id)}
+                        >
+                          {mcOf(p).length ? (
+                            mcOf(p).map((m) =>
+                              m.toLowerCase() === p.name.toLowerCase() ? (
+                                <span key={m} className="muted">
+                                  {m}
+                                </span>
+                              ) : (
+                                <b key={m}>{m}</b>
+                              ),
+                            )
+                          ) : (
+                            <span className="muted">unbekannt</span>
+                          )}
+                          <span aria-hidden="true" className="nm-pen">
+                            ✎
+                          </span>
                         </button>
-                      </small>
-                    ) : null}
+                      )}
+                      {names[p.id]?.mc?.length ? (
+                        <small className="muted nm-feed">
+                          von Hand · Feed: {p.mc ?? "–"}{" "}
+                          <button type="button" className="nm-link" disabled={busy === p.id} onClick={() => saveMc(p.id, null)}>
+                            zurücksetzen
+                          </button>
+                        </small>
+                      ) : null}
+                    </div>
                   </td>
-                  <td>
+                  <td data-label="Twitch">
                     {p.login ? (
                       <a href={`https://www.twitch.tv/${p.login}`} target="_blank" rel="noopener noreferrer">
                         {p.login}
@@ -239,18 +305,20 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
                       <span className="muted">–</span>
                     )}
                   </td>
-                  <td className="nm-ch">
-                    {p.channels.length ? (
-                      p.channels.map((c) => (
-                        <a key={c.id} href={chUrl(c)} target="_blank" rel="noopener noreferrer">
-                          {c.title}
-                        </a>
-                      ))
-                    ) : (
-                      <span className="muted">–</span>
-                    )}
+                  <td data-label="YouTube">
+                    <div className="nm-ch">
+                      {p.channels.length ? (
+                        p.channels.map((c) => (
+                          <a key={c.id} href={chUrl(c)} target="_blank" rel="noopener noreferrer">
+                            {c.title}
+                          </a>
+                        ))
+                      ) : (
+                        <span className="muted">–</span>
+                      )}
+                    </div>
                   </td>
-                  <td>
+                  <td data-label="Spitznamen">
                     <div className="nm-cell">
                       {forms.filter((f) => f.kind === "spitzname").map((f) => chip(p.id, f.form, "nick", f.active, f.clash))}
                       <input
@@ -258,12 +326,19 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
                         value={input[`${p.id}:nick`] ?? ""}
                         placeholder="+ Spitzname"
                         aria-label={`Spitzname für ${p.name}`}
-                        onChange={(e) => setInput((x) => ({ ...x, [`${p.id}:nick`]: e.target.value }))}
-                        onKeyDown={(e) => e.key === "Enter" && addWords(p.id, "nick")}
+                        onChange={(e) =>
+                          setInput((x) => ({
+                            ...x,
+                            [`${p.id}:nick`]: e.target.value,
+                          }))
+                        }
+                        enterKeyHint="done"
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        onBlur={() => addWords(p.id, "nick", true)}
                       />
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Abkürzungen">
                     <div className="nm-cell">
                       {forms.filter((f) => f.kind === "auto").map((f) => chip(p.id, f.form, "auto", f.active, f.clash))}
                       {forms.filter((f) => f.kind === "abkürzung").map((f) => chip(p.id, f.form, "abbr", f.active, f.clash))}
@@ -272,12 +347,21 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
                         value={input[`${p.id}:abbr`] ?? ""}
                         placeholder="+ Abkürzung"
                         aria-label={`Abkürzung für ${p.name}`}
-                        onChange={(e) => setInput((x) => ({ ...x, [`${p.id}:abbr`]: e.target.value }))}
-                        onKeyDown={(e) => e.key === "Enter" && addWords(p.id, "abbr")}
+                        onChange={(e) =>
+                          setInput((x) => ({
+                            ...x,
+                            [`${p.id}:abbr`]: e.target.value,
+                          }))
+                        }
+                        enterKeyHint="done"
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        onBlur={() => addWords(p.id, "abbr", true)}
                       />
                     </div>
                   </td>
-                  <td className="num">{(hits.byPlayer.get(p.id) ?? 0).toLocaleString("de-DE")}</td>
+                  <td className="num" data-label="Fan-Titel">
+                    {(hits.byPlayer.get(p.id) ?? 0).toLocaleString("de-DE")}
+                  </td>
                 </tr>
               );
             })}
