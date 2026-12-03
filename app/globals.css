@@ -8243,6 +8243,7 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .nm-conf { columns: 3 14em; margin: 8px 0 0; padding-left: 1.2em; }
 .nm-tbl td { vertical-align: top; white-space: normal; }
 .nm-tbl td:first-child { white-space: nowrap; }
+.nm-tbl td > * { min-width: 0; }
 .nm-ch { display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; min-width: 10em; }
 .nm-cell { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 12em; }
 .nm-cell input { width: 9em; padding: 3px 6px; font-size: 0.875rem; }
@@ -8260,3 +8261,18 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .nm-pen { opacity: 0.35; font-size: 0.8125rem; }
 .nm-feed { display: block; font-size: 0.75rem; }
 .nm-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.nm-key { cursor: default; padding: 0 6px; }
+/* Handy: Tabelle als Karten */
+@media (max-width: 760px) {
+  .nm-tbl, .nm-tbl tbody, .nm-tbl tr, .nm-tbl td { display: block; width: auto; }
+  .nm-tbl thead { display: none; }
+  .nm-tbl tr { padding: 10px 0; border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+  .nm-tbl td { border: 0; padding: 3px 0; display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; align-items: baseline; text-align: left; }
+  .nm-tbl td.num { text-align: left; }
+  .nm-tbl td::before { content: attr(data-label); font-size: 0.75rem; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.04em; }
+  .nm-tbl td:first-child::before { content: none; }
+  .nm-tbl td:first-child { display: block; font-size: 1.0625rem; }
+  .nm-ch, .nm-cell { min-width: 0; }
+  .nm-cell input { flex: 1 1 8em; width: auto; font-size: 1rem; }
+  .nm-test input, .nm-bar input[type="search"] { font-size: 1rem; }
+}
