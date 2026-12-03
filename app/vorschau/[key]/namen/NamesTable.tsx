@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { buildNameTable, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/playerNames";
+import { buildNameTable, cleanMc, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/playerNames";
 import type { NamesPageData } from "@/lib/playerNamesPage";
 
-const EMPTY: PlayerNameEntry = { nick: [], abbr: [], off: [] };
+const EMPTY: PlayerNameEntry = { nick: [], abbr: [], off: [], mc: [] };
 const chUrl = (c: { id: string; handle: string | null }) => (c.handle ? `https://www.youtube.com/${c.handle}` : `https://www.youtube.com/channel/${c.id}`);
 type Filter = "alle" | "konflikt" | "ohne";
 
@@ -17,6 +17,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
   const [test, setTest] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [editMc, setEditMc] = useState<string | null>(null);
 
   const people = useMemo(() => data.people.map((p): [string, string, string | null, string | null] => [p.id, p.name, p.login, p.mc]), [data.people]);
   const nameOf = useMemo(() => new Map(data.people.map((p) => [p.id, p.name])), [data.people]);
@@ -58,12 +59,30 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
     save(id, { ...e, [kind]: [...new Set([...e[kind], ...words])] });
   }
 
+  function saveMc(id: string, raw: string | null) {
+    const e = names[id] ?? EMPTY;
+    if (raw === null) {
+      setEditMc(null);
+      save(id, { ...e, mc: [] });
+      return;
+    }
+    const parts = raw.split(/[\s,]+/).filter(Boolean);
+    const list = parts.map(cleanMc).filter((x): x is string => !!x);
+    if (!list.length || list.length !== parts.length) {
+      setError("Ingame-Namen: 3–16 Zeichen, nur Buchstaben, Ziffern und _; mehrere mit Komma trennen.");
+      return;
+    }
+    setEditMc(null);
+    save(id, { ...e, mc: list });
+  }
+  const mcOf = (p: { id: string; mc: string | null }) => (names[p.id]?.mc?.length ? names[p.id].mc! : p.mc ? [p.mc] : []);
+
   const ql = q.trim().toLowerCase();
   const shown = data.people.filter((p) => {
     const forms = table.forms.get(p.id) ?? [];
     if (filter === "konflikt" && !forms.some((f) => f.clash.length)) return false;
     if (filter === "ohne" && (names[p.id]?.nick.length ?? 0) + (names[p.id]?.abbr.length ?? 0) > 0) return false;
-    return !ql || forms.some((f) => f.form.includes(ql)) || p.name.toLowerCase().includes(ql) || p.channels.some((c) => c.title.toLowerCase().includes(ql));
+    return !ql || forms.some((f) => f.form.includes(ql)) || p.name.toLowerCase().includes(ql) || mcOf(p).some((m) => m.toLowerCase().includes(ql)) || p.channels.some((c) => c.title.toLowerCase().includes(ql));
   });
   const nConflict = data.people.filter((p) => (table.forms.get(p.id) ?? []).some((f) => f.clash.length)).length;
 
@@ -168,7 +187,49 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
                     {p.id !== p.name.toLowerCase() && <small className="muted"> · ID {p.id}</small>}
                     {fixed.some((f) => f.clash.length) && <small className="nm-warn"> Name doppelt</small>}
                   </td>
-                  <td>{p.mc ? p.mc.toLowerCase() === p.name.toLowerCase() ? <span className="muted">{p.mc}</span> : <b>{p.mc}</b> : <span className="muted">unbekannt</span>}</td>
+                  <td>
+                    {editMc === p.id ? (
+                      <div className="nm-cell">
+                        <input
+                          type="text"
+                          autoFocus
+                          defaultValue={mcOf(p).join(", ")}
+                          aria-label={`Ingame-Name für ${p.name}`}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveMc(p.id, e.currentTarget.value);
+                            if (e.key === "Escape") setEditMc(null);
+                          }}
+                          onBlur={() => setEditMc(null)}
+                          placeholder="Enter speichert, Esc bricht ab"
+                        />
+                      </div>
+                    ) : (
+                      <button type="button" className="nm-mc" title="Ingame-Namen bearbeiten (mehrere mit Komma)" disabled={busy === p.id} onClick={() => setEditMc(p.id)}>
+                        {mcOf(p).length ? (
+                          mcOf(p).map((m) =>
+                            m.toLowerCase() === p.name.toLowerCase() ? (
+                              <span key={m} className="muted">
+                                {m}
+                              </span>
+                            ) : (
+                              <b key={m}>{m}</b>
+                            ),
+                          )
+                        ) : (
+                          <span className="muted">unbekannt</span>
+                        )}
+                        <span aria-hidden="true" className="nm-pen">✎</span>
+                      </button>
+                    )}
+                    {names[p.id]?.mc?.length ? (
+                      <small className="muted nm-feed">
+                        von Hand · Feed: {p.mc ?? "–"}{" "}
+                        <button type="button" className="nm-link" disabled={busy === p.id} onClick={() => saveMc(p.id, null)}>
+                          zurücksetzen
+                        </button>
+                      </small>
+                    ) : null}
+                  </td>
                   <td>
                     {p.login ? (
                       <a href={`https://www.twitch.tv/${p.login}`} target="_blank" rel="noopener noreferrer">
