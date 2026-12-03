@@ -2,7 +2,7 @@ import "server-only";
 import { getDb } from "./db";
 import { CA, CA14_NAMED, classify, OLD_SEASON, YOUTUBE_ENABLED, type ApiVideo } from "./youtube";
 import { nameMatcher } from "./playerNames";
-import { loadPlayerNames, playerNamesMtime } from "./playerNamesStore";
+import { loadPeople, loadPlayerNames, personRows, playerNamesMtime } from "./playerNamesStore";
 import { CA_CANDIDATES_FROM } from "./youtubeCaReview";
 import { YOUTUBE_CHANNELS } from "./youtubeChannels";
 
@@ -69,7 +69,7 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
   const db = await getDb();
   const own = new Set(YOUTUBE_CHANNELS.map((c) => c.id));
   const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0 ORDER BY id`)).rows;
-  const match = nameMatcher(people.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
+  const match = nameMatcher(personRows(await loadPeople()), await loadPlayerNames());
 
   // 1. Suchen
   const hits = new Map<string, string>(); // Video → Suchbegriff
@@ -140,8 +140,7 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
  */
 export async function refreshFanPlayers(): Promise<number> {
   const db = await getDb();
-  const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0`)).rows;
-  const match = nameMatcher(people.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
+  const match = nameMatcher(personRows(await loadPeople()), await loadPlayerNames());
   const stored = (await db.query<{ id: string; title: string; players: string[] }>(`SELECT id, title, players FROM youtube_fan_videos`)).rows;
   let changed = 0;
   for (const r of stored) {

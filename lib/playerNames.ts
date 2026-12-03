@@ -3,7 +3,7 @@
  * Browser nutzbar (Testfeld auf /vorschau/<key>/namen). Die gepflegten Spitznamen/Abkürzungen stehen in
  * FACE_REVIEW_DIR/player-names.json (lib/playerNamesStore.ts).
  *
- * Erkannt werden je Spieler: Spieler-ID, Ingame-Name und Twitch-Login (immer), dazu automatische Kurzformen (shortForms,
+ * Erkannt werden je Spieler: Spieler-ID, Profilname, Twitch-Login und Ingame-Name (immer), dazu automatische Kurzformen (shortForms,
  * einzeln abschaltbar) sowie die eingetragenen Spitznamen und Abkürzungen. Passt ein Wort auf zwei Spieler, fällt es weg
  * und erscheint auf der Seite als Konflikt; feste Namen (ID/Name/Login) gehen dabei vor.
  */
@@ -17,13 +17,13 @@ export interface PlayerNameEntry {
   off: string[];
 }
 export type PlayerNames = Record<string, PlayerNameEntry>;
-/** [Spieler-ID, Ingame-Name, Twitch-Login] */
-export type PersonRow = [string, string, string | null];
+/** [Spieler-ID, Profilname (craftattack.one), Twitch-Login, Ingame-Name (Minecraft)] */
+export type PersonRow = [string, string, string | null, (string | null)?];
 
 const AUTO_MIN = 4;
 const MANUAL_MIN = 3;
 
-/** Kurzformen eines Namens: Zahlen und tv/yt/lp/hd/live am Ende weg, x/yt/lets/its/not am Anfang weg (exsl95 → exsl,
+/** Kurzformen eines Namens: Zahlen und tv/yt/lp/hd/live am Ende weg, x/yt/lets/its/not/mc/mr/twitch_ am Anfang weg, xX…Xx-Rahmen weg (exsl95 → exsl, xXExslXx → exsl,
  *  xrohat → rohat, letshugotv → hugo, tridanyt → tridan) */
 export function shortForms(w: string): string[] {
   const out = new Set<string>();
@@ -31,7 +31,7 @@ export function shortForms(w: string): string[] {
   for (let pass = 0; pass < 3; pass++) {
     const next: string[] = [];
     for (const v of cur) {
-      for (const t of [v.replace(/[_-]?\d+$/, ""), v.replace(/[_-]?(tv|yt|lp|hd|live)$/, ""), v.replace(/^(x|yt|lets|its|not)(?=[a-z]{4})/, "")]) {
+      for (const t of [v.replace(/[_-]?\d+$/, ""), v.replace(/[_-]?(tv|yt|lp|hd|live)$/, ""), v.replace(/^(x|yt|lets|its|not|mc|mr|twitch|_)_*(?=[a-z]{4})/, ""), v.replace(/^xx(.{4,})xx$/, "$1"), v.replace(/_+$/, "")]) {
         if (t !== v && t.length >= AUTO_MIN && !out.has(t)) {
           out.add(t);
           next.push(t);
@@ -69,7 +69,7 @@ export function buildNameTable(people: PersonRow[], names: PlayerNames = {}): Na
   };
   const forms: NameTable["forms"] = new Map();
   const rows: { id: string; form: string; kind: FormKind; off: boolean }[] = [];
-  for (const [id, name, login] of people) {
+  for (const [id, name, login, mc] of people) {
     const e = names[id];
     const seen = new Set<string>();
     const push = (form: string, kind: FormKind, off = false) => {
@@ -77,8 +77,8 @@ export function buildNameTable(people: PersonRow[], names: PlayerNames = {}): Na
       seen.add(form);
       rows.push({ id, form, kind, off });
     };
-    for (const w of [id, name, login]) if (w && w.length >= AUTO_MIN) push(w.toLowerCase(), "fest");
-    for (const w of [id, name, login]) for (const f of w ? shortForms(w) : []) push(f, "auto", !!e?.off.includes(f));
+    for (const w of [id, name, login, mc]) if (w && w.length >= AUTO_MIN) push(w.toLowerCase(), "fest");
+    for (const w of [id, name, login, mc]) for (const f of w ? shortForms(w) : []) push(f, "auto", !!e?.off.includes(f));
     for (const n of e?.nick ?? []) if (normName(n)) push(normName(n)!, "spitzname");
     for (const n of e?.abbr ?? []) if (normName(n)) push(normName(n)!, "abkürzung");
   }

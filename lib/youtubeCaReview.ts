@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { nameMatcher } from "./playerNames";
-import { loadPlayerNames } from "./playerNamesStore";
+import { loadPeople, loadPlayerNames, personRows } from "./playerNamesStore";
 
 const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 export const CA_REVIEW_FILE = join(DIR, "youtube-ca-review.json");
@@ -77,10 +77,10 @@ export async function getCaCandidates(): Promise<CaCandidate[]> {
         ORDER BY v.published_at DESC`,
       [CA_CANDIDATES_FROM, Object.keys(reviews)],
     ),
-    db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0`),
+    loadPeople(),
   ]);
-  const nameOf = new Map(people.rows.map((p) => [p.id, p.name]));
-  const match = nameMatcher(people.rows.map((p) => [p.id, p.name, p.twitch_login]), await loadPlayerNames());
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const match = nameMatcher(personRows(people), await loadPlayerNames());
   return videos.rows.flatMap((v) => {
     const names = match(v.title, v.player);
     const review = reviews[v.id]?.ca ?? null;

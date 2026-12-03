@@ -18,7 +18,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const people = useMemo(() => data.people.map((p): [string, string, string | null] => [p.id, p.name, p.login]), [data.people]);
+  const people = useMemo(() => data.people.map((p): [string, string, string | null, string | null] => [p.id, p.name, p.login, p.mc]), [data.people]);
   const nameOf = useMemo(() => new Map(data.people.map((p) => [p.id, p.name])), [data.people]);
   const table = useMemo(() => buildNameTable(people, names), [people, names]);
   const hits = useMemo(() => countHits(table, data.titles), [table, data.titles]);
@@ -63,7 +63,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
     const forms = table.forms.get(p.id) ?? [];
     if (filter === "konflikt" && !forms.some((f) => f.clash.length)) return false;
     if (filter === "ohne" && (names[p.id]?.nick.length ?? 0) + (names[p.id]?.abbr.length ?? 0) > 0) return false;
-    return !ql || forms.some((f) => f.form.includes(ql)) || p.channels.some((c) => c.title.toLowerCase().includes(ql));
+    return !ql || forms.some((f) => f.form.includes(ql)) || p.name.toLowerCase().includes(ql) || p.channels.some((c) => c.title.toLowerCase().includes(ql));
   });
   const nConflict = data.people.filter((p) => (table.forms.get(p.id) ?? []).some((f) => f.clash.length)).length;
 
@@ -146,6 +146,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
         <table className="tbl nm-tbl">
           <thead>
             <tr>
+              <th>Spieler</th>
               <th>Ingame-Name</th>
               <th>Twitch</th>
               <th>YouTube-Kanäle</th>
@@ -167,6 +168,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
                     {p.id !== p.name.toLowerCase() && <small className="muted"> · ID {p.id}</small>}
                     {fixed.some((f) => f.clash.length) && <small className="nm-warn"> Name doppelt</small>}
                   </td>
+                  <td>{p.mc ? p.mc.toLowerCase() === p.name.toLowerCase() ? <span className="muted">{p.mc}</span> : <b>{p.mc}</b> : <span className="muted">unbekannt</span>}</td>
                   <td>
                     {p.login ? (
                       <a href={`https://www.twitch.tv/${p.login}`} target="_blank" rel="noopener noreferrer">
