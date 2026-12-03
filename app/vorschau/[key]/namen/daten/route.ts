@@ -3,7 +3,8 @@ import { savePlayerNames } from "@/lib/playerNamesStore";
 
 /**
  * Spitznamen/Abkürzungen eines Spielers speichern (nur POST):
- *   { id, nick: string[], abbr: string[], off: string[] } → { ok, entry }   alles leer = Eintrag löschen
+ *   { id, nick: string[], abbr: string[], off: string[], mc: string[] } → { ok, entry }   alles leer = Eintrag löschen
+ * mc = Ingame-Namen von Hand (ersetzen den aus dem Feed; 3–16 Zeichen A–Z, 0–9, _).
  * Wörter werden klein geschrieben, 3–40 Zeichen, je Liste höchstens 30.
  */
 export async function POST(req: Request, ctx: RouteContext<"/vorschau/[key]/namen/daten">) {
@@ -16,7 +17,7 @@ export async function POST(req: Request, ctx: RouteContext<"/vorschau/[key]/name
   }
   if (!ok) return new Response("Nicht gefunden.", { status: 404 });
   const headers = { "cache-control": "private, no-store" };
-  let body: { id?: unknown; nick?: unknown; abbr?: unknown; off?: unknown };
+  let body: { id?: unknown; nick?: unknown; abbr?: unknown; off?: unknown; mc?: unknown };
   try {
     body = await req.json();
   } catch {

@@ -22,7 +22,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/namen">) {
           <h1>Namen und Spitznamen</h1>
           <p className="lead">
             Woran die Teilnehmer in Titeln erkannt werden (Fan-Uploads, die CraftAttack-Prüfung der eigenen Uploads; daraus folgen die Streamer im Ton-Abgleich).
-            Spieler-ID, Profilname (craftattack.one), Ingame-Name (Minecraft, aus dem Feed von craftattack.one; fett, wenn er vom Profilnamen abweicht) und Twitch-Login gelten immer. Automatische Kurzformen lassen sich abschalten, Spitznamen und Abkürzungen hier eintragen.
+            Spieler-ID, Profilname (craftattack.one), Ingame-Name (Minecraft, aus dem Feed von craftattack.one; fett, wenn er vom Profilnamen abweicht) und Twitch-Login gelten immer; ein Klick auf den Ingame-Namen ändert ihn (ersetzt den aus dem Feed). Automatische Kurzformen lassen sich abschalten, Spitznamen und Abkürzungen hier eintragen.
             Passt ein Wort auf zwei Spieler, zählt es für keinen. Änderungen gelten sofort hier und innerhalb von 2 Minuten für die {num(data.titles.length)} gespeicherten
             Fan-Titel.
           </p>

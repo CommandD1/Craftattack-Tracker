@@ -15,6 +15,8 @@ export interface PlayerNameEntry {
   abbr: string[];
   /** abgeschaltete automatische Kurzformen (klein geschrieben) */
   off: string[];
+  /** Ingame-Namen von Hand (ersetzen den aus dem Feed von craftattack.one); leer = Feed gilt */
+  mc?: string[];
 }
 export type PlayerNames = Record<string, PlayerNameEntry>;
 /** [Spieler-ID, Profilname (craftattack.one), Twitch-Login, Ingame-Name (Minecraft)] */
@@ -41,6 +43,12 @@ export function shortForms(w: string): string[] {
     cur = next;
   }
   return [...out];
+}
+
+/** Ingame-Name (Minecraft): 3–16 Zeichen, Buchstaben, Ziffern, Unterstrich; Schreibweise bleibt */
+export function cleanMc(s: string): string | null {
+  const t = s.trim();
+  return /^[A-Za-z0-9_]{3,16}$/.test(t) ? t : null;
 }
 
 /** eingetragenes Wort vereinheitlichen (klein, ohne @ und Leerraum an den Rändern); zu kurz → null */
@@ -77,8 +85,9 @@ export function buildNameTable(people: PersonRow[], names: PlayerNames = {}): Na
       seen.add(form);
       rows.push({ id, form, kind, off });
     };
-    for (const w of [id, name, login, mc]) if (w && w.length >= AUTO_MIN) push(w.toLowerCase(), "fest");
-    for (const w of [id, name, login, mc]) for (const f of w ? shortForms(w) : []) push(f, "auto", !!e?.off.includes(f));
+    const own = [id, name, login, ...(e?.mc?.length ? e.mc : [mc])];
+    for (const w of own) if (w && w.length >= AUTO_MIN) push(w.toLowerCase(), "fest");
+    for (const w of own) for (const f of w ? shortForms(w) : []) push(f, "auto", !!e?.off.includes(f));
     for (const n of e?.nick ?? []) if (normName(n)) push(normName(n)!, "spitzname");
     for (const n of e?.abbr ?? []) if (normName(n)) push(normName(n)!, "abkürzung");
   }

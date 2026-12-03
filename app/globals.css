@@ -8255,3 +8255,8 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .nm-chip small { opacity: 0.7; font-size: 0.75rem; }
 .nm-chip:disabled { cursor: wait; }
 .nm-warn { color: var(--redstone, #c0392b); font-weight: 700; }
+.nm-mc { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.nm-mc:hover .nm-pen, .nm-mc:focus-visible .nm-pen { opacity: 1; }
+.nm-pen { opacity: 0.35; font-size: 0.8125rem; }
+.nm-feed { display: block; font-size: 0.75rem; }
+.nm-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
