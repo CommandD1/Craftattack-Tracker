@@ -8276,3 +8276,11 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
   .nm-cell input { flex: 1 1 8em; width: auto; font-size: 1rem; }
   .nm-test input, .nm-bar input[type="search"] { font-size: 1rem; }
 }
+
+/* /vorschau/<key>/chat/fortschritte */
+.adv-focus { display: grid; gap: 14px; padding-left: 1.4em; margin: 12px 0 0; }
+.adv-focus h3 { margin: 0 0 4px; }
+.adv-focus p { margin: 0; max-width: 75ch; }
+.adv-ex details { margin: 10px 0; }
+.adv-ex summary { cursor: pointer; padding: 6px 0; }
+.adv-ex code { white-space: normal; font-size: 0.8125rem; }
