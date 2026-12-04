@@ -476,6 +476,9 @@ async function migrate(db: Db) {
   await db.query(`ALTER TABLE youtube_fan_videos ADD COLUMN IF NOT EXISTS desc_players text[]`);
   await db.query(`CREATE INDEX IF NOT EXISTS youtube_fan_videos_channel_idx ON youtube_fan_videos (channel_id, published_at)`);
   await db.query(`ALTER TABLE tracker_meta ADD COLUMN IF NOT EXISTS youtube_fans_at timestamptz`);
+  // Upload-Listen der Fan-Kanäle (crawlFanChannels): zuletzt vollständig gelesen, neuester gesehener Upload
+  await db.query(`ALTER TABLE youtube_fan_channels ADD COLUMN IF NOT EXISTS uploads_at timestamptz`);
+  await db.query(`ALTER TABLE youtube_fan_channels ADD COLUMN IF NOT EXISTS uploads_until timestamptz`);
   // Früherer Sammeltyp „youtube_upload“ (24.11.) → eigene Typen für Video, Short, Live an/aus; lib/youtube.ts legt sie neu an
   await db.query(`DELETE FROM events WHERE type = 'youtube_upload'`);
   // Live beobachtete „Gemeinsam streamen“-Sessions (Twitch Stream Together) der Spieler-Kanäle, siehe lib/costream.ts

@@ -90,7 +90,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
               <div className="wrap">
                 <h2 className="t-2">Ohne sicheres Paar</h2>
                 <p className="yt-lead">
-                  Die {num(open.length)} meistgesehenen Fan-Uploads, zu denen weder Link noch Ton noch Bild einen Clip sicher zuordnen. Clip-Link einfügen (der
+                  Alle {num(open.length)} Fan-Uploads, zu denen weder Link noch Ton noch Bild einen Clip sicher zuordnen, meistgesehene zuerst. Clip-Link einfügen (der
                   Upload erscheint dann oben als Paar „Hand“), „Mehrere Clips“ für Zusammenschnitte (Links optional) oder „Nicht zuordenbar“. „Passt“ übernimmt einen
                   Ton-Kandidaten unter der Schwelle. Speichert sofort.
                 </p>
