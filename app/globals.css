@@ -6542,6 +6542,13 @@ a.st-board__mvlink:focus-visible {
 .fsb__bar-done {
   background: var(--gold);
 }
+.fsb__sw--chat {
+  background: var(--twitch);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.fsb__bar-chat {
+  background: var(--twitch);
+}
 .fsb__bar-guess {
   background: repeating-linear-gradient(45deg, var(--gold) 0 4px, transparent 4px 8px);
 }
@@ -6784,6 +6791,17 @@ a.st-board__mvlink:focus-visible {
   line-height: 1;
   box-shadow: 0 0 0 2px #000;
   z-index: 1;
+}
+.fstree__q--chat {
+  right: auto;
+  top: auto;
+  left: -4px;
+  bottom: -6px;
+  background: var(--twitch);
+  color: #fff;
+}
+.fstree__tip--chat .fstree__tiphead {
+  background: var(--twitch);
 }
 .fstree__tip {
   position: absolute;
@@ -8281,6 +8299,32 @@ a.box.src-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 
 .adv-focus { display: grid; gap: 14px; padding-left: 1.4em; margin: 12px 0 0; }
 .adv-focus h3 { margin: 0 0 4px; }
 .adv-focus p { margin: 0; max-width: 75ch; }
+.adv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.adv-chips a {
+  display: inline-block;
+  padding: 3px 8px;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.adv-chips a[aria-current="true"] {
+  background: var(--gold);
+  color: #000;
+}
+.adv-chips small {
+  color: var(--twitch);
+  font-weight: 700;
+}
+.adv-warn {
+  color: #c0392b;
+}
 .adv-ex details { margin: 10px 0; }
 .adv-ex summary { cursor: pointer; padding: 6px 0; }
 .adv-ex code { white-space: normal; font-size: 0.8125rem; }

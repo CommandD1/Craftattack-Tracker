@@ -6,6 +6,8 @@ import { FigValue } from "@/components/FigValue";
 import { ADVANCEMENTS } from "@/lib/advancements";
 import { loadChatAdvancements, type AdvExample, type AdvStreamer } from "@/lib/chatAdvancements";
 import { getDb } from "@/lib/db";
+import { loadTracker } from "@/lib/data";
+import { PlayerAdvancements } from "./PlayerAdvancements";
 import { num } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import "../../../../youtube/youtube.css";
@@ -58,7 +60,13 @@ function Examples({ items, name, extra }: { items: AdvExample[]; name: (id: stri
 
 async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
   const root = await previewGate(props.params);
-  const [data, people] = await Promise.all([loadChatAdvancements(), getDb().then((db) => db.query<{ id: string; name: string }>(`SELECT id, name FROM players`))]);
+  const [data, people, tracker, sp] = await Promise.all([
+    loadChatAdvancements(),
+    getDb().then((db) => db.query<{ id: string; name: string }>(`SELECT id, name FROM players`)),
+    loadTracker(),
+    props.searchParams,
+  ]);
+  const player = typeof sp.spieler === "string" && sp.spieler ? sp.spieler : null;
   const names = new Map(people.rows.map((p) => [p.id, p.name]));
   const name = (id: string | null | undefined) => (id ? (names.get(id) ?? id) : "?");
   if (!data) {
@@ -206,6 +214,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
           </p>
         </div>
       </section>
+
+      <PlayerAdvancements data={data} players={tracker.state.players} player={player} base={`${root}/chat/fortschritte`} name={name} />
 
       <section className="block" data-tone="paper">
         <div className="wrap">

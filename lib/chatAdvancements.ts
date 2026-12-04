@@ -1,12 +1,12 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 /**
  * Fortschritte (Advancements) im Ingame-Chat: Auswertung aus ~/craftattack-stats/scripts/chat/advancements.mjs
  * (FACE_REVIEW_DIR/chat-advancements.json). Titel gegen Englisch und Deutsch geprüft (Sprache = Client des Streamers),
- * Abgleich mit dem Feed von craftattack.one. Nur für /vorschau/<key>/chat/fortschritte; je Aufruf gelesen (~150 kB).
+ * Abgleich mit dem Feed von craftattack.one. Nur für /vorschau/<key>/chat/fortschritte; gelesen, wenn sich die Datei geändert hat (~2 MB).
  */
 const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 
@@ -41,6 +41,23 @@ export interface AdvStreamer {
   feedSeen: number;
   feedFound: number;
   feedLine: number;
+}
+/** Ein Fortschritt eines Spielers aus dem Chat (gleiche Meldung in mehreren VODs zusammengefasst) */
+export interface AdvPlayerEvent {
+  adv: string;
+  /** ms, früheste Lesung */
+  at: number;
+  /** Abgleich mit dem Feed: ja, andere Zeit, anderer Spieler, nicht im Feed, vor dem Feed */
+  feed: string;
+  /** s, Chat − Feed (bei ja / andere Zeit) */
+  off: number | null;
+  feedPlayer: string | null;
+  /** Lesungen (Bilder/VODs) */
+  n: number;
+  /** Streamer, in deren VOD es gelesen wurde */
+  sources: string[];
+  url: string;
+  text: string;
 }
 export interface ChatAdvancements {
   summary: {
@@ -82,11 +99,17 @@ export interface ChatAdvancements {
     notInFeed: AdvExample[];
     missed: { player: string; adv: string; at: string; source: string; url: string }[];
   };
+  /** Spieler → Fortschritte aus dem Chat und Zeilen mit Spieler, aber ohne sicheren Titel */
+  players?: Record<string, { events: AdvPlayerEvent[]; unclear: (AdvExample & { why?: string | null })[] }>;
 }
 
+let cache: { mtime: number; data: ChatAdvancements } | null = null;
 export async function loadChatAdvancements(): Promise<ChatAdvancements | null> {
+  const file = join(DIR, "chat-advancements.json");
   try {
-    return JSON.parse(await readFile(join(DIR, "chat-advancements.json"), "utf8")) as ChatAdvancements;
+    const mtime = (await stat(file)).mtimeMs;
+    if (cache?.mtime !== mtime) cache = { mtime, data: JSON.parse(await readFile(file, "utf8")) as ChatAdvancements };
+    return cache.data;
   } catch {
     return null;
   }
