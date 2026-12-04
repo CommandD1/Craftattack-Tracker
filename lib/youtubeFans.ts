@@ -17,6 +17,12 @@ import { YOUTUBE_CHANNELS } from "./youtubeChannels";
  * Teilnehmer reihum („<Name> craftattack“) – zusammen ≈ 22 Suchen = 2.200 Einheiten, plus 1 Einheit je 50 Videos/Kanäle.
  * Treffer zählen nur, wenn Titel oder Beschreibung CraftAttack nennen (ohne ältere Staffel im Titel); genannte Teilnehmer
  * kommen aus dem Titel (`players`), die der Beschreibung stehen getrennt (`desc_players`, oft eine Vorlage).
+ *
+ * Upload-Listen (seit 4.12.): Die Suche liefert nur einen Bruchteil (Stichprobe 25 Kanäle: 1.473 CraftAttack-Uploads
+ * fehlten). Deshalb liest der Tracker zusätzlich die Upload-Liste jedes bekannten Fan-Kanals (playlistItems, 1 Einheit
+ * je 50 Uploads) bis zum Staffelbeginn bzw. bis kurz vor den zuletzt gelesenen Stand (`uploads_until`), höchstens
+ * alle 20 h je Kanal, stündlich mit Budget (CRAWL_PER_TICK, CRAWL_PER_DAY). Ohne CraftAttack im Titel zählt ein Upload
+ * nur, wenn der Kanal CraftAttack nicht ohnehin in fast jeder Beschreibung hat (Vorlage).
  */
 
 const KEY = process.env.YOUTUBE_API_KEY ?? "";
@@ -64,28 +70,10 @@ async function search(q: string, order: "date" | "viewCount", pages: number, hit
   }
 }
 
-export async function syncYoutubeFans(): Promise<{ found: number; saved: number; channels: number; units: number }> {
-  units = 0;
+/** Details holen (1 Einheit je 50) und CraftAttack-Uploads fremder Kanäle speichern; gibt die Kanäle mit Treffern zurück */
+async function saveVideos(ids: string[], foundBy: (id: string) => string, match: ReturnType<typeof nameMatcher>): Promise<{ channels: Set<string>; saved: number }> {
   const db = await getDb();
   const own = new Set(YOUTUBE_CHANNELS.map((c) => c.id));
-  const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0 ORDER BY id`)).rows;
-  const match = nameMatcher(personRows(await loadPeople()), await loadPlayerNames());
-
-  // 1. Suchen
-  const hits = new Map<string, string>(); // Video → Suchbegriff
-  for (const [q, byViews] of QUERIES) {
-    await search(q, "date", 1, hits);
-    if (byViews) await search(q, "viewCount", 2, hits);
-  }
-  const day = Math.floor(Date.now() / DAY_MS);
-  for (let i = 0; i < PLAYERS_PER_DAY && people.length; i++) {
-    const p = people[(day * PLAYERS_PER_DAY + i) % people.length];
-    await search(`${p.name} craftattack`, "date", 1, hits);
-  }
-
-  // 2. Videodetails: neue Treffer und gespeicherte der letzten Wochen (Aufrufe), dazu einmalig die vor ca_title gespeicherten
-  const known = (await db.query<{ id: string }>(`SELECT id FROM youtube_fan_videos WHERE published_at >= $1 OR ca_title IS NULL`, [new Date(Date.now() - REFRESH_MS)])).rows;
-  const ids = [...new Set([...hits.keys(), ...known.map((r) => r.id)])];
   const channels = new Set<string>();
   let saved = 0;
   for (let i = 0; i < ids.length; i += 50) {
@@ -107,12 +95,113 @@ export async function syncYoutubeFans(): Promise<{ found: number; saved: number;
         [v.id, channelId, publishedAt, title, c.format, c.dur, Number(v.statistics.viewCount ?? 0),
           v.statistics.likeCount != null ? Number(v.statistics.likeCount) : null, v.statistics.commentCount != null ? Number(v.statistics.commentCount) : null,
           // Teilnehmer nur aus dem Titel: Beschreibungen tragen oft dieselbe Hashtag-Liste unter jedem Upload
-          match(title, ""), hits.get(v.id) ?? "nachgezogen", CA.test(title), match(description, "")],
+          match(title, ""), foundBy(v.id), CA.test(title), match(description, "")],
       );
       channels.add(channelId);
       saved++;
     }
   }
+  return { channels, saved };
+}
+
+const CRAWL_PER_TICK = 900;
+const CRAWL_PER_DAY = 3000;
+const CRAWL_EVERY_MS = 20 * 3600_000;
+/** Anteil der Uploads mit CraftAttack in der Beschreibung, ab dem sie als Vorlage gilt (dann zählt nur der Titel) */
+const BOILERPLATE_SHARE = 0.3;
+let crawlDay = -1;
+let crawlUnits = 0;
+
+type PlaylistPage = { nextPageToken?: string; items: { snippet: { publishedAt: string; title: string; description: string; resourceId: { videoId: string } } }[] };
+
+/** Upload-Listen der bekannten Fan-Kanäle lesen (fällige zuerst), neue CraftAttack-Uploads speichern */
+export async function crawlFanChannels(): Promise<{ channels: number; listed: number; saved: number; units: number; pending: number }> {
+  const day = Math.floor(Date.now() / DAY_MS);
+  if (day !== crawlDay) {
+    crawlDay = day;
+    crawlUnits = 0;
+  }
+  units = 0;
+  const budget = Math.min(CRAWL_PER_TICK, CRAWL_PER_DAY - crawlUnits);
+  const db = await getDb();
+  const due = (
+    await db.query<{ id: string; uploads_until: Date | null }>(
+      `SELECT id, uploads_until FROM youtube_fan_channels WHERE uploads_at IS NULL OR uploads_at < $1 ORDER BY uploads_at NULLS FIRST, id`,
+      [new Date(Date.now() - CRAWL_EVERY_MS)],
+    )
+  ).rows;
+  const match = nameMatcher(personRows(await loadPeople()), await loadPlayerNames());
+  const known = new Set((await db.query<{ id: string }>(`SELECT id FROM youtube_fan_videos`)).rows.map((r) => r.id));
+  let done = 0, listed = 0, saved = 0;
+  for (const ch of due) {
+    if (units >= budget - 5) break;
+    // bis zum Staffelbeginn, sonst bis 2 Tage vor den zuletzt gelesenen Stand
+    const stop = Math.max(Date.parse(CA_CANDIDATES_FROM), (ch.uploads_until?.getTime() ?? 0) - 2 * DAY_MS);
+    const items: PlaylistPage["items"] = [];
+    let token: string | undefined, complete = false, gone = false;
+    while (units < budget - 2) {
+      let j: PlaylistPage;
+      try {
+        j = await api<PlaylistPage>("playlistItems", { part: "snippet", playlistId: `UU${ch.id.slice(2)}`, maxResults: "50", ...(token ? { pageToken: token } : {}) });
+      } catch (err) {
+        // Kanal gelöscht oder Liste privat: als gelesen vermerken, sonst bliebe er immer fällig
+        if (err instanceof Error && /playlistNotFound|404/.test(err.message)) gone = true;
+        else throw err;
+        break;
+      }
+      let older = false;
+      for (const it of j.items ?? []) {
+        if (Date.parse(it.snippet.publishedAt) < stop) older = true;
+        else items.push(it);
+      }
+      token = j.nextPageToken;
+      if (older || !token) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete && !gone) break; // Budget aufgebraucht: Kanal beim nächsten Lauf von vorn
+    listed += items.length;
+    const descShare = items.length ? items.filter((it) => CA.test(it.snippet.description)).length / items.length : 0;
+    const fresh = items
+      .filter((it) => CA.test(it.snippet.title) || (descShare < BOILERPLATE_SHARE && CA.test(it.snippet.description)))
+      .map((it) => it.snippet.resourceId.videoId)
+      .filter((id) => !known.has(id));
+    if (fresh.length) {
+      const r = await saveVideos(fresh, () => "kanal", match);
+      saved += r.saved;
+      for (const id of fresh) known.add(id);
+    }
+    const newest = items.reduce((m, it) => Math.max(m, Date.parse(it.snippet.publishedAt)), ch.uploads_until?.getTime() ?? 0);
+    await db.query(`UPDATE youtube_fan_channels SET uploads_at = now(), uploads_until = $2 WHERE id = $1`, [ch.id, newest ? new Date(newest) : null]);
+    done++;
+  }
+  crawlUnits += units;
+  return { channels: done, listed, saved, units, pending: due.length - done };
+}
+
+export async function syncYoutubeFans(): Promise<{ found: number; saved: number; channels: number; units: number }> {
+  units = 0;
+  const db = await getDb();
+  const people = (await db.query<{ id: string; name: string; twitch_login: string | null }>(`SELECT id, name, twitch_login FROM players WHERE tracked_seconds > 0 ORDER BY id`)).rows;
+  const match = nameMatcher(personRows(await loadPeople()), await loadPlayerNames());
+
+  // 1. Suchen
+  const hits = new Map<string, string>(); // Video → Suchbegriff
+  for (const [q, byViews] of QUERIES) {
+    await search(q, "date", 1, hits);
+    if (byViews) await search(q, "viewCount", 2, hits);
+  }
+  const day = Math.floor(Date.now() / DAY_MS);
+  for (let i = 0; i < PLAYERS_PER_DAY && people.length; i++) {
+    const p = people[(day * PLAYERS_PER_DAY + i) % people.length];
+    await search(`${p.name} craftattack`, "date", 1, hits);
+  }
+
+  // 2. Videodetails: neue Treffer und gespeicherte der letzten Wochen (Aufrufe), dazu einmalig die vor ca_title gespeicherten
+  const known = (await db.query<{ id: string }>(`SELECT id FROM youtube_fan_videos WHERE published_at >= $1 OR ca_title IS NULL`, [new Date(Date.now() - REFRESH_MS)])).rows;
+  const ids = [...new Set([...hits.keys(), ...known.map((r) => r.id)])];
+  const { channels, saved } = await saveVideos(ids, (id) => hits.get(id) ?? "nachgezogen", match);
 
   // 3. Kanaldaten (Abos) der Kanäle mit Treffern
   const all = [...channels];
@@ -165,10 +254,15 @@ export function startYoutubeFanSearch() {
     try {
       const db = await getDb();
       const last = (await db.query<{ youtube_fans_at: Date | null }>(`SELECT youtube_fans_at FROM tracker_meta WHERE id = 1`)).rows[0]?.youtube_fans_at;
-      if (last && Date.now() - last.getTime() < DAY_MS - 30 * 60_000) return;
-      const t0 = Date.now();
-      const r = await syncYoutubeFans();
-      console.log(`[youtube-fans] ${r.found} Suchtreffer · ${r.saved} CraftAttack-Uploads fremder Kanäle · ${r.channels} Kanäle · ${r.units} API-Einheiten (${Math.round((Date.now() - t0) / 1000)} s)`);
+      if (!last || Date.now() - last.getTime() >= DAY_MS - 30 * 60_000) {
+        const t0 = Date.now();
+        const r = await syncYoutubeFans();
+        console.log(`[youtube-fans] ${r.found} Suchtreffer · ${r.saved} CraftAttack-Uploads fremder Kanäle · ${r.channels} Kanäle · ${r.units} API-Einheiten (${Math.round((Date.now() - t0) / 1000)} s)`);
+      }
+      const t1 = Date.now();
+      const c = await crawlFanChannels();
+      if (c.channels || c.units)
+        console.log(`[youtube-fans] Upload-Listen: ${c.channels} Kanäle gelesen (${c.pending} noch fällig) · ${c.listed} Uploads · ${c.saved} CraftAttack-Uploads gespeichert · ${c.units} API-Einheiten (${Math.round((Date.now() - t1) / 1000)} s)`);
     } catch (err) {
       console.warn("[youtube-fans] Suche fehlgeschlagen:", err instanceof Error ? err.message : err, `(${units} API-Einheiten)`);
     } finally {
