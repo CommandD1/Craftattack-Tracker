@@ -90,11 +90,11 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
       title: "Umbrochene Zeilen: der Titel steht in der nächsten Chatzeile",
       text: (
         <>
-          Bei schmalem Chat bricht „X has made the advancement“ vor oder mitten im Titel um. Die zweite Zeile („[Cover Me with Diamonds]“) liest der Scan, verwirft sie
-          aber (Rauschzeichen „||“ vor der Klammer, geringe Sicherheit). {num(s.cutBefore)} Zeilen waren abgeschnitten, {num(s.joined)} davon hat diese Auswertung aus den
+          Bei schmalem Chat bricht „X has made the advancement“ vor oder mitten im Titel um. Die zweite Zeile („[Cover Me with Diamonds]“) hat der Scan gelesen, bis 4.12.
+          aber verworfen (Rauschzeichen „||“ vor der Klammer, geringe Sicherheit). Seit 4.12. hängt der Chat-Parser sie an, auch nachträglich für gespeicherte Zeilen. {num(s.cutBefore)} Zeilen waren abgeschnitten, {num(s.joined)} davon hat diese Auswertung aus den
           Rohzeilen zusammengesetzt ({num(s.joinedResolved)} danach erkannt). Übrig: {num(s.cut)} ohne vollständigen Titel, davon {num(s.cutResolved)} am Anfang des Titels
-          trotzdem eindeutig, {num(s.cut - s.cutResolved)} nicht. Lösung: dieselbe Regel in den Chat-Parser,
-          dann gilt sie für alle Auswertungen. Am stärksten betroffen: {worstCut.map((x) => `${x.name} ${pct(x.cut)}`).join(", ")}.
+          trotzdem eindeutig, {num(s.cut - s.cutResolved)} nicht – meist wurde die zweite Zeile gar nicht gelesen oder das
+          „]“ als „l“ verlesen. Am stärksten betroffen: {worstCut.map((x) => `${x.name} ${pct(x.cut)}`).join(", ")}.
         </>
       ),
     },
@@ -103,10 +103,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
       title: "Spieler nicht erkannt",
       text: (
         <>
-          {num(noPlayer)} Zeilen ({pct(share(noPlayer, s.lines))}) ohne Spieler. Häufigste Ursache: typische Lesefehler im Namen, vor allem „R“ als „Fi“ (Fiotpilz, Fiyole,
-          xFiohazee), „W“ als „Ll“/„Li“/„H“ (Llichtiger, Hillunr2), abgeschnittene Namen (Maximal, TheF). Für {num(suggested.length)} der häufigsten Namen gibt es einen
-          Vorschlag ({num(suggestedN)} Zeilen), Liste unten. Zuordnen lassen sie sich auf <Link href={`${root}/chat`}>Ingame-Chat aufräumen</Link>; fehlende Ingame-Namen (z. B.
-          Petrit02) auf <Link href={`${root}/namen`}>Namen und Spitznamen</Link>.
+          {num(noPlayer)} Zeilen ({pct(share(noPlayer, s.lines))}) ohne Spieler. Typische Lesefehler im Namen („R“ als „Fi“ wie Fiotpilz, „W“ als „Ll“/„Li“/„H“ wie
+          Llichtiger) dreht der Chat-Parser seit 4.12. selbst zurück. Übrig sind vor allem abgeschnittene Namen (Maximal, TheF) und stärker verlesene. Für {num(suggested.length)} der häufigsten Namen gibt es einen
+          Vorschlag ({num(suggestedN)} Zeilen), Liste unten. Zuordnen lassen sie sich auf <Link href={`${root}/chat`}>Ingame-Chat aufräumen</Link>; fehlende Ingame-Namen (wenn der Feed von craftattack.one sie nicht kennt) auf <Link href={`${root}/namen`}>Namen und Spitznamen</Link>.
         </>
       ),
     },
@@ -159,7 +158,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
             Alle Chatzeilen „… has made the advancement […]“ / „… hat den Fortschritt […] erzielt“ aus dem VOD-Scan: Titel erkannt, Spieler zugeordnet und mit dem Feed von
             craftattack.one verglichen. Die Sprache der Meldung hängt vom Client des Streamers ab, nicht vom Spieler: dieselbe Meldung steht bei einem Streamer englisch,
             beim nächsten deutsch. Titel werden deshalb gegen beide Sprachen (Minecraft 26.3) geprüft, die Art (Fortschritt, Ziel, Aufgabe) muss zum Titel passen. Stand{" "}
-            {when.format(new Date(s.made))} Uhr.
+            {when.format(new Date(s.made))} Uhr (wird täglich gegen 5:30 Uhr neu berechnet).
           </p>
         </div>
       </section>
