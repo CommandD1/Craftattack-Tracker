@@ -1,5 +1,5 @@
-/* Spielervergleich: Seite 1 = Diamant, Seite 2 = Redstone */
-.vs {
+/* Spielervergleich: Seite 1 = Diamant, Seite 2 = Redstone (global, die Seite hat keinen gemeinsamen Wrapper) */
+:root {
   --cmp-a: var(--diamond);
   --cmp-b: var(--redstone);
 }
