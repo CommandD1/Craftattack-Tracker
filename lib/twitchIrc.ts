@@ -62,7 +62,7 @@ function unescapeTag(value: string): string {
   });
 }
 
-function parseTwitchIrcMessage(line: string): TwitchIrcMessage | null {
+export function parseTwitchIrcMessage(line: string): TwitchIrcMessage | null {
   const match = /^(?:@([^ ]+) )?(?::([^ ]+) )?([^ ]+)(?: (.*))?$/.exec(line);
   if (!match) return null;
   const tags: Record<string, string> = {};

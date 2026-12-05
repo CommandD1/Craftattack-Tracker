@@ -508,5 +508,63 @@ async function migrate(db: Db) {
     )`);
   await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS costream_presence_open_idx ON costream_presence (session_key, login) WHERE ended_at IS NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS costream_presence_player_idx ON costream_presence (player, started_at)`);
+  // Gast-Streamer (lib/guests.ts): auf CraftAttack, aber nicht in der offiziellen Spielerliste; nur Twitch-Daten,
+  // eigene Tabellen, damit keine Teilnehmer-Statistik sie mitzählt. Eine Zeile je Live-Minute.
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_samples (
+      login     text NOT NULL,
+      at        timestamptz NOT NULL,
+      stream_id text NOT NULL,
+      viewers   integer NOT NULL,
+      title     text NOT NULL,
+      game      text,
+      msgs      integer NOT NULL DEFAULT 0,
+      PRIMARY KEY (login, at)
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_followers (
+      login     text NOT NULL,
+      at        timestamptz NOT NULL,
+      followers integer NOT NULL,
+      PRIMARY KEY (login, at)
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_vods (
+      id         text PRIMARY KEY,
+      login      text NOT NULL,
+      created_at timestamptz NOT NULL,
+      duration_s integer NOT NULL,
+      title      text NOT NULL,
+      view_count integer NOT NULL,
+      fetched_at timestamptz NOT NULL
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_clips (
+      id           text PRIMARY KEY,
+      login        text NOT NULL,
+      created_at   timestamptz NOT NULL,
+      title        text NOT NULL,
+      view_count   integer NOT NULL,
+      creator_name text,
+      vod_id       text,
+      vod_offset   integer,
+      duration     real,
+      url          text NOT NULL,
+      thumbnail    text,
+      fetched_at   timestamptz NOT NULL
+    )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS guest_clips_login_idx ON guest_clips (login, created_at)`);
+  // Raids in den Kanal, Abos, Geschenk-Abos und Bits aus dem Twitch-Chat des Gasts
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_irc (
+      id     text PRIMARY KEY,
+      login  text NOT NULL,
+      at     timestamptz NOT NULL,
+      kind   text NOT NULL,
+      actor  text,
+      amount integer NOT NULL DEFAULT 1,
+      info   text
+    )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS guest_irc_login_idx ON guest_irc (login, at)`);
   // Früher: Tabelle user_files für das entfernte Konto-Feature. Bestehende (leere) Tabellen bleiben unangetastet.
 }

@@ -40,6 +40,9 @@ export async function register() {
     // „Gemeinsam streamen“ (Stream Together): live jede Minute, rückwirkend aus allen Clips
     const { startCostreamSync } = await import("./lib/costream");
     startCostreamSync();
+    // Gast-Streamer (nicht in der offiziellen Liste): nur Twitch, eigene Tabellen, Vorschau /vorschau/<key>/gaeste
+    const { startGuestTracking } = await import("./lib/guests");
+    startGuestTracking();
     // Ereignisse und Meilensteine für die Zusatzwerte (platzierte Blöcke, Handel, Angeln, …), auch rückwirkend
     const { startExtraEvents } = await import("./lib/extraEvents");
     startExtraEvents();
