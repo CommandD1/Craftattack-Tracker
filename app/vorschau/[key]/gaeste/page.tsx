@@ -224,6 +224,59 @@ function Detail({ v }: { v: GuestView }) {
         </div>
       </section>
 
+      {v.guest.youtube ? (
+        <section className="block">
+          <div className="wrap">
+            <h2 className="t-2">YouTube seit Staffelbeginn ({num(v.youtube.length)})</h2>
+            <p className="muted">
+              Kanal{" "}
+              <a href={`https://www.youtube.com/channel/${v.guest.youtube}`} target="_blank" rel="noopener noreferrer">
+                öffnen
+              </a>
+              . Uploads alle 15 Min abgeglichen, laufende Livestreams alle 2 Min mit Zuschauern (erst seit 6.12.).
+            </p>
+            {v.youtube.length ? (
+              <div className="yt-scroll">
+                <table className="yt-table">
+                  <thead>
+                    <tr>
+                      <th>Datum</th>
+                      <th>Art</th>
+                      <th className="num">Länge</th>
+                      <th className="num">Aufrufe</th>
+                      <th className="num">Live-Spitze</th>
+                      <th>CA</th>
+                      <th>Titel</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {v.youtube.map((x) => (
+                      <tr key={x.id}>
+                        <td>
+                          <a href={`https://www.youtube.com/watch?v=${x.id}`} target="_blank" rel="noopener noreferrer">
+                            {when.format(new Date(x.at))}
+                          </a>
+                        </td>
+                        <td>{x.live ? <b>live</b> : x.format === "livestream" ? "Livestream" : x.format === "short" ? "Short" : "Video"}</td>
+                        <td className="num">{x.seconds ? duration(x.seconds) : "–"}</td>
+                        <td className="num">{x.views == null ? "–" : num(x.views)}</td>
+                        <td className="num">{x.peak == null ? "–" : num(x.peak)}</td>
+                        <td>
+                          <CaTag ca={x.ca} />
+                        </td>
+                        <td>{x.title}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="muted">Noch keine Uploads seit Staffelbeginn erfasst.</p>
+            )}
+          </div>
+        </section>
+      ) : null}
+
       <section className="block">
         <div className="wrap">
           <h2 className="t-2">Meistgesehene Clips</h2>

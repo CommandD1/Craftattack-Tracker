@@ -28,6 +28,8 @@ export async function register() {
     // YouTube-Uploads der Teilnehmer (offizielle Data API, nur mit YOUTUBE_API_KEY), auch rückwirkend
     const { startYoutubeSync } = await import("./lib/youtube");
     startYoutubeSync();
+    const { startYoutubeDaily } = await import("./lib/youtubeDaily");
+    startYoutubeDaily();
     // Fan-Kanäle: einmal am Tag YouTube-Suche nach CraftAttack-Uploads fremder Kanäle (Handprüfung in der Vorschau)
     const { startYoutubeFanSearch } = await import("./lib/youtubeFans");
     startYoutubeFanSearch();

@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 /**
  * Gästeliste (lib/guests.ts) in FACE_REVIEW_DIR/guests.json, ohne Datei nur JJCrash:
- * `{"guests":[{"login","name","note"}], "dismissed":["login", …]}`. `dismissed` = Vorschläge der stündlichen Suche,
+ * `{"guests":[{"login","name","note","youtube"}], "dismissed":["login", …]}`. `dismissed` = Vorschläge der stündlichen Suche,
  * die keine Gäste sind (z. B. Nachahmer-Server); die Suche schlägt sie nicht wieder vor.
  */
 const FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "guests.json");
@@ -17,6 +17,8 @@ export interface Guest {
   /** Anzeigename (sonst der Login) */
   name?: string;
   note?: string;
+  /** YouTube-Kanal-ID (UC…), falls der Gast auch dort hochlädt oder streamt */
+  youtube?: string;
 }
 
 interface GuestFile {
@@ -34,7 +36,7 @@ export async function loadGuestFile(): Promise<GuestFile> {
   try {
     const j = JSON.parse(await readFile(FILE, "utf8")) as Partial<GuestFile>;
     const guests = (j.guests ?? [])
-      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note }))
+      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined }))
       .filter((g) => LOGIN.test(g.login))
       .slice(0, 50);
     const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);
@@ -57,7 +59,7 @@ export function saveGuestDecision(login: string, action: "gast" | "nein" | null,
     if (!LOGIN.test(login)) throw new Error("Ungültiger Login");
     const cur = await loadGuestFile();
     const data: GuestFile = { guests: cur.guests.filter((g) => g.login !== login), dismissed: cur.dismissed.filter((l) => l !== login) };
-    if (action === "gast") data.guests.push({ login, name: info?.name || login, note: info?.note });
+    if (action === "gast") data.guests.push({ login, name: info?.name || login, note: info?.note, youtube: cur.guests.find((g) => g.login === login)?.youtube });
     if (action === "nein") data.dismissed.push(login);
     const tmp = `${FILE}.${process.pid}.tmp`;
     await writeFile(tmp, JSON.stringify(data, null, 2));
