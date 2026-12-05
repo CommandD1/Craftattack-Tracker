@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { FigValue } from "@/components/FigValue";
-import { getGuestView, listGuests, type GuestView } from "@/lib/guestsView";
+import { getGuestView, listCandidates, listGuests, type GuestView } from "@/lib/guestsView";
+import { Candidates } from "./Candidates";
 import { duration, num } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import "../../../youtube/youtube.css";
@@ -264,7 +265,7 @@ function Detail({ v }: { v: GuestView }) {
 
 async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
   const root = await previewGate(props.params);
-  const [list, sp] = await Promise.all([listGuests(), props.searchParams]);
+  const [list, candidates, sp] = await Promise.all([listGuests(), listCandidates(), props.searchParams]);
   const pick = typeof sp.gast === "string" && sp.gast ? sp.gast.toLowerCase() : (list[0]?.guest.login ?? null);
   const view = pick ? await getGuestView(pick) : null;
   return (
@@ -276,7 +277,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
           <p className="lead">
             Streamer, die auf CraftAttack spielen, aber nicht in der offiziellen Spielerliste von craftattack.one stehen. Erfasst wird nur, was Twitch liefert: jede Minute
             Live-Status, Zuschauer und Titel, stündlich Follower, VODs und Clips seit Staffelbeginn, dazu Raids, Abos und Bits aus dem Chat. Sie zählen in keiner
-            Teilnehmer-Statistik mit. Liste von Hand in <code>guests.json</code>.
+            Teilnehmer-Statistik mit. Neue Gäste kommen über die Vorschläge unten oder von Hand in <code>guests.json</code>.
           </p>
           <ul className="adv-chips">
             {list.map((g) => (
@@ -287,6 +288,17 @@ async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+      <section className="block" id="vorschlaege">
+        <div className="wrap">
+          <h2 className="t-2">Vorschläge ({candidates.length})</h2>
+          <p className="muted">
+            Stündlich durchsucht der Tracker alle deutschsprachigen Minecraft-Streams auf Twitch nach CraftAttack im Titel. Hier stehen Kanäle, die weder Teilnehmer noch Gast
+            sind. „Gast“ nimmt den Kanal in die Erfassung auf (ab der nächsten Minute), „Kein Gast“ blendet ihn dauerhaft aus. Der Titel allein unterscheidet Nachahmer-Server
+            nicht sicher, deshalb vorher kurz in den Stream schauen.
+          </p>
+          <Candidates items={candidates} endpoint={`${root}/gaeste/daten`} />
         </div>
       </section>
       {view ? (
