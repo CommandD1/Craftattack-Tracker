@@ -3,6 +3,7 @@ import { getDb } from "./db";
 import { loadGuestFile, loadGuests, type Guest } from "./guestList";
 import { fetchFollowerCounts, fetchLiveStreams, helixPage, parseDuration, TWITCH_ENABLED, userId } from "./twitch";
 import { parseTwitchIrcMessage } from "./twitchIrc";
+import { syncGuestYoutube } from "./guestsYoutube";
 
 /**
  * Gast-Streamer: spielen auf CraftAttack, stehen aber nicht in der offiziellen Spielerliste von craftattack.one
@@ -10,6 +11,7 @@ import { parseTwitchIrcMessage } from "./twitchIrc";
  * - jede Minute Live-Status, Zuschauer, Titel, Spiel und Chat-Nachrichten pro Minute (guest_samples)
  * - stündlich Follower (guest_followers)
  * - alle 30 Min VODs seit Staffelbeginn, alle 3 Std Clips (guest_vods, guest_clips)
+ * - YouTube (Kanal-ID in guests.json): Uploads und Livestreams mit Zuschauern (lib/guestsYoutube.ts)
  * - eigener anonymer Chat-Empfänger: Raids in den Kanal, Abos, Geschenk-Abos, Bits (guest_irc)
  * Alles in eigenen Tabellen, damit keine Teilnehmer-Statistik Gäste mitzählt. Liste von Hand in
  * FACE_REVIEW_DIR/guests.json (`{"guests":[{"login":"jjcrash","name":"JJCrash","note":"…"}]}`), ohne Datei nur JJCrash.
@@ -273,6 +275,7 @@ export function startGuestTracking() {
       }
       if (!guests.length) return;
       await pollLive(guests);
+      await syncGuestYoutube(guests).catch((e) => console.warn("[gaeste] YouTube:", e instanceof Error ? e.message : e));
       const now = Date.now();
       if (now - last.followers >= FOLLOWER_MS) {
         last.followers = now;

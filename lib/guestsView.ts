@@ -29,6 +29,8 @@ export interface GuestView {
   raids: { at: number; from: string; player: string | null; viewers: number }[];
   costream: { at: number; end: number | null; host: string; with: { login: string; player: string | null }[] }[];
   feed: { at: number; message: string; victim: string | null }[];
+  /** YouTube-Uploads seit Staffelbeginn (nur mit Kanal-ID in guests.json); Livestreams mit Zuschauer-Spitze */
+  youtube: { id: string; at: number; title: string; format: string; seconds: number | null; views: number | null; ca: boolean; live: boolean; peak: number | null }[];
 }
 
 /** Übersicht aller Gäste (für die Auswahl) */
@@ -52,7 +54,7 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
   if (!guest) return null;
   const name = guest.name ?? guest.login;
   const db = await getDb();
-  const [live, streams, vods, fol, clipSum, clipTop, irc, raids, co, feed] = await Promise.all([
+  const [live, streams, vods, fol, clipSum, clipTop, irc, raids, co, feed, yt] = await Promise.all([
     db.query<{ at: Date; viewers: number; title: string; game: string | null; since: string }>(
       `SELECT at, viewers, title, game, stream_id AS since FROM guest_samples WHERE login = $1 AND at > now() - interval '3 minutes' ORDER BY at DESC LIMIT 1`,
       [login],
@@ -99,6 +101,12 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
         ORDER BY at DESC LIMIT 50`,
       [`%${name.replace(/[%_\\]/g, "")}%`],
     ),
+    db.query<{ id: string; published_at: Date; title: string; format: string; duration_s: number | null; views: string | null; ca: boolean; live: boolean; peak: number | null }>(
+      `SELECT v.id, coalesce(v.live_start, v.published_at) AS published_at, v.title, v.format, v.duration_s, v.views, v.title ~* '${CA_TITLE_SQL}' AS ca,
+              v.live_start IS NOT NULL AND v.live_end IS NULL AS live, (SELECT max(viewers) FROM guest_yt_live l WHERE l.video_id = v.id) AS peak
+         FROM guest_yt_videos v WHERE v.login = $1 ORDER BY 2 DESC LIMIT 100`,
+      [login],
+    ),
   ]);
   const days = fol.rows.map((r) => ({ day: r.day, n: r.n }));
   const pt = (r: { at: Date; n: number } | undefined) => (r ? { at: r.at.getTime(), n: r.n } : null);
@@ -119,6 +127,7 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
     raids: raids.rows.map((r) => ({ at: r.at.getTime(), from: r.actor ?? "?", player: r.player, viewers: r.amount })),
     costream: co.rows.map((r) => ({ at: r.started_at.getTime(), end: r.ended_at?.getTime() ?? null, host: r.host_login, with: r.others })),
     feed: feed.rows.map((r) => ({ at: r.at.getTime(), message: r.message, victim: r.victim })),
+    youtube: yt.rows.map((r) => ({ id: r.id, at: r.published_at.getTime(), title: r.title, format: r.format, seconds: r.duration_s, views: r.views == null ? null : Number(r.views), ca: r.ca, live: r.live, peak: r.peak })),
   };
 }
 

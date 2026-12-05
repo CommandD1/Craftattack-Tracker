@@ -566,6 +566,43 @@ async function migrate(db: Db) {
       info   text
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS guest_irc_login_idx ON guest_irc (login, at)`);
+  // YouTube der Gäste (Kanal-ID in guests.json): Uploads seit Staffelbeginn mit Zahlen, Livestreams mit Zuschauerverlauf
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_yt_videos (
+      id           text PRIMARY KEY,
+      login        text NOT NULL,
+      channel_id   text NOT NULL,
+      published_at timestamptz NOT NULL,
+      title        text NOT NULL,
+      format       text NOT NULL,
+      duration_s   integer,
+      views        bigint,
+      likes        bigint,
+      comments     bigint,
+      live_start   timestamptz,
+      live_end     timestamptz,
+      fetched_at   timestamptz NOT NULL DEFAULT now()
+    )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS guest_yt_videos_login_idx ON guest_yt_videos (login, published_at)`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_yt_live (
+      video_id text NOT NULL,
+      at       timestamptz NOT NULL,
+      login    text NOT NULL,
+      viewers  integer NOT NULL,
+      PRIMARY KEY (video_id, at)
+    )`);
+  // Tagesstand aller YouTube-Uploads (Teilnehmer, Fans, Gäste) für Aufrufe je Tag (lib/youtubeDaily.ts)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS youtube_video_daily (
+      day      date NOT NULL,
+      id       text NOT NULL,
+      kind     text NOT NULL,
+      views    bigint,
+      likes    bigint,
+      comments bigint,
+      PRIMARY KEY (day, id)
+    )`);
   // Vorschläge der stündlichen Gast-Suche: deutsche Minecraft-Streams mit CraftAttack im Titel von Unbekannten
   await db.query(`
     CREATE TABLE IF NOT EXISTS guest_candidates (
