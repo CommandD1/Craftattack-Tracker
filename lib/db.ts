@@ -566,5 +566,16 @@ async function migrate(db: Db) {
       info   text
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS guest_irc_login_idx ON guest_irc (login, at)`);
+  // Vorschläge der stündlichen Gast-Suche: deutsche Minecraft-Streams mit CraftAttack im Titel von Unbekannten
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS guest_candidates (
+      login       text PRIMARY KEY,
+      display     text NOT NULL,
+      first_seen  timestamptz NOT NULL,
+      last_seen   timestamptz NOT NULL,
+      title       text NOT NULL,
+      max_viewers integer NOT NULL,
+      seen        integer NOT NULL DEFAULT 1
+    )`);
   // Früher: Tabelle user_files für das entfernte Konto-Feature. Bestehende (leere) Tabellen bleiben unangetastet.
 }

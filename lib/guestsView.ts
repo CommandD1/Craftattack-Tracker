@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "./db";
-import { loadGuests, type Guest } from "./guestList";
+import { loadGuestFile, loadGuests, type Guest } from "./guestList";
 
 /** Stream-Titel nennt CraftAttack (einziger Hinweis, ob ein Gast gerade auf dem Server ist) */
 export const CA_TITLE_SQL = `(craft[ -]?attack|\\mca ?14\\M)`;
@@ -120,4 +120,41 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
     costream: co.rows.map((r) => ({ at: r.started_at.getTime(), end: r.ended_at?.getTime() ?? null, host: r.host_login, with: r.others })),
     feed: feed.rows.map((r) => ({ at: r.at.getTime(), message: r.message, victim: r.victim })),
   };
+}
+
+export interface GuestCandidate {
+  login: string;
+  display: string;
+  firstSeen: number;
+  lastSeen: number;
+  title: string;
+  maxViewers: number;
+  seen: number;
+  /** Titel klingt nach einem anderen Server (Nachahmer, eigener Release, Abklatsch) */
+  copycat: boolean;
+}
+
+const COPYCAT = /abklatsch|fail ?attack|grind ?attack|\brelease\b|nitrado|eigene[nr]? server|server ?release|giveaway/i;
+
+/** Offene Vorschläge der stündlichen Suche (weder Gast noch verworfen), zuletzt gesehene zuerst */
+export async function listCandidates(): Promise<GuestCandidate[]> {
+  const file = await loadGuestFile();
+  const skip = [...file.guests.map((g) => g.login), ...file.dismissed];
+  const db = await getDb();
+  const rows = (
+    await db.query<{ login: string; display: string; first_seen: Date; last_seen: Date; title: string; max_viewers: number; seen: number }>(
+      `SELECT login, display, first_seen, last_seen, title, max_viewers, seen FROM guest_candidates WHERE NOT (login = ANY($1)) ORDER BY last_seen DESC LIMIT 60`,
+      [skip],
+    )
+  ).rows;
+  return rows.map((r) => ({
+    login: r.login,
+    display: r.display,
+    firstSeen: r.first_seen.getTime(),
+    lastSeen: r.last_seen.getTime(),
+    title: r.title,
+    maxViewers: r.max_viewers,
+    seen: r.seen,
+    copycat: COPYCAT.test(r.title),
+  }));
 }

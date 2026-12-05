@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "./db";
-import { loadGuests, type Guest } from "./guestList";
+import { loadGuestFile, loadGuests, type Guest } from "./guestList";
 import { fetchFollowerCounts, fetchLiveStreams, helixPage, parseDuration, TWITCH_ENABLED, userId } from "./twitch";
 import { parseTwitchIrcMessage } from "./twitchIrc";
 
@@ -20,6 +20,9 @@ const POLL_MS = 60_000;
 const FOLLOWER_MS = 3600_000;
 const VOD_MS = 30 * 60_000;
 const CLIP_MS = 3 * 3600_000;
+const DISCOVER_MS = 3600_000;
+/** Stream-Titel nennt CraftAttack (wie CA_TITLE_SQL in lib/guestsView.ts) */
+const CA_TITLE = /craft[ -]?attack|\bca ?14\b/i;
 const IRC_URL = "wss://irc-ws.chat.twitch.tv:443";
 
 /** Chat-Nachrichten je Kanal seit dem letzten Live-Poll */
@@ -208,6 +211,45 @@ function syncJoins(logins: string[]) {
   }
 }
 
+/* ---------- Stündliche Suche nach neuen Gästen ---------- */
+
+type StreamApi = { user_id: string; user_login: string; user_name: string; title: string; viewer_count: number };
+
+/**
+ * Alle deutschsprachigen Minecraft-Streams durchgehen (Helix `streams`, je Seite 100, eine Anfrage pro Seite) und
+ * Unbekannte mit CraftAttack im Titel als Vorschlag speichern: keine Teilnehmer (players.twitch_login), keine Gäste,
+ * keine verworfenen. Übernehmen oder Verwerfen geschieht von Hand auf /vorschau/<key>/gaeste (Nachahmer-Server wie
+ * „Fail Attack“ lassen sich am Titel allein nicht sicher erkennen).
+ */
+export async function discoverGuests() {
+  const db = await getDb();
+  const file = await loadGuestFile();
+  const known = new Set([
+    ...(await db.query<{ l: string }>(`SELECT lower(twitch_login) AS l FROM players WHERE twitch_login <> ''`)).rows.map((r) => r.l),
+    ...file.guests.map((g) => g.login),
+    ...file.dismissed,
+  ]);
+  let cursor: string | null = null;
+  let found = 0;
+  for (let page = 0; page < 30; page++) {
+    const res: { data: StreamApi[]; cursor: string | null } = await helixPage<StreamApi>("streams", { game_id: "27471", language: "de", first: "100", ...(cursor ? { after: cursor } : {}) });
+    for (const s of res.data) {
+      const login = s.user_login.toLowerCase();
+      if (known.has(login) || !CA_TITLE.test(s.title)) continue;
+      found++;
+      await db.query(
+        `INSERT INTO guest_candidates (login, display, first_seen, last_seen, title, max_viewers) VALUES ($1, $2, now(), now(), $3, $4)
+         ON CONFLICT (login) DO UPDATE SET display = EXCLUDED.display, last_seen = now(), title = EXCLUDED.title,
+           max_viewers = greatest(guest_candidates.max_viewers, EXCLUDED.max_viewers), seen = guest_candidates.seen + 1`,
+        [login, s.user_name || login, s.title, s.viewer_count],
+      );
+    }
+    cursor = res.cursor;
+    if (!cursor || res.data.length === 0) break;
+  }
+  if (found) console.log(`[gaeste] Suche: ${found} Streams Unbekannter mit CraftAttack im Titel`);
+}
+
 /* ---------- Taktgeber ---------- */
 
 export function startGuestTracking() {
@@ -215,7 +257,7 @@ export function startGuestTracking() {
   const gl = globalThis as typeof globalThis & { __acGuests?: boolean };
   if (gl.__acGuests) return;
   gl.__acGuests = true;
-  const last = { followers: 0, vods: 0, clips: 0 };
+  const last = { followers: 0, vods: 0, clips: 0, discover: 0 };
   let running = false;
   const tick = async () => {
     if (running) return;
@@ -225,6 +267,10 @@ export function startGuestTracking() {
       const logins = guests.map((g) => g.login);
       if (socket) syncJoins(logins);
       else connectIrc(logins);
+      if (Date.now() - last.discover >= DISCOVER_MS) {
+        last.discover = Date.now();
+        await discoverGuests().catch((e) => console.warn("[gaeste] Suche:", e instanceof Error ? e.message : e));
+      }
       if (!guests.length) return;
       await pollLive(guests);
       const now = Date.now();
