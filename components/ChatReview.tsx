@@ -12,14 +12,14 @@ const KIND: Record<ChatKind, string> = { chat: "Chat", join: "Beitritt", leave: 
 const OUT: Record<string, string> = { "?": "Fremder Spieler", x: "Unsinn / keine echte Zeile", skip: "Weiß nicht" };
 const PAGE = 25;
 type Tab = "open" | "done" | "foreign" | "sample";
-type Props = Pick<ChatReviewData, "made" | "stats" | "players"> & { bundles: ChatBundleHead[]; endpoint: string };
+type Props = Pick<ChatReviewData, "made" | "stats" | "players"> & { bundles: ChatBundleHead[]; endpoint: string; initialKind?: ChatKind };
 
-export function ChatReview({ made, stats, players, bundles, endpoint }: Props) {
+export function ChatReview({ made, stats, players, bundles, endpoint, initialKind }: Props) {
   const [labels, setLabels] = useState<ChatLabels>({ names: {}, events: {} });
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
   const [tab, setTab] = useState<Tab>("open");
-  const [kind, setKind] = useState<ChatKind | "all">("all");
+  const [kind, setKind] = useState<ChatKind | "all">(initialKind ?? "all");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -93,15 +93,19 @@ export function ChatReview({ made, stats, players, bundles, endpoint }: Props) {
     return !!c && c !== "skip";
   };
   const needle = q.trim().toLowerCase();
+  // Mit Art-Filter zählen nur Ereignisse dieser Art: offen = offene dieser Art, sortiert nach ihrer Zahl
+  const openOf = (b: ChatBundleHead) => (kind === "all" ? b.open : (b.openKinds[kind] ?? 0));
   const shown = bundles.filter((b) => {
     if (tab === "sample") return false;
     if (kind !== "all" && !b.kinds[kind]) return false;
+    if (kind !== "all" && tab !== "done" && !openOf(b)) return false;
     if (needle && !b.names.some((n) => n.toLowerCase().includes(needle)) && !b.key.includes(needle)) return false;
     if (tab === "done") return decided(b);
     if (decided(b)) return false;
     if (tab === "foreign") return b.foreign > 0 && b.foreign >= b.open / 2;
     return b.open > 0 && b.foreign < b.open / 2;
   });
+  if (kind !== "all") shown.sort((a, b) => openOf(b) - openOf(a));
   const page = shown.slice(0, limit);
   const active = page.find((b) => b.key === activeKey) ?? page[0] ?? null;
 
@@ -295,6 +299,15 @@ export function ChatReview({ made, stats, players, bundles, endpoint }: Props) {
         </div>
         {tab !== "sample" && (
           <>
+            <button
+              type="button"
+              className="cr-act"
+              aria-pressed={kind === "advancement"}
+              onClick={() => { setKind(kind === "advancement" ? "all" : "advancement"); setLimit(PAGE); setActiveKey(null); }}
+              title="Nur Namen mit offenen Fortschritt-Zeilen, die meisten zuerst; aufgeklappt nur die Fortschritte"
+            >
+              Nur Fortschritte ({fmtN.format(stats.byKind.advancement?.open ?? 0)} offen)
+            </button>
             <label className="cr-filter">
               <span className="cr-lbl">Art</span>
               <select value={kind} onChange={(e) => { setKind(e.currentTarget.value as ChatKind | "all"); setLimit(PAGE); }}>
@@ -334,7 +347,11 @@ export function ChatReview({ made, stats, players, bundles, endpoint }: Props) {
         </div>
       ) : (
         <div className="cr-list">
-          <p className="cr-small cr-muted">{fmtN.format(shown.length)} Namen in dieser Ansicht</p>
+          <p className="cr-small cr-muted">
+            {fmtN.format(shown.length)} Namen in dieser Ansicht
+            {kind !== "all" &&
+              ` · gefiltert auf ${KIND[kind]}: Eine Wahl im Bündel gilt als Namensregel trotzdem für alle Zeilen mit diesem Namen; nur einzelne Zeilen ändern geht unten bei „Ereignisse ansehen“.`}
+          </p>
           {page.length === 0 && <p className="cr-empty">{tab === "open" ? "Nichts mehr offen." : "Nichts in dieser Ansicht."}</p>}
           {page.map((b) => {
             const rule = labels.names[b.key];
@@ -352,7 +369,13 @@ export function ChatReview({ made, stats, players, bundles, endpoint }: Props) {
                   </h2>
                   <p className="cr-meta">
                     <b>{fmtN.format(b.n)}</b> {b.n === 1 ? "Ereignis" : "Ereignisse"}
-                    {b.open !== b.n && ` (${fmtN.format(b.open)} offen)`} ·{" "}
+                    {b.open !== b.n && ` (${fmtN.format(b.open)} offen)`}
+                    {kind !== "all" && (
+                      <>
+                        {" "}· <b>{fmtN.format(openOf(b))}</b> {KIND[kind]} offen
+                      </>
+                    )}{" "}
+                    ·{" "}
                     {Object.entries(b.kinds)
                       .map(([k, n]) => `${KIND[k as ChatKind]} ${n}`)
                       .join(", ")}

@@ -3,14 +3,17 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { ChatReview } from "@/components/ChatReview";
-import { bundleHead, loadChatReview } from "@/lib/chatReview";
+import { bundleHead, loadChatReview, type ChatKind } from "@/lib/chatReview";
+
+const ART: Record<string, ChatKind> = { fortschritt: "advancement", fortschritte: "advancement", chat: "chat", tod: "death", beitritt: "join", verlassen: "leave", wegpunkt: "waypoint" };
 import { previewGate } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Ingame-Chat aufräumen" };
 
 async function Inner(props: PageProps<"/vorschau/[key]/chat">) {
   const root = await previewGate(props.params);
-  const data = await loadChatReview();
+  const [data, sp] = await Promise.all([loadChatReview(), props.searchParams]);
+  const initialKind = typeof sp.art === "string" ? ART[sp.art] : undefined;
   return (
     <>
       <section className="block page-head" data-tone="ender">
@@ -35,6 +38,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat">) {
               players={data.players}
               bundles={data.bundles.map(bundleHead)}
               endpoint={`${root}/chat/daten`}
+              initialKind={initialKind}
             />
           ) : (
             <p>Noch keine Daten vom Scan.</p>
