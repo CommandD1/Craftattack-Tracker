@@ -60,7 +60,14 @@ export type ChatReviewData = {
   sample: ChatEvent[];
 };
 /** Bündel ohne Ereignisse (für die Übersicht; Ereignisse lädt die Seite beim Aufklappen nach) */
-export type ChatBundleHead = Omit<ChatBundle, "events" | "hidden"> & { kinds: Partial<Record<ChatKind, number>>; foreign: number; conflict: number; first: string };
+export type ChatBundleHead = Omit<ChatBundle, "events" | "hidden"> & {
+  kinds: Partial<Record<ChatKind, number>>;
+  /** offene Ereignisse je Art (für den Filter „Nur Fortschritte“ usw.) */
+  openKinds: Partial<Record<ChatKind, number>>;
+  foreign: number;
+  conflict: number;
+  first: string;
+};
 /** choice: Spieler-ID, "?" = fremder Spieler (name = sein Name), "x" = Unsinn/keine echte Zeile, "skip" = weiß nicht */
 export type ChatLabel = { choice: string; name?: string; text?: string; at: string };
 export type ChatLabels = { names: Record<string, ChatLabel>; events: Record<string, ChatLabel> };
@@ -85,12 +92,17 @@ export async function loadChatReview(): Promise<ChatReviewData | null> {
 
 export function bundleHead(b: ChatBundle): ChatBundleHead {
   const kinds: Partial<Record<ChatKind, number>> = {};
-  for (const e of b.events) kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
+  const openKinds: Partial<Record<ChatKind, number>> = {};
+  for (const e of b.events) {
+    kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
+    if (e.status === "open" || e.status === "foreign") openKinds[e.kind] = (openKinds[e.kind] ?? 0) + 1;
+  }
   const { events, hidden, ...rest } = b;
   void hidden;
   return {
     ...rest,
     kinds,
+    openKinds,
     foreign: events.filter((e) => e.status === "foreign").length,
     conflict: events.filter((e) => e.conflict).length,
     first: events[0]?.at ?? "",

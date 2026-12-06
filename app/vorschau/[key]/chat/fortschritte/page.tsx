@@ -113,7 +113,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
         <>
           {num(noPlayer)} Zeilen ({pct(share(noPlayer, s.lines))}) ohne Spieler. Typische Lesefehler im Namen („R“ als „Fi“ wie Fiotpilz, „W“ als „Ll“/„Li“/„H“ wie
           Llichtiger) dreht der Chat-Parser seit 4.12. selbst zurück. Übrig sind vor allem abgeschnittene Namen (Maximal, TheF) und stärker verlesene. Für {num(suggested.length)} der häufigsten Namen gibt es einen
-          Vorschlag ({num(suggestedN)} Zeilen), Liste unten. Zuordnen lassen sie sich auf <Link href={`${root}/chat`}>Ingame-Chat aufräumen</Link>; fehlende Ingame-Namen (wenn der Feed von craftattack.one sie nicht kennt) auf <Link href={`${root}/namen`}>Namen und Spitznamen</Link>.
+          Vorschlag ({num(suggestedN)} Zeilen), Liste unten. Zuordnen lassen sie sich auf <Link href={`${root}/chat?art=fortschritt`}>Ingame-Chat aufräumen (nur Fortschritte)</Link>; fehlende Ingame-Namen (wenn der Feed von craftattack.one sie nicht kennt) auf <Link href={`${root}/namen`}>Namen und Spitznamen</Link>.
         </>
       ),
     },
@@ -276,7 +276,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
         <div className="wrap">
           <h2 className="t-2">Nicht zugeordnete Namen</h2>
           <p className="muted">
-            Häufigste gelesene Namen ohne Spieler, mit Vorschlag (typische Lesefehler zurückgedreht). Zuordnen auf <Link href={`${root}/chat`}>Ingame-Chat aufräumen</Link>.
+            Häufigste gelesene Namen ohne Spieler, mit Vorschlag (typische Lesefehler zurückgedreht). Zuordnen auf <Link href={`${root}/chat?art=fortschritt`}>Ingame-Chat aufräumen (nur Fortschritte)</Link>.
           </p>
           <div className="yt-scroll">
             <table className="yt-table">
