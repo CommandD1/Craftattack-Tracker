@@ -1,7 +1,8 @@
 import { NextResponse, connection } from "next/server";
-import { getAfkSeries } from "@/lib/stats/analytics";
+import { getAfkSeries } from "@/lib/players/afk";
 import { METRICS } from "@/lib/stats/graphQuery";
-import { getSeries, getState, SERIES_METRICS, type SeriesMetric } from "@/lib/core/store";
+import { getSeries, SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
+import { getState } from "@/lib/core/store";
 
 const BUCKETS = new Set([1, 5, 15, 30, 60, 180, 360, 720, 1440]);
 

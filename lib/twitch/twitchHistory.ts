@@ -1,7 +1,7 @@
 import { SEASON_START_MS } from "../core/season";
 import "server-only";
 import { getDb } from "../core/db";
-import { insertPastEvents } from "../core/store";
+import { insertPastEvents } from "../events/eventStore";
 import { helixPage, parseDuration, TWITCH_ENABLED, userId } from "./twitch";
 import type { TrackerEvent } from "../core/types";
 

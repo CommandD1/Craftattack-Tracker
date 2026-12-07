@@ -1,6 +1,6 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import Link from "next/link";
-import type { SharedChatSession } from "@/lib/core/store";
+import type { SharedChatSession } from "@/lib/twitch/chatStore";
 import type { PlayerState } from "@/lib/core/types";
 import { ago, dateTime, duration } from "@/lib/ui/format";
 import { Head } from "@/components/Head";

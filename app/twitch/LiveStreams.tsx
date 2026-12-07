@@ -1,4 +1,4 @@
-import { getActiveSharedChatSessions } from "@/lib/core/store";
+import { getActiveSharedChatSessions } from "@/lib/twitch/chatStore";
 import { getStreamTotals } from "@/lib/twitch/earnings";
 import { getStreamFollowerGains } from "@/lib/twitch/streamFollowers";
 import { ago, eur, num } from "@/lib/ui/format";

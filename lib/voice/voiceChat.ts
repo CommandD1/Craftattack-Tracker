@@ -3,7 +3,8 @@ import "server-only";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { getDb } from "../core/db";
-import { deleteEvents, getEvents, getState, insertPastEvents, updateEventMeta } from "../core/store";
+import { deleteEvents, insertPastEvents, updateEventMeta } from "../events/eventStore";
+import { getEvents, getState } from "../core/store";
 import type { TrackerEvent } from "../core/types";
 import { loadVoicePairs, loadVoiceSummary } from "./voiceSummary";
 

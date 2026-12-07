@@ -11,7 +11,7 @@ import type { EventType } from "@/lib/core/types";
 import { num } from "@/lib/ui/format";
 import { EventFeed } from "@/components/EventFeed";
 import { EVENT_ICON, Icon } from "@/components/Icons";
-import { getAllSessions } from "@/lib/core/store";
+import { getAllSessions } from "@/lib/players/sessions";
 import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
 import { PlayerFilter } from "@/app/ereignisse/PlayerFilter";
 import { ScrollToHighlight } from "@/app/ereignisse/ScrollToHighlight";

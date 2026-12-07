@@ -2,8 +2,8 @@ import "server-only";
 import { getDailyNetwork, getNetwork } from "../community/connections";
 import { getCaDays, getFlows, SNAPSHOT_MS } from "../viewers/viewerMigration";
 import { snapshot } from "./snapshots";
-import { AFK_SNAPSHOT, AFK_SNAPSHOT_MS, computeAllAfkSpans } from "../stats/analytics";
-import { BOARD_TOTALS_MS, BOARD_TOTALS_SNAPSHOT, computeBoardTotals } from "./store";
+import { AFK_SNAPSHOT, AFK_SNAPSHOT_MS, computeAllAfkSpans } from "../players/afk";
+import { BOARD_TOTALS_MS, BOARD_TOTALS_SNAPSHOT, computeBoardTotals } from "../stats/totals";
 import { getRaidAnalysis } from "../community/raidAnalysis";
 import { AUDIENCE_SNAPSHOT, AUDIENCE_SNAPSHOT_MS, computeAudience } from "../community/thirdParties";
 

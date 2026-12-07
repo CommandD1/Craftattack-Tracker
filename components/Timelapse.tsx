@@ -4,7 +4,7 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { timeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/stats/analytics";
+import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/stats/dayTimeline";
 import { num } from "@/lib/ui/format";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "./Head";

@@ -2,7 +2,7 @@ import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Fold } from "@/components/Fold";
 import type { PlayerDetail } from "@/lib/core/types";
-import type { TopSnapshot } from "@/lib/core/store";
+import type { TopSnapshot } from "@/lib/players/playerHistory";
 import { ago, dateTime, num } from "@/lib/ui/format";
 import { EXTRA_STATS, EXTRA_STAT_KEYS, FORMATTERS, STAT_GROUPS, TOP_LABELS } from "@/lib/players/playerStats";
 import { Icon } from "@/components/Icons";

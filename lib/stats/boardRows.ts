@@ -1,5 +1,5 @@
 import "server-only";
-import { getFullBoard } from "../core/store";
+import { getFullBoard } from "./fullBoard";
 import { playtimeOf, type PlaytimeSource } from "../players/playtime";
 import type { BoardKey, TrackerState } from "../core/types";
 

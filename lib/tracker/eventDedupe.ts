@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "../core/db";
-import { deleteEventsById } from "../core/store";
+import { deleteEventsById } from "../events/eventStore";
 
 /**
  * Doppelte Ereignisse vermeiden und aus dem Verlauf entfernen.

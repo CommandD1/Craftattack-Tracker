@@ -8,7 +8,8 @@ import { emptyLink, type LinkCounts } from "./connectionWeights";
 import { mentionMatcher, titleSeconds } from "./titleMentions";
 import { berlinDay, splitByBerlinDay } from "../core/berlin";
 import type { DailyNetwork } from "./dailyNetwork";
-import { getState, loadAllSessions } from "../core/store";
+import { getState } from "../core/store";
+import { loadAllSessions } from "../players/sessions";
 import { caPairTest, caSpans, onlineIndex, type CaMode } from "../players/onlineSpans";
 
 /** Zeiträume für die Netz-Seiten */

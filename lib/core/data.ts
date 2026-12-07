@@ -1,7 +1,8 @@
 import "server-only";
 import { connection } from "next/server";
 import { craftScope } from "../players/craftScope";
-import { getAllSessions, getEvents, getState, getTrackerGaps } from "./store";
+import { getAllSessions, getTrackerGaps } from "../players/sessions";
+import { getEvents, getState } from "./store";
 import { runsTracker } from "./mode";
 import { startPolling } from "../tracker/tracker";
 import { attachVods, withLiveLinks } from "../twitch/twitch";

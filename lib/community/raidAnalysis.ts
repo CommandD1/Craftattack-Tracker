@@ -8,7 +8,7 @@ import { analyzeGroups } from "./groups";
 import { adjacency, distancesFrom } from "./network";
 import { snapshot } from "../core/snapshots";
 import { caPairTest, onlineIndex, type CaMode } from "../players/onlineSpans";
-import { loadAllSessions } from "../core/store";
+import { loadAllSessions } from "../players/sessions";
 
 /**
  * Raid-Auswertung (/raids): wer raidet, wer wird geraidet – nach Anzahl und Zuschauern, fair

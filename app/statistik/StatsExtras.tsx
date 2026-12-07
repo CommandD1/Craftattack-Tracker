@@ -1,7 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { WEEKDAYS, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import type { StatsExtras as Data } from "@/lib/stats/analytics";
+import type { StatsExtras as Data } from "@/lib/stats/statsExtras";
 import { dateTime, duration, num } from "@/lib/ui/format";
 import { Sparkline } from "@/components/Sparkline";
 import { METRIC_TONE } from "@/lib/ui/statTone";

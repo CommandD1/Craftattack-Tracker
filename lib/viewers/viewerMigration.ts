@@ -10,7 +10,7 @@ import { getNetwork } from "../community/connections";
 import { adjacency } from "../community/network";
 import { DEFAULT_WEIGHTS } from "../community/connectionWeights";
 import { caPairTest, onlineIndex, type CaMode } from "../players/onlineSpans";
-import { loadAllSessions } from "../core/store";
+import { loadAllSessions } from "../players/sessions";
 import { splitByBerlinDay } from "../core/berlin";
 
 /**
