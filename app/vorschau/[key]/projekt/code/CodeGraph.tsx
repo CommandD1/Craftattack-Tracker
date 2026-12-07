@@ -17,6 +17,8 @@ const KINDS: { t: Kind; label: string; color: string; hint: string }[] = [
   { t: "data", label: "Tabellen und Dateien", color: "#d28e05", hint: "Datenbank-Tabellen und Datendateien" },
   { t: "ext", label: "Externe Dienste", color: "#e24d8b", hint: "Twitch, YouTube, craftattack.one, …" },
 ];
+/** Rand der Inseln je Spalte der Landkarte (code.css .cm-box) */
+const ISLAND: Record<number, string> = { 0: "#8d8494", 1: "#338ced", 2: "#d28e05", 3: "#e24d8b" };
 const COLOR = Object.fromEntries(KINDS.map((k) => [k.t, k.color])) as Record<Kind, string>;
 const OUT: Record<string, string> = { c: "ruft auf", u: "benutzt", r: "liest", w: "schreibt", l: "verlinkt", f: "fragt ab", s: "startet" };
 const IN: Record<string, string> = { c: "aufgerufen von", u: "benutzt von", r: "gelesen von", w: "geschrieben von", l: "verlinkt von", f: "abgefragt von", s: "gestartet von" };
@@ -216,7 +218,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
       const xs = N.map((n) => n.x).sort((a, b) => a - b);
       const ys = N.map((n) => n.y).sort((a, b) => a - b);
       const at = (a: number[], p: number) => a[Math.floor((a.length - 1) * p)];
-      v.k = Math.min(w / (at(xs, 0.995) - at(xs, 0.005)), h / (at(ys, 0.995) - at(ys, 0.005))) * 0.95;
+      v.k = Math.min(w / (at(xs, 0.995) - at(xs, 0.005)), h / (at(ys, 0.995) - at(ys, 0.005))) * 0.9;
       v.x = (at(xs, 0.995) + at(xs, 0.005)) / 2;
       v.y = (at(ys, 0.995) + at(ys, 0.005)) / 2;
     }
@@ -226,6 +228,17 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = "#1b1420";
     c.fillRect(0, 0, w, h);
+    // Inseln: ein Kreis je Bereich, Farbe wie die Spalte der Landkarte
+    const isl = g.islands ?? [];
+    for (const a of isl) {
+      c.beginPath();
+      c.arc((a.x - v.x) * v.k + w / 2, (a.y - v.y) * v.k + h / 2, a.r * v.k, 0, 7);
+      c.fillStyle = "rgba(255,246,224,.045)";
+      c.fill();
+      c.lineWidth = 1.5;
+      c.strokeStyle = ISLAND[AREAS.find((x) => x.key === a.key)?.col ?? -1] ?? "#5d5266";
+      c.stroke();
+    }
     const path = (list: Edge[]) => {
       c.beginPath();
       for (const [a, b] of list) {
@@ -237,7 +250,12 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
     };
     c.lineWidth = 1;
     c.strokeStyle = lit ? "rgba(255,246,224,.025)" : "rgba(255,246,224,.09)";
-    path(g.edges);
+    // Ohne Auswahl nur Linien innerhalb der Inseln kräftig, die zwischen ihnen kaum sichtbar
+    if (!lit && isl.length) {
+      path(g.edges.filter(([a, b]) => area[a] === area[b]));
+      c.strokeStyle = "rgba(255,246,224,.016)";
+      path(g.edges.filter(([a, b]) => area[a] !== area[b]));
+    } else path(g.edges);
     if (lit && sel !== null) {
       // nur Wege in Blickrichtung; bei „direkt“ die Linien des gewählten Punkts
       const on = mode === "nah" ? [...outs[sel], ...ins[sel]] : g.edges.filter(([a, b]) => lit.has(a) && lit.has(b) && (mode === "hinter" ? lit.get(b) === lit.get(a)! + 1 : lit.get(a) === lit.get(b)! + 1));
@@ -266,10 +284,24 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
     c.textBaseline = "middle";
     c.lineJoin = "round";
     const boxes: [number, number, number, number][] = [];
+    for (const a of isl) {
+      const text = AREAS.find((x) => x.key === a.key)?.label ?? a.key;
+      const x = (a.x - v.x) * v.k + w / 2;
+      const y = (a.y - a.r - v.y) * v.k + h / 2 - 9;
+      const tw = c.measureText(text).width / 2;
+      if (x + tw < 0 || x - tw > w || y < 0 || y > h) continue;
+      boxes.push([x - tw - 3, y - 9, x + tw + 3, y + 9]);
+      c.lineWidth = 4;
+      c.strokeStyle = "#1b1420";
+      c.strokeText(text, x - tw, y);
+      c.fillStyle = "#fff6e0";
+      c.fillText(text, x - tw, y);
+    }
+    const named = boxes.length;
     const order = sel !== null ? [sel, ...top.filter((i) => i !== sel && lit!.has(i))] : top;
-    const max = sel !== null ? 70 : Math.min(160, 26 + v.k * 60);
+    const max = sel !== null ? 70 : v.k < 0.45 ? 0 : Math.min(160, v.k * 70);
     for (const i of order) {
-      if (boxes.length >= max) break;
+      if (boxes.length - named >= max) break;
       if (!show(i)) continue;
       const x = X(N[i]) + Math.max(1.3, rad[i] * s) + 4;
       const y = Y(N[i]);
@@ -283,7 +315,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
       c.fillStyle = i === sel ? "#ffd23f" : "#fff6e0";
       c.fillText(N[i].n, x, y);
     }
-  }, [g, lit, sel, mode, off, outs, ins, rad, top]);
+  }, [g, lit, sel, mode, off, outs, ins, rad, top, area]);
 
   const redraw = useCallback(() => {
     cancelAnimationFrame(raf.current);
@@ -687,8 +719,8 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                 <h2 className="t-3">Überblick</h2>
                 {g && (
                   <p>
-                    <b>{numberFmt.format(g.nodes.length)}</b> Bausteine und <b>{numberFmt.format(g.edges.length)}</b> Verbindungen aus {numberFmt.format(g.files)} Dateien mit {numberFmt.format(g.lines)} Zeilen. Große
-                    Punkte sind besonders stark vernetzt.
+                    <b>{numberFmt.format(g.nodes.length)}</b> Bausteine und <b>{numberFmt.format(g.edges.length)}</b> Verbindungen aus {numberFmt.format(g.files)} Dateien mit {numberFmt.format(g.lines)} Zeilen. Jeder
+                    Kreis ist ein Bereich, große Punkte sind besonders stark vernetzt. Beim Heranzoomen erscheinen die Namen.
                   </p>
                 )}
                 <p>Gute Startpunkte:</p>

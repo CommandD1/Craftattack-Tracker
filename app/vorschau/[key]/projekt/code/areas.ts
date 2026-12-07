@@ -22,6 +22,8 @@ export interface Graph {
   lines: number;
   nodes: Node[];
   edges: Edge[];
+  /** Kreis je Bereich im ganzen Netz */
+  islands?: { key: string; x: number; y: number; r: number }[];
 }
 
 export const COLUMNS = ["Seiten", "Auswertung", "Daten und Dienste", "Sammler"];
@@ -103,7 +105,7 @@ const RULES: [RegExp, string][] = [
 const SMALL = new Set(["getDb", "ensureLoaded", "g", "eventDetailHref", "graphHref", "boardHref"]);
 
 /** Bereich je Baustein */
-export function areasOf(g: Graph): string[] {
+export function areasOf(g: Pick<Graph, "nodes" | "edges">): string[] {
   const scanned = new Set<number>();
   const site = new Set<number>();
   for (const [a, b] of g.edges) if (g.nodes[b].k === "Tabelle") (g.nodes[a].f.startsWith("scan:") ? scanned : site).add(b);

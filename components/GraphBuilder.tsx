@@ -688,36 +688,11 @@ function MultiChart({
 
 /* ---------- Auswahl + Laden ---------- */
 
-export function GraphBuilder({ players, initial, items }: { players: PlayerOption[]; initial: GraphQuery; items: ItemOptions }) {
-  const [q, setQ] = useState<GraphQuery>(initial);
-  const [playersOpen, setPlayersOpen] = useState(false);
-  const [picker, setPicker] = useState<PickerTab | null>(null);
-  const [metricSearch, setMetricSearch] = useState("");
-  const [playerScores, setPlayerScores] = useState<{ key: string; scores: Record<string, number>; error?: string } | null>(null);
-  // Geladene Teile (siehe `partsOf`); Darstellung entsteht daraus ohne neue Abfrage
-  const [cache, setCache] = useState<Map<string, CacheEntry>>(() => new Map());
-  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
-  // Zuletzt vollständig gezeigte Auswahl: bleibt sichtbar, bis die neue komplett geladen ist
-  const [shownQ, setShownQ] = useState<GraphQuery | null>(null);
-  const inflight = useRef(new Set<string>());
-  const playerIds = useMemo(() => new Set(players.map((p) => p.id)), [players]);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const itemNames = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const [c, list] of Object.entries(items)) for (const o of list ?? []) m.set(`${c}|${o.key}`, o.name);
-    return m;
-  }, [items]);
-  const meta = useMemo(() => (m: Metric) => metaOf(m, (c, k) => itemNames.get(`${c}|${k}`)), [itemNames]);
+type MetaFn = (m: Metric) => ReturnType<typeof metaOf>;
 
-  const metas = q.metrics.map(meta);
-  const anyPerPlayer = metas.some((m) => m.perPlayer);
-  const anyCounter = metas.some((m) => m.counter);
-  const multi = q.metrics.length > 1;
-  const mixedUnits = new Set(metas.map((m) => m.unit)).size > 1;
-  // Sortierung der Spieler-Vorschläge nach einer normalen Kennzahl (Ränge und Einzel-Items haben keine Gesamtwertung)
-  const playerMetrics = q.metrics.filter((m): m is keyof typeof METRICS => m in METRICS && METRICS[m as keyof typeof METRICS].perPlayer);
-  const rankingMetric = (q.modus === "zuwachs" && playerMetrics.find((m) => METRICS[m].counter)) || playerMetrics[0];
-  const rankingKey = rankingMetric ? [rankingMetric, q.zeit, q.von, q.bis, q.raster, q.modus].join(":") : "";
+/** Reihenfolge der Spieler-Vorschläge nach der gewählten Kennzahl */
+function usePlayerScores(q: GraphQuery, rankingMetric: keyof typeof METRICS | undefined, rankingKey: string, playersOpen: boolean) {
+  const [playerScores, setPlayerScores] = useState<{ key: string; scores: Record<string, number>; error?: string } | null>(null);
   const currentScores = playerScores?.key === rankingKey && !playerScores.error ? playerScores.scores : null;
 
   // Reihenfolge der Vorschläge erst holen, wenn die Spielersuche offen ist (und nur einmal je Auswahl)
@@ -739,19 +714,17 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rankingKey fasst alle relevanten Teile von q zusammen
   }, [rankingMetric, rankingKey, wantScores]);
 
-  // URL mitführen, damit die Auswahl teilbar ist
-  useEffect(() => {
-    const s = toSearch(q).toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${s ? `?${s}` : ""}`);
-  }, [q]);
+  return { currentScores };
+}
 
+/** Lädt die Teile der Auswahl und hält sie im Cache */
+function useSeries(q: GraphQuery, meta: MetaFn) {
+  // Geladene Teile (siehe `partsOf`); Darstellung entsteht daraus ohne neue Abfrage
+  const [cache, setCache] = useState<Map<string, CacheEntry>>(() => new Map());
+  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
+  const inflight = useRef(new Set<string>());
   const dataKey = [q.metrics.join(","), q.spieler.join(","), rangeKey(q)].join("|");
   const parts = useMemo(() => partsOf(q, meta), [q, meta]);
-  const isReady = (x: GraphQuery) => partsOf(x, meta).every((p) => cache.has(p.key));
-  const ready = isReady(q);
-  const viewQ = ready ? q : shownQ && isReady(shownQ) ? shownQ : null;
-  const loading = !ready;
-  const error = !ready && loadError?.key === dataKey ? loadError.message : null;
 
   // Nur fehlende oder veraltete Teile laden, je Kennzahl in einer Abfrage. Nicht abbrechen: auch Ergebnisse einer
   // inzwischen geänderten Auswahl landen im Cache (z. B. beim schnellen Hin- und Herschalten).
@@ -787,6 +760,11 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
     }
   }, [parts, cache, q, dataKey]);
 
+  return { cache, loadError, dataKey };
+}
+
+/** Linien der gezeigten Auswahl */
+function useLines(viewQ: GraphQuery | null, q: GraphQuery, cache: Map<string, CacheEntry>, meta: MetaFn, playerIds: Set<string>) {
   // Linien aus dem Cache; Einheit/% und Stand/Zuwachs gelten sofort, auch für das noch stehende alte Bild
   const view = useMemo(() => {
     if (!viewQ) return null;
@@ -834,10 +812,15 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
       vq.zeit === "eigen" && Number.isFinite(localMs(vq.von)) ? localMs(vq.von) : r?.ms ? loadedAt - r.ms : Number.isFinite(firstPoint) ? firstPoint : loadedAt;
     return { q: vq, lines, bucketMinutes, key: toSearch(vq).toString(), rangeFrom, rangeTo };
   }, [viewQ, q.achse, q.modus, q.ansicht, cache, meta, playerIds]);
-  const lines = view?.lines ?? [];
 
+  return view;
+}
+
+/** VODs zu den Linien, damit ein Punkt zur Aufnahme führt */
+function useVods(view: ReturnType<typeof useLines>, ansicht: GraphQuery["ansicht"]) {
+  const lines = view?.lines ?? [];
   // Twitch-VODs der gezeigten Spieler im Zeitraum (nur Zeitverlauf; der Tagesverlauf hat keine echten Zeitpunkte)
-  const vodKey = view && q.ansicht === "zeit" ? [...new Set(lines.flatMap((l) => (l.player ? [l.player] : [])))].sort().join(",") : "";
+  const vodKey = view && ansicht === "zeit" ? [...new Set(lines.flatMap((l) => (l.player ? [l.player] : [])))].sort().join(",") : "";
   const vodFrom = view?.rangeFrom ?? 0;
   const vodTo = view?.rangeTo ?? 0;
   const [vods, setVods] = useState<{ key: string; vods: Record<string, ViewVod[]> }>({ key: "", vods: {} });
@@ -851,15 +834,12 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
       .catch(() => {});
     return () => ctrl.abort();
   }, [vodReq]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** „später →“ geht bis jetzt (nicht nur bis zum letzten geladenen Punkt, der liegt immer am Ende des Zeitraums) */
-  const renderNow = useNow();
-  const laterDisabled = q.zeit !== "eigen" || !Number.isFinite(localMs(q.bis)) || (renderNow !== null && localMs(q.bis) >= renderNow - 2 * 60_000);
 
-  const set = (patch: Partial<GraphQuery>) => {
-    // Das aktuelle Bild bleibt stehen, bis die neue Auswahl geladen ist
-    if (ready) setShownQ(q);
-    setQ({ ...q, ...patch });
-  };
+  return { vods, vodReq };
+}
+
+/** Zoomen, Verschieben und Zurückgehen im Zeitraum */
+function useRange(q: GraphQuery, set: (patch: Partial<GraphQuery>) => void, lines: Line[]) {
   /* Zeitraum im Graphen ändern: Ziehen vergrößert, Knöpfe zoomen heraus, verschieben, gehen zurück */
   const [pastRanges, setPastRanges] = useState<Pick<GraphQuery, "zeit" | "von" | "bis">[]>([]);
   const currentRange = (): [number, number] => {
@@ -894,6 +874,83 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
     const end = Math.min(nowMs(), b + ((b - a) / 2) * dir);
     goRange(end - (b - a), end);
   };
+  const back = () => {
+    const prev = pastRanges[pastRanges.length - 1];
+    if (!prev) return;
+    setPastRanges((p) => p.slice(0, -1));
+    set(prev);
+  };
+
+  return { pastRanges, currentRange, goRange, zoomOut, pan, back };
+}
+
+/** Kennzahlen zur Auswahl: Suche über alle Reiter, sonst der gewählte Reiter */
+function usePickable(needle: string, picker: PickerTab | null) {
+  const pickable: { m: Metric; label: string; tone: string; hint?: string }[] = useMemo(() => {
+    const base = METRIC_KEYS.map((k) => ({ m: k as Metric, label: METRICS[k].label, tone: METRICS[k].tone, hint: METRICS[k].hint, group: METRICS[k].group as string }));
+    const ranks = RANK_KEYS.map((k) => ({ m: rankMetric(k) as Metric, label: LEADERBOARDS[k].title, tone: LEADERBOARDS[k].tone, hint: `Platz in „${LEADERBOARDS[k].title}“ (${LEADERBOARDS[k].sub})`, group: "rang" }));
+    const all = [...base, ...ranks];
+    return (needle ? fuzzyFilter(all, needle, (x) => [x.label, x.hint]) : all.filter((x) => x.group === picker)).map(({ m, label, tone, hint }) => ({ m, label, tone, hint }));
+  }, [needle, picker]);
+
+  return pickable;
+}
+
+/** Auswahl, geladene Linien und alle Aktionen des Graphen */
+function useGraph({ players, initial, items }: { players: PlayerOption[]; initial: GraphQuery; items: ItemOptions }) {
+  const [q, setQ] = useState<GraphQuery>(initial);
+  const [playersOpen, setPlayersOpen] = useState(false);
+  const [picker, setPicker] = useState<PickerTab | null>(null);
+  const [metricSearch, setMetricSearch] = useState("");
+  // Zuletzt vollständig gezeigte Auswahl: bleibt sichtbar, bis die neue komplett geladen ist
+  const [shownQ, setShownQ] = useState<GraphQuery | null>(null);
+  const playerIds = useMemo(() => new Set(players.map((p) => p.id)), [players]);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const itemNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const [c, list] of Object.entries(items)) for (const o of list ?? []) m.set(`${c}|${o.key}`, o.name);
+    return m;
+  }, [items]);
+  const meta = useMemo(() => (m: Metric) => metaOf(m, (c, k) => itemNames.get(`${c}|${k}`)), [itemNames]);
+
+  const metas = q.metrics.map(meta);
+  const anyPerPlayer = metas.some((m) => m.perPlayer);
+  const anyCounter = metas.some((m) => m.counter);
+  const multi = q.metrics.length > 1;
+  const mixedUnits = new Set(metas.map((m) => m.unit)).size > 1;
+  // Sortierung der Spieler-Vorschläge nach einer normalen Kennzahl (Ränge und Einzel-Items haben keine Gesamtwertung)
+  const playerMetrics = q.metrics.filter((m): m is keyof typeof METRICS => m in METRICS && METRICS[m as keyof typeof METRICS].perPlayer);
+  const rankingMetric = (q.modus === "zuwachs" && playerMetrics.find((m) => METRICS[m].counter)) || playerMetrics[0];
+  const rankingKey = rankingMetric ? [rankingMetric, q.zeit, q.von, q.bis, q.raster, q.modus].join(":") : "";
+  const { currentScores } = usePlayerScores(q, rankingMetric, rankingKey, playersOpen);
+
+  // URL mitführen, damit die Auswahl teilbar ist
+  useEffect(() => {
+    const s = toSearch(q).toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${s ? `?${s}` : ""}`);
+  }, [q]);
+
+  const { cache, loadError, dataKey } = useSeries(q, meta);
+  const isReady = (x: GraphQuery) => partsOf(x, meta).every((p) => cache.has(p.key));
+  const ready = isReady(q);
+  const viewQ = ready ? q : shownQ && isReady(shownQ) ? shownQ : null;
+  const loading = !ready;
+  const error = !ready && loadError?.key === dataKey ? loadError.message : null;
+
+  const view = useLines(viewQ, q, cache, meta, playerIds);
+  const lines = view?.lines ?? [];
+
+  const { vods, vodReq } = useVods(view, q.ansicht);
+  /** „später →“ geht bis jetzt (nicht nur bis zum letzten geladenen Punkt, der liegt immer am Ende des Zeitraums) */
+  const renderNow = useNow();
+  const laterDisabled = q.zeit !== "eigen" || !Number.isFinite(localMs(q.bis)) || (renderNow !== null && localMs(q.bis) >= renderNow - 2 * 60_000);
+
+  const set = (patch: Partial<GraphQuery>) => {
+    // Das aktuelle Bild bleibt stehen, bis die neue Auswahl geladen ist
+    if (ready) setShownQ(q);
+    setQ({ ...q, ...patch });
+  };
+  const { pastRanges, currentRange, goRange, zoomOut, pan, back } = useRange(q, set, lines);
   /* Erklärung einer Veränderung: Rechtsklick in den Graphen erklärt das Bündel unter dem Zeiger (im Graphen als Band
      markiert, an den Rändern mit Griffen zu vergrößern und zu verkleinern) */
   const [explain, setExplain] = useState<ExplainTarget | null>(null);
@@ -907,12 +964,6 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
     const line = lines.find((l) => l.metric === m);
     return { metric: m, label: meta(m).label, format: meta(base).format, color: line?.color ?? "var(--ink)" };
   });
-  const back = () => {
-    const prev = pastRanges[pastRanges.length - 1];
-    if (!prev) return;
-    setPastRanges((p) => p.slice(0, -1));
-    set(prev);
-  };
   const toggleMetric = (m: Metric) => {
     if (q.metrics.includes(m)) {
       if (q.metrics.length > 1) set({ metrics: q.metrics.filter((x) => x !== m) });
@@ -926,12 +977,7 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
 
   // Kennzahl-Auswahl: Suche über alle Reiter (außer Einzeln), sonst der gewählte Reiter
   const needle = metricSearch.trim().toLowerCase();
-  const pickable: { m: Metric; label: string; tone: string; hint?: string }[] = useMemo(() => {
-    const base = METRIC_KEYS.map((k) => ({ m: k as Metric, label: METRICS[k].label, tone: METRICS[k].tone, hint: METRICS[k].hint, group: METRICS[k].group as string }));
-    const ranks = RANK_KEYS.map((k) => ({ m: rankMetric(k) as Metric, label: LEADERBOARDS[k].title, tone: LEADERBOARDS[k].tone, hint: `Platz in „${LEADERBOARDS[k].title}“ (${LEADERBOARDS[k].sub})`, group: "rang" }));
-    const all = [...base, ...ranks];
-    return (needle ? fuzzyFilter(all, needle, (x) => [x.label, x.hint]) : all.filter((x) => x.group === picker)).map(({ m, label, tone, hint }) => ({ m, label, tone, hint }));
-  }, [needle, picker]);
+  const pickable = usePickable(needle, picker);
 
   const latest = (l: Line) => (l.points.length ? l.format(l.points[l.points.length - 1].v) : "–");
   const best = (l: Line) => (l.points.length ? l.format(l.meta.invert ? Math.min(...l.points.map((p) => p.v)) : Math.max(...l.points.map((p) => p.v))) : "–");
@@ -947,365 +993,442 @@ export function GraphBuilder({ players, initial, items }: { players: PlayerOptio
     return it ? [`${it.category}|${it.key}`] : [];
   });
 
+  return { q, metas, toggleMetric, picker, setPicker, needle, setMetricSearch, metricSearch, items, selectedItems, pickable, anyPerPlayer, players, togglePlayer, set, currentScores, setPlayersOpen, currentRange, anyCounter, multi, rankable, asRank, switchRank, mixedUnits, loading, view, meta, bucket, error, lines, hidden, pan, zoomOut, laterDisabled, pastRanges, back, setExplain, goRange, pick, explain, vods, vodReq, explainMetrics, setHidden, total, latest, best };
+}
+type GraphView = ReturnType<typeof useGraph>;
+
+export function GraphBuilder(props: Parameters<typeof useGraph>[0]) {
+  const v = useGraph(props);
   return (
     <div className="gb" id="graph">
-      <div className="box gb__form" data-tone="white">
-        {/* Gewählte Kennzahlen; „+ Kennzahl“ öffnet die Auswahl */}
-        <div className="gb__selected">
-          {q.metrics.map((m, i) => {
-            const mm = metas[i];
-            return (
-              <button key={m} type="button" className="gb__chip gb__chip--metric" data-tone="white" onClick={() => toggleMetric(m)} disabled={q.metrics.length === 1} title={mm.hint ?? "Entfernen"}>
-                <span className="swatch" data-tone={mm.tone} aria-hidden="true" />
-                {mm.label}
-                {q.metrics.length > 1 && <span aria-hidden="true"> ×</span>}
-              </button>
-            );
-          })}
-          {q.metrics.length < MAX_METRICS && (
-            <button type="button" className="gb__chip" data-tone={picker ? "ink" : "white"} aria-expanded={picker !== null} onClick={() => setPicker(picker ? null : "server")}>
-              + Kennzahl
-            </button>
-          )}
-          <span className="muted gb__hint">
-            {q.metrics.length}/{MAX_METRICS}
-          </span>
-        </div>
+      <Formular v={v} />
 
-        {picker && (
-          <div className="gb__picker">
-            <div className="gb__picker-bar">
-              <div className="gb__tabs" role="tablist" aria-label="Rubrik">
-                {PICKER_TABS.map((t) => (
-                  <button key={t.key} type="button" role="tab" aria-selected={!needle && picker === t.key} onClick={() => (setPicker(t.key), setMetricSearch(""))}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              {picker !== "einzeln" && (
-                <input type="search" placeholder="Kennzahl suchen …" value={metricSearch} onChange={(e) => setMetricSearch(e.target.value)} aria-label="Kennzahl suchen" />
-              )}
-              <button type="button" className="gb__close" onClick={() => setPicker(null)} aria-label="Auswahl schließen">
-                ×
-              </button>
-            </div>
-            {picker === "einzeln" && !needle ? (
-              <ItemPicker options={items} selected={selectedItems} onPick={(c: TopCategory, k: string) => toggleMetric(itemMetric(c, k))} />
-            ) : (
-              <ul className="gb__chips" aria-label="Kennzahlen">
-                {pickable.map((x) => {
-                  const on = q.metrics.includes(x.m);
-                  return (
-                    <li key={x.m}>
-                      <button type="button" className="gb__chip" data-tone={on ? "ink" : "white"} aria-pressed={on} disabled={!on && q.metrics.length >= MAX_METRICS} onClick={() => toggleMetric(x.m)} title={x.hint}>
-                        <span className="swatch" data-tone={x.tone} aria-hidden="true" />
-                        {x.label}
-                      </button>
-                    </li>
-                  );
-                })}
-                {pickable.length === 0 && <li className="muted">Keine Kennzahl passt zu „{metricSearch}“.</li>}
-              </ul>
-            )}
-          </div>
-        )}
+      <Diagramm v={v} />
+    </div>
+  );
+}
 
-        {anyPerPlayer && (
-          <div className="gb__line">
-            <span className="eyebrow">Spieler</span>
-            <PlayerMulti
-              players={players}
-              selected={q.spieler}
-              profileHref={(id) => `/spieler/${encodeURIComponent(id)}`}
-              max={12}
-              onAdd={togglePlayer}
-              onRemove={togglePlayer}
-              onClear={() => set({ spieler: [] })}
-              allLabel={metas.some((m) => m.needsPlayers) && !metas.some((m) => m.perPlayer && !m.needsPlayers) ? "Beste 5" : "Alle"}
-              allHint="Ohne Auswahl: Summe aller Spieler, bei Rängen und Einzel-Items die besten fünf"
-              rank={currentScores ? (a, b) => (currentScores[b.id] ?? 0) - (currentScores[a.id] ?? 0) || a.name.localeCompare(b.name, "de") : undefined}
-              onOpenChange={setPlayersOpen}
-            />
-            {q.spieler.length === 2 && (
-              <Link className="btn btn--small" data-tone="white" href={compareHref(q.spieler[0], q.spieler[1])} title="Die zwei gewählten Spieler im Spielervergleich öffnen">
-                ⇄ Diese zwei vergleichen
-              </Link>
-            )}
-          </div>
-        )}
+/** Auswahl von Kennzahlen, Spielern und Zeitraum */
+function Formular({ v }: { v: GraphView }) {
+  return (
+    <div className="box gb__form" data-tone="white">
+      {/* Gewählte Kennzahlen; „+ Kennzahl“ öffnet die Auswahl */}
+      <GewaehlteKennzahlen v={v} />
 
-        <div className="gb__line gb__controls">
-          <div className="gb__seg" role="group" aria-label="Ansicht" title="Tagesverlauf: alle Tage des Zeitraums auf eine Achse von 0 bis 24 Uhr legen">
-            <button type="button" aria-pressed={q.ansicht === "zeit"} onClick={() => set({ ansicht: "zeit" })}>
-              Zeitachse
-            </button>
-            <button
-              type="button"
-              aria-pressed={q.ansicht === "tag"}
-              onClick={() => set({ ansicht: "tag", ...(["1h", "6h", "24h"].includes(q.zeit) ? { zeit: "7d" } : {}) })}
-            >
-              Tagesverlauf
-            </button>
-          </div>
-          <div className="gb__seg" role="group" aria-label="Zeitraum">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                aria-pressed={q.zeit === r.key}
-                onClick={() => {
-                  // Eigener Zeitraum ohne Angaben: mit dem gerade gezeigten beginnen
-                  if (r.key === "eigen" && (!q.von || !q.bis)) {
-                    const [a, b] = currentRange();
-                    set({ zeit: "eigen", von: toLocalInput(a), bis: toLocalInput(b) });
-                  } else set({ zeit: r.key });
-                }}
-              >
-                {r.label}
+      <KennzahlAuswahl v={v} />
+
+      <SpielerZeile v={v} />
+
+      <Darstellung v={v} />
+      <Tagesverlauf v={v} />
+    </div>
+  );
+}
+
+/** Gewählte Kennzahlen als Knöpfe */
+function GewaehlteKennzahlen({ v }: { v: GraphView }) {
+  const { q, metas, toggleMetric, picker, setPicker } = v;
+  return (
+    <div className="gb__selected">
+      {q.metrics.map((m, i) => {
+        const mm = metas[i];
+        return (
+          <button key={m} type="button" className="gb__chip gb__chip--metric" data-tone="white" onClick={() => toggleMetric(m)} disabled={q.metrics.length === 1} title={mm.hint ?? "Entfernen"}>
+            <span className="swatch" data-tone={mm.tone} aria-hidden="true" />
+            {mm.label}
+            {q.metrics.length > 1 && <span aria-hidden="true"> ×</span>}
+          </button>
+        );
+      })}
+      {q.metrics.length < MAX_METRICS && (
+        <button type="button" className="gb__chip" data-tone={picker ? "ink" : "white"} aria-expanded={picker !== null} onClick={() => setPicker(picker ? null : "server")}>
+          + Kennzahl
+        </button>
+      )}
+      <span className="muted gb__hint">
+        {q.metrics.length}/{MAX_METRICS}
+      </span>
+    </div>
+  );
+}
+
+/** Reiter und Suche für Kennzahlen */
+function KennzahlAuswahl({ v }: { v: GraphView }) {
+  const { picker, needle, setPicker, setMetricSearch, metricSearch, items, selectedItems, toggleMetric, pickable, q } = v;
+  return (
+    picker && (
+      <div className="gb__picker">
+        <div className="gb__picker-bar">
+          <div className="gb__tabs" role="tablist" aria-label="Rubrik">
+            {PICKER_TABS.map((t) => (
+              <button key={t.key} type="button" role="tab" aria-selected={!needle && picker === t.key} onClick={() => (setPicker(t.key), setMetricSearch(""))}>
+                {t.label}
               </button>
             ))}
           </div>
-          {q.zeit === "eigen" && (
-            <span className="gb__custom">
-              <input type="datetime-local" value={q.von} onChange={(e) => set({ von: e.target.value })} aria-label="Von" />
-              <input type="datetime-local" value={q.bis} onChange={(e) => set({ bis: e.target.value })} aria-label="Bis" />
-            </span>
+          {picker !== "einzeln" && (
+            <input type="search" placeholder="Kennzahl suchen …" value={metricSearch} onChange={(e) => setMetricSearch(e.target.value)} aria-label="Kennzahl suchen" />
           )}
-          <div className="gb__seg" role="group" aria-label="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst">
-            {RASTER.map((r) => (
-              <button key={r.key} type="button" aria-pressed={q.raster === r.key} onClick={() => set({ raster: r.key })}>
-                {r.label}
-              </button>
-            ))}
-          </div>
-          {anyCounter && q.ansicht === "zeit" && (
-            <div className="gb__seg" role="group" aria-label="Anzeige" title={q.modus === "zuwachs" && multi ? "Zuwachs gilt nur für Zähler, andere Kennzahlen zeigen den Stand" : undefined}>
-              <button type="button" aria-pressed={q.modus === "wert"} onClick={() => set({ modus: "wert" })}>
-                Stand
-              </button>
-              <button type="button" aria-pressed={q.modus === "zuwachs"} onClick={() => set({ modus: "zuwachs" })}>
-                Zuwachs
-              </button>
-            </div>
-          )}
-          {rankable && (
-            <div className="gb__seg" role="group" aria-label="Wert oder Platz" title="Alle Kennzahlen als Platz in ihrer Bestenliste zeigen">
-              <button type="button" aria-pressed={!asRank} onClick={() => switchRank(false)}>
-                Wert
-              </button>
-              <button type="button" aria-pressed={asRank} onClick={() => switchRank(true)}>
-                Platz
-              </button>
-            </div>
-          )}
-          <div className="gb__seg" role="group" aria-label="Y-Achse" title={mixedUnits ? "Verschiedene Einheiten werden immer in Prozent gezeigt" : undefined}>
-            <button type="button" aria-pressed={q.achse === "einheit" && !mixedUnits} disabled={mixedUnits} onClick={() => set({ achse: "einheit" })}>
-              Einheit
-            </button>
-            <button type="button" aria-pressed={q.achse === "prozent" || mixedUnits} onClick={() => set({ achse: "prozent" })}>
-              %
-            </button>
-          </div>
+          <button type="button" className="gb__close" onClick={() => setPicker(null)} aria-label="Auswahl schließen">
+            ×
+          </button>
         </div>
-        {q.ansicht === "tag" && (
-          <div className="gb__line gb__controls gb__day">
-            <span className="gb__group">
-              <span className="eyebrow">Tage</span>
-              <span className="gb__seg" role="group" aria-label="Tage zusammenfassen">
-                {DAY_MODES.map((d) => (
-                  <button key={d.key} type="button" aria-pressed={q.tage === d.key} onClick={() => set({ tage: d.key })}>
-                    {d.label}
-                  </button>
-                ))}
-              </span>
-            </span>
-            {q.tage === "schnitt" && (
-              <span className="gb__group">
-                <span className="eyebrow">Streuung</span>
-                <span className="gb__seg" role="group" aria-label="Streuung um den Durchschnitt">
-                  {DAY_SPREADS.map((d) => (
-                    <button
-                      key={d.key}
-                      type="button"
-                      aria-pressed={q.streuung === d.key}
-                      onClick={() => set({ streuung: d.key })}
-                      title={d.key === "quartile" ? "Band, in dem die mittlere Hälfte der Tage liegt (25–75 %)" : d.key === "spanne" ? "Band vom niedrigsten bis zum höchsten Tag" : undefined}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </span>
-              </span>
-            )}
-            <span className="gb__group">
-              <span className="eyebrow">Wochentage</span>
-              <span className="gb__seg" role="group" aria-label="Wochentage">
-                {WEEKDAYS.map((w, i) => {
-                  const d = String(i + 1);
-                  const on = q.wochentage.includes(d);
-                  return (
-                    <button
-                      key={w}
-                      type="button"
-                      aria-pressed={on}
-                      // Der letzte Tag bleibt: ohne Wochentag gäbe es nichts zu zeigen
-                      disabled={on && q.wochentage.length === 1}
-                      onClick={() => set({ wochentage: (on ? q.wochentage.replace(d, "") : q.wochentage + d).split("").sort().join("") })}
-                    >
-                      {w}
-                    </button>
-                  );
-                })}
-              </span>
-              <span className="gb__quick">
-                {[
-                  { label: "alle", v: "1234567" },
-                  { label: "Mo–Fr", v: "12345" },
-                  { label: "Sa–So", v: "67" },
-                ].map((o) => (
-                  <button key={o.v} type="button" className="gb__link" aria-pressed={q.wochentage === o.v} onClick={() => set({ wochentage: o.v })}>
-                    {o.label}
-                  </button>
-                ))}
-              </span>
-            </span>
-            <span className="gb__group">
-              <span className="eyebrow">Ohne Messpunkt</span>
-              <span className="gb__seg" role="group" aria-label="Abschnitte ohne Messpunkt">
-                <button
-                  type="button"
-                  aria-pressed={q.luecken === "auto"}
-                  onClick={() => set({ luecken: "auto" })}
-                  title="Zähler: 0 (offline = kein Zuwachs); andere Kennzahlen: auslassen"
-                >
-                  automatisch
-                </button>
-                <button type="button" aria-pressed={q.luecken === "auslassen"} onClick={() => set({ luecken: "auslassen" })} title="Zählt nicht mit, z. B. Durchschnitt nur über Tage, an denen gestreamt wurde">
-                  auslassen
-                </button>
-                <button type="button" aria-pressed={q.luecken === "null"} onClick={() => set({ luecken: "null" })} title="Zählt als 0, z. B. Durchschnitt über alle Tage">
-                  als 0
-                </button>
-              </span>
-            </span>
-            {anyCounter && <p className="muted gb__hint">Zähler zeigen im Tagesverlauf den Zuwachs je Abschnitt.</p>}
-          </div>
-        )}
-      </div>
-
-      <div className="box gb__chart" data-tone="white" aria-busy={loading}>
-        <div className="chart__head">
-          <span className="eyebrow">
-            {(view?.q.metrics ?? q.metrics).map((m) => meta(m).label).join(" + ")}
-            {q.ansicht === "tag" && ` · Tagesverlauf, ${DAY_MODES.find((d) => d.key === q.tage)?.label}`}
-            {(q.modus === "zuwachs" || q.ansicht === "tag") && anyCounter && " · Zuwachs"}
-            {bucket !== undefined && <span className="muted"> · {bucket >= 60 ? `${bucket / 60} Std` : `${bucket} Min`} je Punkt</span>}
-          </span>
-          {loading && !error && <span className="muted gb__loading">Lädt …</span>}
-          {error && <span className="gb__loading">Fehler: {error}</span>}
-        </div>
-        {view && q.ansicht === "tag" ? (
-          (view.bucketMinutes ?? 0) > 180 ? (
-            <p className="chart__empty">Das Raster ist für den Tagesverlauf zu grob – wähle „Auto“, 15 Min oder 1 Std.</p>
-          ) : (
-            <DayProfileChart
-              lines={lines.map(
-                (l): DayLine => ({
-                  id: l.id,
-                  name: l.name,
-                  color: l.color,
-                  unit: l.meta.unit,
-                  invert: l.meta.invert,
-                  additive: Boolean(l.delta),
-                  zeroFill: q.luecken === "null" ? true : q.luecken === "auslassen" ? false : Boolean(l.delta),
-                  format: l.format,
-                  points: l.points,
-                }),
-              )}
-              hidden={hidden}
-              days={daysBetween(view.rangeFrom, view.rangeTo, new Set(q.wochentage.split("").map(Number)))}
-              slotMin={Math.max(5, view.bucketMinutes || 15)}
-              mode={q.tage}
-              spread={q.streuung}
-              percent={q.achse === "prozent"}
-            />
-          )
-        ) : view ? (
-          <>
-            <div className="gb-zoom" role="toolbar" aria-label="Zeitraum im Graphen">
-              <button type="button" className="tag" onClick={() => pan(-1)} title="Halben Zeitraum früher">
-                ← früher
-              </button>
-              <button type="button" className="tag" onClick={zoomOut} title="Doppelten Zeitraum zeigen">
-                − herauszoomen
-              </button>
-              <button type="button" className="tag" onClick={() => pan(1)} disabled={laterDisabled} title="Halben Zeitraum später">
-                später →
-              </button>
-              {pastRanges.length > 0 && (
-                <button type="button" className="tag" onClick={back} title="Vorigen Zeitraum wiederherstellen">
-                  ↩ zurück
-                </button>
-              )}
-              <button type="button" className="tag" onClick={() => setExplain({ from: currentRange()[0], to: currentRange()[1] })} title="Wer hat im gezeigten Zeitraum am meisten beigetragen?">
-                ? Zeitraum erklären
-              </button>
-              <span className="muted gb-zoom__hint">Ziehen vergrößert · Rechtsklick (Handy: lange drücken) erklärt die Stelle, mit rechts ziehen einen Bereich · Ränder des Bereichs ziehen zum Anpassen</span>
-            </div>
-            <MultiChart
-              lines={lines}
-              hidden={hidden}
-              dataKey={view.key}
-              percent={q.achse === "prozent"}
-              onZoom={goRange}
-              onPick={pick}
-              selected={explain}
-              onSelect={(from, to) => setExplain({ from, to })}
-              step={Math.max(1, view?.bucketMinutes || 5) * 60_000}
-              vods={vods.key === vodReq ? vods.vods : {}}
-            />
-            {explain && <GraphExplain target={explain} metrics={explainMetrics} players={q.spieler} onClose={() => setExplain(null)} />}
-          </>
+        {picker === "einzeln" && !needle ? (
+          <ItemPicker options={items} selected={selectedItems} onPick={(c: TopCategory, k: string) => toggleMetric(itemMetric(c, k))} />
         ) : (
-          <p className="chart__empty">{error ? `Fehler: ${error}` : "Lädt …"}</p>
-        )}
-        {lines.length > 0 && (
-          <ul className="gb__legend" aria-label="Legende">
-            {lines.map((l) => {
-              const off = hidden.has(l.id);
-              const delta = q.modus === "zuwachs" && l.meta.counter;
+          <ul className="gb__chips" aria-label="Kennzahlen">
+            {pickable.map((x) => {
+              const on = q.metrics.includes(x.m);
               return (
-                <li key={l.id}>
-                  <button
-                    type="button"
-                    className="gb__legend-btn"
-                    aria-pressed={!off}
-                    onClick={() =>
-                      setHidden((h) => {
-                        const n = new Set(h);
-                        if (n.has(l.id)) n.delete(l.id);
-                        else n.add(l.id);
-                        return n;
-                      })
-                    }
-                  >
-                    <i style={{ background: l.color }} />
-                    <span className="gb__legend-name">{l.name}</span>
-                    {q.ansicht === "zeit" && (
-                      <>
-                        <span className="num">{delta ? `Σ ${total(l)}` : latest(l)}</span>
-                        <span className="muted num">
-                          {l.meta.invert ? "bester" : "max"} {best(l)}
-                        </span>
-                      </>
-                    )}
+                <li key={x.m}>
+                  <button type="button" className="gb__chip" data-tone={on ? "ink" : "white"} aria-pressed={on} disabled={!on && q.metrics.length >= MAX_METRICS} onClick={() => toggleMetric(x.m)} title={x.hint}>
+                    <span className="swatch" data-tone={x.tone} aria-hidden="true" />
+                    {x.label}
                   </button>
                 </li>
               );
             })}
+            {pickable.length === 0 && <li className="muted">Keine Kennzahl passt zu „{metricSearch}“.</li>}
           </ul>
         )}
       </div>
+    )
+  );
+}
+
+/** Spieler-Auswahl */
+function SpielerZeile({ v }: { v: GraphView }) {
+  const { anyPerPlayer, players, q, togglePlayer, set, metas, currentScores, setPlayersOpen } = v;
+  return (
+    anyPerPlayer && (
+      <div className="gb__line">
+        <span className="eyebrow">Spieler</span>
+        <PlayerMulti
+          players={players}
+          selected={q.spieler}
+          profileHref={(id) => `/spieler/${encodeURIComponent(id)}`}
+          max={12}
+          onAdd={togglePlayer}
+          onRemove={togglePlayer}
+          onClear={() => set({ spieler: [] })}
+          allLabel={metas.some((m) => m.needsPlayers) && !metas.some((m) => m.perPlayer && !m.needsPlayers) ? "Beste 5" : "Alle"}
+          allHint="Ohne Auswahl: Summe aller Spieler, bei Rängen und Einzel-Items die besten fünf"
+          rank={currentScores ? (a, b) => (currentScores[b.id] ?? 0) - (currentScores[a.id] ?? 0) || a.name.localeCompare(b.name, "de") : undefined}
+          onOpenChange={setPlayersOpen}
+        />
+        {q.spieler.length === 2 && (
+          <Link className="btn btn--small" data-tone="white" href={compareHref(q.spieler[0], q.spieler[1])} title="Die zwei gewählten Spieler im Spielervergleich öffnen">
+            ⇄ Diese zwei vergleichen
+          </Link>
+        )}
+      </div>
+    )
+  );
+}
+
+/** Ansicht, Zeitraum, Raster und Achse */
+function Darstellung({ v }: { v: GraphView }) {
+  const { q, set, currentRange, anyCounter, multi, rankable, asRank, switchRank, mixedUnits } = v;
+  return (
+    <div className="gb__line gb__controls">
+      <div className="gb__seg" role="group" aria-label="Ansicht" title="Tagesverlauf: alle Tage des Zeitraums auf eine Achse von 0 bis 24 Uhr legen">
+        <button type="button" aria-pressed={q.ansicht === "zeit"} onClick={() => set({ ansicht: "zeit" })}>
+          Zeitachse
+        </button>
+        <button
+          type="button"
+          aria-pressed={q.ansicht === "tag"}
+          onClick={() => set({ ansicht: "tag", ...(["1h", "6h", "24h"].includes(q.zeit) ? { zeit: "7d" } : {}) })}
+        >
+          Tagesverlauf
+        </button>
+      </div>
+      <div className="gb__seg" role="group" aria-label="Zeitraum">
+        {RANGES.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            aria-pressed={q.zeit === r.key}
+            onClick={() => {
+              // Eigener Zeitraum ohne Angaben: mit dem gerade gezeigten beginnen
+              if (r.key === "eigen" && (!q.von || !q.bis)) {
+                const [a, b] = currentRange();
+                set({ zeit: "eigen", von: toLocalInput(a), bis: toLocalInput(b) });
+              } else set({ zeit: r.key });
+            }}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {q.zeit === "eigen" && (
+        <span className="gb__custom">
+          <input type="datetime-local" value={q.von} onChange={(e) => set({ von: e.target.value })} aria-label="Von" />
+          <input type="datetime-local" value={q.bis} onChange={(e) => set({ bis: e.target.value })} aria-label="Bis" />
+        </span>
+      )}
+      <div className="gb__seg" role="group" aria-label="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst">
+        {RASTER.map((r) => (
+          <button key={r.key} type="button" aria-pressed={q.raster === r.key} onClick={() => set({ raster: r.key })}>
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {anyCounter && q.ansicht === "zeit" && (
+        <div className="gb__seg" role="group" aria-label="Anzeige" title={q.modus === "zuwachs" && multi ? "Zuwachs gilt nur für Zähler, andere Kennzahlen zeigen den Stand" : undefined}>
+          <button type="button" aria-pressed={q.modus === "wert"} onClick={() => set({ modus: "wert" })}>
+            Stand
+          </button>
+          <button type="button" aria-pressed={q.modus === "zuwachs"} onClick={() => set({ modus: "zuwachs" })}>
+            Zuwachs
+          </button>
+        </div>
+      )}
+      {rankable && (
+        <div className="gb__seg" role="group" aria-label="Wert oder Platz" title="Alle Kennzahlen als Platz in ihrer Bestenliste zeigen">
+          <button type="button" aria-pressed={!asRank} onClick={() => switchRank(false)}>
+            Wert
+          </button>
+          <button type="button" aria-pressed={asRank} onClick={() => switchRank(true)}>
+            Platz
+          </button>
+        </div>
+      )}
+      <div className="gb__seg" role="group" aria-label="Y-Achse" title={mixedUnits ? "Verschiedene Einheiten werden immer in Prozent gezeigt" : undefined}>
+        <button type="button" aria-pressed={q.achse === "einheit" && !mixedUnits} disabled={mixedUnits} onClick={() => set({ achse: "einheit" })}>
+          Einheit
+        </button>
+        <button type="button" aria-pressed={q.achse === "prozent" || mixedUnits} onClick={() => set({ achse: "prozent" })}>
+          %
+        </button>
+      </div>
     </div>
+  );
+}
+
+/** Einstellungen des Tagesverlaufs */
+function Tagesverlauf({ v }: { v: GraphView }) {
+  const { q, set, anyCounter } = v;
+  return (
+    q.ansicht === "tag" && (
+      <div className="gb__line gb__controls gb__day">
+        <span className="gb__group">
+          <span className="eyebrow">Tage</span>
+          <span className="gb__seg" role="group" aria-label="Tage zusammenfassen">
+            {DAY_MODES.map((d) => (
+              <button key={d.key} type="button" aria-pressed={q.tage === d.key} onClick={() => set({ tage: d.key })}>
+                {d.label}
+              </button>
+            ))}
+          </span>
+        </span>
+        {q.tage === "schnitt" && (
+          <span className="gb__group">
+            <span className="eyebrow">Streuung</span>
+            <span className="gb__seg" role="group" aria-label="Streuung um den Durchschnitt">
+              {DAY_SPREADS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  aria-pressed={q.streuung === d.key}
+                  onClick={() => set({ streuung: d.key })}
+                  title={d.key === "quartile" ? "Band, in dem die mittlere Hälfte der Tage liegt (25–75 %)" : d.key === "spanne" ? "Band vom niedrigsten bis zum höchsten Tag" : undefined}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </span>
+          </span>
+        )}
+        <span className="gb__group">
+          <span className="eyebrow">Wochentage</span>
+          <span className="gb__seg" role="group" aria-label="Wochentage">
+            {WEEKDAYS.map((w, i) => {
+              const d = String(i + 1);
+              const on = q.wochentage.includes(d);
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={on}
+                  // Der letzte Tag bleibt: ohne Wochentag gäbe es nichts zu zeigen
+                  disabled={on && q.wochentage.length === 1}
+                  onClick={() => set({ wochentage: (on ? q.wochentage.replace(d, "") : q.wochentage + d).split("").sort().join("") })}
+                >
+                  {w}
+                </button>
+              );
+            })}
+          </span>
+          <span className="gb__quick">
+            {[
+              { label: "alle", v: "1234567" },
+              { label: "Mo–Fr", v: "12345" },
+              { label: "Sa–So", v: "67" },
+            ].map((o) => (
+              <button key={o.v} type="button" className="gb__link" aria-pressed={q.wochentage === o.v} onClick={() => set({ wochentage: o.v })}>
+                {o.label}
+              </button>
+            ))}
+          </span>
+        </span>
+        <span className="gb__group">
+          <span className="eyebrow">Ohne Messpunkt</span>
+          <span className="gb__seg" role="group" aria-label="Abschnitte ohne Messpunkt">
+            <button
+              type="button"
+              aria-pressed={q.luecken === "auto"}
+              onClick={() => set({ luecken: "auto" })}
+              title="Zähler: 0 (offline = kein Zuwachs); andere Kennzahlen: auslassen"
+            >
+              automatisch
+            </button>
+            <button type="button" aria-pressed={q.luecken === "auslassen"} onClick={() => set({ luecken: "auslassen" })} title="Zählt nicht mit, z. B. Durchschnitt nur über Tage, an denen gestreamt wurde">
+              auslassen
+            </button>
+            <button type="button" aria-pressed={q.luecken === "null"} onClick={() => set({ luecken: "null" })} title="Zählt als 0, z. B. Durchschnitt über alle Tage">
+              als 0
+            </button>
+          </span>
+        </span>
+        {anyCounter && <p className="muted gb__hint">Zähler zeigen im Tagesverlauf den Zuwachs je Abschnitt.</p>}
+      </div>
+    )
+  );
+}
+
+/** Diagramm mit Überschrift */
+function Diagramm({ v }: { v: GraphView }) {
+  const { loading, view, q, meta, anyCounter, bucket, error } = v;
+  return (
+    <div className="box gb__chart" data-tone="white" aria-busy={loading}>
+      <div className="chart__head">
+        <span className="eyebrow">
+          {(view?.q.metrics ?? q.metrics).map((m) => meta(m).label).join(" + ")}
+          {q.ansicht === "tag" && ` · Tagesverlauf, ${DAY_MODES.find((d) => d.key === q.tage)?.label}`}
+          {(q.modus === "zuwachs" || q.ansicht === "tag") && anyCounter && " · Zuwachs"}
+          {bucket !== undefined && <span className="muted"> · {bucket >= 60 ? `${bucket / 60} Std` : `${bucket} Min`} je Punkt</span>}
+        </span>
+        {loading && !error && <span className="muted gb__loading">Lädt …</span>}
+        {error && <span className="gb__loading">Fehler: {error}</span>}
+      </div>
+      <Zeichnung v={v} />
+      <Legende v={v} />
+    </div>
+  );
+}
+
+/** Zeitverlauf oder Tagesverlauf */
+function Zeichnung({ v }: { v: GraphView }) {
+  const { view, q, lines, hidden, pan, zoomOut, laterDisabled, pastRanges, back, setExplain, currentRange, goRange, pick, explain, vods, vodReq, explainMetrics, error } = v;
+  return (
+    view && q.ansicht === "tag" ? (
+      (view.bucketMinutes ?? 0) > 180 ? (
+        <p className="chart__empty">Das Raster ist für den Tagesverlauf zu grob – wähle „Auto“, 15 Min oder 1 Std.</p>
+      ) : (
+        <DayProfileChart
+          lines={lines.map(
+            (l): DayLine => ({
+              id: l.id,
+              name: l.name,
+              color: l.color,
+              unit: l.meta.unit,
+              invert: l.meta.invert,
+              additive: Boolean(l.delta),
+              zeroFill: q.luecken === "null" ? true : q.luecken === "auslassen" ? false : Boolean(l.delta),
+              format: l.format,
+              points: l.points,
+            }),
+          )}
+          hidden={hidden}
+          days={daysBetween(view.rangeFrom, view.rangeTo, new Set(q.wochentage.split("").map(Number)))}
+          slotMin={Math.max(5, view.bucketMinutes || 15)}
+          mode={q.tage}
+          spread={q.streuung}
+          percent={q.achse === "prozent"}
+        />
+      )
+    ) : view ? (
+      <>
+        <div className="gb-zoom" role="toolbar" aria-label="Zeitraum im Graphen">
+          <button type="button" className="tag" onClick={() => pan(-1)} title="Halben Zeitraum früher">
+            ← früher
+          </button>
+          <button type="button" className="tag" onClick={zoomOut} title="Doppelten Zeitraum zeigen">
+            − herauszoomen
+          </button>
+          <button type="button" className="tag" onClick={() => pan(1)} disabled={laterDisabled} title="Halben Zeitraum später">
+            später →
+          </button>
+          {pastRanges.length > 0 && (
+            <button type="button" className="tag" onClick={back} title="Vorigen Zeitraum wiederherstellen">
+              ↩ zurück
+            </button>
+          )}
+          <button type="button" className="tag" onClick={() => setExplain({ from: currentRange()[0], to: currentRange()[1] })} title="Wer hat im gezeigten Zeitraum am meisten beigetragen?">
+            ? Zeitraum erklären
+          </button>
+          <span className="muted gb-zoom__hint">Ziehen vergrößert · Rechtsklick (Handy: lange drücken) erklärt die Stelle, mit rechts ziehen einen Bereich · Ränder des Bereichs ziehen zum Anpassen</span>
+        </div>
+        <MultiChart
+          lines={lines}
+          hidden={hidden}
+          dataKey={view.key}
+          percent={q.achse === "prozent"}
+          onZoom={goRange}
+          onPick={pick}
+          selected={explain}
+          onSelect={(from, to) => setExplain({ from, to })}
+          step={Math.max(1, view?.bucketMinutes || 5) * 60_000}
+          vods={vods.key === vodReq ? vods.vods : {}}
+        />
+        {explain && <GraphExplain target={explain} metrics={explainMetrics} players={q.spieler} onClose={() => setExplain(null)} />}
+      </>
+    ) : (
+      <p className="chart__empty">{error ? `Fehler: ${error}` : "Lädt …"}</p>
+    )
+  );
+}
+
+/** Linien mit Werten */
+function Legende({ v }: { v: GraphView }) {
+  const { lines, hidden, q, setHidden, total, latest, best } = v;
+  return (
+    lines.length > 0 && (
+      <ul className="gb__legend" aria-label="Legende">
+        {lines.map((l) => {
+          const off = hidden.has(l.id);
+          const delta = q.modus === "zuwachs" && l.meta.counter;
+          return (
+            <li key={l.id}>
+              <button
+                type="button"
+                className="gb__legend-btn"
+                aria-pressed={!off}
+                onClick={() =>
+                  setHidden((h) => {
+                    const n = new Set(h);
+                    if (n.has(l.id)) n.delete(l.id);
+                    else n.add(l.id);
+                    return n;
+                  })
+                }
+              >
+                <i style={{ background: l.color }} />
+                <span className="gb__legend-name">{l.name}</span>
+                {q.ansicht === "zeit" && (
+                  <>
+                    <span className="num">{delta ? `Σ ${total(l)}` : latest(l)}</span>
+                    <span className="muted num">
+                      {l.meta.invert ? "bester" : "max"} {best(l)}
+                    </span>
+                  </>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    )
   );
 }
