@@ -486,6 +486,8 @@ export const KNOWN_LOGINS: Record<string, string> = {
   clayten: "clayten",
   jjcrash: "jjcrash",
   mialilia: "mialiliaa",
+  // Minecraft-Name ohne das letzte „e“; Stream „Mein Start bei Craftattack 14“ (7.12.)
+  geschichtsfenstr: "geschichtsfenster",
 };
 
 /**
