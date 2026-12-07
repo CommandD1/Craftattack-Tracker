@@ -1,5 +1,6 @@
 "use client";
 
+import { notSaved, postJson } from "@/lib/postJson";
 import { useMemo, useRef, useState } from "react";
 import { buildNameTable, cleanMc, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/playerNames";
 import type { NamesPageData } from "@/lib/playerNamesPage";
@@ -32,17 +33,8 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
     setError(null);
     setNames((s) => ({ ...s, [id]: next }));
     try {
-      const r = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, ...next }),
-      });
-      const j = (await r.json().catch(() => ({}))) as {
-        error?: string;
-        entry?: PlayerNameEntry;
-      };
-      if (!r.ok || !j.entry) throw new Error(j.error ?? `Fehler ${r.status}`);
-      setNames((s) => ({ ...s, [id]: j.entry! }));
+      const { entry } = await postJson<{ entry: PlayerNameEntry }>(endpoint, { id, ...next });
+      setNames((s) => ({ ...s, [id]: entry }));
     } catch (e) {
       setNames((s) => {
         const c = { ...s };
@@ -50,7 +42,7 @@ export function NamesTable({ data, endpoint }: { data: NamesPageData; endpoint: 
         else delete c[id];
         return c;
       });
-      setError(`Nicht gespeichert: ${e instanceof Error ? e.message : String(e)}`);
+      setError(notSaved(e));
     } finally {
       setBusy(null);
     }

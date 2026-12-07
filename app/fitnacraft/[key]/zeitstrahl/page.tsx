@@ -1,3 +1,4 @@
+import { GanttHead } from "@/components/GanttHead";
 import { Section } from "@/components/Section";
 import { dayLongFmt } from "@/lib/dateFormats";
 import Link from "next/link";
@@ -156,17 +157,7 @@ async function Timeline(props: PageProps<"/fitnacraft/[key]/zeitstrahl">) {
             </li>
           </ul>
           <div className="gantt" role="table" aria-label="FitnaCraft-Zeiten pro Spieler">
-            <div className="gantt__row gantt__head" role="row">
-              <span />
-              <div className="gantt__axis num" aria-hidden="true">
-                {HOURS.map((h) => (
-                  <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                    {String(h).padStart(2, "0")}
-                  </span>
-                ))}
-              </div>
-              <span className="gantt__sum muted">FitnaCraft</span>
-            </div>
+            <GanttHead hours={HOURS} sum="FitnaCraft" />
             {rows.map(({ p, r, fcSec }) => {
               const liveRuns: { a: number; b: number }[] = [];
               for (const x of r) {

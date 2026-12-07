@@ -1,9 +1,10 @@
+import { Bar, DayChart, StackBar, WeekHeatmap, lineMax, type Segment } from "@/components/HubCharts";
 import { Fig } from "@/components/Fig";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/dayRange";
-import { WEEKDAYS, isoDayFmt, weekdayHourFmt, utcDmFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/dateFormats";
+import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { boardHref } from "@/lib/leaderboards";
 import { Suspense } from "react";
@@ -21,7 +22,7 @@ import { getHistoryAll, getSeries, getTwitchSubscriptionBoard, getTwitchSubscrip
 import { getEarningsTotals, getSubsTotals } from "@/lib/earnings";
 import { getFeedFilter } from "@/lib/feedThresholds";
 import { getTwitchPage, type TwHour } from "@/lib/twitchPage";
-import { eur, num, dec } from "@/lib/format";
+import { eur, num, bigNum, bigParts, dec } from "@/lib/format";
 import { METRIC_TONE } from "@/lib/statTone";
 import { graphHref } from "@/lib/graphQuery";
 import "../youtube/youtube.css";
@@ -33,19 +34,8 @@ export const metadata: Metadata = {
 };
 
 const HOUR = 3600_000;
-const DEATH_DAY = "2026-11-01";
-const SEASON_DAY = "2026-10-10";
-const short = (d: string) => utcDmFmt.format(new Date(`${d}T12:00:00Z`));
 const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
-const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 0)} Tsd.` : num(Math.round(n)));
-const fig = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(Math.round(n)), undefined]);
 const hm = (min: number) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")} h`;
-
-function slot(ms: number) {
-  const p = weekdayHourFmt.formatToParts(new Date(ms));
-  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.find((x) => x.type === "weekday")!.value);
-  return { wd, hour: Number(p.find((x) => x.type === "hour")!.value) };
-}
 
 /** Summen über Stunden-Zeilen */
 interface Agg {
@@ -76,113 +66,69 @@ interface TwDay {
   why?: string;
 }
 
-/** Stream-Stunden je Tag (auf dem Server / daneben) und Ø Zuschauer als Linie; Staffelstart und Todestag markiert */
-function DayChart({ data, href, active }: { data: TwDay[]; href: (day: string) => string; active: string | null }) {
-  const W = 1000, H = 300, top = 16, bottom = 28;
-  const ch = H - top - bottom;
-  const bw = W / Math.max(1, data.length);
-  const maxBar = Math.max(1, ...data.map((d) => d.on + d.off + d.fillOn + d.fillOff));
+/** Stapel: auf dem Server (gemessen, dann aus VODs), daneben (gemessen, dann aus VODs) */
+const segsOf = (d: TwDay): Segment[] => [
+  [d.on, "tw-chart__on"],
+  [d.fillOn, "tw-chart__fillon"],
+  [d.off, "tw-chart__off"],
+  [d.fillOff, "tw-chart__filloff"],
+];
+const dotClass = (d: TwDay) => (d.est ? "tw-chart__dot tw-chart__dot--est" : "tw-chart__dot");
+
+/** Schraffur für Zeiten aus VODs */
+const HATCH = (
+  <defs>
+    <pattern id="tw-hatch-on" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" className="tw-hatch__bg" />
+      <rect width="3" height="6" className="tw-hatch__on" />
+    </pattern>
+    <pattern id="tw-hatch-off" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" className="tw-hatch__bg" />
+      <rect width="3" height="6" className="tw-hatch__off" />
+    </pattern>
+  </defs>
+);
+
+/** Stream-Stunden je Tag (auf dem Server / daneben) und Ø Zuschauer als Linie; Tage sind anklickbar */
+function StreamDays({ data, href, active }: { data: TwDay[]; href: (day: string) => string; active: string | null }) {
   const hasFill = data.some((d) => d.fillOn + d.fillOff > 0);
-  const maxAvg = Math.max(1, ...data.map((d) => d.avg ?? 0));
-  const y = (v: number, max: number) => top + ch - (v / (max * 1.05)) * ch;
-  // Tage ohne Stream unterbrechen die Linie (sonst eine Gerade über Wochen ohne Daten)
-  const line = data
-    .map((d, i) => (d.avg === null ? "" : `${i && data[i - 1].avg !== null ? "L" : "M"}${(i * bw + bw / 2).toFixed(1)},${y(d.avg, maxAvg).toFixed(1)}`))
-    .join("");
-  const marks = [
-    [data.findIndex((d) => d.day === SEASON_DAY), "Start 10.10."],
-    [data.findIndex((d) => d.day === DEATH_DAY), "Todestag 1.11."],
-  ] as const;
+  const avg = data.map((d) => d.avg);
+  const days = data.map((d) => {
+    const fillText = d.fillOn + d.fillOff > 0 ? ` (davon aus VODs ergänzt: ${dec(d.fillOn)} h auf dem Server laut Titel, ${dec(d.fillOff)} h daneben)` : "";
+    const live = d.on + d.off + d.fillOn + d.fillOff > 0;
+    const tip = `${long(d.day)}: ${dec(d.on + d.fillOn)} h auf dem Server, ${dec(d.off + d.fillOff)} h daneben${fillText}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer${d.est ? " (teils geschätzt)" : ""}` : ""}${live ? " – klicken für den Tag" : ""}`;
+    return { day: d.day, segs: segsOf(d), tip, href: live ? href(d.day) : undefined, active: d.day === active };
+  });
   return (
-    <figure className="yt-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stream-Stunden je Tag, auf dem Server und daneben, mit Ø Zuschauern">
-        <defs>
-          <pattern id="tw-hatch-on" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" className="tw-hatch__bg" />
-            <rect width="3" height="6" className="tw-hatch__on" />
-          </pattern>
-          <pattern id="tw-hatch-off" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" className="tw-hatch__bg" />
-            <rect width="3" height="6" className="tw-hatch__off" />
-          </pattern>
-        </defs>
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} className="yt-chart__grid" x1={0} x2={W} y1={y(maxBar * f, maxBar)} y2={y(maxBar * f, maxBar)} />
-        ))}
-        {data.map((d, i) => {
-          const x = i * bw + bw * 0.15;
-          const w = bw * 0.7;
-          // Stapel: auf dem Server (gemessen, dann aus VODs), daneben (gemessen, dann aus VODs)
-          const segs: [number, string][] = [
-            [d.on, "tw-chart__on"],
-            [d.fillOn, "tw-chart__fillon"],
-            [d.off, "tw-chart__off"],
-            [d.fillOff, "tw-chart__filloff"],
-          ];
-          let acc = 0;
-          const fillText = d.fillOn + d.fillOff > 0 ? ` (davon aus VODs ergänzt: ${dec(d.fillOn)} h auf dem Server laut Titel, ${dec(d.fillOff)} h daneben)` : "";
-          const live = d.on + d.off + d.fillOn + d.fillOff > 0;
-          return (
-            <a key={d.day} href={live ? href(d.day) : undefined} className="tw-chart__day" data-active={d.day === active ? "" : undefined}>
-              <title>{`${long(d.day)}: ${dec(d.on + d.fillOn)} h auf dem Server, ${dec(d.off + d.fillOff)} h daneben${fillText}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer${d.est ? " (teils geschätzt)" : ""}` : ""}${live ? " – klicken für den Tag" : ""}`}</title>
-              {segs.map(([v, cls]) => {
-                if (v <= 0) return null;
-                const y0 = y(acc + v, maxBar);
-                const y1 = y(acc, maxBar);
-                acc += v;
-                return <rect key={cls} className={cls} x={x} y={y0} width={w} height={Math.max(0, y1 - y0)} />;
-              })}
-              <rect x={i * bw} y={top} width={bw} height={ch} className="tw-chart__hit" />
-            </a>
-          );
-        })}
-        <path className="tw-chart__avg" d={line} />
-        {data.map((d, i) => (d.avg !== null ? <circle key={d.day} className={d.est ? "tw-chart__dot tw-chart__dot--est" : "tw-chart__dot"} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={3.5} /> : null))}
-        {marks.map(([i, t]) =>
-          i >= 0 ? (
-            <g key={t}>
-              <line className="yt-chart__death" x1={i * bw} x2={i * bw} y1={top} y2={top + ch} />
-              <text className="yt-chart__label" x={i * bw + 6} y={top + 12}>
-                {t}
-              </text>
-            </g>
-          ) : null,
-        )}
-        {data.map((d, i) =>
-          i % 7 === 0 ? (
-            <text key={d.day} className="yt-chart__axis" x={i * bw + bw / 2} y={H - 8} textAnchor="middle">
-              {short(d.day)}
-            </text>
-          ) : null,
-        )}
-        <text className="yt-chart__axis" x={4} y={y(maxBar, maxBar) - 4}>
-          {dec(maxBar, 0)} h
-        </text>
-      </svg>
-      <figcaption className="yt-legend">
+    <DayChart
+      days={days}
+      lines={[{ cls: "tw-chart__avg", values: avg, broken: true, dot: (i) => dotClass(data[i]) }]}
+      label="Stream-Stunden je Tag, auf dem Server und daneben, mit Ø Zuschauern"
+      barUnit={(v) => `${dec(v, 0)} h`}
+      defs={HATCH}
+    >
+      <span>
+        <i className="tw-chart__on" /> live und auf dem Server
+      </span>
+      <span>
+        <i className="tw-chart__off" /> live, aber nicht auf dem Server
+      </span>
+      {hasFill && (
         <span>
-          <i className="tw-chart__on" /> live und auf dem Server
+          <i className="tw-chart__fillon" />
+          <i className="tw-chart__filloff" /> aus VODs ergänzt, wo der Tracker nichts aufgezeichnet hat (auf dem Server laut Titel / daneben)
         </span>
+      )}
+      <span>
+        <i className="yt-legend__line tw-legend__avg" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(lineMax(avg))})
+      </span>
+      {data.some((d) => d.est) && (
         <span>
-          <i className="tw-chart__off" /> live, aber nicht auf dem Server
+          <i className="tw-legend__est" /> Ø teils geschätzt (Zuschauer in Tracker-Lücken aus dem Schnitt)
         </span>
-        {hasFill && (
-          <span>
-            <i className="tw-chart__fillon" />
-            <i className="tw-chart__filloff" /> aus VODs ergänzt, wo der Tracker nichts aufgezeichnet hat (auf dem Server laut Titel / daneben)
-          </span>
-        )}
-        <span>
-          <i className="yt-legend__line tw-legend__avg" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(Math.round(maxAvg))})
-        </span>
-        {data.some((d) => d.est) && (
-          <span>
-            <i className="tw-legend__est" /> Ø teils geschätzt (Zuschauer in Tracker-Lücken aus dem Schnitt)
-          </span>
-        )}
-        <span>Tag anklicken für seine Streams</span>
-      </figcaption>
-    </figure>
+      )}
+      <span>Tag anklicken für seine Streams</span>
+    </DayChart>
   );
 }
 
@@ -204,23 +150,10 @@ function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number
           </g>
         ))}
         {data.map((d, i) => {
-          let acc = 0;
-          const segs: [number, string][] = [
-            [d.on, "tw-chart__on"],
-            [d.fillOn, "tw-chart__fillon"],
-            [d.off, "tw-chart__off"],
-            [d.fillOff, "tw-chart__filloff"],
-          ];
           return (
             <g key={i}>
               <title>{`${i}–${i + 1} Uhr: ${dec((d.on + d.fillOn) * 60, 0)} Min. auf dem Server, ${dec((d.off + d.fillOff) * 60, 0)} Min. daneben${d.fillOn + d.fillOff > 0 ? ` (teils aus VODs${d.why ? `; auf dem Server ${d.why}` : ""})` : ""}${d.avg !== null ? ` · Ø ${d.est ? "≈" : ""}${num(Math.round(d.avg))} Zuschauer` : ""}`}</title>
-              {segs.map(([v, cls]) => {
-                if (v <= 0) return null;
-                const y0 = y(acc + v, maxBar);
-                const y1 = y(acc, maxBar);
-                acc += v;
-                return <rect key={cls} className={cls} x={i * bw + bw * 0.12} y={y0} width={bw * 0.76} height={Math.max(0, y1 - y0)} />;
-              })}
+              <StackBar segs={segsOf(d)} x={i * bw + bw * 0.12} w={bw * 0.76} y={(v) => y(v, maxBar)} />
               <rect x={i * bw} y={top} width={bw} height={ch} className="tw-chart__hit" />
               {i % 3 === 0 && (
                 <text className="yt-chart__axis" x={i * bw + bw / 2} y={H - 8} textAnchor="middle">
@@ -230,7 +163,7 @@ function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number
             </g>
           );
         })}
-        {data.map((d, i) => (d.avg !== null ? <circle key={i} className={d.est ? "tw-chart__dot tw-chart__dot--est" : "tw-chart__dot"} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={4} /> : null))}
+        {data.map((d, i) => (d.avg !== null ? <circle key={i} className={dotClass(d)} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={4} /> : null))}
       </svg>
       <figcaption className="yt-legend">
         <span>Balken: Stream-Zeit je Stunde (voll = 60 Min. eines Streamers)</span>
@@ -244,51 +177,6 @@ function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number
         </span>
       </figcaption>
     </figure>
-  );
-}
-
-/** Wochentag × Uhrzeit (Berlin): wann auf dem Server gestreamt wird */
-function Heatmap({ rows }: { rows: { h: number; so: number }[] }) {
-  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
-  for (const r of rows) {
-    if (!r.so) continue;
-    const { wd, hour } = slot(r.h);
-    if (wd >= 0) grid[wd][hour] += r.so / 3600;
-  }
-  const max = Math.max(0.01, ...grid.flat());
-  const best = grid.flatMap((r, wd) => r.map((n, hour) => ({ n, wd, hour }))).sort((a, b) => b.n - a.n)[0];
-  return (
-    <figure className="yt-heat">
-      <div className="yt-heat__grid" role="img" aria-label="Stream-Stunden auf dem Server nach Wochentag und Uhrzeit">
-        <span />
-        {Array.from({ length: 24 }, (_, i) => (
-          <span key={i} className="yt-heat__hour">
-            {i % 3 === 0 ? i : ""}
-          </span>
-        ))}
-        {grid.map((row, wd) => (
-          <div key={wd} className="yt-heat__row">
-            <span className="yt-heat__wd">{WEEKDAYS[wd]}</span>
-            {row.map((n, hour) => (
-              <span key={hour} className="yt-heat__cell" style={{ "--a": n / max } as React.CSSProperties} title={`${WEEKDAYS[wd]} ${hour}–${hour + 1} Uhr: ${dec(n)} Stream-Stunden`} />
-            ))}
-          </div>
-        ))}
-      </div>
-      {best && best.n > 0 && (
-        <figcaption className="yt-legend">
-          Am meisten: {WEEKDAYS[best.wd]} {best.hour}–{best.hour + 1} Uhr ({dec(best.n)} Stream-Stunden auf dem Server). Deutsche Zeit, alle Wochen zusammen.
-        </figcaption>
-      )}
-    </figure>
-  );
-}
-
-function Bar({ v, max }: { v: number; max: number }) {
-  return (
-    <span className="yt-bar">
-      <i style={{ width: `${max > 0 ? Math.max(0.5, (v / max) * 100) : 0}%` }} />
-    </span>
   );
 }
 
@@ -454,7 +342,13 @@ async function Twitch(props: PageProps<"/twitch">) {
 
       <Section id="tw-rhythmus" title="Wann gestreamt wird" tone="paper">
         <p className="yt-lead">Stream-Stunden auf dem Server nach Wochentag und Uhrzeit. Je dunkler, desto mehr.</p>
-        <Heatmap rows={[...hours, ...fills]} />
+        <WeekHeatmap
+          points={[...hours, ...fills].map((r) => [r.h, r.so / 3600])}
+          label="Stream-Stunden auf dem Server nach Wochentag und Uhrzeit"
+          unit={(v) => `${dec(v)} Stream-Stunden`}
+          min={0.01}
+          note={(when, value) => `Am meisten: ${when} (${value} auf dem Server). Deutsche Zeit, alle Wochen zusammen.`}
+        />
       </Section>
 
       <StreamerTabelle v={v} />
@@ -491,9 +385,9 @@ function Wer({ id, v }: { id: string; v: TwitchView }) {
 /** Zuschauerstunden mit „≈“, wenn mindestens 5 % davon geschätzt sind */
 function ZuschauerStd({ measured, est }: { measured: number; est: number }) {
   return (
-    <span title={est > 0 ? `davon ${compact(est)} geschätzt (Tracker-Lücke, Schnitt des Streamers)` : undefined}>
+    <span title={est > 0 ? `davon ${bigNum(est)} geschätzt (Tracker-Lücke, Schnitt des Streamers)` : undefined}>
       {est > 0 && est >= 0.05 * (measured + est) ? "≈ " : ""}
-      {compact(measured + est)}
+      {bigNum(measured + est)}
     </span>
   );
 }
@@ -581,7 +475,7 @@ function Kennzahlen({ v }: { v: TwitchView }) {
       <dl className="grid st-figs">
         <Fig href={"#tw-streams"} tone="twitch" label="CraftAttack-Streams" hint="Streams mit mindestens 10 Minuten auf dem Server">{num(streams.length)}</Fig>
         <Fig href={boardHref("streamHours")} tone={METRIC_TONE.liveCount} label="Live auf dem Server" hint="Stream-Zeit, während der Streamer auf dem Server war" unit="h">{dec((total.so + fillTotal.so) / 3600, 0)}</Fig>
-        <Fig href={boardHref("viewerHours")} tone={METRIC_TONE.viewers} label="Zuschauerstunden" hint="Zuschauer × Stunden, solange der Streamer auf dem Server war" unit={fig(total.vhOn + fillTotal.vh)[1]}>{`${fillTotal.vh >= 0.05 * (total.vhOn + fillTotal.vh) ? "≈" : ""}${fig(total.vhOn + fillTotal.vh)[0]}`}</Fig>
+        <Fig href={boardHref("viewerHours")} tone={METRIC_TONE.viewers} label="Zuschauerstunden" hint="Zuschauer × Stunden, solange der Streamer auf dem Server war" unit={bigParts(total.vhOn + fillTotal.vh)[1]}>{`${fillTotal.vh >= 0.05 * (total.vhOn + fillTotal.vh) ? "≈" : ""}${bigParts(total.vhOn + fillTotal.vh)[0]}`}</Fig>
         <Fig href={"#tw-streamer"} tone={METRIC_TONE.viewers} label="Ø Zuschauer" hint="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">{num(Math.round(avgOn(total)))}</Fig>
         <Fig href={player ? "#tw-streams" : "#tw-rekorde"} tone={METRIC_TONE.viewers} label={player ? "Höchstwert" : "Höchstwert gleichzeitig"} hint={player ? "Höchste Zuschauerzahl, während er auf dem Server war" : "Zuschauer aller Streamer auf dem Server zusammen, Höchstwert"}>{num(player ? total.mxOn : (state.records.peakViewers?.value ?? 0))}</Fig>
         <Fig href={boardHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} label="Subs" hint="Abos, während der Streamer auf dem Server war">{num(sumSubs)}</Fig>
@@ -630,11 +524,11 @@ function StundenJeTag({ v }: { v: TwitchView }) {
           ` ${dec(fillTotal.s / 3600, 0)} h davon fallen in Zeiten, in denen der Tracker keine Twitch-Daten aufgezeichnet hat; sie stammen aus den Twitch-VODs. Ob auf dem Server, sagt dort der Titel, wenn auch die Server-Daten fehlen (am Offday 26.10. war niemand online).`}{" "}
         Balken antippen für Einzelwerte.
       </p>
-      <DayChart data={chartDays} href={dayHref} active={tag} />
+      <StreamDays data={chartDays} href={dayHref} active={tag} />
       {fillTotal.vh > 0 && (
         <p className="tw-est">
           Zuschauer in Tracker-Lücken sind geschätzt: Dort fehlen Zuschauerzahlen, also gilt der Ø des Streamers auf dem Server an diesem Tag (ohne Messwert an dem Tag:
-          über die ganze Staffel). Das sind {compact(fillTotal.vh)} der {compact(total.vhOn + fillTotal.vh)} Zuschauerstunden; Werte mit nennenswertem Anteil stehen mit „≈“.
+          über die ganze Staffel). Das sind {bigNum(fillTotal.vh)} der {bigNum(total.vhOn + fillTotal.vh)} Zuschauerstunden; Werte mit nennenswertem Anteil stehen mit „≈“.
         </p>
       )}
     </Section>

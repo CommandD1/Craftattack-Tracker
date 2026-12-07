@@ -1,18 +1,12 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { previewKeyOk } from "./previewKey";
+import { previewParamOk } from "./previewKey";
 
 /** Schlüssel aus der Adresse prüfen (zusätzlich zu proxy.ts); falsch → 404. Liefert den Basis-Pfad /vorschau/<key>. */
 export async function previewGate(params: Promise<{ key: string }>): Promise<string> {
   await connection();
   const { key } = await params;
-  let ok = false;
-  try {
-    ok = previewKeyOk(decodeURIComponent(key));
-  } catch {
-    ok = false;
-  }
-  if (!ok) notFound();
+  if (!previewParamOk(key)) notFound();
   return `/vorschau/${encodeURIComponent(key)}`;
 }

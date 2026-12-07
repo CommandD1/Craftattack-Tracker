@@ -1,3 +1,4 @@
+import { GanttHead } from "@/components/GanttHead";
 import { SegLinks } from "@/components/Seg";
 import { playerHref } from "@/lib/playerHref";
 import { PageHead } from "@/components/PageHead";
@@ -210,17 +211,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             <p className="st-online__empty">An diesem Tag war niemand online{nav.dataFrom ? " – zumindest seit der Tracker läuft" : ""}.</p>
           ) : (
             <div className="gantt" role="table" aria-label="Online-Zeiten pro Spieler">
-              <div className="gantt__row gantt__head" role="row">
-                <span />
-                <div className="gantt__axis num" aria-hidden="true">
-                  {HOURS.map((h) => (
-                    <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                      {String(h).padStart(2, "0")}
-                    </span>
-                  ))}
-                </div>
-                <span className="gantt__sum muted">{sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label}</span>
-              </div>
+              <GanttHead hours={HOURS} sum={sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label} />
               {rows.map((r, rowIndex) => (
                 <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
                   <Link className="gantt__name" href={playerHref(r.id)} role="rowheader">

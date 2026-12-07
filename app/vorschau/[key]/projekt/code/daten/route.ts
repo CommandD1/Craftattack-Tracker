@@ -1,18 +1,13 @@
 import { REVIEW_DIR } from "@/lib/reviewDir";
 import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { previewKeyOk } from "@/lib/previewKey";
+import { previewParamOk } from "@/lib/previewKey";
 
 
 /** Code-Netz (scripts/code-graph.mjs): ohne Parameter das Netz, mit ?von=&n= ein Stück Quelltext (Byte-Bereich) */
 export async function GET(req: Request, ctx: RouteContext<"/vorschau/[key]/projekt/code/daten">) {
   const { key } = await ctx.params;
-  let ok = false;
-  try {
-    ok = previewKeyOk(decodeURIComponent(key));
-  } catch {
-    ok = false;
-  }
+  const ok = previewParamOk(key);
   const none = () => new Response("Nicht gefunden.", { status: 404 });
   if (!ok) return none();
   const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };

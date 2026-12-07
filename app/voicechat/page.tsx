@@ -1,13 +1,12 @@
-import { playerHref } from "@/lib/playerHref";
+import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt, utcDayDmFmt, utcDmFmt } from "@/lib/dateFormats";
+import { dmTimeFmt, utcDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
 import { loadTracker } from "@/lib/data";
@@ -35,17 +34,9 @@ async function Voicechat() {
         <p>Noch keine Auswertung vorhanden.</p>
       </Section>
     );
-  const name = (id: string) => state.players[id]?.name ?? id;
-  const head = (id: string, size = 24) => <Head id={id} uuid={state.players[id]?.uuid ?? null} name={name(id)} size={size} />;
-  const who = (id: string) => (
-    <Link className="vc-who" href={playerHref(id)}>
-      {head(id)} <span>{name(id)}</span>
-    </Link>
-  );
+  const people = voicePeople(state.players);
+  const { name, head, who } = people;
   const pairs = v.pairs.filter(([a, b]) => state.players[a] && state.players[b]);
-  const maxPair = pairs[0]?.[2] ?? 1;
-  const maxDay = Math.max(1, ...v.days.map((d) => d.groupHours));
-  const maxHour = Math.max(1, ...v.hours);
   const players = v.players.filter((p) => p.hours > 0 && state.players[p.id]);
   const first = v.days[0]?.day, last = v.days.at(-1)?.day;
   const top = players[0];
@@ -79,48 +70,26 @@ async function Voicechat() {
           <h2 className="t-3">Am längsten zusammen</h2>
           <p className="vc-note">Zeit in derselben Gruppe · ⇄ vergleicht beide</p>
           <ShowMore height={720} label="Paare">
-            <ol className="vc-bars">
-              {pairs.slice(0, 60).map(([a, b, hours]) => (
-                <li key={`${a}|${b}`}>
-                  <span className="vc-pair">
-                    {who(a)}
-                    <span aria-hidden="true">+</span>
-                    {who(b)}
-                    <Link className="vc-cmp" href={compareHref(a, b)} title={`${name(a)} und ${name(b)} vergleichen`} aria-label={`${name(a)} und ${name(b)} vergleichen`}>
-                      ⇄
-                    </Link>
-                  </span>
-                  <span className="vc-bar" style={{ "--w": `${(hours / maxPair) * 100}%` } as React.CSSProperties} />
-                  <span className="vc-num">{hoursText(hours)}</span>
-                </li>
-              ))}
-            </ol>
+            <VoicePairs
+              pairs={pairs.slice(0, 60)}
+              people={people}
+              extra={(a, b) => (
+                <Link className="vc-cmp" href={compareHref(a, b)} title={`${name(a)} und ${name(b)} vergleichen`} aria-label={`${name(a)} und ${name(b)} vergleichen`}>
+                  ⇄
+                </Link>
+              )}
+            />
           </ShowMore>
         </div>
         <div className="box" data-tone="white">
           <h2 className="t-3">Häufigste Gruppen</h2>
           <p className="vc-note">Genau diese Spieler zusammen in einer Gruppe.</p>
           <ShowMore height={720} label="Gruppen">
-            <ol className="vc-groups">
-              {v.groups
-                .filter((g) => g.ids.every((id) => state.players[id]))
-                .slice(0, 30)
-                .map((g) => (
-                  <li key={g.ids.join(",")}>
-                    <span className="vc-heads" title={g.ids.map(name).join(", ")}>
-                      {g.ids.map((id) => (
-                        <Link key={id} href={playerHref(id)}>
-                          {head(id, 28)}
-                        </Link>
-                      ))}
-                    </span>
-                    <span className="vc-num">{hoursText(g.hours)}</span>
-                    <span className="vc-when">
-                      {g.ids.map(name).join(", ")} · zwischen {dmTimeFmt.format(new Date(g.first))} und {dmTimeFmt.format(new Date(g.last))}
-                    </span>
-                  </li>
-                ))}
-            </ol>
+            <VoiceGroups
+              groups={v.groups.filter((g) => g.ids.every((id) => state.players[id])).slice(0, 30)}
+              people={people}
+              note={(g) => `${g.ids.map(name).join(", ")} · zwischen ${dmTimeFmt.format(new Date(g.first))} und ${dmTimeFmt.format(new Date(g.last))}`}
+            />
           </ShowMore>
           {v.largest && (
             <p className="vc-note">
@@ -193,36 +162,10 @@ async function Voicechat() {
             <h2 className="t-3">Je Tag</h2>
             <p className="vc-note">Tag anklicken = Zeitstrahl dieses Tages.</p>
             <ShowMore height={560} label="Tage">
-              <ol className="vc-bars">
-                {v.days.map((d) => (
-                  <li key={d.day}>
-                    <Link href={`/zeitstrahl?ansicht=voicechat&tag=${d.day}`} title="Diesen Tag im Zeitstrahl ansehen">
-                      {utcDayDmFmt.format(new Date(`${d.day}T12:00:00Z`))}
-                    </Link>
-                    <span className="vc-bar" style={{ "--w": `${(d.groupHours / maxDay) * 100}%` } as React.CSSProperties} />
-                    <span className="vc-num" title={`Ø ${d.avgSize.toLocaleString("de-DE")} Spieler je Gruppe, ${d.players} Spieler`}>
-                      {hoursText(d.groupHours)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <VoiceDays days={v.days} href={(day) => `/zeitstrahl?ansicht=voicechat&tag=${day}`} />
             </ShowMore>
           </div>
-          <div className="box" data-tone="white">
-            <h2 className="t-3">Je Uhrzeit</h2>
-            <div className="vc-hours" role="img" aria-label="Gruppenzeit je Stunde des Tages">
-              {v.hours.map((x, i) => (
-                <span key={i} title={`${i}–${i + 1} Uhr: ${hoursText(x)}`} style={{ "--h": `${(x / maxHour) * 100}%` } as React.CSSProperties} />
-              ))}
-            </div>
-            <div className="vc-hours-axis" aria-hidden="true">
-              <span>0</span>
-              <span>6</span>
-              <span>12</span>
-              <span>18</span>
-              <span>24 Uhr</span>
-            </div>
-          </div>
+          <VoiceHours hours={v.hours} />
         </div>
         <div className="wrap">
           <HowLink section="voicechat" />

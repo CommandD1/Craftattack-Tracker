@@ -1,3 +1,4 @@
+import { GanttHead } from "@/components/GanttHead";
 import { playerHref } from "@/lib/playerHref";
 import Link from "next/link";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
@@ -92,17 +93,7 @@ export async function VoiceView({
       </ul>
       {rows.length > 0 && (
         <div className="gantt" role="table" aria-label="Voicechat-Gruppen pro Spieler">
-          <div className="gantt__row gantt__head" role="row">
-            <span />
-            <div className="gantt__axis num" aria-hidden="true">
-              {HOURS.map((h) => (
-                <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                  {String(h).padStart(2, "0")}
-                </span>
-              ))}
-            </div>
-            <span className="gantt__sum muted">{player ? `mit ${name(player)}` : "im Voicechat"}</span>
-          </div>
+          <GanttHead hours={HOURS} sum={player ? `mit ${name(player)}` : "im Voicechat"} />
           {rows.map((r) => (
             <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
               <Link className="gantt__name" href={playerHref(r.id)} role="rowheader">
