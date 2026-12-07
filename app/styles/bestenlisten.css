@@ -1,0 +1,387 @@
+/* Bestenlisten und Startseite */
+
+/* ---------- Stats (st-*) ---------- */
+.st-status {
+  font-family: var(--font-display);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-height: 2em;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  display: flex;
+}
+.st-status .tag {
+  flex: none;
+  margin-block: 0;
+}
+.st-banner {
+  max-width: 640px;
+  margin-top: 24px;
+}
+.st-banner p + p {
+  margin-top: 8px;
+}
+.st-banner__title {
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.st-online__h {
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  display: flex;
+}
+.st-online__h .dot {
+  --dot: var(--white);
+  width: 14px;
+  height: 14px;
+}
+.st-chips {
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+.st-chip-in {
+  background: var(--white);
+  min-height: 44px;
+  color: var(--ink);
+  box-shadow: var(--outline);
+  margin: var(--px);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-decoration: none;
+  display: flex;
+}
+.st-chips img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+/* Live: Twitch-Kante wie bei den Ereignis-Kacheln statt voller Fläche */
+a.st-chip-in[data-live="true"] {
+  border-left: 5px solid var(--twitch);
+}
+@media (hover: hover) {
+  a.st-chip-in:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+.st-livetag {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  display: inline-flex;
+}
+.st-online__empty {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.st-boards {
+  --min: 300px;
+  --gap: 24px 20px;
+}
+@media (width <= 400px) {
+  .st-boards {
+    --min: 240px;
+  }
+}
+.st-board {
+  flex-direction: column;
+  padding: 16px;
+  display: flex;
+}
+.st-board__head {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  display: flex;
+}
+.st-board__icon {
+  background: var(--accent, var(--on-tone));
+  box-shadow: 0 0 0 3px var(--line);
+  width: 44px;
+  height: 44px;
+  color: var(--on-accent, var(--bg));
+  flex: none;
+  place-items: center;
+  display: grid;
+}
+.st-board__icon svg {
+  width: 26px;
+  height: 26px;
+}
+.st-board__sub {
+  opacity: 0.8;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.st-board__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-board__row {
+  border-top: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  grid-template-columns: 2rem 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  display: grid;
+  text-decoration: none;
+}
+.st-board__row:first-child {
+  border-top: 0;
+}
+.st-board__rank {
+  text-align: center;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.st-board__row:nth-child(-n + 3) .st-board__rank {
+  background: var(--ink);
+  color: var(--white);
+  line-height: 28px;
+}
+.st-board__row img {
+  width: 28px;
+  height: 28px;
+}
+.st-board__name {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  overflow: hidden;
+}
+.st-board__val {
+  white-space: nowrap;
+  text-align: right;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.st-board__note {
+  padding-block: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Komplette Bestenlisten ---------- */
+.st-board__row--full {
+  grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto;
+}
+.st-board__list--full .st-board__row:nth-child(n + 4) .st-board__rank {
+  opacity: 0.8;
+}
+.st-board__meta {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+@media (width <= 480px) {
+  .st-board__meta {
+    display: none;
+  }
+  .st-board__row--full {
+    grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto;
+  }
+}
+.st-board__name .dot {
+  display: inline-block;
+  vertical-align: middle;
+}
+/* Bestenlisten-Bewegung */
+.st-board__row:has(.st-board__mv) {
+  grid-template-columns: 2rem 28px minmax(0, 1fr) auto 2.4rem;
+}
+.st-board__mv {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+.st-board__mv--up {
+  color: #1d7a0f;
+}
+.st-board__mv--down {
+  color: #b2271a;
+}
+.st-board__mv--new {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* Bewegung in der kompletten Bestenliste */
+.st-board__row--full:has(.st-board__mv) {
+  grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto 2.4rem;
+}
+@media (width <= 480px) {
+  .st-board__row--full:has(.st-board__mv) {
+    grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto 2.4rem;
+  }
+}
+/* Bewegung in der kompletten Bestenliste */
+.st-board__row--full:has(.st-board__mv) {
+  grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto 2.4rem;
+}
+@media (width <= 480px) {
+  .st-board__row--full:has(.st-board__mv) {
+    grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto 2.4rem;
+  }
+}
+.st-board__row.rankboard__row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 40px;
+}
+/* Bestenlisten: Auswahl links, Liste rechts – die Liste ist ohne Scrollen sichtbar */
+.bl-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 23rem) minmax(0, 760px);
+  gap: 20px 32px;
+  align-items: start;
+}
+.bl-side {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  position: sticky;
+  top: 84px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.bl-side .ev-filters {
+  margin-bottom: 12px;
+  gap: 12px;
+}
+.bl-side .ev-filters__row {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.bl-side .ev-filters__row > .eyebrow {
+  padding-top: 0;
+}
+.bl-main {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.bl-layout > .how-link,
+.bl-layout > :is(p, a):not(.bl-jump) {
+  grid-column: 2;
+}
+.bl-jump {
+  display: none;
+}
+@media (width <= 900px) {
+  .bl-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bl-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .bl-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .bl-layout > .how-link,
+  .bl-layout > :is(p, a):not(.bl-jump) {
+    grid-column: 1;
+  }
+  .bl-jump {
+    display: inline-block;
+    grid-row: 2;
+    font-weight: 600;
+  }
+}
+/* ▲/▼ als eigener Link über der Zeile (die Zeile führt zum Profil) */
+.st-board__list > li {
+  position: relative;
+}
+.st-board__mvlink {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.4rem;
+  text-decoration: none;
+}
+a.st-board__mvlink:hover,
+a.st-board__mvlink:focus-visible {
+  text-decoration: underline;
+}
+.st-board__titlelink {
+  color: inherit;
+  text-decoration: none;
+}
+.st-board__titlelink:hover,
+.st-board__titlelink:focus-visible {
+  text-decoration: underline;
+}
+.st-board__titlelink span {
+  font-size: 0.8em;
+  opacity: 0.6;
+}
+/* Bestenlisten: breit die ganze Fläche nutzen, die lange Liste in zwei Spalten */
+@media (width >= 1200px) {
+  .bl-layout {
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+  }
+  .st-board__list--full {
+    columns: 2;
+    column-gap: 28px;
+  }
+  .st-board__list--full > li {
+    break-inside: avoid;
+  }
+}
+.st-board--plain {
+  border-top: 0;
+}
+/* Wert als eigener Link auf den Graphen (über der Zeile, wie der ▲/▼-Pfeil); in der Zeile nur Platzhalter */
+.st-board__val[data-linked] {
+  visibility: hidden;
+}
+.st-board__vallink {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.st-board__list > li:has(.st-board__mv) > .st-board__vallink {
+  right: calc(2.4rem + 10px);
+}
+.st-board__vallink:hover,
+.st-board__vallink:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}

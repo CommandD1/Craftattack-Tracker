@@ -1,0 +1,235 @@
+/* Streams, Clips, Twitch-Einbettung */
+
+/* ---------- Streams ---------- */
+.stream {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  text-decoration: none;
+  height: calc(100% - var(--px) * 3);
+}
+.stream img {
+  width: 56px;
+  height: 56px;
+}
+.stream__name {
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.1;
+}
+.stream__title {
+  opacity: 0.8;
+  font-size: 0.9375rem;
+  margin-top: 4px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.stream__viewers {
+  text-align: right;
+  font-weight: 700;
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+.stream__viewers small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+  font-family: var(--font-display);
+}
+.stream__peak {
+  margin-top: 2px;
+  font-size: 0.6875rem !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  opacity: 0.58 !important;
+}
+.stream__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.stream__stat {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+  padding: 3px 7px;
+  box-shadow: var(--outline);
+  line-height: 1.25;
+}
+.stream__stat strong {
+  font-size: 0.9375rem;
+}
+.stream__stat small {
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+/* ---------- Twitch-Embed ---------- */
+.twitch {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.twitch .box {
+  padding: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+.twitch__player iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 0;
+}
+.twitch__chat iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: 0;
+}
+/* Zwei-Klick-Platzhalter: nimmt die Fläche von Player und Chat ein, lädt nichts von Twitch */
+.twitch .twitch__gate {
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+  min-height: 280px;
+  padding: 24px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.twitch__gate p {
+  margin: 0;
+  max-width: 60ch;
+}
+.twitch__gate-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+.twitch__gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.twitch__gate-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.twitch__revoke {
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+@media (width <= 860px) {
+  .twitch {
+    grid-template-columns: 1fr;
+  }
+  .twitch__chat iframe {
+    height: 420px;
+  }
+}
+.stream__shared {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+}
+.stream__shared .tag {
+  font-size: 0.6875rem;
+  padding: 1px 6px;
+}
+
+/* ---------- Clips ---------- */
+.clips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+}
+.clip {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.clip__thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--ender);
+  border-bottom: 3px solid var(--line);
+}
+.clip__thumb img,
+.clip__nothumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.clip__thumb:hover img {
+  filter: brightness(1.08);
+}
+.clip__len,
+.clip__views {
+  position: absolute;
+  bottom: 6px;
+  background: color-mix(in srgb, #000 75%, transparent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+.clip__len {
+  left: 6px;
+}
+.clip__views {
+  right: 6px;
+}
+.clip__body {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.clip__title {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clip__title:hover {
+  text-decoration: underline;
+}
+.clip__meta {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.clip__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 600;
+}

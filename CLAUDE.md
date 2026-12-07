@@ -48,6 +48,8 @@ Expensive analyses are precomputed by the tracker every ~10 min into table `snap
 | Ops scripts | `scripts/deploy.sh`, `scripts/autodeploy.sh` (push to main → live), `scripts/cached-server.mjs`, `scripts/watchdog.mjs`, `scripts/heap-report.mjs` (heap via IPC), `scripts/memtest.mjs` (memory test), `scripts/backup.sh` (+ `RESTORE.md`), `scripts/systemd/` |
 | Dormant estimate mode (`/schaetzung`, `CA_ESTIMATE=1`) | `lib/core/estimateMode.ts`, `scripts/estimate.mjs` – shut down, kept for reuse |
 
+- Global CSS: `app/globals.css` only imports `app/styles/*.css` (one file per topic: basis, rahmen, bausteine, …). Import order matters: later files win on equal specificity. Tooltips (`.tip`) live in `zeitstrahl.css`.
+
 ## Rules that bite
 
 - Background code (tracker jobs, snapshot jobs, anything started from `instrumentation.ts`) must use `getState()`,

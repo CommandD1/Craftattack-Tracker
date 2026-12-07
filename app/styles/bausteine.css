@@ -1,0 +1,1271 @@
+/* Gemeinsame Bausteine: Kacheln, Filter, Tabellen, Auswahl, Ausklappen */
+.st-sk {
+  opacity: 0.14;
+  background: currentColor;
+  animation: 1.2s steps(3, jump-none) infinite alternate st-pulse;
+  display: block;
+}
+.st-sk--head {
+  width: 28px;
+  height: 28px;
+}
+.st-sk--text {
+  width: 60%;
+  height: 0.9em;
+}
+@keyframes st-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+.st-figs {
+  --gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+@media (width >= 760px) {
+  .st-figs {
+    --gap: 24px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .st-figs--5,
+  .st-figs--6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .st-figs--7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (width >= 1000px) {
+  .st-figs--6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .st-figs--5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .st-figs--7 {
+    --gap: 16px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.st-fig {
+  container-type: inline-size;
+  min-width: 0;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 4px 8px;
+  display: flex;
+  text-decoration: none;
+}
+.st-fig dt {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.st-fig dd {
+  white-space: nowrap;
+  margin: 0;
+  font-size: clamp(2.25rem, 7vw, 4rem);
+  font-weight: 700;
+  line-height: 1;
+}
+.st-figs--5 .st-fig dd,
+.st-figs--6 .st-fig dd,
+.st-figs--7 .st-fig dd {
+  font-size: clamp(1.5rem, 5vw, 2.75rem);
+}
+/* Zahl an die Kachelbreite anpassen: 7 Zeichen Monocraft ≈ 4,2em, also ≤ 21cqi */
+.st-fig dd[data-len="6"] {
+  font-size: min(clamp(1.5rem, 7vw, 4rem), 24cqi);
+}
+.st-fig dd[data-len="7"] {
+  font-size: min(clamp(1.5rem, 7vw, 4rem), 21cqi);
+}
+.st-fig dd[data-len="8"],
+.st-fig dd[data-len="9"] {
+  font-size: min(clamp(1.25rem, 7vw, 4rem), 18cqi);
+}
+.st-fig dd[data-len="10"] {
+  font-size: min(clamp(1.25rem, 7vw, 4rem), 15cqi);
+}
+.st-fig dd small {
+  font-size: 0.45em;
+  font-weight: 600;
+  margin-left: 4px;
+}
+/* Kachel mit Verlaufskurve: Zahl, Label/Rang, darunter der Graph */
+.st-fig--spark {
+  flex-direction: column;
+}
+.st-fig--spark dd {
+  order: 0;
+}
+.st-fig--spark dt {
+  order: 1;
+}
+.st-fig__spark {
+  order: 2;
+  margin-top: auto;
+  min-width: 0;
+}
+.st-fig__spark .spark-wrap,
+.st-fig__spark .spark {
+  display: block;
+  width: 100%;
+}
+.st-fig__spark .spark {
+  height: 56px;
+}
+.st-fig__spark--link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.st-fig__spark--empty {
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+.st-fig--sk dd {
+  color: #0000;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  width: 2.5ch;
+  animation: 1.2s steps(3, jump-none) infinite alternate st-pulse;
+}
+@media (width <= 400px) {
+  .st-figs {
+    --gap: 12px;
+  }
+  .st-fig {
+    padding: 14px;
+  }
+}
+
+/* ---------- Filter-Leiste ---------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.filters .tag {
+  cursor: pointer;
+}
+.filters .tag[aria-current="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.filters .tag:hover {
+  background: color-mix(in srgb, var(--ink) 10%, var(--white));
+  color: var(--ink);
+}
+.filters .tag[aria-current="true"]:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- Spieler-Graphen ---------- */
+.charts {
+  margin-top: 24px;
+}
+.charts__grid {
+  --min: 280px;
+  --gap: 16px;
+}
+.chart {
+  padding: 14px 16px 10px;
+}
+.chart__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.chart__val {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.chart__axis {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+.chart__empty {
+  opacity: 0.7;
+  font-size: 0.9375rem;
+  padding: 18px 0;
+}
+.chart .spark {
+  width: 100%;
+  height: 90px;
+  display: block;
+}
+.chart__max {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+/* ---------- Sparkline ---------- */
+.spark {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.spark__area {
+  fill: var(--accent, var(--ink));
+  opacity: 0.12;
+}
+[data-tone] .spark__area {
+  opacity: 0.45;
+}
+.spark__line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.spark__dot {
+  fill: var(--redstone);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.spark-card {
+  padding: 16px;
+}
+.spark-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.spark-card__val {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.records {
+  display: grid;
+  gap: 10px;
+}
+.records__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.records__row small {
+  grid-column: 1 / -1;
+  opacity: 0.7;
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+
+/* ---------- Sparkline-Hover ---------- */
+.spark-wrap {
+  position: relative;
+}
+.spark-wrap .spark {
+  cursor: crosshair;
+  touch-action: none;
+}
+.spark__cursor {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+.spark__tip {
+  position: absolute;
+  top: -6px;
+  translate: 0 -100%;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 0 0 2px var(--line), 3px 3px 0 0 var(--line);
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.spark__tip-val {
+  font-weight: 700;
+  font-size: 1rem;
+}
+.spark__tip-time {
+  opacity: 0.8;
+}
+
+/* ---------- Statistik: Rekorde ---------- */
+.records-grid {
+  --min: 200px;
+  --gap: 16px;
+  margin: 0;
+}
+/* Auf dem Telefon zwei Spalten statt einer langen Liste */
+@media (width <= 560px) {
+  .records-grid {
+    --min: 140px;
+    --gap: 12px;
+  }
+  .records-grid .record__val {
+    font-size: 1.125rem;
+  }
+}
+.records-groups {
+  display: grid;
+  gap: 32px;
+}
+.records-group__h {
+  margin-bottom: 12px;
+}
+.record {
+  min-width: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.record dt {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+.record dd {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.record__val {
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.record__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: inherit;
+}
+.record__who .head {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.record__who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.chart--big .spark {
+  height: 110px;
+}
+.filters button.tag {
+  cursor: pointer;
+  border: 0;
+}
+.filters button.tag:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.gb__chip {
+  background: var(--white);
+}
+.filters button.tag {
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.filters button.tag:active {
+  transform: translateY(2px);
+}
+
+/* ---------- Eigener Graph: Auswahl (Kacheln, Chips, Schalterleisten) ---------- */
+.gb__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.gb__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  background: var(--bg, var(--white));
+  color: var(--fg, var(--ink));
+  border: 0;
+  box-shadow: var(--outline);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease;
+}
+@media (hover: hover) {
+  .gb__chip:not(:disabled):hover {
+    transform: translate(-1px, -1px);
+  }
+}
+.gb__chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.gb__seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin: 4px;
+  box-shadow: var(--outline);
+  background: var(--white);
+}
+.gb__seg button {
+  min-height: 40px;
+  padding: 6px 14px;
+  background: var(--white);
+  color: var(--ink);
+  border: 0;
+  border-right: 3px solid var(--line);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.gb__seg button:last-child {
+  border-right: 0;
+}
+.gb__seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (hover: hover) {
+  .gb__seg button:not([aria-pressed="true"]):hover {
+    background: var(--paper);
+  }
+}
+@media (width <= 640px) {
+  .gb__seg button {
+    flex: 1 1 auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb__chip,
+  .gb__seg button {
+    transition: none;
+  }
+}
+
+/* ---------- Zeitstrahl / Zeitraffer / Staffel-Statistik ---------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.legend__afk {
+  background: var(--idle);
+}
+.legend__voice {
+  background: linear-gradient(90deg, #4e79a7 0 33%, #f28e2b 33% 66%, #59a14f 66%);
+}
+.legend__presence {
+  background: color-mix(in srgb, var(--presence) 28%, transparent);
+}
+/* Verlauf (Startseite) */
+.trend__plot {
+  position: relative;
+  margin-top: 8px;
+}
+.trend__svg {
+  width: 100%;
+  height: 200px;
+  display: block;
+  overflow: visible;
+}
+.trend__grid {
+  stroke: var(--ink);
+  stroke-opacity: 0.25;
+}
+.trend__cursor {
+  stroke: var(--ink);
+  stroke-dasharray: 3 3;
+}
+.trend__axis {
+  font-size: 11px;
+  fill: var(--ink);
+  opacity: 0.7;
+  font-family: var(--font-display);
+}
+.trend__tip {
+  top: 8px;
+  translate: 0 0;
+  align-items: flex-start;
+}
+.trend__tipline i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+}
+/* Staffel-Statistik */
+.stat-card__head {
+  margin-bottom: 12px;
+}
+.stat-card__head .muted {
+  font-size: 0.9375rem;
+  margin-top: 4px;
+}
+.plist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plist__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  font-size: 0.9375rem;
+}
+.plist__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.plist__val {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.tbl-wrap {
+  overflow-x: auto;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.tbl th,
+.tbl td {
+  padding: 8px 10px;
+  text-align: left;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  white-space: nowrap;
+}
+.tbl th {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  border-top: 0;
+}
+.tbl th.num,
+.tbl td.num {
+  text-align: right;
+}
+.hm {
+  display: grid;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+.hm__row {
+  display: grid;
+  grid-template-columns: 2.2em repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+.hm__head span {
+  text-align: center;
+  opacity: 0.7;
+}
+.hm__day {
+  font-weight: 700;
+}
+.hm__cell {
+  aspect-ratio: 1;
+  --tone: color-mix(in srgb, var(--idle) calc(var(--afk, 0) * 100%), var(--presence));
+  background: color-mix(in srgb, var(--tone) calc(var(--a) * 100%), color-mix(in srgb, var(--ink) 7%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.hbars {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  height: 160px;
+  align-items: end;
+}
+.hbars span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.hbars i em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--idle);
+}
+.hbars i {
+  display: block;
+  position: relative;
+  background: var(--bar, var(--presence));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hbars b {
+  font-size: 0.6875rem;
+  text-align: center;
+  height: 1.2em;
+  opacity: 0.7;
+}
+.st-fig:has(.pstat__link:hover, .pstat__val:hover) .pstat__go {
+  opacity: 0.8;
+}
+
+/* ---------- Spielerprofil: Rang-Verlauf & Heatmap ---------- */
+.heat {
+  display: grid;
+  grid-template-columns: 2rem repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  font-size: 0.6875rem;
+  font-family: var(--font-display);
+}
+.heat__row {
+  display: contents;
+}
+.heat__h,
+.heat__d {
+  opacity: 0.6;
+  line-height: 14px;
+}
+.heat__h {
+  text-align: left;
+}
+.heat__c {
+  aspect-ratio: 1;
+  min-height: 10px;
+  /* Farbton: Online-Ton → AFK-Grau je AFK-Anteil (--afk 0…1), Sättigung nach Online-Minuten (--a) */
+  --tone: color-mix(in srgb, var(--idle) calc(var(--afk, 0) * 100%), var(--presence));
+  background: color-mix(in srgb, var(--tone) calc(var(--a) * 100%), color-mix(in srgb, var(--ink) 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+/* ---------- Platzhalter beim Nachladen (Skeletons) ---------- */
+.skel-rows {
+  display: grid;
+  gap: 12px;
+}
+.skel-fig {
+  min-height: 200px;
+}
+.skel-fig dd,
+.skel-fig dt {
+  margin: 0;
+}
+
+/* ---------- Kennzahl-Farbe als Akzent ----------
+   Kacheln, Bestenlisten, Verlaufs- und Rekordkarten bleiben weiß. Der Ton der Kennzahl (lib/ui/statTone.ts)
+   erscheint nur als Balken oben, im Icon-Feld und unter der Kurve – so heißt Farbe überall "welche Kennzahl".
+   Neutrale Töne (white, paper, ink) haben keinen Balken. */
+:is(.st-fig, .st-board, .spark-card, .record, .chart)[data-tone] {
+  --accent: var(--bg);
+  --on-accent: var(--on-tone);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 calc(var(--px) * 2) 0 var(--accent), var(--outline), var(--drop);
+}
+:is(.st-fig, .st-board, .spark-card, .record, .chart):is([data-tone="twitch"], [data-tone="ender"]) {
+  --on-accent: #fff;
+}
+/* Das dunkle Ender ist als schmaler Balken kaum von der Umrandung zu unterscheiden */
+:is(.st-fig, .st-board, .spark-card, .record, .chart)[data-tone="ender"] {
+  --accent: var(--ender-2);
+}
+:is(.st-fig, .st-board, .spark-card, .record, .chart):is([data-tone="white"], [data-tone="paper"], [data-tone="ink"]) {
+  --accent: transparent;
+  --on-accent: var(--ink);
+}
+:is(.st-fig, .st-board, .spark-card, .record, .chart):is([data-tone="white"], [data-tone="paper"], [data-tone="ink"]) .st-board__icon {
+  background: var(--paper);
+}
+:is(.st-fig, .st-board, .spark-card, .record, .chart)[data-tone] :focus-visible {
+  outline-color: var(--ink);
+}
+/* Spieler-Chips im Graph-Baukasten: Kopf statt bzw. neben dem Namen */
+.gb__chip .head {
+  display: inline-block;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+
+/* ---------- Erklärungen: Link auf /so-funktionierts statt Textblöcken ---------- */
+.how-link {
+  margin-top: 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.presence-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+.presence-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.presence-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.presence-legend i[data-presence="server"] {
+  background: var(--presence);
+}
+.presence-legend i[data-presence="live"] {
+  background: var(--twitch);
+}
+.presence-legend i[data-presence="both"] {
+  background: linear-gradient(90deg, var(--presence) 50%, var(--twitch) 50%);
+}
+/* Auswahl einzelner Blöcke, Mobs und Tiere (Graph und Bestenlisten) */
+.itempick {
+  display: grid;
+  gap: 8px;
+}
+.itempick__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.itempick__list {
+  max-height: 11rem;
+  overflow-y: auto;
+  padding: 2px 4px 4px;
+}
+.itempick__list .gb__chip {
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.itempick__more {
+  font-size: 0.8125rem;
+  align-self: center;
+}
+/* Graph-Links: die ganze Kurve ist klickbar, keine eigenen „Graph →“-Links */
+.chart__body-link {
+  display: block;
+  color: inherit;
+}
+@media (hover: hover) {
+  .chart__body-link:hover {
+    opacity: 0.8;
+  }
+}
+
+/* ---------- Spielersuche (unscharf) ---------- */
+.psearch {
+  position: relative;
+  min-width: 220px;
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.psearch--list {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: none;
+  margin-block: 0 16px;
+}
+.psearch--list .psearch__field {
+  flex: 0 1 420px;
+}
+.psearch__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line);
+  padding: 0 10px;
+}
+.psearch__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 8px 0;
+  outline: none;
+}
+.psearch__field:focus-within {
+  box-shadow: 0 0 0 3px var(--line), 3px 3px 0 0 var(--line);
+}
+
+/* ---------- Ausblendbare Abschnitte (components/Fold.tsx) ---------- */
+.fold__side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.fold__btn {
+  flex: none;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  box-shadow: inset 0 0 0 2px currentColor;
+  background: transparent;
+  color: inherit;
+  font: 700 0.875rem/1 var(--font-display);
+  cursor: pointer;
+  opacity: 0.45;
+}
+.fold__btn > [aria-hidden] {
+  font-size: 1.125rem;
+}
+.fold__btn:hover,
+.fold__btn:focus-visible {
+  opacity: 1;
+}
+.fold__head[data-closed] {
+  margin-bottom: 0;
+  align-items: center;
+}
+.fold__head[data-closed] .t-2 {
+  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+  opacity: 0.7;
+}
+.fold__head[data-closed] .fold__btn {
+  opacity: 1;
+  padding: 0 10px;
+}
+
+/* ---------- Erklärung auf Klick (components/Explain.tsx) ---------- */
+.explain {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  font-family: var(--font-body, inherit);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.explain__btn {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 0.75rem/1 var(--font-display);
+  box-shadow: inset 0 0 0 2px currentColor;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.explain__btn:hover,
+.explain__btn[aria-expanded="true"] {
+  opacity: 1;
+}
+.explain__box {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: min(46ch, 80vw);
+  padding: 10px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 0 0 2px var(--line), 3px 3px 0 0 var(--line);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+}
+.explain__box a {
+  color: inherit;
+}
+
+/* ---------- Gekürzte lange Inhalte (components/ShowMore.tsx) ---------- */
+.more__body[data-clipped] {
+  overflow: hidden;
+  position: relative;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent);
+}
+.more__bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.more__all {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.more__all:hover {
+  opacity: 1;
+}
+/* Viele Kacheln (Profil): so viele je Zeile, wie hineinpassen */
+@media (width >= 760px) {
+  .st-figs.st-figs--auto {
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    --gap: 14px;
+  }
+}
+/* Umschalter aus Links (z. B. Zeitraum, der neu lädt) sehen aus wie die Knöpfe daneben */
+.gb__seg a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  background: var(--white);
+  color: var(--ink);
+  border-right: 3px solid var(--line);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.gb__seg a:last-child {
+  border-right: 0;
+}
+.gb__seg a[aria-current="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (hover: hover) {
+  .gb__seg a:not([aria-current="true"]):hover {
+    background: var(--paper);
+  }
+}
+/* „CraftAttack / Alles“ in Abschnittsköpfen (app/spieler/[id]/ScopeToggle.tsx): klein wie die Knöpfe daneben, nie umbrechen */
+.scope-toggle {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.scope-toggle a {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+@media (width <= 640px) {
+  .fold__side {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
+/* ---------- Spielerauswahl im Stil der Graph-Seite (Chips statt Ausklappliste) ---------- */
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.pick__chips {
+  display: contents;
+}
+.pick__chips li {
+  list-style: none;
+}
+.pick__field {
+  display: contents;
+}
+.pick__field input {
+  flex: 1 1 11rem;
+  min-width: 9rem;
+  max-width: 20rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  background: var(--white);
+  color: var(--ink);
+  border: 0;
+  box-shadow: 0 0 0 3px var(--line);
+}
+.pick__field input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.pick__list .gb__chip[aria-selected="true"] {
+  transform: translate(-1px, -1px);
+}
+.pick__list .gb__chip[data-current] {
+  text-decoration: underline;
+}
+.pick__list .dot {
+  margin-left: 2px;
+}
+.pick__x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0 0 0 4px;
+}
+
+/* ---------- Nichts läuft über: Kennzahlen, Ranglisten-Köpfe, Beschriftungen ---------- */
+/* Zahl in jeder Kachel nach Kachelbreite (überall gleich groß, passt auch bei 8–9 Zeichen) */
+.st-fig dd,
+.st-fig dd[data-len] {
+  /* Ziffern der Pixelschrift sind ~0,6em breit: Länge · 0,6 · Größe ≤ Kachelbreite (mit etwas Luft) */
+  font-size: min(2.75rem, calc(150cqi / var(--len, 7))) !important;
+  max-inline-size: 100%;
+}
+.st-fig dt {
+  overflow-wrap: break-word;
+}
+.st-figs--auto .st-fig dt,
+.st-figs--auto .pstat__label {
+  font-size: 0.75rem;
+}
+/* Hinweise unter der Kurve, nicht über der Beschriftung */
+.st-fig--spark > p {
+  order: 2;
+}
+.heat__h {
+  font-size: 0.5625rem;
+}
+/* Tagesauswahl (Zeitstrahl, Zuschauer, Tageshighlights): Pfeile, Tag, aufklappbarer Kalender */
+.daypick {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  box-shadow: var(--outline);
+  background: var(--white);
+}
+.daypick__arrow,
+.daypick__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.daypick__arrow {
+  width: 40px;
+}
+.daypick__arrow[data-off] {
+  opacity: 0.25;
+  cursor: default;
+}
+.daypick__day {
+  gap: 8px;
+  padding: 4px 14px;
+  border-left: 3px solid var(--line);
+  border-right: 3px solid var(--line);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .daypick a.daypick__arrow:hover,
+  .daypick__day:hover {
+    background: var(--paper);
+  }
+}
+.daypick__day[aria-expanded="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.daypick__pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px;
+  margin: 0;
+}
+.daypick__month .eyebrow {
+  margin: 0 0 6px;
+}
+.daypick__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 34px);
+  gap: 3px;
+}
+.daypick__wd {
+  font-size: 0.75rem;
+  text-align: center;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.daypick__cell {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.daypick__cell[data-off] {
+  background: none;
+  color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.daypick__cell[data-today] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.daypick__cell[aria-current="date"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (hover: hover) {
+  a.daypick__cell:not([aria-current="date"]):hover {
+    background: var(--gold);
+  }
+}
+@media (width <= 640px) {
+  .daypick {
+    display: flex;
+  }
+  .daypick__day {
+    flex: 1;
+  }
+}
+/* Auswahl „nur CraftAttack“ (components/CaFilter.tsx): Links im Stil der Knopfreihe */
+.ca-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 16px;
+}
+.ca-filter__label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.875rem;
+}
+/* Klickbare Graphen (Startseite, Statistik): ganze Kurve öffnet den Graphen */
+.chart-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .chart-link:hover {
+    opacity: 0.85;
+  }
+}
+.chart-link:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+/* Kopfzeile eines Quellen-Abschnitts auf der Spielerseite */
+.src-band { background: var(--paper); padding-block: 40px 8px; scroll-margin-top: 72px; }
+.src-band__in { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; border-top: 6px solid var(--src); padding-top: 20px; }
+.src-band__icon { display: grid; place-items: center; width: 52px; height: 52px; background: var(--src); color: var(--on-tone); flex: none; }
+:is([data-src="twitch"], [data-src="youtube"]) :is(.src-band__icon, .src-tile__label svg) { color: #fff; }
+[data-src="chronik"] .src-band__icon { color: var(--paper); }
+.src-band__text { flex: 1 1 320px; min-width: 0; }
+.src-band__text p { margin: 4px 0 0; max-width: 70ch; }
+.src-band__links { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Quellen-Übersicht unter dem Profilkopf */
+.src-strip { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (width >= 900px) {
+  .src-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.src-tile:hover .src-tile__label, .src-tile:focus-visible .src-tile__label { text-decoration: underline; }
+.src-tile__label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.src-tile__label svg { box-sizing: content-box; padding: 4px; background: var(--src); color: var(--on-tone); }
+.src-tile__val { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.1; overflow-wrap: anywhere; }
+.src-tile__val .unit { font-size: 0.6em; }
+.src-tile__sub { opacity: 0.75; }
+.src-tile[data-empty] .src-tile__val { opacity: 0.45; }

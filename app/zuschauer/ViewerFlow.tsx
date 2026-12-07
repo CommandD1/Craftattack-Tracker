@@ -9,7 +9,7 @@ import { compareHref } from "@/lib/ui/compareHref";
 
 /**
  * Darstellung der Zuschauerwanderung (lib/viewers/viewerFlowCore.ts). Server-SVG; Werte stehen zusätzlich als Text
- * daneben bzw. als Tooltip (<title>). Farben aus der geprüften Palette unter `.mig` (globals.css).
+ * daneben bzw. als Tooltip (<title>). Farben aus der geprüften Palette unter `.mig` (app/styles/zuschauer.css).
  */
 
 export type Names = Record<string, { name: string; uuid: string } | undefined>;

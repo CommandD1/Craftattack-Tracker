@@ -1,0 +1,225 @@
+/* Fortschritte im Profil */
+
+/* ---------- Fortschritte (Profil) ---------- */
+.fsb__summary {
+  display: grid;
+  gap: 6px;
+}
+.fsb__summary p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+.fsb__big {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1;
+}
+.fsb__legend {
+  margin-left: auto;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fsb__sw {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+}
+.fsb__sw--done {
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.fsb__sw--guess {
+  background: repeating-linear-gradient(45deg, var(--gold) 0 3px, transparent 3px 6px);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.fsb__bar {
+  display: flex;
+  height: 12px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.fsb__bar i {
+  display: block;
+  height: 100%;
+}
+.fsb__bar-done {
+  background: var(--gold);
+}
+.fsb__sw--chat {
+  background: var(--twitch);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.fsb__bar-chat {
+  background: var(--twitch);
+}
+.fsb__bar-guess {
+  background: repeating-linear-gradient(45deg, var(--gold) 0 4px, transparent 4px 8px);
+}
+
+/* ---------- Fortschritte als Baum wie im Spiel ---------- */
+.fstree {
+  display: grid;
+  gap: 10px;
+}
+.fstree__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fstree__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  background: #c6c6c6;
+  color: #3f3f3f;
+  border: 0;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555, 0 0 0 2px #000;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.fstree__tab[aria-pressed="true"] {
+  background: #e0e0e0;
+  color: #000;
+  transform: translateY(-2px);
+}
+.fstree__icon {
+  display: inline-block;
+  flex: none;
+  /* 64-px-Felder auf 32 px: genau halbiert, glättet die Würfelkanten ohne Pixel zu verwischen */
+  image-rendering: auto;
+  background-repeat: no-repeat;
+}
+.fstree__view {
+  position: relative;
+  overflow: auto;
+  background-size: 32px 32px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #555;
+  cursor: grab;
+  overscroll-behavior: contain;
+  user-select: none;
+}
+.fstree__view:active {
+  cursor: grabbing;
+}
+.fstree__canvas {
+  position: relative;
+}
+.fstree__lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fstree__line-outer {
+  fill: none;
+  stroke: #000;
+  stroke-width: 6;
+}
+.fstree__line-inner {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.fstree__node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.fstree__node:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.fstree__node--guess {
+  opacity: 0.8;
+  filter: saturate(0.55);
+}
+/* Noch nicht erreicht: Symbol grau und blass, wie im Beispiel */
+.fstree__node--open .fstree__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.fstree__q {
+  position: absolute;
+  right: -4px;
+  top: -6px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #000;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #000;
+  z-index: 1;
+}
+.fstree__q--chat {
+  right: auto;
+  top: auto;
+  left: -4px;
+  bottom: -6px;
+  background: var(--twitch);
+  color: #fff;
+}
+.fstree__tip--chat .fstree__tiphead {
+  background: var(--twitch);
+}
+.fstree__tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  width: 280px;
+  padding: 0 10px 8px;
+  background: #212121;
+  color: #fff;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #555;
+  pointer-events: none;
+}
+.fstree__tiphead {
+  margin: 0 -10px 4px;
+  padding: 6px 10px;
+  background: #0489c1;
+  font-size: 0.9375rem;
+  box-shadow: inset 0 0 0 2px #000;
+}
+.fstree__tip--done .fstree__tiphead {
+  background: #c2922f;
+}
+.fstree__tip--guess .fstree__tiphead {
+  background: repeating-linear-gradient(45deg, #c2922f 0 8px, #a77d28 8px 16px);
+}
+.fstree__tip > span:nth-of-type(1) {
+  color: #55ff55;
+}
+.fstree__tipmeta {
+  color: #c6c6c6;
+  font-size: 0.75rem;
+}
+.fstree__tiplink {
+  color: #ffff55;
+  font-size: 0.75rem;
+}
+.fstree__note {
+  font-size: 0.75rem;
+  margin: 0;
+}

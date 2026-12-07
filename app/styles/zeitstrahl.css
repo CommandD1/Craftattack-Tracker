@@ -1,0 +1,393 @@
+/* Zeitstrahl, Zeitraffer und Tooltips (.tip) */
+/* Gantt */
+.gantt {
+  overflow-x: auto;
+  min-width: 0;
+}
+.gantt__row {
+  display: grid;
+  grid-template-columns: minmax(130px, 180px) minmax(360px, 1fr) 150px;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.gantt__head {
+  border-top: 0;
+  min-height: 28px;
+}
+.gantt__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-decoration: none;
+  font-weight: 600;
+}
+.gantt__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt__axis {
+  position: relative;
+  height: 20px;
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+.gantt__axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.gantt__track {
+  position: relative;
+  height: 24px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 1px, transparent 1px calc(100% / 8));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.gantt__on,
+.gantt__afk,
+.gantt__live,
+.gantt__now {
+  position: absolute;
+}
+/* AFK-Arten über dem Online-Balken: AFK neutral grau, Farmen in der Farbe dessen, was gefarmt wird (Mobs, Blöcke) */
+.gantt__afk {
+  top: 3px;
+  height: 12px;
+  background: var(--idle);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gantt__afk[data-kind="mobs"],
+.legend__afk--mobs,
+.zr__heads li[data-afk="mobs"] {
+  background: var(--grass);
+}
+.gantt__afk[data-kind="blocks"],
+.legend__afk--blocks,
+.zr__heads li[data-afk="blocks"] {
+  background: var(--gold);
+}
+.zr__afk--farm {
+  font-size: 0.5625rem;
+  letter-spacing: 0;
+}
+.gantt__afk-sum {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.gantt__on {
+  top: 3px;
+  height: 12px;
+  background: var(--presence);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gantt__live {
+  bottom: 3px;
+  height: 5px;
+  background: var(--twitch);
+}
+.gantt__live--youtube {
+  background: var(--youtube);
+}
+.gantt__live-cursor {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 13px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+  pointer-events: none;
+}
+.gantt__now {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+/* Zeitstrahl, Ansicht Voicechat: Online-Zeit blass im Hintergrund, Gruppen als farbige Balken (Farbe je Gruppe
+   inline, app/zeitstrahl/VoiceView.tsx); Klick = VOD wie bei den Live-Balken */
+.gantt__presence {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--presence) 28%, transparent);
+}
+.gantt__voice {
+  position: absolute;
+  top: 4px;
+  height: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gantt__voice .gantt__live-cursor {
+  top: -3px;
+  height: 22px;
+}
+.gantt__nodata,
+.legend__nodata {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 22%, transparent) 0 2px, transparent 2px 6px);
+}
+.gantt__nodata {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+/* gewählter Spieler (?spieler=) */
+.gantt__row[data-me] {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+/* Zeitstrahl: Ansicht + Spielerauswahl */
+.zs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.zs-bar__pick {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+.gantt__sum {
+  text-align: right;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Zeitraffer */
+.zr__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+.zr__clock {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  min-width: 5ch;
+}
+.zr__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.zr__pos {
+  width: 100%;
+  margin: 8px 0 0;
+  accent-color: var(--ink);
+}
+.zr__axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  opacity: 0.6;
+  margin-bottom: 16px;
+}
+.zr__heads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zr__heads li {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 20%, transparent);
+  transition: box-shadow 0.15s, filter 0.15s, transform 0.15s;
+  filter: grayscale(1) opacity(0.35);
+}
+.zr__heads li[data-on] {
+  filter: none;
+  background: var(--presence);
+  box-shadow: 0 0 0 2px var(--line);
+  transform: translateY(-2px);
+}
+/* AFK: auf dem Server, aber ohne Bewegung – gelber Kern (Mob-Farm rot, Block-Farm türkis, s. u.) */
+/* :where, damit die Farm-Farben (Mobs, Blöcke) weiter oben gewinnen */
+.zr__heads li:where([data-afk]) {
+  background: var(--idle);
+}
+/* Live: lila Ring. Der Kern bleibt im Online-/AFK-Ton (auf dem Server) oder grau (nur Stream). */
+.zr__heads li[data-live] {
+  filter: none;
+  box-shadow: 0 0 0 2px var(--line), 0 0 0 4px var(--twitch);
+}
+.zr__heads li[data-live]:not([data-on]) {
+  background: color-mix(in srgb, var(--ink) 25%, var(--paper));
+}
+.zr__heads li[data-live]:not([data-on]) img {
+  filter: grayscale(1) opacity(0.7);
+}
+.zr__legend {
+  margin: 0 0 12px;
+}
+.zr__legend-live {
+  background: var(--presence);
+  box-shadow: 0 0 0 2px var(--twitch);
+}
+.zr__legend-live--off {
+  background: color-mix(in srgb, var(--ink) 25%, var(--paper));
+}
+.zr__heads a {
+  display: block;
+  position: relative;
+}
+/* AFK: das Gesicht wird abgedunkelt und mit „AFK“ überdeckt */
+.zr__heads li[data-afk] img {
+  filter: grayscale(0.7) brightness(0.45);
+}
+.zr__afk {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+.zr__heads img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.zr__log {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  display: grid;
+  gap: 4px;
+}
+.zr__log li {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  padding-top: 4px;
+}
+.zr__log .num {
+  margin-right: 6px;
+}
+/* Tooltip wie bei GitHub: sofort beim Hover/Fokus, Text aus data-tip */
+.tip {
+  position: relative;
+}
+.tip:hover,
+.tip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.tip:hover::after,
+.tip:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--outline);
+  pointer-events: none;
+  z-index: 3;
+}
+.tip[data-edge="left"]::after {
+  left: 0;
+  transform: none;
+}
+.tip[data-edge="right"]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+/* Zeitstrahl: Balken liegen in einer scrollbaren Tabelle, Tooltip daher unter dem Balken, Platz am Ende */
+/* Die Balken müssen absolut bleiben (.tip setzt sonst relative) */
+.gantt__track .tip {
+  position: absolute;
+}
+.gantt .tip:hover::after,
+.gantt .tip:focus-visible::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.gantt {
+  padding-bottom: 36px;
+}
+.hm__row .tip:nth-child(-n + 6)::after {
+  left: 0;
+  transform: none;
+}
+.hm__row .tip:nth-last-child(-n + 5)::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.hbars .tip:nth-child(-n + 5)::after {
+  left: 0;
+  transform: none;
+}
+.hbars .tip:nth-last-child(-n + 5)::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.heat__row .tip:nth-child(-n + 7)::after {
+  left: 0;
+  transform: none;
+}
+.heat__row .tip:nth-last-child(-n + 5)::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+/* Zeitraffer-Meldung: Kopf, Text, bei Toden durch Spieler ⚔ und der Mörder */
+.zr__msg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.zr__msg .head {
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+/* Profil: Verlauf breit, Kennzahlen als schmale Spalte daneben */
+.tl-grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (width >= 900px) {
+  .tl-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  }
+}
+.zr__controls .gb__seg {
+  margin: 0;
+}
+.zr__controls .gb__seg button {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 0.8125rem;
+}

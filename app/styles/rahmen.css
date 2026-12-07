@@ -1,0 +1,420 @@
+/* Kopf, Navigation, Fuß, Seitenkopf */
+.page-head {
+  padding-block: clamp(24px, 4vw, 44px) clamp(20px, 3vw, 36px);
+}
+.page-head .t-1 {
+  font-size: clamp(2.25rem, 6vw, 4rem);
+}
+.page-head > .wrap > p,
+.page-head .lead {
+  max-width: 64ch;
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+/* Breit: Beschreibung rechts neben dem Titel statt darunter (halbiert die Höhe, nutzt die rechte Hälfte) */
+@media (width >= 900px) {
+  .page-head > .wrap:has(> :is(.t-1, .hero__logo) + p) {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    column-gap: clamp(32px, 5vw, 80px);
+    align-items: end;
+  }
+  .page-head > .wrap:has(> :is(.t-1, .hero__logo) + p) > * {
+    grid-column: 1;
+  }
+  .page-head > .wrap:has(> :is(.t-1, .hero__logo) + p) > :is(.t-1, .hero__logo) + p {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: end;
+    margin: 0;
+    max-width: 70ch;
+  }
+}
+.site-head {
+  z-index: 10;
+  background: var(--bg);
+  color: var(--fg);
+  border-bottom: var(--px) solid var(--line);
+  position: sticky;
+  top: 0;
+}
+.site-head__in {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 24px;
+  min-height: 64px;
+  display: flex;
+}
+.logo {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  white-space: nowrap;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  display: inline-flex;
+}
+.logo__mark {
+  flex: none;
+  width: auto;
+  height: 36px;
+}
+.hero__logo {
+  margin: 12px 0 0 -8px;
+}
+.hero__logo img {
+  filter: drop-shadow(6px 6px #00000059);
+  width: min(60vw, 240px);
+}
+.site-foot__logo {
+  width: 160px;
+  margin: 0 0 12px -8px;
+}
+.logo__sub {
+  background: var(--gold);
+  color: var(--on-tone);
+  font-size: 0.75rem;
+  padding: 3px 6px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.nav {
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+.nav a {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  padding: 8px 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: block;
+}
+.nav .nav__ext {
+  background: var(--gold);
+  color: var(--on-tone);
+  box-shadow: inset 0 0 0 3px var(--on-tone);
+}
+.nav a:hover,
+.nav a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+[data-tone="ender"] .nav a:hover,
+[data-tone="ender"] .nav a[aria-current="page"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (width <= 760px) {
+  .site-head__in {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-inline: 0;
+  }
+  .logo {
+    padding: 10px var(--gutter) 4px;
+  }
+  .nav {
+    padding: 0 calc(var(--gutter) - 10px) 6px;
+    scrollbar-width: none;
+    overflow-x: auto;
+  }
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav a {
+    padding: 7px 9px;
+    font-size: 0.875rem;
+  }
+}
+.site-foot {
+  background: var(--bg);
+  color: var(--fg);
+}
+.site-foot__in {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 32px;
+  padding-block: 48px 56px;
+  display: grid;
+}
+.site-foot__brand {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.site-foot__nav {
+  grid-template-columns: repeat(2, max-content);
+  align-content: start;
+  gap: 6px 28px;
+  margin: 0;
+  padding: 0;
+  font-weight: 600;
+  list-style: none;
+  display: grid;
+}
+.site-foot__nav a {
+  padding-block: 4px;
+  display: inline-block;
+}
+.site-foot__legal {
+  font-size: 0.9375rem;
+}
+.site-foot__legal p + p {
+  margin-top: 8px;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+/* ---------- Footer-Social-Links ---------- */
+.site-foot__social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.site-foot__social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px 6px 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--outline);
+  margin: var(--px);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.1s;
+}
+.site-foot__social a:hover {
+  background: var(--gold);
+  transform: translate(-2px, -2px);
+}
+.site-foot__social svg {
+  width: 20px;
+  height: 20px;
+}
+/* AFK-Kopf außerhalb des Zeitraffers (Spielerliste): gleiche Optik */
+.head-afk {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+.head-afk img {
+  filter: grayscale(0.7) brightness(0.45);
+}
+.head-afk::after {
+  content: "AFK";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+/* Navigation: kompakter, darf umbrechen statt abzuschneiden */
+.site-head__in {
+  flex-wrap: wrap;
+}
+.nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.nav a {
+  padding: 7px 8px;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+}
+@media (width <= 1100px) and (width > 760px) {
+  .nav a {
+    padding: 6px 7px;
+    font-size: 0.8125rem;
+  }
+}
+/* Spalten-Layout darf nicht umbrechen: ein umbrechender Spalten-Flex gibt der Nav ihre volle
+     Breite ohne Scrollen und macht damit die ganze Seite breiter als das Display */
+@media (width <= 760px) {
+  .site-head__in {
+    flex-wrap: nowrap;
+  }
+  .site-head__in > nav {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .nav {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+}
+
+/* ---------- Design-Umschalter ---------- */
+.nav__theme {
+  display: flex;
+  align-items: center;
+}
+.theme-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin-left: 4px;
+  background: transparent;
+  color: var(--fg, inherit);
+  border: 0;
+  box-shadow: inset 0 0 0 3px currentColor;
+  cursor: pointer;
+}
+.theme-btn:hover {
+  background: var(--gold);
+  color: var(--on-tone);
+}
+.theme-btn svg {
+  width: 18px;
+  height: 18px;
+}
+/* Name zum Spielerkopf (components/layout/HeadTip.tsx): wie der GitHub-Tooltip der Heatmaps */
+.headtip {
+  position: fixed;
+  z-index: 50;
+  transform: translate(-50%, -100%);
+  padding: 4px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--outline);
+  pointer-events: none;
+}
+.headtip[data-below="true"] {
+  transform: translateX(-50%);
+}
+
+/* ---------- Graph-Seite: kompakte Auswahl über dem Graphen ---------- */
+.page-head--compact {
+  padding-block: clamp(24px, 4vw, 40px) clamp(20px, 3vw, 28px);
+}
+.page-head--compact .t-1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+/* ---------- Reiter des Bereichs (unter dem Kopf) ---------- */
+.subnav {
+  border-top: 2px solid color-mix(in srgb, var(--line) 25%, transparent);
+}
+.subnav__in {
+  display: flex;
+  gap: 2px;
+  margin: 0 auto;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.subnav__in::-webkit-scrollbar {
+  display: none;
+}
+.subnav a {
+  display: block;
+  padding: 7px 12px 6px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  opacity: 0.8;
+}
+.subnav a:hover {
+  opacity: 1;
+  border-bottom-color: color-mix(in srgb, var(--paper) 50%, transparent);
+}
+.subnav a[aria-current="page"] {
+  opacity: 1;
+  border-bottom-color: var(--gold);
+}
+
+/* ---------- Mehrfach-Spielerauswahl (überall gleich) ---------- */
+/* Kopf jeder Seite flacher: Bereich und Reiter stehen schon in der Leiste darüber */
+.page-head {
+  padding-block: clamp(18px, 2.5vw, 28px) clamp(16px, 2vw, 24px);
+}
+.page-head .t-1 {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+}
+.page-head > .wrap > p.eyebrow {
+  margin: 0 0 2px;
+}
+.page-head + .block {
+  padding-top: clamp(16px, 2.5vw, 28px);
+}
+/* Reiterleiste mit Datenstand rechts */
+.subbar {
+  border-top: 2px solid color-mix(in srgb, var(--line) 25%, transparent);
+}
+.subbar__in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 10px;
+}
+.subbar .subnav {
+  border-top: 0;
+  min-width: 0;
+}
+.subbar__in > .data-age {
+  flex: none;
+  padding: 6px 0;
+}
+.data-age {
+  font-size: 0.75rem;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.page-head .data-age {
+  display: inline-block;
+  margin-left: 6px;
+}
+.subbar .subnav__in {
+  margin: 0;
+  padding: 0;
+}
+/* Navigation: Bereiche einer Datenquelle tragen deren Farbe (Strich unten, aktiver Reiter) */
+.nav a[data-src] { box-shadow: inset 0 -4px 0 var(--src); }
+.nav a[data-src][aria-current="page"] { box-shadow: inset 0 -4px 0 var(--src); }
+.subnav[data-src] a[aria-current="page"] { border-bottom-color: var(--src); }
+/* Spielerauswahl im Seitenkopf (?spieler=) */
+.page-pick { max-width: 420px; margin-top: 16px; }
