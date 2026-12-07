@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "./db";
+import { loadGuestScan, type GuestScan } from "./guestScan";
 import { loadGuestFile, loadGuests, type Guest } from "./guestList";
 
 /** Stream-Titel nennt CraftAttack (einziger Hinweis, ob ein Gast gerade auf dem Server ist) */
@@ -31,6 +32,9 @@ export interface GuestView {
   feed: { at: number; message: string; victim: string | null }[];
   /** YouTube-Uploads seit Staffelbeginn (nur mit Kanal-ID in guests.json); Livestreams mit Zuschauer-Spitze */
   youtube: { id: string; at: number; title: string; format: string; seconds: number | null; views: number | null; ca: boolean; live: boolean; peak: number | null }[];
+  /** Skin, Voicechat und Ingame-Chat aus dem VOD-Scan; names = Spielernamen dazu */
+  scan: (GuestScan & { made: string }) | null;
+  names: Record<string, string>;
 }
 
 /** Übersicht aller Gäste (für die Auswahl) */
@@ -54,7 +58,9 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
   if (!guest) return null;
   const name = guest.name ?? guest.login;
   const db = await getDb();
-  const [live, streams, vods, fol, clipSum, clipTop, irc, raids, co, feed, yt] = await Promise.all([
+  const [scan, people, live, streams, vods, fol, clipSum, clipTop, irc, raids, co, feed, yt] = await Promise.all([
+    loadGuestScan(login),
+    db.query<{ id: string; name: string }>(`SELECT id, name FROM players`),
     db.query<{ at: Date; viewers: number; title: string; game: string | null; since: string }>(
       `SELECT at, viewers, title, game, stream_id AS since FROM guest_samples WHERE login = $1 AND at > now() - interval '3 minutes' ORDER BY at DESC LIMIT 1`,
       [login],
@@ -114,6 +120,8 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
   return {
     guest,
     name,
+    scan,
+    names: Object.fromEntries(people.rows.map((r) => [r.id, r.name])),
     live: l ? { at: l.at.getTime(), viewers: l.viewers, title: l.title, game: l.game, since: Date.parse(l.since) } : null,
     streams: streams.rows.map((r) => ({ ...r, start: r.start.getTime(), end: r.end.getTime() })),
     vods: vods.rows.map((r) => ({ id: r.id, at: r.created_at.getTime(), seconds: r.duration_s, title: r.title, views: r.view_count, ca: r.ca })),

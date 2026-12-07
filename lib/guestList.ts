@@ -19,6 +19,10 @@ export interface Guest {
   note?: string;
   /** YouTube-Kanal-ID (UC…), falls der Gast auch dort hochlädt oder streamt */
   youtube?: string;
+  /** Für den VOD-Scan (~/craftattack-stats/scripts/chat/guests.mjs), hier nur durchgereicht: Ingame-Name, Zeiten auf dem Server, weitere VOD-IDs */
+  mc?: string;
+  seen?: [string, string | null][];
+  vods?: string[];
 }
 
 interface GuestFile {
@@ -36,7 +40,7 @@ export async function loadGuestFile(): Promise<GuestFile> {
   try {
     const j = JSON.parse(await readFile(FILE, "utf8")) as Partial<GuestFile>;
     const guests = (j.guests ?? [])
-      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined }))
+      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined, mc: g.mc, seen: g.seen, vods: g.vods }))
       .filter((g) => LOGIN.test(g.login))
       .slice(0, 50);
     const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);
@@ -59,7 +63,7 @@ export function saveGuestDecision(login: string, action: "gast" | "nein" | null,
     if (!LOGIN.test(login)) throw new Error("Ungültiger Login");
     const cur = await loadGuestFile();
     const data: GuestFile = { guests: cur.guests.filter((g) => g.login !== login), dismissed: cur.dismissed.filter((l) => l !== login) };
-    if (action === "gast") data.guests.push({ login, name: info?.name || login, note: info?.note, youtube: cur.guests.find((g) => g.login === login)?.youtube });
+    if (action === "gast") data.guests.push({ ...cur.guests.find((g) => g.login === login), login, name: info?.name || login, note: info?.note });
     if (action === "nein") data.dismissed.push(login);
     const tmp = `${FILE}.${process.pid}.tmp`;
     await writeFile(tmp, JSON.stringify(data, null, 2));
