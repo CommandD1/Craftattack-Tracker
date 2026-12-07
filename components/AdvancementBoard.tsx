@@ -11,7 +11,7 @@ interface Status {
   guess?: string;
   /** Ereignis-ID der Feed-Meldung */
   ev?: string;
-  /** ms: im Ingame-Chat eines VODs gelesen (nur Vorschau-Seite Fortschritte im Chat) */
+  /** ms: im Ingame-Chat eines VODs gelesen (fehlt im Feed; auf der Vorschau-Seite auch zusätzlich zum Feed) */
   chat?: number;
   /** Zusatz zur Chat-Lesung (z. B. Abgleich mit dem Feed) */
   chatNote?: string;
@@ -85,7 +85,7 @@ function Icon({ index, size = 32 }: { index: number; size?: number }) {
 
 /**
  * Fortschritte wie im Spiel: Reiter je Kategorie, Baum mit Original-Rahmen und -Symbolen auf dem Reiter-Hintergrund.
- * Gold = gemeldet, gold mit „?“ = vermutet, grau = noch nicht gesehen. Text nur im Tooltip (Zeigen oder Tippen).
+ * Gold = gemeldet, gold mit „C“ = im Ingame-Chat von Stream-Aufnahmen gelesen, gold mit „?“ = vermutet, grau = noch nicht gesehen. Text nur im Tooltip (Zeigen oder Tippen).
  * Die Fläche lässt sich wie im Spiel mit der Maus ziehen.
  *
  * `eventBase` (z. B. „/ereignis“): gemeldete Fortschritte führen auf `${eventBase}/<Ereignis-ID>` (Maus/Tastatur: Klick;
@@ -174,7 +174,7 @@ export function AdvancementBoard({
             <i className="fsb__sw fsb__sw--done" /> {done} gemeldet
             {withChat && (
               <>
-                <i className="fsb__sw fsb__sw--chat" /> {chatOnly} nur im Chat
+                <i className="fsb__sw fsb__sw--chat" /> {chatOnly} aus Streams gelesen
               </>
             )}
             <i className="fsb__sw fsb__sw--guess" /> {guessed} vermutet
@@ -257,7 +257,7 @@ export function AdvancementBoard({
                   height: NODE,
                   backgroundImage: `url(${BASE_PATH}/fortschritt/${a.frame}-${state === "open" ? "unobtained" : "obtained"}.png)`,
                 }}
-                aria-label={`${a.title}: ${state === "done" ? "erzielt" : state === "chat" ? "im Chat gelesen" : state === "guess" ? "vermutlich erzielt" : "nicht gesehen"}`}
+                aria-label={`${a.title}: ${state === "done" ? "erzielt" : state === "chat" ? "erzielt, aus Streams gelesen" : state === "guess" ? "vermutlich erzielt" : "nicht gesehen"}`}
                 aria-describedby={tip?.id === a.id ? "advt-tip" : undefined}
                 onPointerEnter={(e) => e.pointerType === "mouse" && !tip?.pinned && setTip({ id: a.id, pinned: false })}
                 onPointerLeave={(e) => e.pointerType === "mouse" && !tip?.pinned && setTip(null)}
@@ -343,7 +343,7 @@ function Tip({
       <span>{a.desc}</span>
       <span className="fstree__tipmeta">
         {state === "done" && <>Erzielt am {date.format(s!.at!)}</>}
-        {state === "chat" && <>Im Chat gelesen am {date.format(s!.chat!)}</>}
+        {state === "chat" && <>Erzielt am {date.format(s!.chat!)}</>}
         {state === "guess" && <>Vermutlich erzielt: {s!.guess}</>}
         {state === "open" && <>Noch nicht gesehen</>} · {FRAME_LABEL[a.frame]}
       </span>

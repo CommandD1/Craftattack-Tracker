@@ -1,4 +1,7 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 import { ADVANCEMENTS, ADV_BY_ID } from "./advancements";
@@ -12,6 +15,10 @@ import eventRaces from "./data/eventRaces.json";
  * - aus Statistiken und Top-Listen: Diamanten abgebaut, Totem benutzt, gehandelt, Netherrack abgebaut, …
  * Vermutungen sind als solche gekennzeichnet und haben einen Grund.
  *
+ * Dazwischen liegen Fortschritte, die im Feed fehlen, aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen zu lesen
+ * waren (`chat`; chat-advancements-public.json aus ~/craftattack-stats/scripts/chat/advancements.mjs, fast alle vom 10.
+ * bis 18. Okt.). Sie zählen wie gemeldete, sind aber gekennzeichnet.
+ *
  * Dazu kommen die Ranglisten der Nether- und End-Events (craftattack.one/api/nether und /api/end, ändern sich nicht
  * mehr, einmalig importiert): die ersten zehn je Fortschritt mit Zeitpunkt, die Gesamtzahl der Spieler, die ihn haben,
  * und wer am meisten antiken Schutt abgebaut hat.
@@ -24,12 +31,20 @@ export interface AdvStatus {
   guess?: string;
   /** ID des Ereignisses (Feed-Meldung), wenn es eines gibt; die Event-Ranglisten haben keines */
   ev?: string;
+  /** ms: fehlt im Feed, aber im Ingame-Chat von Stream-Aufnahmen gelesen */
+  chat?: number;
+  chatNote?: string;
+  /** VOD-Stelle der Chat-Lesung */
+  href?: string;
 }
+
+/** Zeitpunkt, gemeldet oder aus Streams gelesen */
+export const advTime = (s: AdvStatus | undefined): number | undefined => s?.at ?? s?.chat;
 
 export interface AdvancementBoard {
   /** id → Status für diesen Spieler */
   mine: Record<string, AdvStatus>;
-  /** id → [gemeldet, nur vermutet] über alle Spieler */
+  /** id → [gemeldet oder aus Streams gelesen, nur vermutet] über alle Spieler */
   others: Record<string, [number, number]>;
   players: number;
 }
@@ -57,6 +72,25 @@ function loadReported(): Promise<Map<string, Map<string, Reported>>> {
     };
     for (const row of r.rows) put(row.player, row.adv, row.at.getTime(), String(row.id));
     for (const race of eventRaces.races) for (const [player, at] of race.entries) put(player, race.id, Date.parse(at));
+    return out;
+  });
+}
+
+type ChatRead = { at: number; url: string; sources: string[] };
+const CHAT_FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "chat-advancements-public.json");
+/** Twitch löscht VODs spätestens nach 60 Tagen: danach kein Link mehr */
+const VOD_MS = 59 * 86_400_000;
+
+/** Im Feed fehlende Fortschritte aus Stream-Aufnahmen: Spieler → id → Lesung (ohne Datei leer) */
+function loadChatReads(): Promise<Map<string, Map<string, ChatRead>>> {
+  return swr("advancements-chat", 30 * 60_000, async () => {
+    const out = new Map<string, Map<string, ChatRead>>();
+    try {
+      const j = JSON.parse(await readFile(CHAT_FILE, "utf8")) as { events: [string, string, number, string, string[]][] };
+      for (const [player, adv, at, url, sources] of j.events) (out.get(player) ?? out.set(player, new Map()).get(player)!).set(adv, { at, url, sources });
+    } catch {
+      /* Scan-Datei fehlt (z. B. lokal): nur Feed und Vermutungen */
+    }
     return out;
   });
 }
@@ -101,9 +135,24 @@ function fromStats(p: PlayerState): [string, string][] {
 }
 
 /** Status aller Fortschritte für einen Spieler */
-function statusOf(p: PlayerState | undefined, reported: Map<string, Reported> | undefined): Record<string, AdvStatus> {
+function statusOf(
+  p: PlayerState | undefined,
+  reported: Map<string, Reported> | undefined,
+  chat: Map<string, ChatRead> | undefined,
+  names: Record<string, PlayerState>,
+): Record<string, AdvStatus> {
   const st: Record<string, AdvStatus> = {};
   for (const [id, r] of reported ?? []) if (ADV_BY_ID.has(id)) st[id] = r.ev ? { at: r.at, ev: r.ev } : { at: r.at };
+  for (const [id, c] of chat ?? []) {
+    if (!ADV_BY_ID.has(id) || st[id]) continue;
+    const who = c.sources.map((s) => names[s]?.name ?? s);
+    const more = who.length - 3;
+    st[id] = {
+      chat: c.at,
+      chatNote: `Fehlt im offiziellen Feed, zu lesen im Stream von ${who.slice(0, 3).join(", ")}${more > 0 ? ` und ${more} weiteren` : ""}`,
+      ...(Date.now() - c.at < VOD_MS ? { href: c.url } : {}),
+    };
+  }
   if (p) for (const [id, why] of fromStats(p)) if (ADV_BY_ID.has(id) && !st[id]) st[id] = { guess: why };
   // Baum: Vorgänger von allem, was er hat (gemeldet oder vermutet), sind vermutlich auch erreicht
   for (const id of Object.keys(st)) {
@@ -118,14 +167,14 @@ function statusOf(p: PlayerState | undefined, reported: Map<string, Reported> | 
 }
 
 export async function getAdvancementBoard(id: string, players: Record<string, PlayerState>): Promise<AdvancementBoard> {
-  const reported = await loadReported();
+  const [reported, chat] = await Promise.all([loadReported(), loadChatReads()]);
   const others: Record<string, [number, number]> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, [0, 0]]));
   let count = 0;
   for (const p of Object.values(players)) {
-    const st = statusOf(p, reported.get(p.id));
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players);
     if (!Object.keys(st).length) continue;
     count++;
-    for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][s.at ? 0 : 1]++;
+    for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][advTime(s) ? 0 : 1]++;
   }
   // Die Event-Zahlen sind sicher und oft höher als das, was der Feed mitbekam: dann gelten so viele als gemeldet
   for (const [aid, total] of EVENT_TOTAL) {
@@ -134,5 +183,5 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     o[1] = Math.max(0, Math.min(o[1], count - total));
     o[0] = Math.min(total, count);
   }
-  return { mine: statusOf(players[id], reported.get(id)), others, players: count };
+  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players), others, players: count };
 }

@@ -14,7 +14,7 @@ import { playtimeOf, trackedSecondsOf } from "./playtime";
 import { getPlayerAfkSpans, spanSeconds } from "./analytics";
 import { getFlows, getOnServerViewers, getStreamerSeason } from "./viewerMigration";
 import { getRaidAnalysis, type RaidPlayer } from "./raidAnalysis";
-import { getAdvancementBoard } from "./playerAdvancements";
+import { advTime, getAdvancementBoard } from "./playerAdvancements";
 import { ADV_BY_ID } from "./advancements";
 import { BOARD_ICON, type IconName } from "./iconNames";
 import { BOARD_KEYS, type BoardKey, type PlayerState, type TrackerEvent } from "./types";
@@ -468,8 +468,8 @@ async function advCompare(a: PlayerState, b: PlayerState, players: Record<string
   let firstB = 0;
   for (const id of kA) {
     if (!kB.has(id)) continue;
-    const ta = bA.mine[id].at;
-    const tb = bB.mine[id].at;
+    const ta = advTime(bA.mine[id]);
+    const tb = advTime(bB.mine[id]);
     if (ta && tb && ta !== tb) {
       if (ta < tb) firstA++;
       else firstB++;
