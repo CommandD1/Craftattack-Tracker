@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
+import { AREAS, areasOf } from "../app/vorschau/[key]/projekt/code/areas.ts";
 
 const ROOT = process.cwd();
 const STATS = path.join(os.homedir(), "craftattack-stats");
@@ -137,30 +138,40 @@ for (const [a, b] of edges.values()) { deg.set(a, (deg.get(a) ?? 0) + 1); deg.se
 const N = nodes.filter((n) => deg.get(n)), idx = new Map(N.map((n, i) => [n, i]));
 const E = [...edges.values()].map(([a, b, k]) => [idx.get(a), idx.get(b), k]);
 
-// ---------- Anordnung: Abstoßung + Federn, Verbindungen zu Drehkreuzen schwach ----------
+// ---------- Anordnung: eine Insel je Bereich (areas.ts), Spalten wie auf der Landkarte ----------
+// Gemessen am 7.12.2026: von den acht nächsten Nachbarn eines Punkts gehörten frei angeordnet 39 % zum selben Bereich,
+// in 3D auf dem Bildschirm 30 %, mit Inseln 83 %.
 const n = N.length, X = new Float64Array(n), Y = new Float64Array(n), VX = new Float64Array(n), VY = new Float64Array(n), R = N.map((q) => 3 + Math.sqrt(deg.get(q)) * 1.1);
 let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-const areaOf = (q) => (q.file.startsWith("scan:") ? 0 : q.t === "ext" || q.t === "data" ? 4 : q.file.startsWith("lib") ? 1 : q.file.startsWith("app") ? 2 : 3);
-for (let i = 0; i < n; i++) { const a = areaOf(N[i]) * 1.256 + rnd() * 1.1, r = 400 + rnd() * 900; X[i] = Math.cos(a) * r; Y[i] = Math.sin(a) * r; }
-const ITER = 320;
-for (let it = 0; it < ITER; it++) {
-  const al = (1 - it / ITER) ** 1.3 + 0.01;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const dx = X[i] - X[j], dy = Y[i] - Y[j], d2 = dx * dx + dy * dy + 20;
-    if (d2 > 360_000) continue;
-    const f = (al * 190) / d2; VX[i] += dx * f; VY[i] += dy * f; VX[j] -= dx * f; VY[j] -= dy * f;
-  }
-  for (const [a, b] of E) {
-    const dx = X[b] - X[a], dy = Y[b] - Y[a], d = Math.hypot(dx, dy) || 1, da = deg.get(N[a]), db = deg.get(N[b]), f = (al * 0.8 * (d - 34)) / d / Math.min(da, db) ** 0.8;
-    const w = da / (da + db); VX[a] += dx * f * (1 - w); VY[a] += dy * f * (1 - w); VX[b] -= dx * f * w; VY[b] -= dy * f * w;
-  }
-  for (let i = 0; i < n; i++) { VX[i] -= X[i] * 0.006 * al; VY[i] -= Y[i] * 0.006 * al; VX[i] *= 0.6; VY[i] *= 0.6; const v = Math.hypot(VX[i], VY[i]), c = v > 40 ? 40 / v : 1; X[i] += VX[i] * c; Y[i] += VY[i] * c; }
+const area = areasOf({ nodes: N.map((q) => ({ t: q.t, k: q.k, n: q.name, f: q.file })), edges: E });
+const islands = AREAS.map((a) => { const ids = area.flatMap((k, i) => (k === a.key ? [i] : [])); return { ...a, ids, r: 26 + 1.75 * Math.sqrt(ids.reduce((s, i) => s + (R[i] + 3) ** 2, 0)) }; }).filter((a) => a.ids.length);
+let left = 0;
+for (const c of [0, 1, 2, 3, -1]) {
+  const col = islands.filter((a) => a.col === c), w = Math.max(...col.map((a) => a.r)), gap = 100;
+  let y = -(col.reduce((s, a) => s + 2 * a.r + gap, 0) - gap) / 2;
+  for (const a of col) { a.x = left + w; a.y = y + a.r; y += 2 * a.r + gap; }
+  left += 2 * w + 420;
 }
-// Überlappungen lösen
-for (let it = 0; it < 40; it++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-  const dx = X[i] - X[j], dy = Y[i] - Y[j], m = R[i] + R[j] + 2;
-  if (Math.abs(dx) > m || Math.abs(dy) > m) continue;
-  const d = Math.hypot(dx, dy) || 0.1; if (d < m) { const p = (m - d) / d / 2; X[i] += dx * p; Y[i] += dy * p; X[j] -= dx * p; Y[j] -= dy * p; }
+for (const a of islands) {
+  const inside = new Set(a.ids), links = E.filter(([p, q]) => inside.has(p) && inside.has(q));
+  const own = new Map(a.ids.map((i) => [i, 1])); for (const [p, q] of links) { own.set(p, own.get(p) + 1); own.set(q, own.get(q) + 1); }
+  for (const i of a.ids) { const t = rnd() * 6.283, r = Math.sqrt(rnd()) * a.r * 0.8; X[i] = Math.cos(t) * r; Y[i] = Math.sin(t) * r; }
+  const keep = (i) => { const d = Math.hypot(X[i], Y[i]), m = a.r - R[i] - 6; if (d > m) { X[i] *= m / d; Y[i] *= m / d; } };
+  for (let it = 0; it < 300; it++) {
+    const al = (1 - it / 300) ** 1.3 + 0.01;
+    for (let x = 0; x < a.ids.length; x++) for (let y = x + 1; y < a.ids.length; y++) {
+      const i = a.ids[x], j = a.ids[y], dx = X[i] - X[j], dy = Y[i] - Y[j], f = (al * 26) / (dx * dx + dy * dy + 20);
+      VX[i] += dx * f; VY[i] += dy * f; VX[j] -= dx * f; VY[j] -= dy * f;
+    }
+    for (const [p, q] of links) { const dx = X[q] - X[p], dy = Y[q] - Y[p], d = Math.hypot(dx, dy) || 1, f = (al * 0.5 * (d - 24)) / d / Math.min(own.get(p), own.get(q)) ** 0.8; VX[p] += dx * f; VY[p] += dy * f; VX[q] -= dx * f; VY[q] -= dy * f; }
+    for (const i of a.ids) { VX[i] = (VX[i] - X[i] * 0.045 * al) * 0.6; VY[i] = (VY[i] - Y[i] * 0.045 * al) * 0.6; const v = Math.hypot(VX[i], VY[i]), c = v > 20 ? 20 / v : 1; X[i] += VX[i] * c; Y[i] += VY[i] * c; keep(i); }
+  }
+  // Überlappungen lösen
+  for (let it = 0; it < 80; it++) for (let x = 0; x < a.ids.length; x++) { const i = a.ids[x]; for (let y = x + 1; y < a.ids.length; y++) {
+    const j = a.ids[y], dx = X[i] - X[j], dy = Y[i] - Y[j], m = R[i] + R[j] + 2, d = Math.hypot(dx, dy) || 0.1;
+    if (d < m) { const p = (m - d) / d / 2; X[i] += dx * p; Y[i] += dy * p; X[j] -= dx * p; Y[j] -= dy * p; }
+  } keep(i); }
+  for (const i of a.ids) { X[i] += a.x; Y[i] += a.y; }
 }
 // ---------- schreiben ----------
 const bufs = []; let off = 0;
@@ -171,7 +182,7 @@ const out = N.map((q, i) => {
 });
 const save = (f, d) => { fs.writeFileSync(`${f}.tmp`, d); fs.renameSync(`${f}.tmp`, f); };
 save(path.join(OUT, "code-graph.src"), Buffer.concat(bufs));
-save(path.join(OUT, "code-graph.json"), JSON.stringify({ made: new Date().toISOString(), files: files.length + shFiles.length, lines: sources.reduce((s, f) => s + f.getLineStarts().length, 0), nodes: out, edges: E }));
+save(path.join(OUT, "code-graph.json"), JSON.stringify({ made: new Date().toISOString(), files: files.length + shFiles.length, lines: sources.reduce((s, f) => s + f.getLineStarts().length, 0), nodes: out, edges: E, islands: islands.map((a) => ({ key: a.key, x: Math.round(a.x), y: Math.round(a.y), r: Math.round(a.r) })) }));
 const cnt = {}; for (const q of N) cnt[q.k] = (cnt[q.k] ?? 0) + 1; const ek = {}; for (const e of E) ek[e[2]] = (ek[e[2]] ?? 0) + 1;
 console.log(files.length, "Dateien", n, "Knoten", E.length, "Verbindungen", cnt, ek);
 console.log("größte:", [...deg].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([q, d]) => `${q.name} ${d}`).join(", "));

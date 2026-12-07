@@ -48,22 +48,7 @@ type Section = "verteilung" | "filter" | "ansicht";
 const OPEN_WIDE: Record<Section, boolean> = { verteilung: true, filter: true, ansicht: true };
 const OPEN_NARROW: Record<Section, boolean> = { verteilung: false, filter: false, ansicht: false };
 
-/**
- * Verbindungen: Netz und Distanz (Gruppen zuschaltbar) sind nur verschiedene Blicke auf dieselben Daten. Alle Einstellungen
- * (Zeitraum, Verteilung, Filter, Gruppen) gelten für jede Ansicht; ein gewählter Spieler bleibt beim Wechsel
- * gewählt und macht jede Ansicht spielerspezifisch. Ansicht, Filter und Spieler stehen in der Adresse, die übrigen
- * Einstellungen bleiben im Browser gespeichert.
- */
-export function CommunityExplorer({
-  nodes,
-  daily,
-  dailyEiner,
-  dailyBeide,
-  initialView,
-  initialCa,
-  initialFocus,
-  initialGroups,
-}: {
+type ExplorerProps = {
   nodes: GraphNode[];
   daily: DailyNetwork;
   dailyEiner: DailyNetwork;
@@ -73,7 +58,10 @@ export function CommunityExplorer({
   initialFocus: string;
   /** Aus der Adresse (?gruppen=1); sonst gilt die gespeicherte Einstellung */
   initialGroups: boolean | null;
-}) {
+};
+
+/** Ansicht, Filter und Spieler (in der Adresse) und die übrigen Einstellungen (im Browser gespeichert) */
+function useSavedState({ nodes, initialView, initialCa, initialFocus, initialGroups }: Pick<ExplorerProps, "nodes" | "initialView" | "initialCa" | "initialFocus" | "initialGroups">) {
   const [view, setView] = useState<CommunityView>(initialView);
   const [ca, setCa] = useState<CaMode>(initialCa);
   const [focus, setFocus] = useState(initialFocus);
@@ -125,14 +113,12 @@ export function CommunityExplorer({
     window.history.replaceState(null, "", u);
   }, [view, ca, focus, s.groups, loaded]);
 
-  // Zeitraum: von–bis als Tage; „bis“ leer = immer der neueste Tag
-  const data = ca === "beide" ? dailyBeide : ca === "einer" ? dailyEiner : daily;
-  const last = data.days.length - 1;
-  const [range, setRange] = useState<{ from: number; to: number | null }>({ from: 0, to: null });
-  const to = range.to === null ? last : Math.min(range.to, last);
-  const from = Math.min(range.from, to);
-  const pickRange = (f: number, t: number) => setRange({ from: f, to: t >= last ? null : t });
+  return { view, setView, ca, setCa, focus, setFocus, s, setS, open, setOpen, sidebar, setSidebar, set };
+}
 
+/** Verbindungen im Zeitraum nach allen Filtern, mit Stärke und Gruppen */
+function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySettings, from: number, to: number) {
+  const last = data.days.length - 1;
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const name = useCallback((id: string) => byId.get(id)?.name ?? id, [byId]);
 
@@ -180,16 +166,48 @@ export function CommunityExplorer({
   }, [counts, s.weights, resolution, anchorColor]);
   const groupColor = useCallback((id: string) => analysis.groups[analysis.groupOf.get(id) ?? -1]?.color ?? null, [analysis]);
 
-  const select = useCallback((id: string) => setFocus((cur) => (cur === id && id ? cur : id)), []);
-  const [hover, setHover] = useState<string | null>(null);
-  const c: CommunityCtx = { nodes, byId, name, counts, weighted, weights: s.weights, analysis, groupColor, s, set, focus, select, hover, setHover };
+  return { byId, name, raw, counts, minSteps, weighted, analysis, groupColor };
+}
 
+/** Summen für die Kacheln */
+function sumsOf(counts: ReturnType<typeof sumDays>) {
   const raids = counts.reduce((a, e) => a + e.raidsAB + e.raidsBA, 0);
   const chats = counts.reduce((a, e) => a + e.chats, 0);
   const msgs = counts.reduce((a, e) => a + e.msgsAB + e.msgsBA, 0);
   const titleHours = Math.round(counts.reduce((a, e) => a + e.titleAB + e.titleBA, 0) / 3600);
   const voiceHours = Math.round(counts.reduce((a, e) => a + (e.voiceSeconds ?? 0), 0) / 3600);
   const linked = new Set(counts.flatMap((e) => [e.a, e.b])).size;
+  return { raids, chats, msgs, titleHours, voiceHours, linked };
+}
+
+/** Einstellungen, gefilterte Verbindungen und Summen */
+function useExplorer({
+  nodes,
+  daily,
+  dailyEiner,
+  dailyBeide,
+  initialView,
+  initialCa,
+  initialFocus,
+  initialGroups,
+}: ExplorerProps) {
+  const { view, setView, ca, setCa, focus, setFocus, s, setS, open, setOpen, sidebar, setSidebar, set } = useSavedState({ nodes, initialView, initialCa, initialFocus, initialGroups });
+
+  // Zeitraum: von–bis als Tage; „bis“ leer = immer der neueste Tag
+  const data = ca === "beide" ? dailyBeide : ca === "einer" ? dailyEiner : daily;
+  const last = data.days.length - 1;
+  const [range, setRange] = useState<{ from: number; to: number | null }>({ from: 0, to: null });
+  const to = range.to === null ? last : Math.min(range.to, last);
+  const from = Math.min(range.from, to);
+  const pickRange = (f: number, t: number) => setRange({ from: f, to: t >= last ? null : t });
+
+  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, s, from, to);
+
+  const select = useCallback((id: string) => setFocus((cur) => (cur === id && id ? cur : id)), [setFocus]);
+  const [hover, setHover] = useState<string | null>(null);
+  const c: CommunityCtx = { nodes, byId, name, counts, weighted, weights: s.weights, analysis, groupColor, s, set, focus, select, hover, setHover };
+
+  const { raids, chats, msgs, titleHours, voiceHours, linked } = sumsOf(counts);
   const activeCount = raw.filter((e) => weigh(e, s.weights).weight > 0).length;
   const sizes = analysis.groups.map((g) => g.members.length);
   const changed = JSON.stringify(s) !== JSON.stringify(parseSettings(null)) || from !== 0 || to !== last;
@@ -219,7 +237,175 @@ export function CommunityExplorer({
     </details>
   );
 
-  const viewSection =
+  return { raids, chats, voiceHours, titleHours, msgs, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
+}
+type ExplorerView = ReturnType<typeof useExplorer>;
+
+/**
+ * Verbindungen: Netz und Distanz (Gruppen zuschaltbar) sind nur verschiedene Blicke auf dieselben Daten. Alle Einstellungen
+ * (Zeitraum, Verteilung, Filter, Gruppen) gelten für jede Ansicht; ein gewählter Spieler bleibt beim Wechsel
+ * gewählt und macht jede Ansicht spielerspezifisch. Ansicht, Filter und Spieler stehen in der Adresse, die übrigen
+ * Einstellungen bleiben im Browser gespeichert.
+ */
+export function CommunityExplorer(props: Parameters<typeof useExplorer>[0]) {
+  const v = useExplorer(props);
+  const { sidebar } = v;
+  return (
+    <div className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
+      <Kennzahlen v={v} />
+
+      <div className="conn__layout" data-nosidebar={!sidebar || undefined}>
+        <Leiste v={v} />
+
+        <Hauptbild v={v} />
+      </div>
+    </div>
+  );
+}
+
+/** Kacheln mit den Summen */
+function Kennzahlen({ v }: { v: ExplorerView }) {
+  const { raids, chats, voiceHours, titleHours, msgs, counts, activeCount, s, fg, linked, analysis } = v;
+  return (
+    <dl className="grid st-figs st-figs--7">
+      <div className="box st-fig" data-tone="twitch">
+        <dt>Raids</dt>
+        <FigValue>{num(raids)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="diamond">
+        <dt title="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">Geteilte Chats</dt>
+        <FigValue>{num(chats)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="amethyst">
+        <dt title="Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)">Voicechat</dt>
+        <FigValue unit="Std">{num(voiceHours)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="grass">
+        <dt title="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar">Im Titel genannt</dt>
+        <FigValue unit="Std">{num(titleHours)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="gold">
+        <dt title="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">Chat-Nachrichten</dt>
+        <FigValue>{num(msgs)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="pink">
+        <dt title={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>Verbindungen</dt>
+        <FigValue>{num(counts.length)}</FigValue>
+      </div>
+      <div className="box st-fig" data-tone="sky">
+        <dt>{!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"}</dt>
+        <FigValue unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</FigValue>
+      </div>
+    </dl>
+  );
+}
+
+/** Seitenleiste mit allen Einstellungen */
+function Leiste({ v }: { v: ExplorerView }) {
+  const { sidebar, view, setView, setSidebar, nodes, focus, select, s, set, ca, setCa, changed, setS, setRange } = v;
+  return (
+    sidebar && (
+      <aside className="conn__side box cs" data-tone="white" id="comm-settings" aria-label="Einstellungen">
+        <div className="cs__head">
+          <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht">
+            {VIEWS.map((v) => (
+              <button key={v.key} type="button" role="tab" aria-selected={view === v.key} title={v.hint} onClick={() => setView(v.key)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="pick__x cs__hide" onClick={() => setSidebar(false)} aria-label="Einstellungen ausblenden" title="Einstellungen ausblenden">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
+          </button>
+        </div>
+        <div className="comm__player">
+          <PlayerSearch players={nodes} value={focus} onChange={select} label="Spieler auswählen" empty={{ label: "Alle Spieler" }} />
+        </div>
+        <ProfilLink v={v} />
+        <div className="cs__toggles">
+          <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
+            Gruppen
+          </Toggle>
+          <Seg label="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
+        </div>
+        <GruppenZeile v={v} />
+        <Zeitraum v={v} />
+        <DistanzAbschnitt v={v} />
+        <Verteilung v={v} />
+        <Filter v={v} />
+        {changed && (
+          <button
+            type="button"
+            className="linkbtn cs__reset"
+            onClick={() => {
+              setS({ ...SETTINGS_DEFAULTS });
+              setRange({ from: 0, to: null });
+            }}
+          >
+            Alles zurücksetzen
+          </button>
+        )}
+      </aside>
+    )
+  );
+}
+
+/** Link zum gewählten Spieler */
+function ProfilLink({ v }: { v: ExplorerView }) {
+  const { focus, name, byId, fg, linkedFocus, analysis } = v;
+  return (
+    focus && (
+      <Link className="cs__profile" href={`/spieler/${encodeURIComponent(focus)}`} title={`Profil von ${name(focus)} öffnen`}>
+        <Head id={focus} uuid={byId.get(focus)?.uuid} name={name(focus)} size={24} decorative />
+        <span>
+          <b>Profil von {name(focus)}</b>
+          {(fg !== undefined || !linkedFocus) && <small className="muted">{fg !== undefined ? `Gruppe um ${name(analysis.groups[fg].leader)}` : "in diesem Zeitraum ohne Verbindung"}</small>}
+        </span>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
+      </Link>
+    )
+  );
+}
+
+/** Anzahl der Gruppen */
+function GruppenZeile({ v }: { v: ExplorerView }) {
+  const { s, analysis, sizes, set, view, focus } = v;
+  return (
+    s.groups && (
+      <div className="cs__groupbar">
+        <label className="cs__row" title={`Gewünschte Zahl, so nah wie möglich. Gefunden: ${num(analysis.groups.length)} Gruppen, größte ${num(sizes[0] ?? 0)} Spieler, ${num(sizes.filter((n) => n === 1).length)} allein`}>
+          <span>Anzahl</span>
+          <input type="range" min={2} max={40} step={1} value={s.count} onChange={(e) => set({ count: Number(e.target.value) })} />
+          <b className="num">{num(s.count)}</b>
+        </label>
+        {view === "netz" && !focus && (
+          <Toggle on={s.groupMap} onClick={() => set({ groupMap: !s.groupMap })} title="Nur die Anführer, Linien = Verbindungen zwischen den Gruppen">
+            Ein Kopf je Gruppe
+          </Toggle>
+        )}
+      </div>
+    )
+  );
+}
+
+/** Tage von–bis */
+function Zeitraum({ v }: { v: ExplorerView }) {
+  const { last, from, to, data, pickRange } = v;
+  return (
+    last >= 0 && (
+      <div className="cs__time">
+        <span className="eyebrow">Zeitraum</span>
+        <span className="cs__dates">{from === to ? dayLabel(data.days[to]) : `${dayLabel(data.days[from])} – ${dayLabel(data.days[to])}`}</span>
+        <DayRange last={last} from={from} to={to} label={(i) => dayLabel(data.days[i])} onChange={pickRange} />
+      </div>
+    )
+  );
+}
+
+/** Richtung und Ringe der Distanz-Ansicht */
+function DistanzAbschnitt({ v }: { v: ExplorerView }) {
+  const { view, sec, focus, s, set, linked } = v;
+  return (
     view === "distanz" &&
     sec(
       "ansicht",
@@ -249,216 +435,130 @@ export function CommunityExplorer({
           </>
         )}
       </>,
-    );
+    )
+  );
+}
 
+/** Was wie viel zählt */
+function Verteilung({ v }: { v: ExplorerView }) {
+  const { sec, balanced, solo, s, soloPick, set } = v;
   return (
-    <div className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
-      <dl className="grid st-figs st-figs--7">
-        <div className="box st-fig" data-tone="twitch">
-          <dt>Raids</dt>
-          <FigValue>{num(raids)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="diamond">
-          <dt title="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">Geteilte Chats</dt>
-          <FigValue>{num(chats)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="amethyst">
-          <dt title="Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)">Voicechat</dt>
-          <FigValue unit="Std">{num(voiceHours)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="grass">
-          <dt title="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar">Im Titel genannt</dt>
-          <FigValue unit="Std">{num(titleHours)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="gold">
-          <dt title="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">Chat-Nachrichten</dt>
-          <FigValue>{num(msgs)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="pink">
-          <dt title={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>Verbindungen</dt>
-          <FigValue>{num(counts.length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="sky">
-          <dt>{!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"}</dt>
-          <FigValue unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</FigValue>
-        </div>
-      </dl>
-
-      <div className="conn__layout" data-nosidebar={!sidebar || undefined}>
-        {sidebar && (
-          <aside className="conn__side box cs" data-tone="white" id="comm-settings" aria-label="Einstellungen">
-            <div className="cs__head">
-              <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht">
-                {VIEWS.map((v) => (
-                  <button key={v.key} type="button" role="tab" aria-selected={view === v.key} title={v.hint} onClick={() => setView(v.key)}>
-                    {v.label}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="pick__x cs__hide" onClick={() => setSidebar(false)} aria-label="Einstellungen ausblenden" title="Einstellungen ausblenden">
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
-              </button>
-            </div>
-            <div className="comm__player">
-              <PlayerSearch players={nodes} value={focus} onChange={select} label="Spieler auswählen" empty={{ label: "Alle Spieler" }} />
-            </div>
-            {focus && (
-              <Link className="cs__profile" href={`/spieler/${encodeURIComponent(focus)}`} title={`Profil von ${name(focus)} öffnen`}>
-                <Head id={focus} uuid={byId.get(focus)?.uuid} name={name(focus)} size={24} decorative />
-                <span>
-                  <b>Profil von {name(focus)}</b>
-                  {(fg !== undefined || !linkedFocus) && <small className="muted">{fg !== undefined ? `Gruppe um ${name(analysis.groups[fg].leader)}` : "in diesem Zeitraum ohne Verbindung"}</small>}
-                </span>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
-              </Link>
-            )}
-            <div className="cs__toggles">
-              <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
-                Gruppen
-              </Toggle>
-              <Seg label="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
-            </div>
-            {s.groups && (
-              <div className="cs__groupbar">
-                <label className="cs__row" title={`Gewünschte Zahl, so nah wie möglich. Gefunden: ${num(analysis.groups.length)} Gruppen, größte ${num(sizes[0] ?? 0)} Spieler, ${num(sizes.filter((n) => n === 1).length)} allein`}>
-                  <span>Anzahl</span>
-                  <input type="range" min={2} max={40} step={1} value={s.count} onChange={(e) => set({ count: Number(e.target.value) })} />
-                  <b className="num">{num(s.count)}</b>
-                </label>
-                {view === "netz" && !focus && (
-                  <Toggle on={s.groupMap} onClick={() => set({ groupMap: !s.groupMap })} title="Nur die Anführer, Linien = Verbindungen zwischen den Gruppen">
-                    Ein Kopf je Gruppe
-                  </Toggle>
-                )}
-              </div>
-            )}
-            {last >= 0 && (
-              <div className="cs__time">
-                <span className="eyebrow">Zeitraum</span>
-                <span className="cs__dates">{from === to ? dayLabel(data.days[to]) : `${dayLabel(data.days[from])} – ${dayLabel(data.days[to])}`}</span>
-                <DayRange last={last} from={from} to={to} label={(i) => dayLabel(data.days[i])} onChange={pickRange} />
-              </div>
-            )}
-            {viewSection}
-            {sec(
-              "verteilung",
-              "Verteilung",
-              balanced ? "ausgewogen" : solo ? `nur ${KIND_INFO[solo].label}` : "eigene",
-              <>
-                {LINK_KINDS.map((k) => {
-                  const w = s.weights[k];
-                  return (
-                    <div key={k} className="cs__row" data-off={w === 0 || undefined}>
-                      <button
-                        type="button"
-                        className="cs__kind"
-                        aria-pressed={solo === k}
-                        onClick={() => soloPick(k)}
-                        title={`${KIND_INFO[k].hint}. ${solo === k ? "Anklicken: wieder alles ausgewogen" : "Anklicken: nur das zählt"}`}
-                      >
-                        <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
-                      </button>
-                      <input
-                        type="range"
-                        min={0}
-                        max={5}
-                        step={0.25}
-                        value={w}
-                        onChange={(e) => set({ weights: { ...s.weights, [k]: Number(e.target.value) } })}
-                        aria-label={`Gewicht ${KIND_INFO[k].label}`}
-                        aria-valuetext={w === 0 ? "aus" : `Faktor ${dec2Fmt.format(w)}`}
-                        title={w === 0 ? "zählt nicht" : KIND_INFO[k].unit(w)}
-                      />
-                      <b className="num">{w === 0 ? "aus" : `×${dec2Fmt.format(w)}`}</b>
-                    </div>
-                  );
-                })}
-                {!balanced && (
-                  <button type="button" className="linkbtn cs__balance" onClick={() => set({ weights: DEFAULT_WEIGHTS })}>
-                    Ausgewogen
-                  </button>
-                )}
-              </>,
-            )}
-            {sec(
-              "filter",
-              "Filter",
-              [minCount ? `${minCount} Mindestwert${minCount === 1 ? "" : "e"}` : null, s.min ? `ab ${dec2Fmt.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
-              <>
-                <span className="cs__sub muted">Mindestwert je Paar: darunter zählt die Art nicht</span>
-                {LINK_KINDS.map((k) => {
-                  const st = MIN_INFO[k].steps;
-                  const v = s.mins[k];
-                  return (
-                    <label key={k} className="cs__row cs__row--min" data-off={s.weights[k] === 0 || undefined} title={MIN_INFO[k].hint}>
-                      <span className="cs__kind">
-                        <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={st.length - 1}
-                        step={1}
-                        value={Math.max(0, st.findIndex((x) => x >= v))}
-                        onChange={(e) => set({ mins: { ...s.mins, [k]: st[Number(e.target.value)] } })}
-                        aria-label={`Mindestwert ${KIND_INFO[k].label}`}
-                        aria-valuetext={v === 0 ? "alle" : `ab ${MIN_INFO[k].label(v)}`}
-                      />
-                      <b className="num">{v === 0 ? "alle" : MIN_INFO[k].label(v)}</b>
-                    </label>
-                  );
-                })}
-                <div className="cs__toggles">
-                  <Seg label="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
-                  <Toggle on={s.mutual} onClick={() => set({ mutual: !s.mutual })} title="Nur, wenn beide etwas für den anderen tun: raiden sich, schreiben beieinander, nennen sich im Titel oder teilen einen Chat">
-                    Nur gegenseitige
-                  </Toggle>
-                </div>
-                <label className="cs__row" title="Schwächere Verbindungen ausblenden (gilt auch für Distanz und Gruppen)">
-                  <span>Mindeststärke</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={minSteps.length - 1}
-                    step={1}
-                    value={Math.max(0, minSteps.findIndex((v) => v >= s.min))}
-                    onChange={(e) => set({ min: minSteps[Number(e.target.value)] })}
-                    aria-valuetext={s.min === 0 ? "alle" : `ab ${dec2Fmt.format(s.min)} Punkten`}
-                  />
-                  <b className="num">{s.min === 0 ? "alle" : `${dec2Fmt.format(s.min)} P.`}</b>
-                </label>
-              </>,
-            )}
-            {changed && (
+    sec(
+      "verteilung",
+      "Verteilung",
+      balanced ? "ausgewogen" : solo ? `nur ${KIND_INFO[solo].label}` : "eigene",
+      <>
+        {LINK_KINDS.map((k) => {
+          const w = s.weights[k];
+          return (
+            <div key={k} className="cs__row" data-off={w === 0 || undefined}>
               <button
                 type="button"
-                className="linkbtn cs__reset"
-                onClick={() => {
-                  setS({ ...SETTINGS_DEFAULTS });
-                  setRange({ from: 0, to: null });
-                }}
+                className="cs__kind"
+                aria-pressed={solo === k}
+                onClick={() => soloPick(k)}
+                title={`${KIND_INFO[k].hint}. ${solo === k ? "Anklicken: wieder alles ausgewogen" : "Anklicken: nur das zählt"}`}
               >
-                Alles zurücksetzen
+                <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
               </button>
-            )}
-          </aside>
+              <input
+                type="range"
+                min={0}
+                max={5}
+                step={0.25}
+                value={w}
+                onChange={(e) => set({ weights: { ...s.weights, [k]: Number(e.target.value) } })}
+                aria-label={`Gewicht ${KIND_INFO[k].label}`}
+                aria-valuetext={w === 0 ? "aus" : `Faktor ${dec2Fmt.format(w)}`}
+                title={w === 0 ? "zählt nicht" : KIND_INFO[k].unit(w)}
+              />
+              <b className="num">{w === 0 ? "aus" : `×${dec2Fmt.format(w)}`}</b>
+            </div>
+          );
+        })}
+        {!balanced && (
+          <button type="button" className="linkbtn cs__balance" onClick={() => set({ weights: DEFAULT_WEIGHTS })}>
+            Ausgewogen
+          </button>
         )}
+      </>,
+    )
+  );
+}
 
-        <div className="conn__main">
-          {!sidebar && (
-            <button type="button" className="btn btn--small cs__open" data-tone="white" onClick={() => setSidebar(true)} aria-controls="comm-settings" aria-expanded="false">
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3L6 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg> Einstellungen
-            </button>
-          )}
-          {last < 0 ? (
-            <p className="muted">Noch keine Verbindungen erfasst.</p>
-          ) : view === "netz" ? (
-            <NetzView c={c} />
-          ) : (
-            <NaeheView c={c} />
-          )}
+/** Mindestwerte und Auswahl */
+function Filter({ v }: { v: ExplorerView }) {
+  const { sec, minCount, s, set, minSteps } = v;
+  return (
+    sec(
+      "filter",
+      "Filter",
+      [minCount ? `${minCount} Mindestwert${minCount === 1 ? "" : "e"}` : null, s.min ? `ab ${dec2Fmt.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
+      <>
+        <span className="cs__sub muted">Mindestwert je Paar: darunter zählt die Art nicht</span>
+        {LINK_KINDS.map((k) => {
+          const st = MIN_INFO[k].steps;
+          const v = s.mins[k];
+          return (
+            <label key={k} className="cs__row cs__row--min" data-off={s.weights[k] === 0 || undefined} title={MIN_INFO[k].hint}>
+              <span className="cs__kind">
+                <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={st.length - 1}
+                step={1}
+                value={Math.max(0, st.findIndex((x) => x >= v))}
+                onChange={(e) => set({ mins: { ...s.mins, [k]: st[Number(e.target.value)] } })}
+                aria-label={`Mindestwert ${KIND_INFO[k].label}`}
+                aria-valuetext={v === 0 ? "alle" : `ab ${MIN_INFO[k].label(v)}`}
+              />
+              <b className="num">{v === 0 ? "alle" : MIN_INFO[k].label(v)}</b>
+            </label>
+          );
+        })}
+        <div className="cs__toggles">
+          <Seg label="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
+          <Toggle on={s.mutual} onClick={() => set({ mutual: !s.mutual })} title="Nur, wenn beide etwas für den anderen tun: raiden sich, schreiben beieinander, nennen sich im Titel oder teilen einen Chat">
+            Nur gegenseitige
+          </Toggle>
         </div>
-      </div>
+        <label className="cs__row" title="Schwächere Verbindungen ausblenden (gilt auch für Distanz und Gruppen)">
+          <span>Mindeststärke</span>
+          <input
+            type="range"
+            min={0}
+            max={minSteps.length - 1}
+            step={1}
+            value={Math.max(0, minSteps.findIndex((v) => v >= s.min))}
+            onChange={(e) => set({ min: minSteps[Number(e.target.value)] })}
+            aria-valuetext={s.min === 0 ? "alle" : `ab ${dec2Fmt.format(s.min)} Punkten`}
+          />
+          <b className="num">{s.min === 0 ? "alle" : `${dec2Fmt.format(s.min)} P.`}</b>
+        </label>
+      </>,
+    )
+  );
+}
+
+/** Netz oder Distanz */
+function Hauptbild({ v }: { v: ExplorerView }) {
+  const { sidebar, setSidebar, last, view, c } = v;
+  return (
+    <div className="conn__main">
+      {!sidebar && (
+        <button type="button" className="btn btn--small cs__open" data-tone="white" onClick={() => setSidebar(true)} aria-controls="comm-settings" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3L6 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg> Einstellungen
+        </button>
+      )}
+      {last < 0 ? (
+        <p className="muted">Noch keine Verbindungen erfasst.</p>
+      ) : view === "netz" ? (
+        <NetzView c={c} />
+      ) : (
+        <NaeheView c={c} />
+      )}
     </div>
   );
 }
