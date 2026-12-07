@@ -488,10 +488,9 @@ export const KNOWN_LOGINS: Record<string, string> = {
   mialilia: "mialiliaa",
 };
 
-const newPlayers = new Set<string>();
 /**
- * Spieler, die schon einmal gejoint sind (laut Ereignissen). Fehlt ein Spieler nur in der Spielerliste – etwa nach
- * einem Datenbank-Wechsel –, ist er trotzdem nicht neu. Einmal vor dem ersten Vergleich geladen.
+ * Spieler, die schon einmal gejoint sind (laut Ereignissen): Alle anderen bekommen beim nächsten Join „Neu“, auch wenn
+ * craftattack.one sie schon vorher (offline) in der Liste führte. Einmal vor dem ersten Vergleich geladen.
  */
 let knownPlayers: Set<string> | null = null;
 async function loadKnownPlayers(): Promise<void> {
@@ -547,7 +546,6 @@ function ensurePlayer(
       detail: null,
     };
     state.players[p.id] = ps;
-    if (!knownPlayers?.has(p.id)) newPlayers.add(p.id);
   }
   ps.name = p.name || ps.name;
   ps.uuid = p.uuid || ps.uuid;
@@ -608,13 +606,14 @@ function diffJoinLeave(ctx: DiffContext) {
       ps.afkSince = null;
       if (!first) {
         push({
-          type: newPlayers.has(p.id) ? "first_join" : "join",
+          type: knownPlayers?.has(p.id) === false ? "first_join" : "join",
           player: p.id,
           playerName: p.name,
           uuid: p.uuid,
           where: "server",
         });
       }
+      knownPlayers?.add(p.id);
     }
   }
   for (const ps of Object.values(state.players)) {
@@ -1236,7 +1235,6 @@ function diffSnapshot(
   const first = state.latest === null;
   const onlineBeforePoll = new Map(Object.values(state.players).map((player) => [player.id, player.online]));
   const sinceLast = state.lastOk ? Math.min(Math.max(0, (nowDate.getTime() - Date.parse(state.lastOk)) / 1000), 300) : 0;
-  newPlayers.clear();
   const onlineNow = new Set(stats.online.map((p) => p.id));
   const ctx: DiffContext = { state, stats, nowDate, now, first, sinceLast, onlineNow, events, push, pushAt };
 

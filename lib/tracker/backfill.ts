@@ -71,9 +71,10 @@ const overlaps = (phases: Map<string, [number, number][]>, player: string, a: nu
  * 3 = alle AFK-Ereignisse mit der aktuellen AFK-Schwelle aus dem Verlauf neu aufgebaut,
  * 4 = doppelte Meilensteine und Stream-Flackern (vorschnelles Ende + erneuter Start) entfernt (lib/tracker/eventDedupe.ts),
  * 5 = Rekord-Ereignisse aus dem Verlauf neu aufgebaut (nach Datenbank-Wechseln fingen die Rekorde wieder bei 0 an),
- * 6 = „Neu“ (first_join) je Spieler höchstens einmal, beim ersten Auftauchen (Datenbank-Wechsel hatten Doppelte erzeugt)
+ * 6 = „Neu“ (first_join) je Spieler höchstens einmal, beim ersten Auftauchen (Datenbank-Wechsel hatten Doppelte erzeugt),
+ * 7 = „Neu“ beim ersten Join aller Spieler, auch wer beim Tracker-Start schon online war oder vorher offline in der Liste stand
  */
-const HISTORY_FIX_LEVEL = 6;
+const HISTORY_FIX_LEVEL = 7;
 
 /** Alle Nachträge beim Prozessstart, in der richtigen Reihenfolge. */
 export async function runBackfills(): Promise<void> {
@@ -196,9 +197,9 @@ async function fixHistoryOnce(): Promise<void> {
     const { removed, added } = await rebuildRecordEvents();
     console.log(`[tracker] Rekorde aus dem Verlauf neu aufgebaut: ${removed} alte Rekord-Ereignisse entfernt, ${added} eingetragen`);
   }
-  if (level < 6) {
-    const { toJoin, toFirst } = await fixFirstJoins();
-    console.log(`[tracker] „Neu“ vereinheitlicht: ${toJoin} zu Join, ${toFirst} zu „Neu“`);
+  if (level < 7) {
+    const { toJoin, toFirst, added } = await fixFirstJoins();
+    console.log(`[tracker] „Neu“ vereinheitlicht: ${toJoin} zu Join, ${toFirst} zu „Neu“, ${added} nachgetragen`);
   }
   await db.query(`UPDATE tracker_meta SET history_fix = $1 WHERE id = 1`, [HISTORY_FIX_LEVEL]);
 }
@@ -450,26 +451,30 @@ async function seedRecordsFromHistory(): Promise<void> {
 }
 
 /**
- * „Neu“ ist der erste Join eines Spielers (first_join statt join, die Sitzung beginnt dort trotzdem). Nach den
- * Datenbank-Wechseln kannte der Tracker die Spieler nicht mehr und vergab „Neu“ bis zu dreimal. Richtig ist: genau
- * der früheste Join – außer der Spieler war schon beim ersten Messpunkt online (dann gibt es kein „Neu“). Alle
- * anderen first_join werden wieder zu join; nichts wird gelöscht, die Sitzungen bleiben unverändert.
+ * „Neu“ ist der erste Join jedes Spielers (first_join statt join, die Sitzung beginnt dort trotzdem), alle weiteren
+ * sind join. Wer beim Start des Trackers schon online war, hat dafür kein Ereignis (das erste ist ein leave): Dort wird
+ * „Neu“ zum Beginn dieser Sitzung nachgetragen (meta.atStart). Nichts wird gelöscht, die Sitzungen bleiben unverändert.
  */
-async function fixFirstJoins(): Promise<{ toJoin: number; toFirst: number }> {
+async function fixFirstJoins(): Promise<{ toJoin: number; toFirst: number; added: number }> {
   await ensureLoaded();
   const db = await getDb();
+  const atStart = await db.query<{ player: string; name: string; uuid: string; at: Date }>(
+    `SELECT f.player, p.name, p.uuid, greatest(p.first_seen, f.at - make_interval(secs => f.secs)) AS at
+       FROM (SELECT DISTINCT ON (player) player, type, at, coalesce((meta->>'sessionSeconds')::float8, 0) AS secs
+               FROM events WHERE type IN ('join', 'first_join', 'leave') AND player IS NOT NULL ORDER BY player, at, id) f
+       JOIN players p ON p.id = f.player
+      WHERE f.type = 'leave' AND p.first_seen < f.at`,
+  );
+  const added = await insertPastEvents(
+    atStart.rows.map((r) => ({ id: `first-join-${r.player}`, at: r.at.toISOString(), type: "first_join", player: r.player, playerName: r.name, uuid: r.uuid, where: "server", meta: { atStart: true } })),
+  );
   const rows = await db.query<{ id: string; first: boolean }>(
-    `WITH t0 AS (SELECT min(at) AS t0 FROM player_history),
-          h AS (SELECT player, min(at) AS online FROM player_history WHERE online GROUP BY player),
-          j AS (SELECT DISTINCT ON (player) player, id AS first_id, at AS first_at
-                  FROM events WHERE type IN ('join', 'first_join') AND player IS NOT NULL ORDER BY player, at, id),
-          want AS (SELECT j.player, j.first_id, least(coalesce(h.online, j.first_at), j.first_at) > t0.t0 + interval '2 minutes' AS neu
-                     FROM j LEFT JOIN h USING (player), t0)
-     SELECT e.id, (e.id = w.first_id AND w.neu) AS first
-       FROM events e JOIN want w ON w.player = e.player
-      WHERE e.type IN ('join', 'first_join') AND (e.type = 'first_join') <> (e.id = w.first_id AND w.neu)`,
+    `SELECT id, rn = 1 AS first
+       FROM (SELECT id, type, row_number() OVER (PARTITION BY player ORDER BY at, id) AS rn
+               FROM events WHERE type IN ('join', 'first_join') AND player IS NOT NULL) j
+      WHERE (type = 'first_join') <> (rn = 1)`,
   );
   const changes = rows.rows.map((r) => ({ id: r.id, type: (r.first ? "first_join" : "join") as EventType }));
   await setEventTypes(changes);
-  return { toJoin: changes.filter((c) => c.type === "join").length, toFirst: changes.filter((c) => c.type === "first_join").length };
+  return { toJoin: changes.filter((c) => c.type === "join").length, toFirst: changes.filter((c) => c.type === "first_join").length, added };
 }

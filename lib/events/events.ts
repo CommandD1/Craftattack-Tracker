@@ -356,7 +356,7 @@ export const EVENT_META: Record<EventType, EventMeta> = {
     label: "Neu",
     tone: "white",
     text: () => "ist zum ersten Mal auf dem Server aufgetaucht",
-    sub: () => "Zumindest seit der Tracker läuft.",
+    sub: (e) => (e.meta?.atStart ? "War beim Start des Trackers schon auf dem Server." : "Zumindest seit der Tracker läuft."),
   },
   rank: {
     label: "Rang",
