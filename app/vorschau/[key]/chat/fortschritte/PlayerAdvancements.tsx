@@ -1,3 +1,4 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { ADVANCEMENTS, ADV_BY_ID } from "@/lib/advancements";
@@ -7,7 +8,6 @@ import { num } from "@/lib/format";
 import { getAdvancementBoard, type AdvStatus } from "@/lib/playerAdvancements";
 import type { PlayerState } from "@/lib/types";
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const advTitle = new Map(ADVANCEMENTS.map((a) => [a.id, a.title]));
 const title = (id: string) => advTitle.get(id) ?? id.replace(/^minecraft:/, "");
 const mins = (s: number | null) => (s == null ? "" : ` (${s < 0 ? "−" : "+"}${Math.round(Math.abs(s) / 6) / 10} min)`);
@@ -116,7 +116,7 @@ export async function PlayerAdvancements({
                       <td>{e.sources.map((s) => name(s)).join(", ")}</td>
                       <td>
                         <a href={e.url} target="_blank" rel="noopener noreferrer">
-                          {when.format(new Date(e.at))}
+                          {dmTimeFmt.format(new Date(e.at))}
                         </a>
                       </td>
                     </tr>
@@ -154,7 +154,7 @@ export async function PlayerAdvancements({
                       <td>{name(e.source)}</td>
                       <td>
                         <a href={e.url} target="_blank" rel="noopener noreferrer">
-                          {when.format(new Date(e.at))}
+                          {dmTimeFmt.format(new Date(e.at))}
                         </a>
                       </td>
                     </tr>

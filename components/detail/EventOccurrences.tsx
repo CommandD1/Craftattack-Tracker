@@ -1,5 +1,6 @@
 "use client";
 
+import { dmShortFmt, dayTimeFmt, isoDayFmt } from "@/lib/dateFormats";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { distance, duration, headUrl, hearts, num } from "@/lib/format";
@@ -12,9 +13,6 @@ import { distance, duration, headUrl, hearts, num } from "@/lib/format";
 type Format = "num" | "distance" | "duration" | "hearts" | "rank" | "nth";
 // Rang: Stärke = 4 − Platz (lib/eventDetail.ts), angezeigt als Platz
 const FMT: Record<Format, (v: number) => string> = { num, distance, duration, hearts: (v) => `${hearts(v)} Herzen`, rank: (v) => `Platz ${Math.round(4 - v)}`, nth: (v) => `als ${Math.round(v)}.` };
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
-const tipFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 
 /** Wie viele der stärksten bei „alle“ als Kopf erscheinen */
 const HEADS = 60;
@@ -77,7 +75,7 @@ export function EventOccurrences({
     const out: number[] = [];
     let last = "";
     for (let t = t0; t <= t1; t += 3600_000) {
-      const k = dayKey.format(t);
+      const k = isoDayFmt.format(t);
       if (k !== last && new Date(t).getUTCMinutes() === 0) {
         out.push(t);
         last = k;
@@ -126,7 +124,7 @@ export function EventOccurrences({
             <line x1={x(t)} x2={x(t)} y1={T} y2={H - B} className="ewc__grid" opacity={0.6} />
             {i % every === 0 && (
               <text x={x(t)} y={H - 8} textAnchor="middle" className="ewc__tick">
-                {dayFmt.format(t + 12 * 3600_000)}
+                {dmShortFmt.format(t + 12 * 3600_000)}
               </text>
             )}
           </g>
@@ -162,7 +160,7 @@ export function EventOccurrences({
       {h && (
         <div className="ewc__tip" style={{ left: `${(x(h[0]) / W) * 100}%` }} role="status">
           {h[2] >= 0 && <b>{who[h[2]][1]} · </b>}
-          <b>{fmt(h[1])}</b> · {tipFmt.format(h[0])}
+          <b>{fmt(h[1])}</b> · {dayTimeFmt.format(h[0])}
           {ids[h[3]] === current ? " · dieses Ereignis" : " · Klick öffnet es"}
         </div>
       )}

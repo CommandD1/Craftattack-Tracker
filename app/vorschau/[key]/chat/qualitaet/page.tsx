@@ -1,3 +1,4 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -5,7 +6,7 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { FigValue } from "@/components/FigValue";
 import { previewGate } from "@/lib/preview";
 import { loadChatQuality, type QualityAgg } from "@/lib/chatQuality";
-import { num } from "@/lib/format";
+import { num, percentText } from "@/lib/format";
 import { loadTracker } from "@/lib/data";
 import "../../../../youtube/youtube.css";
 
@@ -13,8 +14,6 @@ export const metadata: Metadata = { title: "Chat-Qualität" };
 
 const KIND: Record<string, string> = { chat: "Nachrichten", advancement: "Erfolge", join: "Beitritte", leave: "Abgänge", death: "Tode", waypoint: "Wegpunkte" };
 const RAW: Record<string, string> = { line: "als Zeile gedeutet", cont: "an Zeile davor angehängt", dup: "doppelt", ungenutzt: "nicht gedeutet" };
-const pct = (v: number | null | undefined) => (v == null ? "–" : `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`);
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dayFmt = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
 
 function Bar({ v, max = 100, tone }: { v: number; max?: number; tone?: "good" | "bad" }) {
@@ -48,15 +47,15 @@ function AggTable({ rows, label, keyOf }: { rows: QualityAgg[]; label: string; k
               <td>{keyOf(r)}</td>
               <td className="yt-num">{num(r.n)}</td>
               <td className="yt-num">
-                <strong>{pct(r.good)}</strong>
+                <strong>{percentText(r.good)}</strong>
               </td>
               <td className="yt-barcell">
                 <Bar v={r.good} />
               </td>
-              <td className="yt-num">{pct(r.name)}</td>
-              <td className="yt-num">{pct(r.words)}</td>
-              <td className="yt-num">{pct(r.junk)}</td>
-              <td className="yt-num">{r.cer == null ? "–" : `${pct(r.cer)} (${num(r.cerN)})`}</td>
+              <td className="yt-num">{percentText(r.name)}</td>
+              <td className="yt-num">{percentText(r.words)}</td>
+              <td className="yt-num">{percentText(r.junk)}</td>
+              <td className="yt-num">{r.cer == null ? "–" : `${percentText(r.cer)} (${num(r.cerN)})`}</td>
             </tr>
           ))}
         </tbody>
@@ -82,7 +81,7 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
           Der Insider heißt „geh schlafen“. Gezählt sind alle Lesarten der Texterkennung („liege wie“, „liege uie“, „liege wis“, „liege …“). Zuerst{" "}
           {f ? (
             <>
-              von <b>{name(f.player)}</b> am {when.format(new Date(f.at))} Uhr, eine halbe Stunde nach Staffelstart
+              von <b>{name(f.player)}</b> am {dmTimeFmt.format(new Date(f.at))} Uhr, eine halbe Stunde nach Staffelstart
             </>
           ) : null}
           ; die nächsten folgten innerhalb von Minuten.
@@ -98,7 +97,7 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
           </div>
           <div className="box st-fig" data-tone="white">
             <dt>aller Nachrichten</dt>
-            <FigValue>{pct(l.share)}</FigValue>
+            <FigValue>{percentText(l.share)}</FigValue>
           </div>
           <div className="box st-fig" data-tone="white">
             <dt title="Nachrichten im Abstand von höchstens 3 Minuten">Wellen (≥ 3 Spieler)</dt>
@@ -125,7 +124,7 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
                       <td>{name(t.player)}</td>
                       <td className="yt-num">{num(t.n)}</td>
                       <td className="yt-num">
-                        <strong>{pct(t.share)}</strong>
+                        <strong>{percentText(t.share)}</strong>
                       </td>
                       <td className="yt-barcell">
                         <Bar v={t.share} />
@@ -141,7 +140,7 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
             <ul className="cq-liege__waves">
               {l.biggest.map((w) => (
                 <li key={w.at}>
-                  <b>{when.format(new Date(w.at))}</b> · {w.players.length} Spieler, {num(w.n)} Nachrichten in {w.min} Min.
+                  <b>{dmTimeFmt.format(new Date(w.at))}</b> · {w.players.length} Spieler, {num(w.n)} Nachrichten in {w.min} Min.
                   <br />
                   <small className="muted">{w.players.map(name).join(", ")}</small>
                 </li>
@@ -156,7 +155,7 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
         <p className="muted">Anteil an allen gelesenen Nachrichten des Tages (nur Tage mit mindestens 50 Nachrichten).</p>
         <div className="cq-cols" role="img" aria-label="Anteil von liege wie je Tag">
           {l.byDay.map((d) => (
-            <span key={d.day} title={`${dayFmt(d.day)}: ${pct(d.share)} (${num(d.n)}×)`} style={{ "--h": d.share / maxDay } as React.CSSProperties} data-death={d.day === "2026-11-01" ? "" : undefined}>
+            <span key={d.day} title={`${dayFmt(d.day)}: ${percentText(d.share)} (${num(d.n)}×)`} style={{ "--h": d.share / maxDay } as React.CSSProperties} data-death={d.day === "2026-11-01" ? "" : undefined}>
               <small>{dayFmt(d.day)}</small>
             </span>
           ))}
@@ -166,11 +165,11 @@ function LiegeWie({ l, name }: { l: NonNullable<Awaited<ReturnType<typeof loadCh
           Über den Tag
         </h3>
         <p className="muted">
-          Anteil an allen Nachrichten je Stunde (deutsche Zeit). Am höchsten um {peakHour.hour} Uhr ({pct(peakHour.share)}) – nicht spät abends.
+          Anteil an allen Nachrichten je Stunde (deutsche Zeit). Am höchsten um {peakHour.hour} Uhr ({percentText(peakHour.share)}) – nicht spät abends.
         </p>
         <div className="cq-cols cq-cols--hours" role="img" aria-label="Anteil von liege wie je Stunde">
           {l.byHour.map((h) => (
-            <span key={h.hour} title={`${h.hour}–${h.hour + 1} Uhr: ${pct(h.share)} (${num(h.n)}×)`} style={{ "--h": (h.share ?? 0) / maxHour } as React.CSSProperties}>
+            <span key={h.hour} title={`${h.hour}–${h.hour + 1} Uhr: ${percentText(h.share)} (${num(h.n)}×)`} style={{ "--h": (h.share ?? 0) / maxHour } as React.CSSProperties}>
               <small>{h.hour % 3 === 0 ? h.hour : ""}</small>
             </span>
           ))}
@@ -216,7 +215,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
           <h1>Wie gut liest der Scan den Chat?</h1>
           <p className="lead">
             Der VOD-Scan liest den Ingame-Chat per Texterkennung aus Stream-Aufnahmen; dieselbe Zeile steht in mehreren Streams und wird so mehrfach gelesen. Hier alle
-            Messungen auf einen Blick, Stand {when.format(new Date(q.made))} Uhr.
+            Messungen auf einen Blick, Stand {dmTimeFmt.format(new Date(q.made))} Uhr.
           </p>
         </div>
       </section>
@@ -230,20 +229,20 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Spieler erkannt, mind. 80 % bekannte Wörter, kein Zeichenmüll">davon zeigbar</dt>
-              <FigValue>{pct(q.total.good)}</FigValue>
+              <FigValue>{percentText(q.total.good)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>Name erkannt</dt>
-              <FigValue>{pct(q.total.name)}</FigValue>
+              <FigValue>{percentText(q.total.name)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="gegen den Mehrheitstext derselben Nachricht">Fehler je Zeichen</dt>
-              <FigValue>{pct(q.total.cer)}</FigValue>
+              <FigValue>{percentText(q.total.cer)}</FigValue>
             </div>
           </dl>
           <p className="cq-note">
-            Nachrichten (zusammengefasste Lesungen): {num(showable.alle.n)}, davon {pct(showable.alle.pct)} zeigbar. Mit mindestens 2 Lesungen {pct(multi?.pct)}, mit nur
-            einer {pct(showable["1 Lesung"]?.pct)}.
+            Nachrichten (zusammengefasste Lesungen): {num(showable.alle.n)}, davon {percentText(showable.alle.pct)} zeigbar. Mit mindestens 2 Lesungen {percentText(multi?.pct)}, mit nur
+            einer {percentText(showable["1 Lesung"]?.pct)}.
           </p>
         </div>
       </section>
@@ -275,12 +274,12 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
                       <td>{KIND[k.kind] ?? k.kind}</td>
                       <td className="yt-num">{num(k.n)}</td>
                       <td className="yt-num">
-                        <strong>{pct((100 * k.ok) / Math.max(1, k.n))}</strong>
+                        <strong>{percentText((100 * k.ok) / Math.max(1, k.n))}</strong>
                       </td>
                       <td className="yt-barcell">
                         <Bar v={k.ok} max={k.n} />
                       </td>
-                      <td className="yt-num">{pct((100 * k.multi) / Math.max(1, k.n))}</td>
+                      <td className="yt-num">{percentText((100 * k.multi) / Math.max(1, k.n))}</td>
                       <td className="yt-num">{num(k.open)}</td>
                       <td className="yt-num">{num(k.foreign)}</td>
                     </tr>
@@ -321,14 +320,14 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
                       <td>{KIND[t.kind] ?? t.kind}</td>
                       <td className="yt-num">{num(t.chat)}</td>
                       <td className="yt-num">
-                        <strong>{pct(t.precision)}</strong>
+                        <strong>{percentText(t.precision)}</strong>
                       </td>
                       <td className="yt-barcell">
                         <Bar v={t.precision} />
                       </td>
                       <td className="yt-num">{num(t.tracker)}</td>
                       <td className="yt-num">
-                        <strong>{pct(t.recall)}</strong>
+                        <strong>{percentText(t.recall)}</strong>
                       </td>
                       <td className="yt-barcell">
                         <Bar v={t.recall} />
@@ -414,7 +413,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
                   <span>{RAW[r.used] ?? r.used}</span>
                   <Bar v={r.n} max={rawTotal} />
                   <span className="num">
-                    {num(r.n)} ({pct((100 * r.n) / Math.max(1, rawTotal))})
+                    {num(r.n)} ({percentText((100 * r.n) / Math.max(1, rawTotal))})
                   </span>
                 </li>
               ))}
@@ -433,7 +432,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
               <ul>
                 {q.samples.gut.map((m, i) => (
                   <li key={i}>
-                    <small className="muted">{when.format(new Date(m.at))}</small> <b>{m.player}</b>: {m.text} <small className="muted">({m.reads}×)</small>
+                    <small className="muted">{dmTimeFmt.format(new Date(m.at))}</small> <b>{m.player}</b>: {m.text} <small className="muted">({m.reads}×)</small>
                   </li>
                 ))}
               </ul>
@@ -443,7 +442,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/qualitaet">) {
               <ul>
                 {q.samples.eineLesung.map((m, i) => (
                   <li key={i}>
-                    <small className="muted">{when.format(new Date(m.at))}</small> <b>{m.player}</b>: {m.text}
+                    <small className="muted">{dmTimeFmt.format(new Date(m.at))}</small> <b>{m.player}</b>: {m.text}
                   </li>
                 ))}
               </ul>

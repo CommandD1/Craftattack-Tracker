@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { trackedSecondsOf } from "@/lib/playtime";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
 import { redirect } from "next/navigation";
@@ -61,7 +62,7 @@ async function Stats(props: PageProps<"/statistik">) {
   ]);
 
   const players = Object.values(state.players);
-  const tracked = (p: (typeof players)[number]) => p.trackedSeconds + (p.online && p.sessionStart ? (now - Date.parse(p.sessionStart)) / 1000 : 0);
+  const tracked = (p: (typeof players)[number]) => trackedSecondsOf(p, now);
   const top = <T,>(arr: T[], score: (x: T) => number) => arr.reduce<T | null>((best, x) => (best === null || score(x) > score(best) ? x : best), null);
 
   const longest = top(players.filter((p) => p.longestSession > 0), (p) => p.longestSession);
@@ -234,7 +235,7 @@ async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; pi
     ),
     Promise.all(BIGGEST.map((b) => getBiggestEvents(b.type, 1, p.id))),
   ]);
-  const tracked = p.trackedSeconds + (p.online && p.sessionStart ? (now - Date.parse(p.sessionStart)) / 1000 : 0);
+  const tracked = trackedSecondsOf(p, now);
   const me = { id: p.id, name: p.name };
   const q = encodeURIComponent(p.id);
   return (

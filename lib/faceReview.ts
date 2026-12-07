@@ -1,17 +1,10 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Interne Vorschau-Seite „Gesichter zuordnen“ (/vorschau/<key>/gesichter) für den VOD-Scan des Rückblick-Videos:
- * unbekannte Köpfe aus der Voicechat-Liste, nach Ähnlichkeit gruppiert. Daten und Zuordnungen liegen als Dateien im
- * Videoprojekt (FACE_REVIEW_DIR, Standard ~/craftattack-stats/review): face-review.json (vom Scan erzeugt, nur
- * gelesen) und face-labels.json (hier geschrieben). Keine Verbindung zur Tracker-Datenbank.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-const DATA = join(DIR, "face-review.json");
-const LABELS = join(DIR, "face-labels.json");
+const DATA = join(REVIEW_DIR, "face-review.json");
+const LABELS = join(REVIEW_DIR, "face-labels.json");
 
 export type FaceGroup = {
   id: number;
@@ -66,7 +59,7 @@ export async function loadFaceReview(): Promise<FaceReviewData | null> {
 export async function readFaceThumb(file: string): Promise<Buffer | null> {
   if (!/^\d+-\d+-\d+\.png$/.test(file)) return null;
   try {
-    return await readFile(join(DIR, "thumbs", file));
+    return await readFile(join(REVIEW_DIR, "thumbs", file));
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { timeFmt, dMonTimeFmt } from "@/lib/dateFormats";
 import type { SparkKey } from "@/lib/sparkSeries";
 import { boardValue, eur, num } from "@/lib/format";
 import Link from "next/link";
@@ -27,8 +28,6 @@ const FORMAT: Record<SparkKey, (v: number) => string> = {
   twitchEarnings: eur,
 };
 
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const df = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /**
  * Verlaufskurve einer Kennzahl für die Statistik-Kacheln im Profil; die Reihe baut `sparkSeries` auf dem Server.
@@ -55,8 +54,8 @@ export function StatSpark({ data: series, k, label, height = 56, href }: { data:
     <>
       <Sparkline points={data} width={320} height={height} format={format} step={k !== "viewers"} label={label} zones={zones} />
       <div className="chart__axis">
-        <span>{t1 - t0 > 36e5 * 20 ? df.format(t0) : tf.format(t0)}</span>
-        <span>{tf.format(t1)}</span>
+        <span>{t1 - t0 > 36e5 * 20 ? dMonTimeFmt.format(t0) : timeFmt.format(t0)}</span>
+        <span>{timeFmt.format(t1)}</span>
       </div>
     </>
   );

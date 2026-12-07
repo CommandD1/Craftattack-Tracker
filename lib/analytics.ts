@@ -1,4 +1,6 @@
+import { isoDayFmt } from "./dateFormats";
 import "server-only";
+import { trackedSecondsOf } from "./playtime";
 import { connection } from "next/server";
 import { getDb } from "./db";
 import { ensureLoaded, getAllSessions, getDailyEventSum, getEvents, getState, getTopSnapshotsAt, type StoredSession } from "./store";
@@ -13,11 +15,10 @@ import { snapshot } from "./snapshots";
 
 /* ============================================================ Tage (Europe/Berlin) */
 
-const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 const partsFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", weekday: "short", hourCycle: "h23" });
 
 /** Kalendertag (YYYY-MM-DD) in Berliner Zeit */
-export const dayKey = (ms: number) => dayFmt.format(new Date(ms));
+export const dayKey = (ms: number) => isoDayFmt.format(new Date(ms));
 
 /** Mitternacht (Berlin) eines Tages als Millisekunden – robust gegen Sommer-/Winterzeit */
 function dayStart(day: string): number {
@@ -1314,7 +1315,7 @@ export async function getTrackedRanksBefore(hoursAgo = 24): Promise<Record<strin
     }
     const rows: { id: string; value: number }[] = [];
     for (const p of Object.values(state.players)) {
-      const nowSecs = p.trackedSeconds + (p.online && p.sessionStart ? (now - Date.parse(p.sessionStart)) / 1000 : 0);
+      const nowSecs = trackedSecondsOf(p, now);
       const before = nowSecs - (recent.get(p.id) ?? 0);
       // Nur wer damals schon Online-Zeit hatte (und vor dem Zeitpunkt überhaupt bekannt war), hatte einen Platz
       if (before > 0 && Date.parse(p.firstSeen) <= cutoff) rows.push({ id: p.id, value: before });
@@ -1381,7 +1382,7 @@ export async function getPlayerRates(): Promise<{ players: Record<string, Player
       const f = first.get(last.player);
       const p = state.players[last.player];
       if (!f || !p) continue;
-      const secs = p.trackedSeconds + (p.online && p.sessionStart ? (now - Date.parse(p.sessionStart)) / 1000 : 0);
+      const secs = trackedSecondsOf(p, now);
       const hours = secs / 3600;
       const d = (k: RateKey) => Math.max(0, Number(last[RATE_COL[k] as keyof EdgeRow] ?? 0) - Number(f[RATE_COL[k] as keyof EdgeRow] ?? 0));
       const delta = { deaths: d("deaths"), diamonds: d("diamonds"), blocksBroken: d("blocksBroken"), mobsKilled: d("mobsKilled"), distance: d("distance") };

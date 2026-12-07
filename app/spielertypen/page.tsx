@@ -11,7 +11,7 @@ import { HourBars, TraitBadges, clock } from "@/components/Rhythm";
 import { loadTracker } from "@/lib/data";
 import { getRhythms, type Rhythm } from "@/lib/rhythm";
 import { MIN_DAYS, MIN_MINUTES, TRAITS, type TraitKey } from "@/lib/rhythmCore";
-import { duration, num } from "@/lib/format";
+import { duration, num, percent } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Spielertypen",
@@ -34,7 +34,6 @@ const GROUPS: { key: string; label: string }[] = [
   { key: "stream", label: "Stream und AFK" },
 ];
 const KEYS = Object.keys(TRAITS) as TraitKey[];
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const typHref = (k?: string) => (k ? `/spielertypen?typ=${k}#liste` : "/spielertypen#liste");
 
 async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen">["searchParams"] }) {
@@ -191,8 +190,8 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
                           <span className="muted"> / {num(r.spanDays)}</span>
                         </td>
                         <td className="num">{r.typicalStart !== null ? clock(r.typicalStart) : "–"}</td>
-                        <td className="num">{r.liveShare !== null ? pct(r.liveShare) : "–"}</td>
-                        <td className="num">{pct(r.afkShare)}</td>
+                        <td className="num">{r.liveShare !== null ? percent(r.liveShare) : "–"}</td>
+                        <td className="num">{percent(r.afkShare)}</td>
                       </tr>
                     ))}
                   </tbody>

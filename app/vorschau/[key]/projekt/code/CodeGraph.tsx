@@ -1,32 +1,13 @@
 "use client";
 
+import { numberFmt } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AREAS, areasOf, type Edge, type Graph, type Kind, type Node } from "./areas";
+import { AreaMap, FlowMap } from "./CodeMap";
 
-type Kind = "code" | "obj" | "url" | "data" | "ext";
-/** scripts/code-graph.mjs: Art, Unterart, Name, Datei, Zeile, Zeilen, Lage, Beschreibung, Signatur, exportiert, Quelltext [ab, Bytes] */
-interface Node {
-  t: Kind;
-  k: string;
-  n: string;
-  f: string;
-  l: number;
-  z: number;
-  x: number;
-  y: number;
-  d?: string;
-  g?: string;
-  e?: 1;
-  c?: [number, number];
-}
-type Edge = [number, number, string];
-interface Graph {
-  made: string;
-  files: number;
-  lines: number;
-  nodes: Node[];
-  edges: Edge[];
-}
 type Mode = "nah" | "hinter" | "vor";
+/** Bereiche → Ablauf ab einem Punkt → ganzes Netz */
+type View = "karte" | "ablauf" | "netz";
 
 /** Farben auf Farbfehlsichtigkeit geprüft (drei Töne + zwei neutrale); die Form unterscheidet zusätzlich */
 const KINDS: { t: Kind; label: string; color: string; hint: string }[] = [
@@ -39,7 +20,6 @@ const KINDS: { t: Kind; label: string; color: string; hint: string }[] = [
 const COLOR = Object.fromEntries(KINDS.map((k) => [k.t, k.color])) as Record<Kind, string>;
 const OUT: Record<string, string> = { c: "ruft auf", u: "benutzt", r: "liest", w: "schreibt", l: "verlinkt", f: "fragt ab", s: "startet" };
 const IN: Record<string, string> = { c: "aufgerufen von", u: "benutzt von", r: "gelesen von", w: "geschrieben von", l: "verlinkt von", f: "abgefragt von", s: "gestartet von" };
-const num = new Intl.NumberFormat("de-DE");
 const MODES: { m: Mode; label: string; hint: string }[] = [
   { m: "nah", label: "Direkt verbunden", hint: "Nur die direkten Nachbarn" },
   { m: "hinter", label: "Alles dahinter", hint: "Alles, was der gewählte Punkt direkt oder über andere benutzt" },
@@ -92,7 +72,7 @@ function Links({ list, side, names, nodes, rad, onPick }: { list: Edge[]; side: 
   return [...by].map(([k, ids]) => (
     <details key={k} open={ids.length <= 25}>
       <summary>
-        {names[k]} <b>{num.format(ids.length)}</b>
+        {names[k]} <b>{numberFmt.format(ids.length)}</b>
       </summary>
       <ul>
         {ids
@@ -109,11 +89,54 @@ function Links({ list, side, names, nodes, rad, onPick }: { list: Edge[]; side: 
   ));
 }
 
+/** Inhalt eines Bereichs: Adressen zuerst, dann Funktionen und Objekte je Datei */
+function AreaPanel({ g, area, areaKey, rad, onPick }: { g: Graph; area: string[]; areaKey: string; rad: number[]; onPick: (i: number) => void }) {
+  const info = AREAS.find((a) => a.key === areaKey)!;
+  const by = new Map<string, number[]>();
+  g.nodes.forEach((n, i) => {
+    if (area[i] !== areaKey) return;
+    const k = n.t === "url" ? "Adressen" : n.f.replace(/^scan:/, "") || info.label;
+    (by.get(k) ?? by.set(k, []).get(k)!).push(i);
+  });
+  const weight = (ids: number[]) => ids.reduce((s, i) => s + rad[i], 0);
+  const list = [...by].sort((a, b) => Number(b[0] === "Adressen") - Number(a[0] === "Adressen") || weight(b[1]) - weight(a[1]));
+  return (
+    <>
+      <p className="eyebrow">Bereich</p>
+      <h2 className="cg-name">{info.label}</h2>
+      <p>{info.hint}</p>
+      <div className="cg-links">
+        {list.map(([k, ids], x) => (
+          <details key={`${areaKey}${k}`} open={x === 0 && ids.length <= 60}>
+            <summary>
+              {k} <b>{numberFmt.format(ids.length)}</b>
+            </summary>
+            <ul>
+              {ids
+                .sort((a, b) => rad[b] - rad[a])
+                .map((i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => onPick(i)} title={g.nodes[i].d ?? g.nodes[i].k}>
+                      <Mark t={g.nodes[i].t} /> {g.nodes[i].n}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function CodeGraph({ endpoint }: { endpoint: string }) {
   const [g, setG] = useState<Graph | null>(null);
   const [fail, setFail] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const [past, setPast] = useState<number[]>([]);
+  const [view, setView] = useState<View>("karte");
+  const [areaKey, setAreaKey] = useState<string | null>(null);
+  const [root, setRoot] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("nah");
   const [off, setOff] = useState<Set<Kind>>(new Set());
   const [q, setQ] = useState("");
@@ -121,7 +144,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
   const [tip, setTip] = useState<{ i: number; x: number; y: number; left: boolean } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const view = useRef({ x: 0, y: 0, k: 0 });
+  const cam = useRef({ x: 0, y: 0, k: 0 });
   const raf = useRef(0);
 
   useEffect(() => {
@@ -146,6 +169,8 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
     const deg = outs.map((o, i) => o.length + ins[i].length);
     return { outs, ins, rad: deg.map((d) => 3 + Math.sqrt(d) * 1.1), top: deg.map((_, i) => i).sort((a, b) => deg[b] - deg[a]) };
   }, [g]);
+
+  const area = useMemo(() => (g ? areasOf(g) : []), [g]);
 
   // Alles erreichbar ab dem gewählten Punkt: Punkt → Schritte
   const reach = useCallback(
@@ -185,7 +210,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
       el.width = Math.round(w * dpr);
       el.height = Math.round(h * dpr);
     }
-    const v = view.current;
+    const v = cam.current;
     const N = g.nodes;
     if (!v.k) {
       const xs = N.map((n) => n.x).sort((a, b) => a - b);
@@ -283,7 +308,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
   const zoom = useCallback(
     (f: number, px?: number, py?: number) => {
       const el = canvas.current;
-      const v = view.current;
+      const v = cam.current;
       if (!el || !v.k) return;
       const dx = (px ?? el.clientWidth / 2) - el.clientWidth / 2;
       const dy = (py ?? el.clientHeight / 2) - el.clientHeight / 2;
@@ -310,25 +335,30 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
   }, [zoom]);
 
   const pick = useCallback(
-    (i: number | null, opts?: { back?: boolean; center?: boolean }) => {
+    (i: number | null, opts?: { back?: boolean; center?: boolean; keep?: boolean }) => {
       setTip(null);
       if (i !== null && sel !== null && i !== sel && !opts?.back) setPast((p) => [...p.slice(-30), sel]);
       setSel(i);
       setQ("");
+      // Ein Punkt außerhalb des gezeigten Ablaufs wird selbst zum Start (opts.keep: Klick im Ablauf)
+      if (i !== null && view !== "netz" && !opts?.keep) {
+        setRoot(i);
+        setView("ablauf");
+      }
       if (i !== null && opts?.center !== false && g) {
-        const v = view.current;
+        const v = cam.current;
         v.x = g.nodes[i].x;
         v.y = g.nodes[i].y;
         v.k = Math.max(v.k, 0.8);
       }
     },
-    [g, sel],
+    [g, sel, view],
   );
 
   const hit = (px: number, py: number, touch: boolean) => {
     const el = canvas.current;
     if (!el || !g) return null;
-    const v = view.current;
+    const v = cam.current;
     const s = Math.max(0.32, Math.min(1.7, v.k ** 0.75));
     let best: number | null = null;
     let bd = Infinity;
@@ -372,7 +402,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
   };
   const sumUp = (d: Map<number, number>) => {
     const c = count(d);
-    const parts = KINDS.filter((k) => c[k.t]).map((k) => `${num.format(c[k.t])} ${k.label}`);
+    const parts = KINDS.filter((k) => c[k.t]).map((k) => `${numberFmt.format(c[k.t])} ${k.label}`);
     return parts.length ? parts.join(", ") : "nichts";
   };
 
@@ -416,7 +446,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               </ul>
             )}
           </div>
-          <div className="cg-kinds" role="group" aria-label="Ein- und ausblenden">
+          <div className="cg-kinds" role="group" hidden={view !== "netz"} aria-label="Ein- und ausblenden">
             {KINDS.map((k) => (
               <button
                 key={k.t}
@@ -431,13 +461,60 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                   })
                 }
               >
-                <Mark t={k.t} /> {k.label} {g && <small>{num.format(g.nodes.filter((x) => x.t === k.t).length)}</small>}
+                <Mark t={k.t} /> {k.label} {g && <small>{numberFmt.format(g.nodes.filter((x) => x.t === k.t).length)}</small>}
               </button>
             ))}
           </div>
         </div>
+        <div className="cg-modes cg-views" role="group" aria-label="Ansicht">
+          <button
+            type="button"
+            aria-pressed={view === "karte"}
+            onClick={() => {
+              setView("karte");
+              pick(null);
+            }}
+          >
+            1 Bereiche
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "ablauf"}
+            disabled={!g}
+            onClick={() => {
+              const i = sel ?? root ?? g!.nodes.findIndex((x) => x.t === "url" && x.n === "/twitch");
+              setRoot(i);
+              setSel(i);
+              setView("ablauf");
+            }}
+          >
+            2 Ablauf{view === "ablauf" && root !== null && g ? `: ${g.nodes[root].n}` : " einer Seite"}
+          </button>
+          <button type="button" aria-pressed={view === "netz"} onClick={() => setView("netz")}>
+            3 Ganzes Netz
+          </button>
+        </div>
         <div className="cg-layout">
-          <div className="cg-stage">
+          {view !== "netz" && (
+            <div className="cg-stage cg-stage--map">
+              {!g ? (
+                <p className="cg-load">Wird geladen …</p>
+              ) : view === "ablauf" && root !== null ? (
+                <FlowMap key={root} g={g} area={area} root={root} sel={sel ?? root} onPick={(i) => pick(i, { keep: true })} />
+              ) : (
+                <AreaMap
+                  g={g}
+                  area={area}
+                  sel={areaKey}
+                  onArea={(k) => {
+                    setAreaKey(k === areaKey ? null : k);
+                    setSel(null);
+                  }}
+                />
+              )}
+            </div>
+          )}
+          <div className="cg-stage" hidden={view !== "netz"}>
             <canvas
               ref={canvas}
               tabIndex={0}
@@ -463,8 +540,8 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                 moved.current += Math.abs(dx) + Math.abs(dy);
                 if (other) zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(p.x - other.x, p.y - other.y)), (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top);
                 else if (moved.current > 4) {
-                  view.current.x -= dx / view.current.k;
-                  view.current.y -= dy / view.current.k;
+                  cam.current.x -= dx / cam.current.k;
+                  cam.current.y -= dy / cam.current.k;
                   setTip(null);
                   redraw();
                 }
@@ -479,7 +556,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               onPointerCancel={(e) => ptr.current.delete(e.pointerId)}
               onPointerLeave={() => setTip(null)}
               onKeyDown={(e) => {
-                const v = view.current;
+                const v = cam.current;
                 const step = 80 / (v.k || 1);
                 if (e.key === "Escape") return pick(null);
                 if (e.key === "+" || e.key === "-") return zoom(e.key === "+" ? 1.3 : 1 / 1.3);
@@ -496,7 +573,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               <div className="cg-tip" style={{ left: tip.x, top: tip.y }} data-left={tip.left ? "" : undefined}>
                 <b>{g.nodes[tip.i].n}</b>
                 <span>
-                  {g.nodes[tip.i].k} · {num.format(outs[tip.i].length + ins[tip.i].length)} Verbindungen
+                  {g.nodes[tip.i].k} · {numberFmt.format(outs[tip.i].length + ins[tip.i].length)} Verbindungen
                 </span>
               </div>
             )}
@@ -510,7 +587,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               <button
                 type="button"
                 onClick={() => {
-                  view.current.k = 0;
+                  cam.current.k = 0;
                   redraw();
                 }}
               >
@@ -551,12 +628,17 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                   <p className="cg-file">
                     {n.f.replace(/^scan:/, "Scan-Projekt: ")}
                     {n.l > 1 && `:${n.l}`}
-                    {n.z > 0 && ` · ${num.format(n.z)} ${n.z === 1 ? "Zeile" : "Zeilen"}`}
+                    {n.z > 0 && ` · ${numberFmt.format(n.z)} ${n.z === 1 ? "Zeile" : "Zeilen"}`}
                   </p>
                 )}
                 {n.d && <p>{n.d}</p>}
                 {n.g && <code className="cg-sig">{n.g}</code>}
-                <div className="cg-modes" role="group" aria-label="Im Netz hervorheben">
+                {view === "ablauf" && sel !== root && (
+                  <button type="button" className="btn btn--small" onClick={() => setRoot(sel)}>
+                    Ablauf ab hier zeigen
+                  </button>
+                )}
+                <div className="cg-modes" role="group" aria-label="Im Netz hervorheben" hidden={view !== "netz"}>
                   {MODES.map((m) => (
                     <button key={m.m} type="button" title={m.hint} aria-pressed={mode === m.m} onClick={() => setMode(m.m)}>
                       {m.label}
@@ -581,12 +663,31 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                   <Links key={`i${sel}`} list={ins[sel!]} side={0} names={IN} nodes={g!.nodes} rad={rad} onPick={pick} />
                 </div>
               </>
+            ) : view === "karte" && g && areaKey ? (
+              <AreaPanel g={g} area={area} areaKey={areaKey} rad={rad} onPick={pick} />
+            ) : view === "karte" ? (
+              <>
+                <h2 className="t-3">So liest du die Karte</h2>
+                <p>Links steht, was Besucher sehen. Rechts laufen die Sammler. In der Mitte liegen die Daten: Rechts wird geschrieben, links gelesen.</p>
+                <p>
+                  Klick einen Bereich an, dann siehst du nur seine Verbindungen und hier seinen Inhalt. Klick dort eine Seite oder Funktion an, dann siehst du ihren Ablauf bis zu den Tabellen.
+                </p>
+                <p className="muted">
+                  Ohne Auswahl sind nur die kräftigsten Verbindungen gezeichnet. Helfer wie <code>num</code> (schreibt 1234 als 1.234) und Typen wie <code>TrackerEvent</code> (Form eines Ereignisses)
+                  stecken überall und sind hier ausgeblendet.
+                </p>
+                {g && (
+                  <button type="button" className="btn btn--small" onClick={() => setAreaKey("helfer")}>
+                    Helfer und Typen ansehen
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 <h2 className="t-3">Überblick</h2>
                 {g && (
                   <p>
-                    <b>{num.format(g.nodes.length)}</b> Bausteine und <b>{num.format(g.edges.length)}</b> Verbindungen aus {num.format(g.files)} Dateien mit {num.format(g.lines)} Zeilen. Große
+                    <b>{numberFmt.format(g.nodes.length)}</b> Bausteine und <b>{numberFmt.format(g.edges.length)}</b> Verbindungen aus {numberFmt.format(g.files)} Dateien mit {numberFmt.format(g.lines)} Zeilen. Große
                     Punkte sind besonders stark vernetzt.
                   </p>
                 )}
@@ -609,7 +710,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
                   {top.slice(0, 12).map((i) => (
                     <li key={i}>
                       <button type="button" onClick={() => pick(i)}>
-                        <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n} <small>{num.format(outs[i].length + ins[i].length)}</small>
+                        <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n} <small>{numberFmt.format(outs[i].length + ins[i].length)}</small>
                       </button>
                     </li>
                   ))}

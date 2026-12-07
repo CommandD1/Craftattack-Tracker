@@ -1,18 +1,11 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Voicechat-Zeitstrahl (/vorschau/<key>/voicechat/zeitstrahl): wer wann mit wem im Voicechat war, je Tag, mit
- * Korrekturen von Fehlerkennungen. Daten erzeugt das Videoprojekt (scripts/chat/export-voice-days.mjs →
- * FACE_REVIEW_DIR/voice-days/), Korrekturen schreibt diese Seite nach voice-fixes.json; scripts/chat/apply-voice-fixes.mjs
- * übernimmt sie stündlich in den Scan. Keine Verbindung zur Tracker-Datenbank.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-const DAYS = join(DIR, "voice-days");
-const FIXES = join(DIR, "voice-fixes.json");
+const DAYS = join(REVIEW_DIR, "voice-days");
+const FIXES = join(REVIEW_DIR, "voice-fixes.json");
 
 /** Langer Konflikt (ab 15 min, Export stündlich): strittige Spieler, Minuten ab 06:00, weitere Beteiligte */
 export type VoiceLongConflict = { p: string[]; a: number; b: number; with: string[] };

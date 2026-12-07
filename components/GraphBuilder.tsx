@@ -1,5 +1,7 @@
 "use client";
 
+import { timeFmt, dayShortFmt, dayTimeFmt } from "@/lib/dateFormats";
+import { niceStep } from "@/lib/chartScale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DayProfileChart, daysBetween, type DayLine } from "./DayProfileChart";
@@ -158,9 +160,6 @@ interface Line extends ApiLine {
 
 /* ---------- Chart ---------- */
 
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const df = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" });
-const dtf = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /**
  * Weiche Kurve durch alle Punkte (monotone kubische Interpolation wie d3 curveMonotoneX):
@@ -239,13 +238,6 @@ function bridgeGaps<T extends { at: string; v: number }>(points: T[], mode: "hol
   return out;
 }
 
-/** „Schöne“ Achsenschritte */
-function niceStep(max: number, ticks: number) {
-  const raw = max / ticks;
-  const mag = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-9)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
-  return 10 * mag;
-}
 
 
 /**
@@ -365,7 +357,7 @@ function MultiChart({
   const axisFormat = normalized ? (v: number) => `${Math.round(v)} %` : visible[0].format;
   const xTicks = 6;
   const multiDay = span > 36e5 * 20;
-  const xLabel = (t: number) => (multiDay ? `${df.format(t)} ${tf.format(t)}` : tf.format(t));
+  const xLabel = (t: number) => (multiDay ? `${dayShortFmt.format(t)} ${timeFmt.format(t)}` : timeFmt.format(t));
 
   const timeAt = (clientX: number) => {
     const rect = ref.current?.getBoundingClientRect();
@@ -588,7 +580,7 @@ function MultiChart({
                 aria-valuemin={t0}
                 aria-valuemax={t1}
                 aria-valuenow={at}
-                aria-valuetext={dtf.format(at)}
+                aria-valuetext={dayTimeFmt.format(at)}
                 title="Ziehen: Bereich vergrößern oder verkleinern"
                 onPointerDown={onHandleDown(edge)}
                 onPointerMove={onHandleMove}
@@ -600,7 +592,7 @@ function MultiChart({
           })}
         {tip && tipT !== null && !resize && !rdrag && !vodPick && (
           <div className="gb-chart__tip" style={{ left: `${tipLeft * 100}%`, transform: `translateX(${tipLeft > 0.7 ? "-100%" : tipLeft < 0.3 ? "0" : "-50%"})` }} role="status">
-            <span className="gb-chart__tip-time">{dtf.format(tipT)} Uhr</span>
+            <span className="gb-chart__tip-time">{dayTimeFmt.format(tipT)} Uhr</span>
             <EstimateTip zones={zones} t={tipT} />
             {tip.map((t) => (
               <span key={t.line.id} className="gb-chart__tip-row">
@@ -611,7 +603,7 @@ function MultiChart({
             ))}
             {hover !== null && vodsAt(hover).length > 0 && (
               <span className="gb-chart__tip-vod">
-                <TwitchIcon /> Klick: {vodsAt(hover).length === 1 ? `VOD von ${vodsAt(hover)[0].name} ab ${tf.format(hover)}` : `VOD wählen (${vodsAt(hover).length})`}
+                <TwitchIcon /> Klick: {vodsAt(hover).length === 1 ? `VOD von ${vodsAt(hover)[0].name} ab ${timeFmt.format(hover)}` : `VOD wählen (${vodsAt(hover).length})`}
               </span>
             )}
           </div>
@@ -619,7 +611,7 @@ function MultiChart({
         {vodPick && (
           <div className="gb-chart__vodpop box" data-tone="white" style={{ left: `${vodPick.left * 100}%`, transform: `translateX(${vodPick.left > 0.7 ? "-100%" : vodPick.left < 0.3 ? "0" : "-50%"})` }} role="dialog" aria-label="VOD öffnen">
             <span className="gb-chart__tip-time">
-              VOD ab {tf.format(vodPick.at)} Uhr
+              VOD ab {timeFmt.format(vodPick.at)} Uhr
               <button type="button" className="pick__x" onClick={() => setVodPick(null)} aria-label="Schließen">
                 ×
               </button>
@@ -666,14 +658,14 @@ function MultiChart({
                       href={vodUrl(v, hover !== null && hover >= v.from && hover <= v.to ? hover : a, 0)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={hover !== null && hover >= v.from && hover <= v.to ? `VOD von ${r.name} ab ${dtf.format(hover)} Uhr öffnen` : `VOD von ${r.name}`}
+                      title={hover !== null && hover >= v.from && hover <= v.to ? `VOD von ${r.name} ab ${dayTimeFmt.format(hover)} Uhr öffnen` : `VOD von ${r.name}`}
                       onPointerDown={(e) => {
                         // Touch hat kein Überfahren: Stelle beim Antippen setzen, bevor der Link auslöst
                         const t = timeAt(e.clientX);
                         if (t !== null) setHover(t);
                       }}
                       style={{ left: `${(x(a) / W) * 100}%`, width: `${Math.max(0.4, ((x(b) - x(a)) / W) * 100)}%`, background: r.color }}
-                      aria-label={`VOD von ${r.name} ab ${dtf.format(a)}`}
+                      aria-label={`VOD von ${r.name} ab ${dayTimeFmt.format(a)}`}
                     />
                   );
                 })}

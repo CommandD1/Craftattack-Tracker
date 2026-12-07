@@ -1,3 +1,4 @@
+import { dayDmTimeFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -9,7 +10,7 @@ import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/data";
 import { getClipStats, type ClipMoment, type Clipper } from "@/lib/clipStats";
-import { num } from "@/lib/format";
+import { num, dec } from "@/lib/format";
 import "../../youtube/youtube.css";
 import "../twitch.css";
 
@@ -18,9 +19,6 @@ export const metadata: Metadata = {
   description: "Wer CraftAttack 14 auf Twitch clippt, welche Momente die Zuschauer am meisten geclippt haben und was auf mehreren Streams gleichzeitig passierte.",
 };
 
-const when = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
-const dec = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
 const fig = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(Math.round(n)), undefined]);
 
 function Bar({ v, max }: { v: number; max: number }) {
@@ -60,7 +58,7 @@ async function Clips(props: PageProps<"/twitch/clips">) {
         </a>
         <p className="muted clip__meta">
           {showPlayer && <>{who(m.player, 18)} · </>}
-          {when.format(new Date(m.at))} · {num(m.clips)} Clips
+          {dayDmTimeFmt.format(new Date(m.at))} · {num(m.clips)} Clips
         </p>
       </div>
     </li>
@@ -201,8 +199,8 @@ async function Clips(props: PageProps<"/twitch/clips">) {
               {data.shared.map((s) => (
                 <li key={s.at} className="box" data-tone="white">
                   <p className="cl-shared__head">
-                    <strong>{when.format(new Date(s.at))}</strong> · {num(s.parts.length)} Streams · {num(s.clippers)} Clipper ·{" "}
-                    <Link href={`/zeitstrahl?tag=${berlinDay.format(new Date(s.at))}`}>Zeitstrahl</Link>
+                    <strong>{dayDmTimeFmt.format(new Date(s.at))}</strong> · {num(s.parts.length)} Streams · {num(s.clippers)} Clipper ·{" "}
+                    <Link href={`/zeitstrahl?tag=${isoDayFmt.format(new Date(s.at))}`}>Zeitstrahl</Link>
                   </p>
                   <ul className="cl-shared__parts">
                     {s.parts.map((p) => (

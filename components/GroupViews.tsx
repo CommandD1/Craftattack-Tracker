@@ -9,9 +9,8 @@ import type { CommunityCtx } from "./communityCtx";
 import { emptyLink, weigh, type LinkCounts, type Weights } from "@/lib/connectionWeights";
 import { explainGroup, reasonText, ROLE_LABEL, ROLE_TONE, type Group, type GroupAnalysis, type Member, type Role } from "@/lib/groups";
 import { GROUP_COLORS } from "@/lib/network";
-import { num } from "@/lib/format";
+import { num, percent } from "@/lib/format";
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const ROLE_ORDER: Role[] = ["anfuehrer", "kern", "mitglied", "rand"];
 
 function groupName(g: Group, name: (id: string) => string) {
@@ -49,7 +48,7 @@ export function GroupCards({ c }: { c: CommunityCtx }) {
                 <span>
                   <b>{groupName(g, name)}</b>
                   <span className="muted">
-                    {num(g.members.length)} Spieler · {pct(g.cohesion)} bleibt in der Gruppe
+                    {num(g.members.length)} Spieler · {percent(g.cohesion)} bleibt in der Gruppe
                   </span>
                 </span>
               </Pick>
@@ -128,7 +127,7 @@ function Bar({ parts }: { parts: { v: number; color: string; label: string }[] }
       {parts
         .filter((p) => p.v > 0.005)
         .map((p, i) => (
-          <i key={i} style={{ width: `${p.v * 100}%`, background: `var(${p.color})` }} title={`${p.label}: ${pct(p.v)}`} />
+          <i key={i} style={{ width: `${p.v * 100}%`, background: `var(${p.color})` }} title={`${p.label}: ${percent(p.v)}`} />
         ))}
     </span>
   );
@@ -173,11 +172,11 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
             </div>
             <div>
               <dt title="Anteil der Verbindungsstärke der Mitglieder, der innerhalb der Gruppe bleibt">Zusammenhalt</dt>
-              <dd className="num">{pct(g.cohesion)}</dd>
+              <dd className="num">{percent(g.cohesion)}</dd>
             </div>
             <div>
               <dt title="Anteil der möglichen Paare, die direkt verbunden sind">Dichte</dt>
-              <dd className="num">{pct(g.density)}</dd>
+              <dd className="num">{percent(g.density)}</dd>
             </div>
             <div>
               <dt>Raids innen</dt>
@@ -231,7 +230,7 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
           </h3>
           <ul>
             <li>
-              Bekommt <b>{pct(receivedTotal ? leader.received / receivedTotal : 0)}</b> der Aufmerksamkeit in der Gruppe: Raids, Nachrichten im eigenen Chat,
+              Bekommt <b>{percent(receivedTotal ? leader.received / receivedTotal : 0)}</b> der Aufmerksamkeit in der Gruppe: Raids, Nachrichten im eigenen Chat,
               geteilte Chats.
             </li>
             <li>
@@ -244,7 +243,7 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
             )}
             {runnerUp && (
               <li className="muted">
-                Dahinter: {name(runnerUp.id)} ({pct(runnerUp.rank / Math.max(1e-9, leader.rank))} von {name(g.leader)}s Wert).
+                Dahinter: {name(runnerUp.id)} ({percent(runnerUp.rank / Math.max(1e-9, leader.rank))} von {name(g.leader)}s Wert).
               </li>
             )}
           </ul>
@@ -354,7 +353,7 @@ function MemberRow({ c, m, g, onHover, active }: { c: CommunityCtx; m: Member; g
   const why =
     m.role === "rand"
       ? m.edge === "zwischen" && m.alt
-        ? `Fast genauso mit der ${groupName(analysis.groups[m.alt.group], name)} verbunden (${pct(m.alt.share)} dort, ${pct(m.belonging)} hier).`
+        ? `Fast genauso mit der ${groupName(analysis.groups[m.alt.group], name)} verbunden (${percent(m.alt.share)} dort, ${percent(m.belonging)} hier).`
         : "Kaum mit der Gruppe verbunden, nur über wenige schwache Verbindungen."
       : null;
   return (
@@ -363,9 +362,9 @@ function MemberRow({ c, m, g, onHover, active }: { c: CommunityCtx; m: Member; g
       <span className="tag" data-tone={ROLE_TONE[m.role]}>
         {ROLE_LABEL[m.role]}
       </span>
-      <span className="grp__belong" title={`Zugehörigkeit ${pct(m.belonging)}`}>
+      <span className="grp__belong" title={`Zugehörigkeit ${percent(m.belonging)}`}>
         <Bar parts={parts} />
-        <span className="num muted">{pct(m.belonging)}</span>
+        <span className="num muted">{percent(m.belonging)}</span>
       </span>
       <p className="grp__why">
         {why && <span className="grp__edge">{why} </span>}
@@ -386,7 +385,7 @@ function MemberRow({ c, m, g, onHover, active }: { c: CommunityCtx; m: Member; g
           <>
             {" "}
             <Pick c={c} id={analysis.groups[m.alt.group].leader} className="muted">
-              · auch {pct(m.alt.share)} zur {groupName(analysis.groups[m.alt.group], name)}
+              · auch {percent(m.alt.share)} zur {groupName(analysis.groups[m.alt.group], name)}
             </Pick>
           </>
         )}

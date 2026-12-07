@@ -54,5 +54,3 @@ export const METRIC_TONE = {
   afkMobsSeconds: BOARD_TONE.mobsKilled,
   afkBlocksSeconds: BOARD_TONE.blocksBroken,
 } satisfies Record<string, Tone>;
-
-export type MetricToneKey = keyof typeof METRIC_TONE;

@@ -1,9 +1,8 @@
+import { SEASON_START } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 
-/** Staffelbeginn für den CraftAttack-Anteil an allen Uploads */
-const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
 
 export type YoutubeFormat = "video" | "short" | "livestream";
 

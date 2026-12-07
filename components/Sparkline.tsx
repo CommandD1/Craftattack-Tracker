@@ -1,5 +1,6 @@
 "use client";
 
+import { timeFmt, dayTimeFmt } from "@/lib/dateFormats";
 import { useRef, useState } from "react";
 import { boardValue, eur, num } from "@/lib/format";
 import { EstimateRects, EstimateTip, useEstimateGaps, type EstimateZone } from "./Estimates";
@@ -9,15 +10,6 @@ export interface SparkPoint {
   v: number;
 }
 
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const df = new Intl.DateTimeFormat("de-DE", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Berlin",
-});
 
 /**
  * Kleine Verlaufskurve mit Hover: Zeigt beim Überfahren Zeitpunkt und Wert.
@@ -130,7 +122,7 @@ export function Sparkline({
           role="status"
         >
           <span className="num spark__tip-val">{fmt(hp.v)}</span>
-          <span className="spark__tip-time">{sameDay ? `${tf.format(new Date(hp.at))} Uhr` : df.format(new Date(hp.at))}</span>
+          <span className="spark__tip-time">{sameDay ? `${timeFmt.format(new Date(hp.at))} Uhr` : dayTimeFmt.format(new Date(hp.at))}</span>
           <EstimateTip zones={est} t={Date.parse(hp.at)} />
         </div>
       )}

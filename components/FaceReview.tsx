@@ -1,5 +1,7 @@
 "use client";
 
+import { numberFmt } from "@/lib/format";
+import { dmTimeFmt, dmFmt } from "@/lib/dateFormats";
 import { useEffect, useMemo, useState } from "react";
 import type { FaceExample, FaceLabel, FaceReviewData, FaceGroup } from "@/lib/faceReview";
 import { faceUrl } from "@/lib/faceBmp";
@@ -8,9 +10,6 @@ import "./faceReview.css";
 /** Zuordnungsliste für /vorschau/<key>/gesichter (Daten: lib/faceReview.ts) */
 const FLAT = 30;
 const OUT: Record<string, string> = { "-": "Kein Kopf", "?": "Fremde Person", skip: "Weiß nicht" };
-const fmtN = new Intl.NumberFormat("de-DE");
-const fmtD = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const fmtDay = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
 type Filter = "open" | "done" | "all";
 
 const rel = (sec: number) => {
@@ -108,7 +107,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
       )}
       <div className="fr-exinfo">
         <a className="fr-ex" href={x.url} target="_blank" rel="noopener noreferrer">
-          ▶ {pname(x.s)} {fmtD.format(new Date(x.at))}
+          ▶ {pname(x.s)} {dmTimeFmt.format(new Date(x.at))}
         </a>
         {x.list && x.list.length > 0 && (
           <div className="fr-row">
@@ -154,7 +153,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
     <div className="fr">
       <div className="fr-bar">
         <p className="fr-stat">
-          <b>{fmtN.format(done)}</b> von {fmtN.format(data.groups.length)} Gruppen erledigt · <b>{fmtN.format(openSightings)}</b> Sichtungen offen
+          <b>{numberFmt.format(done)}</b> von {numberFmt.format(data.groups.length)} Gruppen erledigt · <b>{numberFmt.format(openSightings)}</b> Sichtungen offen
           {!loaded && " · lade Auswahl …"}
         </p>
         <div className="fr-tabs" role="group" aria-label="Filter">
@@ -184,7 +183,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
               </button>
             );
           };
-          const from = g.from ? fmtDay.format(new Date(g.from)) : "", to = g.to ? fmtDay.format(new Date(g.to)) : "";
+          const from = g.from ? dmFmt.format(new Date(g.from)) : "", to = g.to ? dmFmt.format(new Date(g.to)) : "";
           return (
             <article key={g.id} className="fr-card" data-done={isDone(g)} aria-label={`Gruppe ${g.id}`}>
               <div className="fr-facecol">
@@ -194,11 +193,11 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
               <div className="fr-body">
                 {flat(g) && <p className="fr-flat">Flach, wahrscheinlich kein Kopf (Kontrast {g.contrast}; echte Skins meist über 40)</p>}
                 <p className="fr-meta">
-                  <b>{fmtN.format(g.n)}</b> Sichtungen in <b>{fmtN.format(g.units)}</b> Paketen{from && ` · ${from === to ? from : `${from}–${to}`}`}
+                  <b>{numberFmt.format(g.n)}</b> Sichtungen in <b>{numberFmt.format(g.units)}</b> Paketen{from && ` · ${from === to ? from : `${from}–${to}`}`}
                 </p>
                 <div className="fr-row">
                   <span className="fr-lbl">Gesehen bei</span>
-                  <span>{g.streamers.map(([s, n]) => `${pname(s)} (${fmtN.format(n)})`).join(", ")}</span>
+                  <span>{g.streamers.map(([s, n]) => `${pname(s)} (${numberFmt.format(n)})`).join(", ")}</span>
                 </div>
                 <div className="fr-examples">
                   {g.ex.map((x) => (
@@ -209,7 +208,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
                   <span className="fr-lbl">Laut Reihenfolge</span>
                   {g.cands.length === 0 && <span className="fr-muted">Keine Liste eines anderen Streamers zur selben Zeit.</span>}
                   {g.cands.map(([p, n]) => (
-                    cand(p, `${fmtN.format(n)}×`, `${fmtN.format(n)} Listen anderer Streamer haben an dieser Stelle ${pname(p)}`)
+                    cand(p, `${numberFmt.format(n)}×`, `${numberFmt.format(n)} Listen anderer Streamer haben an dieser Stelle ${pname(p)}`)
                   ))}
                 </div>
                 <div className="fr-row">

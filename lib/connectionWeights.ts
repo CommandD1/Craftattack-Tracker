@@ -1,3 +1,5 @@
+import { dec2Fmt } from "./format";
+
 /**
  * Gewichtung der Verbindungen auf /verbindungen. Ohne `server-only`: Die Seite liefert nur die Zählwerte,
  * Punkte und Farbe rechnet der Browser mit den Faktoren, die der Besucher einstellt.
@@ -75,61 +77,51 @@ export function weigh(e: LinkCounts, w: Weights): { weight: number; kind: LinkKi
   return { weight: p.raid + p.shared + p.voice + p.title + p.msgs, kind };
 }
 
-const dec = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 /** So viele Nachrichten ergeben bei Faktor 1 einen Punkt */
 const MSGS_PER_POINT = Math.round(1 / BASE_POINTS.msgs);
 
 /** Name, Farbe und Punkte-Erklärung je Art (Regler auf /verbindungen und den Gruppen-Seiten) */
 export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: string; unit: (w: number) => string }> = {
-  raid: { label: "Raids", color: "var(--twitch)", hint: "Wer wen raidet", unit: (w) => `1 Raid = ${dec.format(BASE_POINTS.raid * w)} P.` },
+  raid: { label: "Raids", color: "var(--twitch)", hint: "Wer wen raidet", unit: (w) => `1 Raid = ${dec2Fmt.format(BASE_POINTS.raid * w)} P.` },
   shared: {
     label: "Geteilter Chat",
     color: "var(--diamond)",
     hint: "Gemeinsame Zeit im geteilten Chat (Stream Together), zählt für beide",
-    unit: (w) => `1 Std geteilter Chat = ${dec.format(BASE_POINTS.shared * w)} P.`,
+    unit: (w) => `1 Std geteilter Chat = ${dec2Fmt.format(BASE_POINTS.shared * w)} P.`,
   },
   voice: {
     label: "Voicechat",
     color: "var(--amethyst)",
     hint: "Zeit in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (nur, was ein Streamer im Bild hatte), zählt für beide",
-    unit: (w) => `1 Std im Voicechat = ${dec.format(BASE_POINTS.voice * w)} P.`,
+    unit: (w) => `1 Std im Voicechat = ${dec2Fmt.format(BASE_POINTS.voice * w)} P.`,
   },
   title: {
     label: "Im Stream-Titel",
     color: "var(--grass)",
     hint: "Stream-Zeit, in der jemand den anderen im Titel nennt („WG mit @…“), höchstens 8 Std je Tag",
-    unit: (w) => `1 Std Stream mit Namen im Titel = ${dec.format(BASE_POINTS.title * w)} P.`,
+    unit: (w) => `1 Std Stream mit Namen im Titel = ${dec2Fmt.format(BASE_POINTS.title * w)} P.`,
   },
   msgs: {
     label: "Chat-Nachrichten",
     color: "var(--gold)",
     hint: "Nachrichten im Chat des anderen",
-    unit: (w) => `${MSGS_PER_POINT} Nachrichten = ${dec.format(MSGS_PER_POINT * BASE_POINTS.msgs * w)} P.`,
+    unit: (w) => `${MSGS_PER_POINT} Nachrichten = ${dec2Fmt.format(MSGS_PER_POINT * BASE_POINTS.msgs * w)} P.`,
   },
 };
-
-export const WEIGHT_PRESETS: { label: string; w: Weights }[] = [
-  { label: "Ausgewogen", w: DEFAULT_WEIGHTS },
-  { label: "Nur Raids", w: { raid: 1, shared: 0, voice: 0, title: 0, msgs: 0 } },
-  { label: "Nur geteilter Chat", w: { raid: 0, shared: 1, voice: 0, title: 0, msgs: 0 } },
-  { label: "Nur Voicechat", w: { raid: 0, shared: 0, voice: 1, title: 0, msgs: 0 } },
-  { label: "Nur Titel", w: { raid: 0, shared: 0, voice: 0, title: 1, msgs: 0 } },
-  { label: "Nur Chat", w: { raid: 0, shared: 0, voice: 0, title: 0, msgs: 1 } },
-];
 
 /** Mindestwert je Art in ihrer eigenen Einheit (Raids, Stunden, Nachrichten); 0 = jeder Wert zählt */
 export type Mins = Record<LinkKind, number>;
 export const NO_MINS: Mins = { raid: 0, shared: 0, voice: 0, title: 0, msgs: 0 };
 
-const hrs = (v: number) => (v < 1 ? `${Math.round(v * 60)} Min` : `${dec.format(v)} Std`);
+const hrs = (v: number) => (v < 1 ? `${Math.round(v * 60)} Min` : `${dec2Fmt.format(v)} Std`);
 /** Regler-Stufen je Art: fein bei kleinen Werten (eine Viertelstunde Voicechat ist oft nur Vorbeischauen) */
 const HOUR_STEPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15, 20, 30, 40, 50, 75, 100];
 export const MIN_INFO: Record<LinkKind, { steps: number[]; label: (v: number) => string; hint: string }> = {
-  raid: { steps: [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30], label: (v) => `${dec.format(v)} ${v === 1 ? "Raid" : "Raids"}`, hint: "Raids zählen erst ab so vielen (beide Richtungen zusammen)" },
+  raid: { steps: [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30], label: (v) => `${dec2Fmt.format(v)} ${v === 1 ? "Raid" : "Raids"}`, hint: "Raids zählen erst ab so vielen (beide Richtungen zusammen)" },
   shared: { steps: HOUR_STEPS, label: hrs, hint: "Geteilter Chat zählt erst ab so viel gemeinsamer Zeit" },
   voice: { steps: HOUR_STEPS, label: hrs, hint: "Voicechat zählt erst ab so viel gemeinsamer Zeit in einer Gruppe" },
   title: { steps: HOUR_STEPS, label: hrs, hint: "Titel zählen erst ab so viel Stream-Zeit mit Namen im Titel (beide Richtungen zusammen)" },
-  msgs: { steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], label: (v) => `${dec.format(v)} Nachr.`, hint: "Chat-Nachrichten zählen erst ab so vielen (beide Richtungen zusammen)" },
+  msgs: { steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], label: (v) => `${dec2Fmt.format(v)} Nachr.`, hint: "Chat-Nachrichten zählen erst ab so vielen (beide Richtungen zusammen)" },
 };
 
 /** Arten unter ihrem Mindestwert fallen für dieses Paar weg (die anderen Arten zählen weiter) */

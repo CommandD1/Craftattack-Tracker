@@ -1,5 +1,6 @@
 "use client";
 
+import { timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/analytics";
@@ -7,7 +8,6 @@ import { num } from "@/lib/format";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
 import { Head } from "./Head";
 
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const SPEEDS = [
   { label: "1×", ms: 500 },
   { label: "3×", ms: 170 },
@@ -72,7 +72,7 @@ export function Timelapse({ data }: { data: TimelapseData }) {
   return (
     <div className="zr">
       <div className="zr__bar">
-        <span className="zr__clock num">{tf.format(new Date(f.at))}</span>
+        <span className="zr__clock num">{timeFmt.format(new Date(f.at))}</span>
         <span className="tag" data-tone={METRIC_TONE.onlineCount}>
           {num(f.online.length)} online
         </span>
@@ -110,7 +110,7 @@ export function Timelapse({ data }: { data: TimelapseData }) {
         max={frames.length - 1}
         value={i}
         aria-label="Uhrzeit"
-        aria-valuetext={tf.format(new Date(f.at))}
+        aria-valuetext={timeFmt.format(new Date(f.at))}
         onChange={(e) => {
           setPlaying(false);
           setI(Number(e.target.value));
@@ -173,12 +173,12 @@ export function Timelapse({ data }: { data: TimelapseData }) {
         {log.length === 0 && !playing && f.messages.length > 0
           ? f.messages.map((m, k) => (
               <li key={k}>
-                <span className="num muted">{tf.format(new Date(f.at))}</span> <Message m={m} />
+                <span className="num muted">{timeFmt.format(new Date(f.at))}</span> <Message m={m} />
               </li>
             ))
           : log.map((m, k) => (
               <li key={`${m.at}-${k}`}>
-                <span className="num muted">{tf.format(new Date(m.at))}</span> <Message m={m.m} />
+                <span className="num muted">{timeFmt.format(new Date(m.at))}</span> <Message m={m.m} />
               </li>
             ))}
       </ol>

@@ -1,3 +1,4 @@
+import { dmTimeFmt, utcDayDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -5,16 +6,13 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { loadTracker } from "@/lib/data";
-import { num } from "@/lib/format";
+import { num, hoursText } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import { loadOverlays, loadVoiceSummary } from "@/lib/voiceSummary";
 import "./voicechat.css";
 
 export const metadata: Metadata = { title: "Voicechat" };
 
-const dt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
-const h = (v: number) => `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} h`;
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "–");
 
 async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
@@ -50,7 +48,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
           </p>
           <p className="vc-status">
             Vorläufig: Scan bei {pct(v.scan.done, v.scan.total)} ({num(v.scan.done)} von {num(v.scan.total)} Bildern)
-            {v.scan.reached && <> · VODs gelesen bis {dt.format(new Date(v.scan.reached))} Uhr, dazu 13.–14.11.</>} · Stand {dt.format(new Date(v.made))} Uhr
+            {v.scan.reached && <> · VODs gelesen bis {dmTimeFmt.format(new Date(v.scan.reached))} Uhr, dazu 13.–14.11.</>} · Stand {dmTimeFmt.format(new Date(v.made))} Uhr
           </p>
         </div>
       </section>
@@ -60,7 +58,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
           <dl className="grid st-figs">
             <div className="box st-fig" data-tone="white">
               <dt title="Summe der Zeit aller Gruppen mit mindestens 2 bekannten Spielern">Gruppenzeit</dt>
-              <FigValue>{h(t.groupHours)}</FigValue>
+              <FigValue>{hoursText(t.groupHours)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Verschiedene Zusammensetzungen">Gruppen</dt>
@@ -71,7 +69,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
               <FigValue unit={`${pct(t.inferred, t.heads)} gefolgert`}>{pct(t.known + t.inferred, t.heads)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
-              <dt title={v.largest ? `${dt.format(new Date(v.largest.at))} Uhr` : undefined}>Größte Gruppe</dt>
+              <dt title={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr` : undefined}>Größte Gruppe</dt>
               <FigValue unit="Spieler">{num(v.largest?.ids.length ?? 0)}</FigValue>
             </div>
           </dl>
@@ -91,7 +89,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
                     {who(b)}
                   </span>
                   <span className="vc-bar" style={{ "--w": `${(hours / maxPair) * 100}%` } as React.CSSProperties} />
-                  <span className="vc-num">{h(hours)}</span>
+                  <span className="vc-num">{hoursText(hours)}</span>
                 </li>
               ))}
             </ol>
@@ -110,16 +108,16 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
                     ))}
                     {g.open > 0 && <span className="vc-open" title="Unbekannte Köpfe in der Liste">+{g.open}?</span>}
                   </span>
-                  <span className="vc-num">{h(g.hours)}</span>
+                  <span className="vc-num">{hoursText(g.hours)}</span>
                   <span className="vc-when">
-                    gesehen {dt.format(new Date(g.first))} bis {dt.format(new Date(g.last))}
+                    gesehen {dmTimeFmt.format(new Date(g.first))} bis {dmTimeFmt.format(new Date(g.last))}
                   </span>
                 </li>
               ))}
             </ol>
             {v.largest && (
               <p className="vc-note">
-                Größte Gruppe ({dt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
+                Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
               </p>
             )}
           </div>
@@ -150,7 +148,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
                 {players.map((p) => (
                   <tr key={p.id}>
                     <th scope="row">{who(p.id)}</th>
-                    <td className="vc-num">{h(p.hours)}</td>
+                    <td className="vc-num">{hoursText(p.hours)}</td>
                     <td className="vc-num">{p.talk == null ? "–" : `${p.talk} %`}</td>
                     <td className="vc-num">{p.deaf == null ? "–" : `${p.deaf} %`}</td>
                     <td className="vc-num">{p.muted == null ? "–" : `${p.muted} %`}</td>
@@ -158,7 +156,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
                     <td>
                       <span className="vc-heads">
                         {p.partners.map(([q, hrs]) => (
-                          <Link key={q} href={`/spieler/${encodeURIComponent(q)}`} title={`${name(q)}: ${h(hrs)}`}>
+                          <Link key={q} href={`/spieler/${encodeURIComponent(q)}`} title={`${name(q)}: ${hoursText(hrs)}`}>
                             {head(q)}
                           </Link>
                         ))}
@@ -179,10 +177,10 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
             <ol className="vc-bars">
               {v.days.map((d) => (
                 <li key={d.day}>
-                  <span>{dayFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
+                  <span>{utcDayDmFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
                   <span className="vc-bar" style={{ "--w": `${(d.groupHours / maxDay) * 100}%` } as React.CSSProperties} />
                   <span className="vc-num" title={`Ø ${d.avgSize} Spieler je Gruppe, ${d.players} Spieler`}>
-                    {h(d.groupHours)}
+                    {hoursText(d.groupHours)}
                   </span>
                 </li>
               ))}
@@ -192,7 +190,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
             <h2 className="t-3">Je Uhrzeit</h2>
             <div className="vc-hours" role="img" aria-label="Gruppenzeit je Stunde des Tages">
               {v.hours.map((x, i) => (
-                <span key={i} title={`${i}–${i + 1} Uhr: ${h(x)}`} style={{ "--h": `${(x / maxHour) * 100}%` } as React.CSSProperties} />
+                <span key={i} title={`${i}–${i + 1} Uhr: ${hoursText(x)}`} style={{ "--h": `${(x / maxHour) * 100}%` } as React.CSSProperties} />
               ))}
             </div>
             <div className="vc-hours-axis" aria-hidden="true">

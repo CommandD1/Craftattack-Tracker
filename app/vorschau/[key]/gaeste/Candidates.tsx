@@ -1,9 +1,9 @@
 "use client";
 
+import { dmTimeFmt } from "@/lib/dateFormats";
 import { useState } from "react";
 import type { GuestCandidate } from "@/lib/guestsView";
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /** Vorschläge der stündlichen Suche: „Gast“ übernimmt in guests.json, „Kein Gast“ blendet dauerhaft aus */
 export function Candidates({ items, endpoint }: { items: GuestCandidate[]; endpoint: string }) {
@@ -15,7 +15,7 @@ export function Candidates({ items, endpoint }: { items: GuestCandidate[]; endpo
     setBusy(c.login);
     setError(null);
     try {
-      const note = action === "gast" ? `Über die Suche gefunden, zuerst ${when.format(new Date(c.firstSeen))}: „${c.title}“` : undefined;
+      const note = action === "gast" ? `Über die Suche gefunden, zuerst ${dmTimeFmt.format(new Date(c.firstSeen))}: „${c.title}“` : undefined;
       const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: c.login, action, name: c.display, note }) });
       if (!r.ok) throw new Error(`Fehler ${r.status}`);
       setDone((d) => {
@@ -62,7 +62,7 @@ export function Candidates({ items, endpoint }: { items: GuestCandidate[]; endpo
                 <td className="num">{c.maxViewers.toLocaleString("de-DE")}</td>
                 <td className="num">{c.seen}×</td>
                 <td>
-                  {when.format(new Date(c.firstSeen))} / {when.format(new Date(c.lastSeen))}
+                  {dmTimeFmt.format(new Date(c.firstSeen))} / {dmTimeFmt.format(new Date(c.lastSeen))}
                 </td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   {done[c.login] ? (

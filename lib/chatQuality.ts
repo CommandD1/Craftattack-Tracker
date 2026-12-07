@@ -2,11 +2,11 @@
  * Qualität des Ingame-Chat-Scans (VOD-Scan in ~/craftattack-stats): scripts/chat/chat-quality.mjs schreibt
  * FACE_REVIEW_DIR/chat-quality.json, die versteckte Seite /vorschau/<key>/chat/qualitaet zeigt sie an.
  */
+import { REVIEW_DIR } from "./reviewDir";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-const FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "chat-quality.json");
+const FILE = join(REVIEW_DIR, "chat-quality.json");
 
 /** Maße einer Gruppe von Chatzeilen (Prozent, cer = Zeichenfehler gegen den Mehrheitstext) */
 export interface QualityAgg {

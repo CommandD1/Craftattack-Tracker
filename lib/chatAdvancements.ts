@@ -1,14 +1,8 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Fortschritte (Advancements) im Ingame-Chat: Auswertung aus ~/craftattack-stats/scripts/chat/advancements.mjs
- * (FACE_REVIEW_DIR/chat-advancements.json). Titel gegen Englisch und Deutsch geprüft (Sprache = Client des Streamers),
- * Abgleich mit dem Feed von craftattack.one. Nur für /vorschau/<key>/chat/fortschritte; gelesen, wenn sich die Datei geändert hat (~2 MB).
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 
 export interface AdvExample {
   text: string;
@@ -105,7 +99,7 @@ export interface ChatAdvancements {
 
 let cache: { mtime: number; data: ChatAdvancements } | null = null;
 export async function loadChatAdvancements(): Promise<ChatAdvancements | null> {
-  const file = join(DIR, "chat-advancements.json");
+  const file = join(REVIEW_DIR, "chat-advancements.json");
   try {
     const mtime = (await stat(file)).mtimeMs;
     if (cache?.mtime !== mtime) cache = { mtime, data: JSON.parse(await readFile(file, "utf8")) as ChatAdvancements };

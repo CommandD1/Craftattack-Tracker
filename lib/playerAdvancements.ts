@@ -1,6 +1,6 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
@@ -77,7 +77,7 @@ function loadReported(): Promise<Map<string, Map<string, Reported>>> {
 }
 
 type ChatRead = { at: number; url: string; sources: string[] };
-const CHAT_FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "chat-advancements-public.json");
+const CHAT_FILE = join(REVIEW_DIR, "chat-advancements-public.json");
 /** Twitch löscht VODs spätestens nach 60 Tagen: danach kein Link mehr */
 const VOD_MS = 59 * 86_400_000;
 

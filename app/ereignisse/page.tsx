@@ -2,19 +2,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
-import { loadTracker } from "@/lib/data";
+import { craftFilter, loadTracker } from "@/lib/data";
 import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events";
 import { getFeedFilter } from "@/lib/feedThresholds";
 import type { EventType } from "@/lib/types";
 import { num } from "@/lib/format";
 import { EventFeed } from "@/components/EventFeed";
 import { EVENT_ICON, Icon } from "@/components/Icons";
-import { getTrackerGaps, getAllSessions } from "@/lib/store";
+import { getAllSessions } from "@/lib/store";
 import { getPlayerEventTimeState } from "@/lib/playerEventStatus";
 import { PlayerFilter } from "@/components/PlayerFilter";
 import { ScrollToHighlight } from "@/components/ScrollToHighlight";
 import { PresenceLegend } from "@/components/HowLink";
-import { SCOPE_HINT, SCOPE_LABEL, craftScope, scopeOf, type Scope } from "@/lib/craftScope";
+import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/craftScope";
 
 
 export const metadata: Metadata = { title: "Ereignisse" };
@@ -67,7 +67,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   let base = [...events].reverse().filter(isShown);
   if (since) base = base.filter((e) => Date.parse(e.at) >= since);
   if (scope === "ca") {
-    const inCa = craftScope(events, await getAllSessions(), Object.values(state.players), now, await getTrackerGaps());
+    const inCa = await craftFilter(events, state, now);
     base = base.filter(inCa);
   }
   if (players.length) base = base.filter((e) => eventPlayers(e).some((id) => players.includes(id)));

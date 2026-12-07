@@ -1,3 +1,4 @@
+import { SEASON_START_MS } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import { loadGuestFile, loadGuests, type Guest } from "./guestList";
@@ -17,7 +18,6 @@ import { syncGuestYoutube } from "./guestsYoutube";
  * FACE_REVIEW_DIR/guests.json (`{"guests":[{"login":"jjcrash","name":"JJCrash","note":"…"}]}`), ohne Datei nur JJCrash.
  */
 
-const SEASON_START = Date.parse(process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z");
 const POLL_MS = 60_000;
 const FOLLOWER_MS = 3600_000;
 const VOD_MS = 30 * 60_000;
@@ -79,7 +79,7 @@ async function syncVods(guests: Guest[]) {
     for (let page = 0; page < 10; page++) {
       const res: { data: VideoApi[]; cursor: string | null } = await helixPage<VideoApi>("videos", { user_id: uid, type: "archive", first: "100", ...(cursor ? { after: cursor } : {}) });
       for (const v of res.data) {
-        if (Date.parse(v.created_at) + parseDuration(v.duration) * 1000 < SEASON_START) continue;
+        if (Date.parse(v.created_at) + parseDuration(v.duration) * 1000 < SEASON_START_MS) continue;
         await db.query(
           `INSERT INTO guest_vods (id, login, created_at, duration_s, title, view_count, fetched_at) VALUES ($1, $2, $3, $4, $5, $6, now())
            ON CONFLICT (id) DO UPDATE SET duration_s = EXCLUDED.duration_s, title = EXCLUDED.title, view_count = EXCLUDED.view_count, fetched_at = now()`,
@@ -87,7 +87,7 @@ async function syncVods(guests: Guest[]) {
         );
       }
       cursor = res.cursor;
-      if (!cursor || res.data.some((v) => Date.parse(v.created_at) < SEASON_START)) break;
+      if (!cursor || res.data.some((v) => Date.parse(v.created_at) < SEASON_START_MS)) break;
     }
   }
 }
@@ -98,7 +98,7 @@ async function syncClips(guests: Guest[]) {
     const uid = await guestId(g.login);
     if (!uid) continue;
     const last = (await db.query<{ at: Date | null }>(`SELECT max(created_at) AS at FROM guest_clips WHERE login = $1`, [g.login])).rows[0]?.at;
-    const from = Math.max(SEASON_START, (last?.getTime() ?? 0) - 2 * 86400_000);
+    const from = Math.max(SEASON_START_MS, (last?.getTime() ?? 0) - 2 * 86400_000);
     let cursor: string | null = null;
     for (let page = 0; page < 60; page++) {
       const res: { data: ClipApi[]; cursor: string | null } = await helixPage<ClipApi>("clips", {

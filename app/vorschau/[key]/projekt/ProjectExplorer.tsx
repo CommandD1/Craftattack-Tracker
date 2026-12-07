@@ -1,16 +1,15 @@
 "use client";
 
+import { numberFmt } from "@/lib/format";
+import { dmShortFmt, dayLongFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectNumbers } from "@/lib/projectMap";
 import type { ProjectMilestone, ProjectPr } from "@/lib/projectTimeline";
 
-const nf = new Intl.NumberFormat("de-DE");
-const n = (v: number) => nf.format(Math.round(v));
+const n = (v: number) => numberFmt.format(Math.round(v));
 const gb = (b: number) => `${(b / 1024 ** 3).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB`;
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)} %` : "–");
-const dShort = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
-const dLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
 
 type Area = "tracker" | "video" | "youtube";
 interface Node {
@@ -34,10 +33,10 @@ function nodes(root: string): Node[] {
     { id: "vod", col: 0, label: "Twitch-VODs", kicker: "Videobilder", tone: "var(--twitch)", areas: ["video"], desc: "Die Aufzeichnungen der Streams: ein Schlüsselbild alle 10 Sekunden, nur solange der Streamer auf dem Server und nicht AFK war.", facts: (x) => [`${n(x.twitchVods)} VODs bekannt`, `${n(x.twitchVodHours)} Stunden Aufzeichnung`] },
     { id: "yt", col: 0, label: "YouTube", kicker: "Data API v3", tone: "var(--youtube)", areas: ["youtube"], desc: "Uploads und Livestreams der Kanäle, die die Teilnehmer selbst verlinken. Offizielle Schnittstelle, kein Scraping.", facts: (x) => [`${n(x.ytChannels)} Kanäle`, `${n(x.ytVideos)} Uploads seit 1.9.`] },
 
-    { id: "tracker", col: 1, label: "Tracker", kicker: "jede Minute", tone: "var(--ink)", areas: ["tracker", "youtube"], desc: "Vergleicht jede Abfrage mit der vorigen und macht daraus Ereignisse: Joins, Tode, Fortschritte, AFK-Farmen, Streams, Raids, Rekorde.", facts: (x) => [`${n(x.events)} Ereignisse`, `läuft seit ${x.startedAt ? dShort.format(new Date(x.startedAt)) : "–"}`] },
+    { id: "tracker", col: 1, label: "Tracker", kicker: "jede Minute", tone: "var(--ink)", areas: ["tracker", "youtube"], desc: "Vergleicht jede Abfrage mit der vorigen und macht daraus Ereignisse: Joins, Tode, Fortschritte, AFK-Farmen, Streams, Raids, Rekorde.", facts: (x) => [`${n(x.events)} Ereignisse`, `läuft seit ${x.startedAt ? dmShortFmt.format(new Date(x.startedAt)) : "–"}`] },
     { id: "jobs", col: 1, label: "Analysen", kicker: "alle 10 Minuten", tone: "var(--amethyst)", areas: ["tracker"], desc: "Teure Auswertungen (Netzwerk, Gruppen, Zuschauerwanderung, Rhythmus, Raids) rechnet der Tracker vor; die Website liest nur noch fertige Ergebnisse.", facts: (x) => [`${n(x.snapshots)} vorberechnete Auswertungen`] },
     { id: "ytjob", col: 1, label: "YouTube-Abgleich", kicker: "alle 6 Stunden", tone: "var(--youtube)", areas: ["youtube"], desc: "Holt neue Uploads, zählt Aufrufe nach, erkennt CraftAttack-Videos und verknüpft Ereignisse mit YouTube-Livestreams, wo kein Twitch-VOD mehr existiert.", facts: (x) => [`${n(x.ytCa14)} Uploads zu CraftAttack 14`, `${n(x.ytViews)} Aufrufe`] },
-    { id: "scan", col: 1, label: "VOD-Scan", kicker: "Server + Laptop", tone: "var(--twitch)", areas: ["video"], desc: "Liest in jedem Bild die Hotbar (spielt er gerade?), den Ingame-Chat per Texterkennung und die Köpfe der Voicechat-Gruppe per Skin-Abgleich. Zwei Rechner teilen sich die Arbeit.", facts: (x) => (x.scan ? [`${pct(x.scan.done, x.scan.total)} gescannt`, `${n(x.scan.frames)} Bilder gelesen`, `VODs bis ${x.scan.reached ? dShort.format(new Date(x.scan.reached)) : "–"}`] : ["Kein Stand"]) },
+    { id: "scan", col: 1, label: "VOD-Scan", kicker: "Server + Laptop", tone: "var(--twitch)", areas: ["video"], desc: "Liest in jedem Bild die Hotbar (spielt er gerade?), den Ingame-Chat per Texterkennung und die Köpfe der Voicechat-Gruppe per Skin-Abgleich. Zwei Rechner teilen sich die Arbeit.", facts: (x) => (x.scan ? [`${pct(x.scan.done, x.scan.total)} gescannt`, `${n(x.scan.frames)} Bilder gelesen`, `VODs bis ${x.scan.reached ? dmShortFmt.format(new Date(x.scan.reached)) : "–"}`] : ["Kein Stand"]) },
     { id: "faces", col: 1, label: "Kopf-Erkennung", kicker: "stündlich", tone: "var(--sky)", areas: ["video"], desc: "Ordnet Köpfe Spielern zu: Skin-Vergleich, Reihenfolge der Gruppenliste bei anderen Streamern, Zeit davor und danach – den Rest beschriftest du von Hand.", facts: (x) => (x.scan ? [`${n(x.scan.heads)} Köpfe gelesen`, `${pct(x.scan.known, x.scan.heads)} zugeordnet`] : []), links: [{ label: "Gesichter", href: `${root}/gesichter` }] },
     { id: "chat", col: 1, label: "Chat-Bereinigung", kicker: "nach dem Scan", tone: "var(--sky)", areas: ["video"], desc: "Führt dieselbe Chatzeile aus mehreren Streams zusammen, gleicht sie mit Tracker-Ereignissen ab und ordnet verlesene Namen Spielern zu.", facts: (x) => (x.chat ? [`${n(x.chat.lines)} gelesene Zeilen`, `${n(x.chat.events)} bereinigte Ereignisse`, `${n(x.chat.open)} offen`] : []), links: [{ label: "Chat", href: `${root}/chat` }] },
 
@@ -322,7 +321,7 @@ function Timeline({ prs, milestones }: { prs: ProjectPr[]; milestones: ProjectMi
         </h2>
         <p className="pj-lead">
           Jedes Kästchen ist eine Änderung an der Website ({n(prs.length)} seit dem 13.10.), die Fahnen sind Meilensteine. Am meisten passierte am{" "}
-          {busiest ? dLong.format(new Date(`${busiest[0]}T12:00:00Z`)) : "–"} ({busiest?.[1].length} Änderungen). Klick auf einen Tag.
+          {busiest ? dayLongFmt.format(new Date(`${busiest[0]}T12:00:00Z`)) : "–"} ({busiest?.[1].length} Änderungen). Klick auf einen Tag.
         </p>
         <div className="pj-scroll" onMouseLeave={() => setTip(null)}>
           <svg className="pj-time" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label="Änderungen und Meilensteine pro Tag">
@@ -352,7 +351,7 @@ function Timeline({ prs, milestones }: { prs: ProjectPr[]; milestones: ProjectMi
                   ))}
                   {(i % 7 === 0 || d === last) && (
                     <text className="pj-axis" x={x + step / 2} y={TH - 8} textAnchor="middle">
-                      {dShort.format(new Date(`${d}T12:00:00Z`))}
+                      {dmShortFmt.format(new Date(`${d}T12:00:00Z`))}
                     </text>
                   )}
                 </g>
@@ -371,7 +370,7 @@ function Timeline({ prs, milestones }: { prs: ProjectPr[]; milestones: ProjectMi
           <span><i style={{ background: "var(--youtube)" }} /> YouTube</span>
         </p>
         <div className="box pj-dayinfo" data-tone="white">
-          <h3 className="t-3">{dLong.format(new Date(`${day}T12:00:00Z`))}</h3>
+          <h3 className="t-3">{dayLongFmt.format(new Date(`${day}T12:00:00Z`))}</h3>
           {(msDay.get(day) ?? []).map((m) => (
             <p key={m.title}>
               <strong>{m.title}:</strong> {m.text}

@@ -19,7 +19,7 @@ import { ADV_BY_ID } from "./advancements";
 import { BOARD_ICON, type IconName } from "./iconNames";
 import { BOARD_KEYS, type BoardKey, type PlayerState, type TrackerEvent } from "./types";
 import { EXTRA_STATS, EXTRA_STAT_KEYS, FORMATTERS, type ExtraStatKey } from "./playerStats";
-import { boardValue, duration, eur, num } from "./format";
+import { boardValue, duration, eur, num, percent } from "./format";
 import type { Metric } from "./graphQuery";
 
 /**
@@ -197,7 +197,6 @@ export interface CompareData {
   insights: Insight[];
 }
 
-const ratio = (v: number) => `${Math.round(v * 100)} %`;
 const dec = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
 
 /* ------------------------------------------------------------------ Kennzahlen */
@@ -522,8 +521,8 @@ function findInsights(d: Omit<CompareData, "insights">, nameOf: (id: string) => 
   const ra = d.rhythmA;
   const rb = d.rhythmB;
   if (ra && rb && d.hourSimilarity !== null) {
-    if (d.hourSimilarity >= 0.75) push("gleich", 2 + d.hourSimilarity, "rhythmus", `Spielen zu denselben Uhrzeiten: Tagesprofile decken sich zu ${ratio(d.hourSimilarity)}.`);
-    else if (d.hourSimilarity <= 0.5) push("anders", 2.5 - d.hourSimilarity, "rhythmus", `Verschiedene Uhrzeiten: Tagesprofile decken sich nur zu ${ratio(d.hourSimilarity)}.`);
+    if (d.hourSimilarity >= 0.75) push("gleich", 2 + d.hourSimilarity, "rhythmus", `Spielen zu denselben Uhrzeiten: Tagesprofile decken sich zu ${percent(d.hourSimilarity)}.`);
+    else if (d.hourSimilarity <= 0.5) push("anders", 2.5 - d.hourSimilarity, "rhythmus", `Verschiedene Uhrzeiten: Tagesprofile decken sich nur zu ${percent(d.hourSimilarity)}.`);
     const hd = Math.min(Math.abs(ra.peakHour - rb.peakHour), 24 - Math.abs(ra.peakHour - rb.peakHour));
     if (hd >= 4) push("anders", 1.5 + hd / 6, "rhythmus2", `Stärkste Stunde: ${ra.peakHour} Uhr bei ${A}, ${rb.peakHour} Uhr bei ${B}.`);
     const tA = new Set(ra.traits.map((t) => t.key));
@@ -536,13 +535,13 @@ function findInsights(d: Omit<CompareData, "insights">, nameOf: (id: string) => 
     const sf = Math.max(ra.medianSession, rb.medianSession) / Math.max(1, Math.min(ra.medianSession, rb.medianSession));
     if (sf >= 2) push("anders", 1 + Math.log2(sf), "session", `${ra.medianSession > rb.medianSession ? A : B} spielt am Stück ${dec(sf)}× so lange (typische Session ${duration(Math.max(ra.medianSession, rb.medianSession) * 60)}).`);
     if (ra.liveShare !== null && rb.liveShare !== null && Math.abs(ra.liveShare - rb.liveShare) >= 0.4)
-      push("anders", 1.6, "live", `${ra.liveShare > rb.liveShare ? A : B} streamt fast immer beim Spielen (${ratio(Math.max(ra.liveShare, rb.liveShare))}), ${ra.liveShare > rb.liveShare ? B : A} nur zu ${ratio(Math.min(ra.liveShare, rb.liveShare))}.`);
+      push("anders", 1.6, "live", `${ra.liveShare > rb.liveShare ? A : B} streamt fast immer beim Spielen (${percent(Math.max(ra.liveShare, rb.liveShare))}), ${ra.liveShare > rb.liveShare ? B : A} nur zu ${percent(Math.min(ra.liveShare, rb.liveShare))}.`);
   }
 
   // Zusammen online
   const t = d.together;
   if (t.placeInA === 1 || t.placeInB === 1) push("gleich", 3, "zusammen", `${t.placeInA === 1 ? `${B} ist der häufigste Mitspieler von ${A}` : `${A} ist der häufigste Mitspieler von ${B}`} (${duration(t.seconds)} gemeinsam).`);
-  else if (Math.max(t.shareA, t.shareB) >= 0.5) push("gleich", 2.2, "zusammen", `Oft gleichzeitig online: ${ratio(Math.max(t.shareA, t.shareB))} der Zeit von ${t.shareA >= t.shareB ? A : B} war der andere dabei.`);
+  else if (Math.max(t.shareA, t.shareB) >= 0.5) push("gleich", 2.2, "zusammen", `Oft gleichzeitig online: ${percent(Math.max(t.shareA, t.shareB))} der Zeit von ${t.shareA >= t.shareB ? A : B} war der andere dabei.`);
   else if (t.seconds === 0) push("anders", 2, "zusammen", "Waren nie gleichzeitig auf dem Server.");
 
   // Netz
@@ -562,8 +561,8 @@ function findInsights(d: Omit<CompareData, "insights">, nameOf: (id: string) => 
     );
   if (n.sameGroup === true) push("gleich", 2.4, "gruppe", `Beide gehören zur selben Gruppe im Netz.`);
   else if (n.sameGroup === false) push("anders", 2, "gruppe", `Verschiedene Gruppen im Netz.`);
-  if (n.overlap >= 0.4) push("gleich", 1.5 + n.overlap, "kreis", `Ähnlicher Freundeskreis: ${ratio(n.overlap)} Überschneidung.`);
-  else if (n.overlap <= 0.1 && n.a.degree > 3 && n.b.degree > 3) push("anders", 1.8, "kreis", `Fast getrennte Freundeskreise (${ratio(n.overlap)} Überschneidung).`);
+  if (n.overlap >= 0.4) push("gleich", 1.5 + n.overlap, "kreis", `Ähnlicher Freundeskreis: ${percent(n.overlap)} Überschneidung.`);
+  else if (n.overlap <= 0.1 && n.a.degree > 3 && n.b.degree > 3) push("anders", 1.8, "kreis", `Fast getrennte Freundeskreise (${percent(n.overlap)} Überschneidung).`);
   const df = Math.max(n.a.degree, n.b.degree) / Math.max(1, Math.min(n.a.degree, n.b.degree));
   if (df >= 2.5 && Math.max(n.a.degree, n.b.degree) >= 8)
     push("anders", 1.4, "grad", `${n.a.degree > n.b.degree ? A : B} ist mit ${Math.max(n.a.degree, n.b.degree)} Spielern verbunden, ${n.a.degree > n.b.degree ? B : A} nur mit ${Math.min(n.a.degree, n.b.degree)}.`);
@@ -583,14 +582,14 @@ function findInsights(d: Omit<CompareData, "insights">, nameOf: (id: string) => 
   if (rA && rB && rA.given + rB.given >= 6) {
     const qa = rA.opportunities ? rA.given / rA.opportunities : 0;
     const qb = rB.opportunities ? rB.given / rB.opportunities : 0;
-    if (Math.abs(qa - qb) >= 0.3) push("anders", 1.5, "raidrate", `${qa > qb ? A : B} raidet nach ${ratio(Math.max(qa, qb))} der Streams, ${qa > qb ? B : A} nur nach ${ratio(Math.min(qa, qb))}.`);
+    if (Math.abs(qa - qb) >= 0.3) push("anders", 1.5, "raidrate", `${qa > qb ? A : B} raidet nach ${percent(Math.max(qa, qb))} der Streams, ${qa > qb ? B : A} nur nach ${percent(Math.min(qa, qb))}.`);
   }
 
   // Fortschritte
   const ad = d.adv;
   if (ad.countA && ad.countB) {
     const jac = ad.shared / (ad.countA + ad.countB - ad.shared);
-    if (jac >= 0.85) push("gleich", 1.4, "fortschritt", `Fast dieselben Fortschritte (${ratio(jac)} gemeinsam).`);
+    if (jac >= 0.85) push("gleich", 1.4, "fortschritt", `Fast dieselben Fortschritte (${percent(jac)} gemeinsam).`);
     if (ad.firstA + ad.firstB >= 5) {
       const share = Math.max(ad.firstA, ad.firstB) / (ad.firstA + ad.firstB);
       if (share >= 0.7) push("anders", 1.3 + share, "fortschritt2", `${ad.firstA > ad.firstB ? A : B} war bei ${Math.max(ad.firstA, ad.firstB)} von ${ad.firstA + ad.firstB} gemeinsamen Fortschritten zuerst.`);
@@ -663,7 +662,7 @@ export async function getComparison(idA: string, idB: string): Promise<CompareDa
     { key: "sessions", label: "Sessions", icon: "login", a: a.sessions, b: b.sessions, show: num, win: "mehr" },
     { key: "online", label: "Online-Zeit (Tracker)", icon: "clock", a: onlineA, b: onlineB, show: duration, win: "mehr" },
     { key: "longest", label: "Längste Session", icon: "hourglass", a: a.longestSession || null, b: b.longestSession || null, show: duration, win: "mehr" },
-    { key: "afkShare", label: "AFK-Anteil", icon: "moon", a: onlineA > 0 ? spanSeconds(afkA) / onlineA : null, b: onlineB > 0 ? spanSeconds(afkB) / onlineB : null, show: ratio, win: "weniger", hint: "Anteil der Online-Zeit, in der der Spieler als AFK galt" },
+    { key: "afkShare", label: "AFK-Anteil", icon: "moon", a: onlineA > 0 ? spanSeconds(afkA) / onlineA : null, b: onlineB > 0 ? spanSeconds(afkB) / onlineB : null, show: percent, win: "weniger", hint: "Anteil der Online-Zeit, in der der Spieler als AFK galt" },
     { key: "advancements", label: "Fortschritte", icon: "star", a: adv.countA || null, b: adv.countB || null, show: num, win: "mehr" },
   ];
 

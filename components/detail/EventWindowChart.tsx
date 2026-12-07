@@ -1,15 +1,8 @@
 "use client";
 
+import { FORMATTERS } from "@/lib/playerStats";
+import { timeFmt } from "@/lib/dateFormats";
 import { useRef, useState } from "react";
-import { distance, duration, hearts, num } from "@/lib/format";
-
-/**
- * Verlauf eines Werts rund um ein Ereignis (±3 Std): Linie mit Lücken, senkrechte Markierung beim Ereignis,
- * Fadenkreuz mit Tooltip. Eine Reihe, eine Achse.
- */
-type Format = "num" | "distance" | "duration" | "hearts";
-const FMT: Record<Format, (v: number) => string> = { num, distance, duration, hearts: (v) => `${hearts(v)} Herzen` };
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 function niceTicks(min: number, max: number, count = 3, minStep = 0): number[] {
   const span = Math.max(1, max - min);
@@ -21,6 +14,13 @@ function niceTicks(min: number, max: number, count = 3, minStep = 0): number[] {
   for (let v = Math.floor(min / step) * step; v <= max + step * 0.001; v += step) out.push(v);
   return out;
 }
+
+/**
+ * Verlauf eines Werts rund um ein Ereignis (±3 Std): Linie mit Lücken, senkrechte Markierung beim Ereignis,
+ * Fadenkreuz mit Tooltip. Eine Reihe, eine Achse.
+ */
+type Format = "num" | "distance" | "duration" | "hearts";
+
 
 export function EventWindowChart({
   points,
@@ -54,7 +54,7 @@ export function EventWindowChart({
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const fmt = FMT[format];
+  const fmt = FORMATTERS[format];
   const W = 600;
   const H = 180;
   const L = 64;
@@ -111,7 +111,7 @@ export function EventWindowChart({
         ))}
         {hours.map((t) => (
           <text key={t} x={x(t)} y={H - 6} textAnchor="middle" className="ewc__tick">
-            {tf.format(t)}
+            {timeFmt.format(t)}
           </text>
         ))}
         <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className="ewc__mark" />
@@ -148,7 +148,7 @@ export function EventWindowChart({
       </svg>
       {h && (
         <div className="ewc__tip" style={{ left: `${(x(h[0]) / W) * 100}%` }} role="status">
-          <b>{fmt(h[1])}</b> {tf.format(h[0])} Uhr
+          <b>{fmt(h[1])}</b> {timeFmt.format(h[0])} Uhr
           {Math.abs(h[0] - at) < 90_000 ? " · Ereignis" : h[0] < at ? ` · ${Math.round((at - h[0]) / 60_000)} Min davor` : ` · ${Math.round((h[0] - at) / 60_000)} Min danach`}
           {href ? " · Klick: im Graphen öffnen" : ""}
           {others.map((o) => {

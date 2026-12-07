@@ -1,3 +1,4 @@
+import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -20,8 +21,6 @@ const TYPES: { key: string; label: string; types: FcFeedItem["t"][] }[] = [
   { key: "geteilt", label: "Geteilter Chat", types: ["shared"] },
 ];
 const ICON: Record<FcFeedItem["t"], string> = { start: "▶", end: "■", title: "✎", raid: "➜", gift: "🎁", cheer: "💎", follow: "＋", clip: "🎬", shared: "⇄" };
-const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 
 function text(d: FcData, f: FcFeedItem) {
   const n = (id: string | null) => who(d, id)?.name ?? id ?? "?";
@@ -77,7 +76,7 @@ async function Feed(props: PageProps<"/fitnacraft/[key]/ereignisse">) {
   const LIMIT = 500;
   const byDay = new Map<string, FcFeedItem[]>();
   for (const f of items.slice(0, LIMIT)) {
-    const k = dayKey.format(f.at);
+    const k = isoDayFmt.format(f.at);
     if (!byDay.has(k)) byDay.set(k, []);
     byDay.get(k)!.push(f);
   }
@@ -125,7 +124,7 @@ async function Feed(props: PageProps<"/fitnacraft/[key]/ereignisse">) {
             <ShowMore height={1400} label="Ereignisse">
               {[...byDay].map(([day, list]) => (
                 <div key={day}>
-                  <h3 className="t-3 fc-feed__day">{dayFmt.format(Date.parse(`${day}T12:00:00Z`))}</h3>
+                  <h3 className="t-3 fc-feed__day">{dayLongFmt.format(Date.parse(`${day}T12:00:00Z`))}</h3>
                   <ul className="fc-feed">
                     {list.map((f, i) => {
                       const w = who(d, f.p);

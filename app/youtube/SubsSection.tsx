@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ShowMore } from "@/components/ShowMore";
-import { num } from "@/lib/format";
+import { num, dec } from "@/lib/format";
 import type { YtChannel } from "@/lib/youtubePage";
 import type { YoutubeSubsData } from "@/lib/youtubeSubsView";
 
@@ -12,7 +12,6 @@ const DAY = 86400_000;
 
 const monthFmt = new Intl.DateTimeFormat("de-DE", { month: "short", year: "2-digit", timeZone: "UTC" });
 const monthLabel = (m: string) => monthFmt.format(new Date(`${m}-15T12:00:00Z`));
-const dec = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${compact(Math.abs(n))}`;
 const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6, 2)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 1)} Tsd.` : num(n));
 

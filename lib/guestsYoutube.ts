@@ -1,3 +1,4 @@
+import { SEASON_START_MS } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import type { Guest } from "./guestList";
@@ -9,7 +10,6 @@ import { classify, type ApiVideo } from "./youtube";
  * guest_yt_live. Bei 4 Gästen ≈ 800 Einheiten am Tag plus 30 je Live-Stunde.
  */
 const KEY = process.env.YOUTUBE_API_KEY ?? "";
-const SEASON_START = Date.parse(process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z");
 const SYNC_MS = 15 * 60_000;
 const LIVE_MS = 2 * 60_000;
 
@@ -65,7 +65,7 @@ export async function syncGuestYoutube(guests: Guest[]) {
           part: "contentDetails", playlistId: `UU${g.youtube.slice(2)}`, maxResults: "50",
         });
         // laufende Livestreams haben noch kein videoPublishedAt
-        const vids = (pl.items ?? []).filter((i) => !i.contentDetails.videoPublishedAt || Date.parse(i.contentDetails.videoPublishedAt) >= SEASON_START).map((i) => i.contentDetails.videoId);
+        const vids = (pl.items ?? []).filter((i) => !i.contentDetails.videoPublishedAt || Date.parse(i.contentDetails.videoPublishedAt) >= SEASON_START_MS).map((i) => i.contentDetails.videoId);
         if (!vids.length) continue;
         const j = await api<{ items?: LiveVideo[] }>("videos", { part: VIDEO_PARTS, id: vids.join(","), maxResults: "50", maxHeight: "8192" });
         await saveVideos(g.login, j.items ?? []);

@@ -1,10 +1,11 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { FigValue } from "@/components/FigValue";
 import { loadTracker } from "@/lib/data";
-import { num } from "@/lib/format";
+import { num, youtubeUrl } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import { loadShortClips } from "@/lib/shortClips";
 import { handPairs, loadShortReview } from "@/lib/shortClipReview";
@@ -13,8 +14,6 @@ import "../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Clip → Short" };
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const ytUrl = (id: string, format: string) => (format === "short" ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`);
 const gap = (from: string, to: string) => {
   const h = (Date.parse(to) - Date.parse(from)) / 3600_000;
   return h < 1 ? `${Math.max(1, Math.round(h * 60))} Min.` : h < 48 ? `${Math.round(h)} Std.` : `${Math.round(h / 24)} Tage`;
@@ -44,8 +43,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
             Nur sichere Paare: Die Beschreibung verlinkt den Twitch-Clip, der Ton des Uploads enthält den Ton des Clips (Audio-Fingerabdruck, Rauschen liegt bei
             höchstens 6 Punkten), oder der Bildabgleich passt mit klarem Abstand. Links die drei Standbilder, die YouTube aus dem Upload erzeugt, rechts das
             Vorschaubild des Clips.
-            {data ? ` Bildabgleich ${when.format(new Date(data.made))} Uhr: ${num(data.tested)} von ${num(data.uploads)} Fan-Uploads.` : ""}
-            {data?.audio ? ` Tonabgleich ${when.format(new Date(data.audio.made))} Uhr: ${num(data.audio.uploads)} von ${num(data.audio.total)} Uploads.` : ""}
+            {data ? ` Bildabgleich ${dmTimeFmt.format(new Date(data.made))} Uhr: ${num(data.tested)} von ${num(data.uploads)} Fan-Uploads.` : ""}
+            {data?.audio ? ` Tonabgleich ${dmTimeFmt.format(new Date(data.audio.made))} Uhr: ${num(data.audio.uploads)} von ${num(data.audio.total)} Uploads.` : ""}
           </p>
         </div>
       </section>
@@ -104,7 +103,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
               <ol className="sc-list">
                 {pairs.map((p) => (
                   <li key={`${p.short}-${p.clip}`} className="box sc-pair" data-tone="white">
-                    <a className="sc-frames" href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
+                    <a className="sc-frames" href={youtubeUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
                       {[1, 2, 3].map((n) => (
                         <img key={n} src={`/api/yt-thumb/${p.s.id}?f=sd${n}`} alt="" width={90} height={160} loading="lazy" decoding="async" />
                       ))}
@@ -117,12 +116,12 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                         <span className="tag" data-tone={p.method === "link" ? "grass" : p.method === "ton" ? "diamond" : p.method === "hand" ? "amethyst" : "gold"}>
                           {p.method === "link" ? "Link" : p.method === "ton" ? `Ton ${num(p.score ?? 0)} zu ${p.second}` : p.method === "hand" ? "Hand" : `Bild ${p.score} zu ${p.second}`}
                         </span>{" "}
-                        <a href={ytUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer">
+                        <a href={youtubeUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer">
                           <b>{p.s.title}</b>
                         </a>
                       </p>
                       <small className="muted">
-                        {p.s.ch} · {p.s.format === "short" ? "Short" : "Video"} · {when.format(new Date(p.s.at))} · {num(p.s.views)} Aufrufe
+                        {p.s.ch} · {p.s.format === "short" ? "Short" : "Video"} · {dmTimeFmt.format(new Date(p.s.at))} · {num(p.s.views)} Aufrufe
                       </small>
                       <p>
                         ← Clip{" "}
@@ -136,7 +135,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                         )}
                       </p>
                       <small className="muted">
-                        geclippt von {p.c!.creator ?? "?"} · {when.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
+                        geclippt von {p.c!.creator ?? "?"} · {dmTimeFmt.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
                         {p.method === "ton" && p.offS != null && ` · im Upload ab ${mmss(p.offS)}`}
                         {p.alsoClips ? ` · ${p.alsoClips} weitere Clips desselben Moments` : ""}
                       </small>

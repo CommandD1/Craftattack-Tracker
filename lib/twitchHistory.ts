@@ -1,3 +1,4 @@
+import { SEASON_START_MS } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import { insertPastEvents } from "./store";
@@ -16,8 +17,6 @@ import type { TrackerEvent } from "./types";
  * Ohne VOD (z. B. VODs abgeschaltet oder schon gelöscht) bleibt alles wie bisher.
  */
 
-/** Beginn der Staffel: ältere VODs und Clips sind uninteressant */
-const SEASON_START = Date.parse(process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z");
 /** VODs vor der Staffel ab hier (für den Vergleich auf /youtube, twitch_vods_pre) */
 const PRE_FROM = Date.parse("2026-09-01T00:00:00Z");
 const SYNC_MS = 3 * 3600_000;
@@ -65,10 +64,10 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
         first: "100",
         ...(cursor ? { after: cursor } : {}),
       });
-      const keep = res.data.filter((v) => Date.parse(v.created_at) + parseDuration(v.duration) * 1000 >= SEASON_START);
+      const keep = res.data.filter((v) => Date.parse(v.created_at) + parseDuration(v.duration) * 1000 >= SEASON_START_MS);
       // ältere (vor der Staffel) nur mit Zeit und Länge in twitch_vods_pre, solange Twitch sie noch hat
       for (const v of res.data)
-        if (Date.parse(v.created_at) + parseDuration(v.duration) * 1000 < SEASON_START && Date.parse(v.created_at) >= PRE_FROM)
+        if (Date.parse(v.created_at) + parseDuration(v.duration) * 1000 < SEASON_START_MS && Date.parse(v.created_at) >= PRE_FROM)
           await db.query(
             `INSERT INTO twitch_vods_pre (id, player, created_at, duration_s, fetched_at) VALUES ($1, $2, $3, $4, now())
              ON CONFLICT (id) DO UPDATE SET duration_s = EXCLUDED.duration_s, fetched_at = now()`,
@@ -91,7 +90,7 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
       continue;
     }
     // Clips: ab dem letzten bekannten (zwei Tage zurück, Aufrufe ändern sich noch) bzw. ab Staffelbeginn
-    const from = Math.max(SEASON_START, (lastClip.get(p.id) ?? 0) - 2 * 86400_000);
+    const from = Math.max(SEASON_START_MS, (lastClip.get(p.id) ?? 0) - 2 * 86400_000);
     cursor = null;
     for (let page = 0; page < 60; page++) {
       const res: { data: ClipApi[]; cursor: string | null } = await helixPage<ClipApi>("clips", {
@@ -142,7 +141,7 @@ async function trackerGaps(): Promise<[number, number][]> {
     )
   ).rows.map((r) => [r.a.getTime(), r.b.getTime()] as [number, number]);
   const first = (await db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM history`)).rows[0]?.at;
-  return first ? [[SEASON_START - 86400_000, first.getTime()], ...rows] : rows;
+  return first ? [[SEASON_START_MS - 86400_000, first.getTime()], ...rows] : rows;
 }
 
 /** Stream-Beginn/-Ende aus VODs, wo der Tracker nichts gesehen hat */
@@ -168,7 +167,7 @@ async function streamEventsFromVods(): Promise<{ added: number; corrected: numbe
   let corrected = 0;
   for (const s of sessions) {
     const p = players.get(s.player);
-    if (!p || s.end < SEASON_START) continue;
+    if (!p || s.end < SEASON_START_MS) continue;
     const near = async (type: string, t: number, ms: number) =>
       (
         await db.query<{ id: string; at: Date; meta: Record<string, unknown> | null }>(
@@ -254,7 +253,7 @@ async function clipEvents(): Promise<number> {
            FROM twitch_clips c JOIN players p ON p.id = c.player
           WHERE c.view_count >= $1 AND c.created_at >= $2 AND c.on_server) x
         WHERE n <= $3`,
-      [CLIP_MIN_VIEWS, new Date(SEASON_START), CLIPS_PER_DAY],
+      [CLIP_MIN_VIEWS, new Date(SEASON_START_MS), CLIPS_PER_DAY],
     )
   ).rows;
   // Aufrufe neu eingetragener Clips wachsen weiter: bestehende Ereignisse nachziehen

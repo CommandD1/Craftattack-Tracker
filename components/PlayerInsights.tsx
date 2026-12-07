@@ -2,7 +2,7 @@ import type { PlayerPoint, PlayerState, TrackerEvent } from "@/lib/types";
 import { Fold } from "./Fold";
 import type { StoredSession } from "@/lib/store";
 import { RATE_KEYS, type PlayerRates, type RateKey } from "@/lib/analytics";
-import { distance, duration, num, dateTime } from "@/lib/format";
+import { distance, duration, num, dateTime, dec1Fmt } from "@/lib/format";
 import { BOARD_ICON, Icon } from "./Icons";
 import { BOARD_TONE } from "@/lib/statTone";
 import { momentLink } from "@/lib/events";
@@ -10,8 +10,7 @@ import { momentLink } from "@/lib/events";
 const LABEL: Record<RateKey, string> = { deaths: "Tode", diamonds: "Diamanten", blocksBroken: "Blöcke", mobsKilled: "Mobs", distance: "Strecke" };
 const TONE: Record<RateKey, string> = BOARD_TONE;
 
-const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
-const fmtRate = (k: RateKey, v: number) => (k === "distance" ? distance(v) : k === "blocksBroken" || k === "mobsKilled" ? num(v) : nf1.format(v));
+const fmtRate = (k: RateKey, v: number) => (k === "distance" ? distance(v) : k === "blocksBroken" || k === "mobsKilled" ? num(v) : dec1Fmt.format(v));
 const fmtDelta = (k: RateKey, v: number) => (k === "distance" ? distance(v) : num(v));
 
 /** Mitternacht (Europe/Berlin) des Tages, der `ms` enthält */
@@ -139,7 +138,7 @@ export function PlayerInsights({
                         Ø {srv === null ? "–" : fmtRate(k, srv)}
                       </span>
                       <span className={`rates__cmp num${ratio !== null && ratio >= 1.15 ? " rates__cmp--up" : ratio !== null && ratio <= 0.85 ? " rates__cmp--down" : ""}`} title="Verhältnis zum Serverdurchschnitt">
-                        {ratio === null ? "" : `${nf1.format(ratio)}×`}
+                        {ratio === null ? "" : `${dec1Fmt.format(ratio)}×`}
                       </span>
                     </li>
                   );

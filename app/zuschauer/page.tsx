@@ -1,3 +1,4 @@
+import { dayShortFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { cache, Suspense } from "react";
@@ -25,8 +26,6 @@ export const metadata: Metadata = {
 };
 
 const signed = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0, signDisplay: "exceptZero" });
-const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" });
-const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 const VIEWS = [
   { key: "tag", label: "Tag" },
@@ -532,7 +531,7 @@ async function StreamerView({
                   .map((d) => (
                     <li key={d.day}>
                       <Link href={dayHref(d.day)} className={d.outlier === "hype" ? "vf__up" : "vf__down"}>
-                        {d.outlier === "hype" ? "▲" : "▼"} {dayLong.format(dayBounds(d.day)[0] + 3_600_000)}
+                        {d.outlier === "hype" ? "▲" : "▼"} {dayShortFmt.format(dayBounds(d.day)[0] + 3_600_000)}
                       </Link>{" "}
                       Ø {num(d.avg)} · {pct(d.share)} des Publikums{d.reasons.length ? ` · ${d.reasons.join(" · ")}` : " · ungeklärt"}
                     </li>
@@ -620,7 +619,7 @@ function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<Ret
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={`${r.at}-${i}`}>
-                    <td className="num">{time.format(r.at)}</td>
+                    <td className="num">{timeFmt.format(r.at)}</td>
                     <td>
                       <i className={`mig__key mig__mk-${r.tone}`} aria-hidden="true" /> <span className="vf__glyph">{r.icon}</span> {r.href ? <Link href={r.href}>{r.label}</Link> : r.label}
                     </td>

@@ -7,15 +7,14 @@
  * Warum nicht automatisch: Ein Teilnehmername im Titel traf in der Staffel 318 Uploads, vor der Staffel (Juli bis
  * Mitte September) aber auch 101 – rund jeder dritte Treffer wäre falsch (Clips, Mario Kart, GTA …). Stand 1.12.2026.
  */
+import { REVIEW_DIR } from "./reviewDir";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { nameMatcher } from "./playerNames";
 import { loadPeople, loadPlayerNames, personRows } from "./playerNamesStore";
 
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-export const CA_REVIEW_FILE = join(DIR, "youtube-ca-review.json");
+export const CA_REVIEW_FILE = join(REVIEW_DIR, "youtube-ca-review.json");
 /** Staffelstart: Kandidaten und CraftAttack über die Beschreibung erst ab hier */
 export const CA_CANDIDATES_FROM = "2026-10-10T00:00:00Z";
 

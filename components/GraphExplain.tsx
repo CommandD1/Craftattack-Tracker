@@ -1,5 +1,6 @@
 "use client";
 
+import { dayTimeFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Head } from "./Head";
@@ -19,8 +20,6 @@ export interface ExplainTarget {
   to: number;
 }
 
-const tf = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const hm = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /**
  * Was steckt hinter einer Veränderung im Graphen? Je Kennzahl die Beiträge der Spieler (größte zuerst, als Balken)
@@ -63,7 +62,7 @@ export function GraphExplain({
     <section className="box gx" data-tone="white" aria-label="Erklärung der Veränderung">
       <header className="gx__head">
         <h3 className="t-3">
-          Was ist passiert? <span className="muted">{tf.format(target.from)} – {sameDay ? hm.format(target.to) : tf.format(target.to)}</span>
+          Was ist passiert? <span className="muted">{dayTimeFmt.format(target.from)} – {sameDay ? timeFmt.format(target.to) : dayTimeFmt.format(target.to)}</span>
         </h3>
         <button type="button" className="tag" onClick={onClose} aria-label="Erklärung schließen">
           ✕
@@ -119,7 +118,7 @@ export function GraphExplain({
                         const badge = eventBadge(e);
                         return (
                           <li key={e.id}>
-                            <span className="num muted">{hm.format(Date.parse(e.at))}</span> <b>{e.playerName ?? e.player ?? ""}</b> {meta?.text(e) ?? e.type}
+                            <span className="num muted">{timeFmt.format(Date.parse(e.at))}</span> <b>{e.playerName ?? e.player ?? ""}</b> {meta?.text(e) ?? e.type}
                             {badge && <span className="num muted"> · {badge}</span>}
                           </li>
                         );

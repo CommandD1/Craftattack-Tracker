@@ -1,3 +1,4 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -11,7 +12,6 @@ import "../../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Ingame-Namen" };
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const KIND: Record<string, string> = { chat: "Nachricht", advancement: "Erfolg", join: "Beitritt", leave: "Abgang", death: "Tod", waypoint: "Wegpunkt" };
 
 /** Für den Browser nur, was die Liste zeigt: 3 Schreibweisen, 3 „auch bei“, ohne Ereignisarten */
@@ -38,7 +38,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/namen">) {
           <p className="lead">
             Welche gelesenen Namen welchem Spieler zugeordnet sind. Die Texterkennung verwechselt ähnliche Zeichen (m/n, l/i, 0/O …); diese Varianten sind
             zusammengelegt. Eine Regel gilt für alle Lesungen dieses Namens, auch künftige, und wirkt nach der nächsten Chat-Auswertung.
-            {data ? ` Stand ${when.format(new Date(data.made))} Uhr.` : ""}
+            {data ? ` Stand ${dmTimeFmt.format(new Date(data.made))} Uhr.` : ""}
           </p>
         </div>
       </section>
@@ -70,7 +70,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/namen">) {
                 <tbody>
                   {data.mixed.slice(0, 40).map((m) => (
                     <tr key={m.id}>
-                      <td>{when.format(new Date(m.at))}</td>
+                      <td>{dmTimeFmt.format(new Date(m.at))}</td>
                       <td>{KIND[m.kind] ?? m.kind}</td>
                       <td>{m.text}</td>
                       <td>

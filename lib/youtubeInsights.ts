@@ -1,16 +1,8 @@
+import { SEASON_START } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 
-/**
- * YouTube-Auswertungen für /youtube (aus `youtube_videos` von lib/youtube.ts):
- * 1. Tagesverlauf: Uploads zu CraftAttack 14 je Format neben Twitch-Zuschauern und Spielern online (`history`)
- * 2. CraftAttack-Bonus je KANAL: Median-Aufrufe der Staffel-14-Videos gegen die Videos ohne CraftAttack auf demselben
- *    Kanal (ein Zweitkanal hat andere Zuschauerzahlen als der Hauptkanal). Videos zu alten Staffeln (Rundtouren von
- *    CraftAttack 13 u. a.) zählen auf keiner Seite; nur normale Videos, mindestens BONUS_MIN_AGE alt.
- * 3. Live-Zeit über beide Plattformen: Twitch (Tracker) + YouTube-Livestreams, davon nur auf YouTube
- */
-const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
 /** Ab hier zeigt der Tagesverlauf (Vorlauf vor dem Staffelstart) */
 const CHART_FROM = "2026-10-01";
 /** Mindestens so viele Videos je Seite, damit der Median etwas aussagt */

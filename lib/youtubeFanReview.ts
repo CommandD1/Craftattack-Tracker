@@ -1,16 +1,10 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 
-/**
- * Handprüfung der Fan-Kanäle (/vorschau/<key>/fan-pruefung): Kanäle mit CraftAttack-Uploads aus der YouTube-Suche
- * (lib/youtubeFans.ts) werden als Fan-Kanal, kein Fan-Kanal (News, Reupload, Zufallstreffer) oder Kanal eines
- * Teilnehmers (fehlt in lib/youtubeChannels.ts) markiert. Entscheidungen in FACE_REVIEW_DIR/youtube-fan-review.json.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-export const FAN_REVIEW_FILE = join(DIR, "youtube-fan-review.json");
+export const FAN_REVIEW_FILE = join(REVIEW_DIR, "youtube-fan-review.json");
 
 export type FanStatus = "fan" | "nein" | "spieler";
 export interface FanReview {

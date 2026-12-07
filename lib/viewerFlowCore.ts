@@ -197,7 +197,7 @@ function priorOf(aff: FlowInput["affinity"], from: string, to: string) {
   return PRIOR_SCALE * (aff?.get(from)?.get(to) ?? 0);
 }
 
-function lowerBound(t: Float64Array, x: number) {
+export function lowerBound(t: Float64Array, x: number) {
   let lo = 0;
   let hi = t.length;
   while (lo < hi) {

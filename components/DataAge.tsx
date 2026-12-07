@@ -1,14 +1,14 @@
 "use client";
 
+import { timeFmt } from "@/lib/dateFormats";
 import { useEffect, useState } from "react";
 
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 function rel(ms: number) {
   const min = Math.floor(ms / 60_000);
   if (min < 1) return "gerade eben";
   if (min < 60) return `vor ${min} Min.`;
-  return `um ${clock.format(Date.now() - ms)}`;
+  return `um ${timeFmt.format(Date.now() - ms)}`;
 }
 
 /**
@@ -24,9 +24,9 @@ export function DataAge({ at, prefix = "Stand", hint }: { at: number; prefix?: s
     return () => clearInterval(t);
   }, []);
   // Vor dem Hydrieren die Uhrzeit (gleich auf Server und Browser), danach relativ
-  const text = now === null ? clock.format(at) : rel(Math.max(0, now - at));
+  const text = now === null ? timeFmt.format(at) : rel(Math.max(0, now - at));
   return (
-    <span className="data-age" title={`${prefix}: ${clock.format(at)} Uhr${hint ? ` · ${hint}` : ""}`}>
+    <span className="data-age" title={`${prefix}: ${timeFmt.format(at)} Uhr${hint ? ` · ${hint}` : ""}`}>
       {prefix}: <time dateTime={new Date(at).toISOString()}>{text}</time>
     </span>
   );

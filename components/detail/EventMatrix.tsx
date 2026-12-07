@@ -1,16 +1,10 @@
 "use client";
 
+import { utcDmFmt, utcDayLongFmt } from "@/lib/dateFormats";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { headUrl, num } from "@/lib/format";
 
-/**
- * Häufigkeit einer Ereignis-Art bei allen Spielern, wenn alle Ereignisse gleich stark sind (z. B. Chat): Zeilen =
- * Spieler mit Kopf, Spalten = Tage, Kreisfläche = Anzahl an diesem Tag. Die Zelle dieses Ereignisses mit Ring.
- * Klick öffnet das erste Ereignis des Spielers an diesem Tag.
- */
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
-const longFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
 const noon = (d: string) => Date.parse(`${d}T12:00:00Z`);
 
 export function EventMatrix({
@@ -56,7 +50,7 @@ export function EventMatrix({
           {days.map((d, i) =>
             i % every === 0 ? (
               <text key={d} x={cx(i)} y={T - 10} textAnchor="middle" className="ewc__tick">
-                {dayFmt.format(noon(d))}
+                {utcDmFmt.format(noon(d))}
               </text>
             ) : null,
           )}
@@ -84,7 +78,7 @@ export function EventMatrix({
       </div>
       {h && (
         <p className="muted" role="status" style={{ marginTop: 6 }}>
-          <b>{players[h[0]][1]}</b> · {num(h[2])} {noun} am {longFmt.format(noon(days[h[1]]))} · Klick öffnet das erste davon
+          <b>{players[h[0]][1]}</b> · {num(h[2])} {noun} am {utcDayLongFmt.format(noon(days[h[1]]))} · Klick öffnet das erste davon
         </p>
       )}
     </div>

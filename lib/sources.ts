@@ -12,5 +12,3 @@ export const SOURCES: Record<SourceKey, { label: string; icon: IconName }> = {
   youtube: { label: "YouTube", icon: "youtube" },
   community: { label: "Community", icon: "users" },
 };
-
-export const SOURCE_KEYS = Object.keys(SOURCES) as SourceKey[];

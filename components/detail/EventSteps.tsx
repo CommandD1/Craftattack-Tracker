@@ -1,7 +1,8 @@
 "use client";
 
+import { FORMATTERS } from "@/lib/playerStats";
+import { timeFmt } from "@/lib/dateFormats";
 import { useRef, useState } from "react";
-import { distance, duration, hearts, num } from "@/lib/format";
 
 /**
  * Rohdaten hinter einem Zähler-Ereignis: Zuwachs je Messung rund um das Ereignis als Säulen – auch die, die kein
@@ -9,8 +10,6 @@ import { distance, duration, hearts, num } from "@/lib/format";
  * Säulen über der Ereignis-Schwelle in Farbe, darunter blass, das Ereignis selbst dunkel; eine Serie als Band.
  */
 type Format = "num" | "distance" | "duration" | "hearts";
-const FMT: Record<Format, (v: number) => string> = { num, distance, duration, hearts: (v) => `${hearts(v)} Herzen` };
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 export function EventSteps({
   steps,
@@ -38,7 +37,7 @@ export function EventSteps({
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const fmt0 = FMT[format];
+  const fmt0 = FORMATTERS[format];
   const fmt = (v: number) => `${fmt0(v)}${per ?? ""}`;
   if (!steps.length) return <p className="muted">In diesem Zeitraum keine Messungen.</p>;
   const W = 900;
@@ -89,7 +88,7 @@ export function EventSteps({
         {streak && <rect x={x(streak.from) - bw} y={T} width={Math.max(2, x(streak.to) - x(streak.from) + bw * 2)} height={H - T - B} className="ews__streak" />}
         {hours.map((t) => (
           <text key={t} x={x(t)} y={H - 6} textAnchor="middle" className="ewc__tick">
-            {tf.format(t)}
+            {timeFmt.format(t)}
           </text>
         ))}
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="ewc__grid" />
@@ -142,7 +141,7 @@ export function EventSteps({
       </svg>
       {h && (
         <div className="ewc__tip" style={{ left: `${(x(h[0]) / W) * 100}%` }} role="status">
-          <b>+{fmt(h[1])}</b> {tf.format(h[0])} Uhr
+          <b>+{fmt(h[1])}</b> {timeFmt.format(h[0])} Uhr
           {eventMin !== null ? (h[1] >= eventMin ? " · wurde ein Ereignis" : ` · fehlten ${fmt(eventMin - h[1])}`) : ""}
         </div>
       )}

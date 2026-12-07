@@ -1,5 +1,6 @@
 "use client";
 
+import { utcDayDmFmt } from "@/lib/dateFormats";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/selectedPlayer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, weigh } fr
 import { analyzeGroups, resolutionForCount } from "@/lib/groups";
 import { isMutual, type Direction } from "@/lib/network";
 import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/communitySettings";
-import { num } from "@/lib/format";
+import { num, dec2Fmt } from "@/lib/format";
 
 export type CommunityView = "netz" | "distanz";
 const VIEWS: { key: CommunityView; label: string; hint: string }[] = [
@@ -40,9 +41,7 @@ const DIRECTIONS: { key: Direction; label: string; hint: string }[] = [
 /** Mindeststärke in Stufen: fein bei kleinen Werten, bis zu den stärksten Verbindungen */
 const MIN_STEPS = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500];
 
-const dec = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-const DAY = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
-const dayLabel = (d: string) => DAY.format(Date.parse(`${d}T12:00:00Z`));
+const dayLabel = (d: string) => utcDayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
 /** Abschnitte der Seitenleiste und ob sie anfangs offen sind (breit / schmal) */
 type Section = "verteilung" | "filter" | "ansicht";
@@ -367,10 +366,10 @@ export function CommunityExplorer({
                         value={w}
                         onChange={(e) => set({ weights: { ...s.weights, [k]: Number(e.target.value) } })}
                         aria-label={`Gewicht ${KIND_INFO[k].label}`}
-                        aria-valuetext={w === 0 ? "aus" : `Faktor ${dec.format(w)}`}
+                        aria-valuetext={w === 0 ? "aus" : `Faktor ${dec2Fmt.format(w)}`}
                         title={w === 0 ? "zählt nicht" : KIND_INFO[k].unit(w)}
                       />
-                      <b className="num">{w === 0 ? "aus" : `×${dec.format(w)}`}</b>
+                      <b className="num">{w === 0 ? "aus" : `×${dec2Fmt.format(w)}`}</b>
                     </div>
                   );
                 })}
@@ -384,7 +383,7 @@ export function CommunityExplorer({
             {sec(
               "filter",
               "Filter",
-              [minCount ? `${minCount} Mindestwert${minCount === 1 ? "" : "e"}` : null, s.min ? `ab ${dec.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
+              [minCount ? `${minCount} Mindestwert${minCount === 1 ? "" : "e"}` : null, s.min ? `ab ${dec2Fmt.format(s.min)} P.` : null, s.mutual ? "gegenseitig" : null, s.show !== "alle" ? SHOW.find((x) => x.key === s.show)!.label : null].filter(Boolean).join(" · ") || "keine",
               <>
                 <span className="cs__sub muted">Mindestwert je Paar: darunter zählt die Art nicht</span>
                 {LINK_KINDS.map((k) => {
@@ -424,9 +423,9 @@ export function CommunityExplorer({
                     step={1}
                     value={Math.max(0, minSteps.findIndex((v) => v >= s.min))}
                     onChange={(e) => set({ min: minSteps[Number(e.target.value)] })}
-                    aria-valuetext={s.min === 0 ? "alle" : `ab ${dec.format(s.min)} Punkten`}
+                    aria-valuetext={s.min === 0 ? "alle" : `ab ${dec2Fmt.format(s.min)} Punkten`}
                   />
-                  <b className="num">{s.min === 0 ? "alle" : `${dec.format(s.min)} P.`}</b>
+                  <b className="num">{s.min === 0 ? "alle" : `${dec2Fmt.format(s.min)} P.`}</b>
                 </label>
               </>,
             )}

@@ -1,17 +1,11 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import type { ShortClipPair, ShortClips } from "./shortClips";
 
-/**
- * Handprüfung der Fan-Uploads ohne sicheres Clip-Paar (/vorschau/<key>/short-clips): „nicht zuordenbar“, „mehrere
- * Clips“ oder von Hand eingetragene Clips (Twitch-Clip-Links). Entscheidungen in FACE_REVIEW_DIR/short-clips-review.json;
- * eingetragene Clips erscheinen sofort als Paar mit method „hand“ (Clip-Daten aus twitch_clips, sonst nur der Link).
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-const FILE = join(DIR, "short-clips-review.json");
+const FILE = join(REVIEW_DIR, "short-clips-review.json");
 
 export type ShortReviewStatus = "keiner" | "mehrere" | "clip";
 export interface ShortReview {
