@@ -2,7 +2,7 @@ import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CHANGELOG, type ChangelogEntry } from "@/lib/changelog";
+import { CHANGELOG, type ChangelogEntry } from "@/lib/ui/changelog";
 
 export const metadata: Metadata = { title: "Neuigkeiten" };
 

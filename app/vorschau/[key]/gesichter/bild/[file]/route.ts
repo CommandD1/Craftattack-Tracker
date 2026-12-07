@@ -1,5 +1,5 @@
-import { readFaceThumb } from "@/lib/faceReview";
-import { previewParamOk } from "@/lib/previewKey";
+import { readFaceThumb } from "@/lib/preview/faceReview";
+import { previewParamOk } from "@/lib/preview/previewKey";
 
 /** Bildausschnitt einer Sichtung (Kopfliste mit markierter Kachel) für „Gesichter zuordnen“ */
 export async function GET(_req: Request, ctx: RouteContext<"/vorschau/[key]/gesichter/bild/[file]">) {

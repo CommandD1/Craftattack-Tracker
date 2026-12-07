@@ -4,11 +4,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { ChatReview } from "@/components/ChatReview";
-import { bundleHead, loadChatReview, type ChatKind } from "@/lib/chatReview";
+import { ChatReview } from "@/app/vorschau/[key]/chat/ChatReview";
+import { bundleHead, loadChatReview, type ChatKind } from "@/lib/preview/chatReview";
 
 const ART: Record<string, ChatKind> = { fortschritt: "advancement", fortschritte: "advancement", chat: "chat", tod: "death", beitritt: "join", verlassen: "leave", wegpunkt: "waypoint" };
-import { previewGate } from "@/lib/preview";
+import { previewGate } from "@/lib/preview/preview";
 
 export const metadata: Metadata = { title: "Ingame-Chat aufräumen" };
 

@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { CHAT_SPECIAL, loadChatLabels, loadChatReview, saveChatLabel } from "@/lib/chatReview";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { CHAT_SPECIAL, loadChatLabels, loadChatReview, saveChatLabel } from "@/lib/preview/chatReview";
 
 /**
  * Daten der Seite „Ingame-Chat aufräumen“. Nur POST: GET-Antworten hält der Cache-Server bis zu einer Minute vor, POST

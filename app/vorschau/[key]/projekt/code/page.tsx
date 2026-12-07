@@ -2,7 +2,7 @@ import { PageHead } from "@/components/PageHead";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { previewGate } from "@/lib/preview";
+import { previewGate } from "@/lib/preview/preview";
 import { CodeGraph } from "./CodeGraph";
 import "./code.css";
 

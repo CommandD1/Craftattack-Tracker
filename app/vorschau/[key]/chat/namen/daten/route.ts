@@ -1,7 +1,7 @@
-import { previewPost } from "@/lib/previewRoute";
-import { loadChatNames } from "@/lib/chatNames";
-import { saveChatLabel } from "@/lib/chatReview";
-import { loadTracker } from "@/lib/data";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { loadChatNames } from "@/lib/preview/chatNames";
+import { saveChatLabel } from "@/lib/preview/chatReview";
+import { loadTracker } from "@/lib/core/data";
 
 /**
  * Namensregel der Seite „Ingame-Namen“ setzen (nur POST, wie „Ingame-Chat aufräumen“):

@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { saveCaReview } from "@/lib/youtubeCaReview";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { saveCaReview } from "@/lib/youtube/youtubeCaReview";
 
 /**
  * Entscheidung der Seite „YouTube prüfen“ speichern (nur POST, siehe Gesichter-Route):

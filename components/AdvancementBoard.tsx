@@ -1,11 +1,11 @@
 "use client";
 
-import { dMonTimeFmt } from "@/lib/dateFormats";
+import { dMonTimeFmt } from "@/lib/ui/dateFormats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ADVANCEMENTS, ADV_CATEGORIES, type AdvCategory, type Advancement } from "@/lib/advancements";
-import { BASE_PATH } from "@/lib/estimateMode";
+import { ADVANCEMENTS, ADV_CATEGORIES, type AdvCategory, type Advancement } from "@/lib/players/advancements";
+import { BASE_PATH } from "@/lib/core/estimateMode";
 
 interface Status {
   at?: number;

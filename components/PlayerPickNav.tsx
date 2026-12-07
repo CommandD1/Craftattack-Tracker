@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { PlayerSearch, type PickPlayer } from "./PlayerSearch";
-import { writeSelectedPlayer } from "@/lib/selectedPlayer";
+import { writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 
 /**
  * Spielerauswahl, die die Adresse ändert: Auswahl → `?spieler=<id>`, „Alle Spieler“ → `?spieler=` (leer, damit

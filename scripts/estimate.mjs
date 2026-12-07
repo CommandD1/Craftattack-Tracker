@@ -45,7 +45,7 @@ const MIN = 60_000;
 const HOUR = 3600_000;
 /** Ab hier gibt es echte Abo-Ereignisse (Tracker-Neustart mit Twitch-IRC) */
 const SUB_TRACKING_FALLBACK = Date.parse("2026-10-14T08:40:00Z");
-/** Wie in lib/tracker.ts */
+/** Wie in lib/tracker/tracker.ts */
 const MIN_DELTA = { distance: 500, blocksBroken: 100, mobsKilled: 10, foodEaten: 3, damageDealt: 401 };
 const MILESTONES = {
   playtimeSeconds: [6, 12, 24, 48, 100, 200, 500].map((h) => h * 3600),
@@ -70,11 +70,11 @@ const BOARD_LABEL = {
   foodEaten: "Vielfraß",
 };
 
-/** Reihenfolge der Zusatzwerte in player_history.extra_stats, direkt aus lib/playerStats.ts */
+/** Reihenfolge der Zusatzwerte in player_history.extra_stats, direkt aus lib/players/playerStats.ts */
 const EXTRA_KEYS = (() => {
-  const src = readFileSync(new URL("../lib/playerStats.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../lib/players/playerStats.ts", import.meta.url), "utf8");
   const block = src.match(/EXTRA_HISTORY_KEYS[^=]*=\s*\[([\s\S]*?)\]/);
-  if (!block) throw new Error("EXTRA_HISTORY_KEYS in lib/playerStats.ts nicht gefunden");
+  if (!block) throw new Error("EXTRA_HISTORY_KEYS in lib/players/playerStats.ts nicht gefunden");
   return [...block[1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
 })();
 
@@ -441,7 +441,7 @@ async function estimatePlayer(p) {
     )
   ).rows.map((e) => ({ ...e, t: ms(e.at) }));
   const R = rows.map((r) => ({ ...r, t: ms(r.at), live: r.viewers !== null }));
-  // Echte Stream-Zeiten aus den Archiv-VODs (lib/twitchHistory.ts): in Lücken genau statt geschätzt.
+  // Echte Stream-Zeiten aus den Archiv-VODs (lib/twitch/twitchHistory.ts): in Lücken genau statt geschätzt.
   // Aufeinanderfolgende VODs (Twitch teilt nach 48 h) sind ein Stream.
   const vodStreams = [];
   for (const v of (await q(`SELECT id, created_at, duration_s, title FROM twitch_vods WHERE player = $1 ORDER BY created_at`, [id]).catch(() => ({ rows: [] }))).rows) {
@@ -1292,7 +1292,7 @@ async function estimatePlayer(p) {
         const vod = s.fromVods ? vodAt(t) : null;
         const startAt = vod ? vod.start : s.knownStreamStart !== null && Math.abs(s.knownStreamStart - t) < 3 * MIN ? s.knownStreamStart : t;
         const title = vod?.title ?? real?.meta?.title ?? shiftTitle(lastTitle(g.a), lastBefore(g.a, ["stream_start", "stream_title"])?.t ?? t, t);
-        // Stream lief laut VOD schon vor der Lücke: sein Beginn steht schon als echtes Ereignis (lib/twitchHistory.ts) da
+        // Stream lief laut VOD schon vor der Lücke: sein Beginn steht schon als echtes Ereignis (lib/twitch/twitchHistory.ts) da
         if (!(vod && vod.start <= g.a))
           push(startAt, "stream_start", {
             where: "twitch",

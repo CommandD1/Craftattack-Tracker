@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { ClipGrid } from "@/components/ClipGrid";
-import type { Clip } from "@/lib/clips";
-import { fcBase, fcData, fcGate, fcThumb } from "@/lib/fitnacraft";
-import { num } from "@/lib/format";
+import type { Clip } from "@/lib/twitch/clips";
+import { fcBase, fcData, fcGate, fcThumb } from "@/lib/fitnacraft/fitnacraft";
+import { num } from "@/lib/ui/format";
 import { FcHead } from "../../_components/FcNav";
 
 export const metadata: Metadata = { title: "Clips" };

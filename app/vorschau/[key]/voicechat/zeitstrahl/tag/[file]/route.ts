@@ -1,5 +1,5 @@
-import { previewParamOk } from "@/lib/previewKey";
-import { readVoiceDayFile } from "@/lib/voiceDays";
+import { previewParamOk } from "@/lib/preview/previewKey";
+import { readVoiceDayFile } from "@/lib/voice/voiceDays";
 
 /** Tagesdatei des Voicechat-Zeitstrahls: <tag>.json (Listen) oder <tag>-faces.json (Gesichter unbekannter Köpfe) */
 export async function GET(_req: Request, ctx: RouteContext<"/vorschau/[key]/voicechat/zeitstrahl/tag/[file]">) {

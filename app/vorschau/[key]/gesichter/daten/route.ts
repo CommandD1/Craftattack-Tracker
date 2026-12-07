@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { FACE_SPECIAL, loadFaceLabels, loadFaceReview, saveFaceLabel } from "@/lib/faceReview";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { FACE_SPECIAL, loadFaceLabels, loadFaceReview, saveFaceLabel } from "@/lib/preview/faceReview";
 
 /**
  * Zuordnungen der Seite „Gesichter zuordnen“ lesen und speichern. Nur POST: GET-Antworten hält der Cache-Server

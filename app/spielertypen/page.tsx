@@ -1,4 +1,4 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -11,10 +11,10 @@ import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { HourBars, TraitBadges, clock } from "@/components/Rhythm";
-import { loadTracker } from "@/lib/data";
-import { getRhythms, type Rhythm } from "@/lib/rhythm";
-import { MIN_DAYS, MIN_MINUTES, TRAITS, type TraitKey } from "@/lib/rhythmCore";
-import { duration, num, percent } from "@/lib/format";
+import { loadTracker } from "@/lib/core/data";
+import { getRhythms, type Rhythm } from "@/lib/players/rhythm";
+import { MIN_DAYS, MIN_MINUTES, TRAITS, type TraitKey } from "@/lib/players/rhythmCore";
+import { duration, num, percent } from "@/lib/ui/format";
 
 export const metadata: Metadata = {
   title: "Spielertypen",

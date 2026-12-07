@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Head } from "./Head";
-import { fuzzyFilter } from "@/lib/fuzzy";
+import { fuzzyFilter } from "@/lib/ui/fuzzy";
 
 export interface PickPlayer {
   id: string;

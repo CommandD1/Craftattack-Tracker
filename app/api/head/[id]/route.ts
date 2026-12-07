@@ -1,12 +1,12 @@
 import { connection } from "next/server";
-import { cachedAny, craftAttackImage, serveImage, webImage } from "@/lib/imageCache";
+import { cachedAny, craftAttackImage, serveImage, webImage } from "@/lib/tracker/imageCache";
 
 /**
  * Kopf-Bild eines Spielers.
  * 1. kuratierter Kopf von craftattack.one (/skins/<id>-head.webp) – passt auch bei Zweitaccounts
  * 2. sonst Mojang-Skin über mc-heads.net anhand der UUID, ersatzweise minotar.net
  * 3. zuletzt irgendein gespeicherter Kopf dieses Spielers (andere Größe)
- * Beides liegt im Bild-Zwischenspeicher der Datenbank (lib/imageCache.ts): Sperrt oder pausiert eine Quelle, kommt
+ * Beides liegt im Bild-Zwischenspeicher der Datenbank (lib/tracker/imageCache.ts): Sperrt oder pausiert eine Quelle, kommt
  * der zuletzt gespeicherte Kopf.
  */
 export async function GET(req: Request, ctx: RouteContext<"/api/head/[id]">) {

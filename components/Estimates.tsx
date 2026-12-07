@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { BASE_PATH, ESTIMATE } from "@/lib/estimateMode";
-import { duration } from "@/lib/format";
+import { BASE_PATH, ESTIMATE } from "@/lib/core/estimateMode";
+import { duration } from "@/lib/ui/format";
 
 /**
  * Schätzungs-Ausgabe (/schaetzung): Zeiträume mit geschätzten Werten und ihre Konfidenz. Die Diagramme schattieren

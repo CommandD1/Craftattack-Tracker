@@ -1,9 +1,9 @@
 "use client";
 
-import { notSaved, postJson } from "@/lib/postJson";
-import { percent } from "@/lib/format";
+import { notSaved, postJson } from "@/lib/ui/postJson";
+import { percent } from "@/lib/ui/format";
 import { useMemo, useState } from "react";
-import type { ChatNames, ReadName } from "@/lib/chatNames";
+import type { ChatNames, ReadName } from "@/lib/preview/chatNames";
 
 type Player = { id: string; name: string };
 type View = "auffaellig" | "alle";

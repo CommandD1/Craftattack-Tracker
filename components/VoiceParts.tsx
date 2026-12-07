@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { utcDayDmFmt } from "@/lib/dateFormats";
-import { hoursText } from "@/lib/format";
-import { playerHref } from "@/lib/playerHref";
-import type { VoiceSummary } from "@/lib/voiceSummary";
+import { utcDayDmFmt } from "@/lib/ui/dateFormats";
+import { hoursText } from "@/lib/ui/format";
+import { playerHref } from "@/lib/ui/playerHref";
+import type { VoiceSummary } from "@/lib/voice/voiceSummary";
 import { Head } from "./Head";
 
 /** Gemeinsame Teile der öffentlichen Seite /voicechat und der versteckten mit Datenqualität */

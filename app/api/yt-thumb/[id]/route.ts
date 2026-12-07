@@ -1,11 +1,11 @@
 import { connection } from "next/server";
-import { getDb } from "@/lib/db";
-import { serveImage, webImage } from "@/lib/imageCache";
+import { getDb } from "@/lib/core/db";
+import { serveImage, webImage } from "@/lib/tracker/imageCache";
 
 /**
  * Vorschaubild eines YouTube-Uploads (320×180). Der Server holt es bei i.ytimg.com und legt es im Bild-Zwischenspeicher
- * ab (lib/imageCache.ts); der Browser verbindet sich dadurch nicht selbst mit YouTube. Nur für Uploads, die in
- * youtube_videos oder youtube_fan_videos (Fan-Kanäle, lib/youtubeFans.ts) stehen, keine beliebigen IDs.
+ * ab (lib/tracker/imageCache.ts); der Browser verbindet sich dadurch nicht selbst mit YouTube. Nur für Uploads, die in
+ * youtube_videos oder youtube_fan_videos (Fan-Kanäle, lib/youtube/youtubeFans.ts) stehen, keine beliebigen IDs.
  */
 /** Zusätzlich die drei automatischen Standbilder aus dem Video (YouTube erzeugt sie bei ¼, ½, ¾), 640×480 */
 const FRAMES = new Set(["sd1", "sd2", "sd3"]);

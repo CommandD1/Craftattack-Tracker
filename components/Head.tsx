@@ -1,4 +1,4 @@
-import { headUrl } from "@/lib/format";
+import { headUrl } from "@/lib/ui/format";
 
 /**
  * Spielerkopf. Der Name erscheint beim Überfahren oder Fokussieren als Tooltip (`HeadTip`, über `data-name`)

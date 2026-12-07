@@ -1,19 +1,19 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
-import { ListSearch } from "@/components/ListSearch";
+import { ListSearch } from "@/app/spieler/ListSearch";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { loadTracker } from "@/lib/data";
-import { duration, num, ago } from "@/lib/format";
-import { playtimeOf } from "@/lib/playtime";
-import { getRecentTwitchChatMessages, getTwitchSubscriptionBoard } from "@/lib/store";
+import { loadTracker } from "@/lib/core/data";
+import { duration, num, ago } from "@/lib/ui/format";
+import { playtimeOf } from "@/lib/players/playtime";
+import { getRecentTwitchChatMessages, getTwitchSubscriptionBoard } from "@/lib/core/store";
 import { ChatFeed } from "@/components/ChatFeed";
 import { Head } from "@/components/Head";
-import { chatVodLinks } from "@/lib/events";
+import { chatVodLinks } from "@/lib/events/events";
 
 
 export const metadata: Metadata = { title: "Spieler" };

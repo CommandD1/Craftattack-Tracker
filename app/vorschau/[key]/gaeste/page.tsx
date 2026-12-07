@@ -1,17 +1,17 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt, dayDmFmt } from "@/lib/dateFormats";
+import { dmTimeFmt, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { getGuestView, listCandidates, listGuests, type GuestView } from "@/lib/guestsView";
+import { getGuestView, listCandidates, listGuests, type GuestView } from "@/lib/guests/guestsView";
 import { Candidates } from "./Candidates";
 import { ServerScan } from "./ServerScan";
-import { duration, num } from "@/lib/format";
-import { previewGate } from "@/lib/preview";
+import { duration, num } from "@/lib/ui/format";
+import { previewGate } from "@/lib/preview/preview";
 import "../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Gast-Streamer" };

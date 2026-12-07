@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
-import { fcData, fcGate } from "@/lib/fitnacraft";
-import { num } from "@/lib/format";
+import { fcData, fcGate } from "@/lib/fitnacraft/fitnacraft";
+import { num } from "@/lib/ui/format";
 import { FcHead, change, fcPlayerHref, hours } from "../../_components/FcNav";
 
 export const metadata: Metadata = { title: "Spieler" };

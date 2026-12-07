@@ -1,9 +1,9 @@
 import { PageHead } from "@/components/PageHead";
-import { dMonthFmt } from "@/lib/dateFormats";
+import { dMonthFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fcBase, type FcData } from "@/lib/fitnacraft";
-import { dateTime } from "@/lib/format";
+import { fcBase, type FcData } from "@/lib/fitnacraft/fitnacraft";
+import { dateTime } from "@/lib/ui/format";
 
 const TABS = [
   { href: "", label: "Übersicht" },

@@ -2,7 +2,7 @@ import { SegLinks } from "@/components/Seg";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dayShortFmt, timeFmt } from "@/lib/dateFormats";
+import { dayShortFmt, timeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { cache, Suspense } from "react";
@@ -16,11 +16,11 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { DayPicker } from "@/components/DayPicker";
 import { DayStackChart, RetentionChart, SeasonChart, StreamerDayChart, type ViewBand, type ViewMarker } from "@/components/ViewerCharts";
-import { FlowList, HourlyChart, MethodNote, PairTable, RampChart, SourceTable, StartTable, pct, type Names } from "@/components/ViewerFlow";
-import { loadTracker } from "@/lib/data";
-import { dayBounds, getDays, getDayStack, getFlows, getPlayerDay, getStreamerSeason, getStreamers, type ChartMarker, type FlowAnalysis } from "@/lib/viewerMigration";
-import { num } from "@/lib/format";
-import { CA_DEFAULT, caModeOf, caParam, type CaMode } from "@/lib/onlineSpans";
+import { FlowList, HourlyChart, MethodNote, PairTable, RampChart, SourceTable, StartTable, pct, type Names } from "@/app/zuschauer/ViewerFlow";
+import { loadTracker } from "@/lib/core/data";
+import { dayBounds, getDays, getDayStack, getFlows, getPlayerDay, getStreamerSeason, getStreamers, type ChartMarker, type FlowAnalysis } from "@/lib/viewers/viewerMigration";
+import { num } from "@/lib/ui/format";
+import { CA_DEFAULT, caModeOf, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { CaFilter } from "@/components/CaFilter";
 
 export const metadata: Metadata = {

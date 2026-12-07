@@ -1,7 +1,7 @@
-import { REVIEW_DIR } from "@/lib/reviewDir";
+import { REVIEW_DIR } from "@/lib/core/reviewDir";
 import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { previewParamOk } from "@/lib/previewKey";
+import { previewParamOk } from "@/lib/preview/previewKey";
 
 
 /** Code-Netz (scripts/code-graph.mjs): ohne Parameter das Netz, mit ?von=&n= ein Stück Quelltext (Byte-Bereich) */

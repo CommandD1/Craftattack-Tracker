@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { savePlayerNames } from "@/lib/playerNamesStore";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { savePlayerNames } from "@/lib/players/playerNamesStore";
 
 /**
  * Spitznamen/Abkürzungen eines Spielers speichern (nur POST):

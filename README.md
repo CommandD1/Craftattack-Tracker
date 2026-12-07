@@ -60,13 +60,13 @@ sich höchstens einmal pro Minute, solange der Tab sichtbar ist.
 | Geteilter Chat (Stream Together) mit Beteiligten, Beginn und Ende | Twitch-API `shared_chat/session` |
 | Follower-Zuwachs während der Serverzeit, Follower-Schübe | öffentliche Twitch-Followerstände je Messung |
 | Stream-Zeiten in Tracker-Lücken, beliebte Clips | Twitch-VODs und Clips (alle 3 Stunden) |
-| YouTube zu CraftAttack 14: Video, Short, Livestream an/aus (eigene Ereignistypen `youtube_video`, `youtube_short`, `youtube_stream_start`, `youtube_stream_end`) mit Aufrufen; nur Kanäle, die der Teilnehmer selbst verlinkt (`lib/youtubeChannels.ts`) | YouTube Data API v3 (alle 6 Stunden, rückwirkend ab `YOUTUBE_SINCE`) |
-| Voicechat (Simple Voice Chat): Sitzungen ab 10 Minuten mit Mitspielern und Sprung ins VOD (`voice_session`), erstes Mal zusammen ab 1 h (`voice_first`); Zeiten, Paare und Gruppen auf `/voicechat` und im Profil | Gruppenliste in den Twitch-VODs, gelesen vom VOD-Scan des Videoprojekts: `FACE_REVIEW_DIR/voice-events.json`, `voice-summary.json`, `voice-pairs.json` (Tracker liest stündlich, `lib/voiceChat.ts`) |
-| YouTube-Livestreams als Ersatz-Aufzeichnung: Twitch-VOD zuerst; ohne Twitch-VOD (gelöscht oder nur auf YouTube gestreamt) springen Zeitstrahl-Balken und Ereignisse (`meta.ytUrl`, `meta.vodGone`) an die Stelle im YouTube-Livestream | `youtube_videos` (lib/youtube.ts, lib/youtubeLive.ts) |
+| YouTube zu CraftAttack 14: Video, Short, Livestream an/aus (eigene Ereignistypen `youtube_video`, `youtube_short`, `youtube_stream_start`, `youtube_stream_end`) mit Aufrufen; nur Kanäle, die der Teilnehmer selbst verlinkt (`lib/youtube/youtubeChannels.ts`) | YouTube Data API v3 (alle 6 Stunden, rückwirkend ab `YOUTUBE_SINCE`) |
+| Voicechat (Simple Voice Chat): Sitzungen ab 10 Minuten mit Mitspielern und Sprung ins VOD (`voice_session`), erstes Mal zusammen ab 1 h (`voice_first`); Zeiten, Paare und Gruppen auf `/voicechat` und im Profil | Gruppenliste in den Twitch-VODs, gelesen vom VOD-Scan des Videoprojekts: `FACE_REVIEW_DIR/voice-events.json`, `voice-summary.json`, `voice-pairs.json` (Tracker liest stündlich, `lib/voice/voiceChat.ts`) |
+| YouTube-Livestreams als Ersatz-Aufzeichnung: Twitch-VOD zuerst; ohne Twitch-VOD (gelöscht oder nur auf YouTube gestreamt) springen Zeitstrahl-Balken und Ereignisse (`meta.ytUrl`, `meta.vodGone`) an die Stelle im YouTube-Livestream | `youtube_videos` (lib/youtube/youtube.ts, lib/youtube/youtubeLive.ts) |
 
 Koordinaten liefert die API nicht; „wo“ heißt immer: auf dem Server, auf Twitch oder (Uploads) auf YouTube.
 
-Standard überall ist **CraftAttack** (`lib/craftScope.ts`, Community: `lib/onlineSpans.ts`): Twitch-Ereignisse (Live gehen,
+Standard überall ist **CraftAttack** (`lib/players/craftScope.ts`, Community: `lib/players/onlineSpans.ts`): Twitch-Ereignisse (Live gehen,
 Titel, Raids, Chat, geteilter Chat …) erscheinen nur aus Streams, in denen der Streamer auf dem Server war (fällt der
 Stream in eine Tracker-Lücke ohne Minecraft-Daten: „CraftAttack“ im Titel); Verbindungen,
 Zuschauer und Raids zählen nur, während mindestens einer der beiden online war. **Alles** (`?wo=alles`, Community
@@ -124,7 +124,7 @@ Auf einem Rechner brauchen beide verschiedene Ports, z. B. `PORT=3001 npm run st
 ### Render
 
 `render.yaml` richtet einen Starter-Web-Service (512 MB) ein. Der Heap ist auf 280 MB Old Space plus 16 MB
-Semi Space begrenzt, teure Abfragen werden zwischengespeichert (`lib/swrCache.ts`) und `/api/warm` füllt sie nach
+Semi Space begrenzt, teure Abfragen werden zwischengespeichert (`lib/core/swrCache.ts`) und `/api/warm` füllt sie nach
 dem Start. Beim Blueprint `DATABASE_URL` (die **Internal Database URL**) und `CRON_SECRET` eintragen; Twitch-Daten
 sind optional. Mehr Luft gibt es, wenn der Tracker als eigener Worker mit `npm run start:tracker` läuft.
 
@@ -159,12 +159,12 @@ bestehende Daten bleiben.
 | `players` | Spieler mit Summen (Online-Zeit, Sessions, AFK, Stream-Zeit, Follower) |
 | `events` | Chronik aller Ereignisse |
 | `history` | Zeitreihe gesamt, einschließlich Spielerzahl |
-| `player_history` | Werte je Spieler und Messpunkt; Zusatzwerte höchstens alle 5 Minuten als `extra_stats integer[]` (Reihenfolge in `lib/playerStats.ts`) |
+| `player_history` | Werte je Spieler und Messpunkt; Zusatzwerte höchstens alle 5 Minuten als `extra_stats integer[]` (Reihenfolge in `lib/players/playerStats.ts`) |
 | `player_top_history` | Top-Listen je Spieler: geänderte Einträge jede Minute, stündlich ein vollständiger Anker |
 | `twitch_chat_messages` | Nachrichten zwischen Spielern (im geteilten Chat einmal je Nachricht) |
 | `youtube_channels`, `youtube_videos` | YouTube-Kanäle der Teilnehmer (Abos) und alle ihre Uploads seit `YOUTUBE_SINCE` (Format, Dauer, Aufrufe, Likes, Kommentare, Livestream-Zeiten, CraftAttack-Erkennung; ohne Beschreibung) |
 | `shared_chat_sessions` | Geteilte Chats mit Beteiligten, Beginn und Ende |
-| `costream_sessions` | „Gemeinsam streamen“ (Twitch Stream Together) der Spieler-Kanäle: Host, alle Beteiligten, Beginn, zuletzt gesehen, Ende (jede Minute über die Twitch-Web-Schnittstelle, `lib/costream.ts`); `costream_presence`: je Beteiligtem Kommen und Gehen (minutengenau); zusätzlich `twitch_clips.costream_session/costream_guests`: wer zur Zeit des Clip-Inhalts mitgestreamt hat (VOD-Start + vod_offset, nicht Erstellzeit; rückwirkend für alle Clips) |
+| `costream_sessions` | „Gemeinsam streamen“ (Twitch Stream Together) der Spieler-Kanäle: Host, alle Beteiligten, Beginn, zuletzt gesehen, Ende (jede Minute über die Twitch-Web-Schnittstelle, `lib/twitch/costream.ts`); `costream_presence`: je Beteiligtem Kommen und Gehen (minutengenau); zusätzlich `twitch_clips.costream_session/costream_guests`: wer zur Zeit des Clip-Inhalts mitgestreamt hat (VOD-Start + vod_offset, nicht Erstellzeit; rückwirkend für alle Clips) |
 
 ## Werkzeuge
 

@@ -2,17 +2,17 @@ import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/c
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt, utcDmFmt } from "@/lib/dateFormats";
+import { dmTimeFmt, utcDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
-import { loadTracker } from "@/lib/data";
-import { num, hoursText } from "@/lib/format";
-import { compareHref } from "@/lib/compareHref";
-import { loadVoiceSummary } from "@/lib/voiceSummary";
+import { loadTracker } from "@/lib/core/data";
+import { num, hoursText } from "@/lib/ui/format";
+import { compareHref } from "@/lib/ui/compareHref";
+import { loadVoiceSummary } from "@/lib/voice/voiceSummary";
 import "./voicechat.css";
 
 export const metadata: Metadata = {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 
 /**
- * Voicechat (Simple Voice Chat): Gruppen und Paare aus dem VOD-Scan des Videoprojekts (voice-summary.json, lib/voiceSummary.ts).
+ * Voicechat (Simple Voice Chat): Gruppen und Paare aus dem VOD-Scan des Videoprojekts (voice-summary.json, lib/voice/voiceSummary.ts).
  * Konflikte und Datenqualität stehen nur auf der versteckten Seite /vorschau/<key>/voicechat.
  */
 async function Voicechat() {

@@ -62,9 +62,9 @@ import {
   Zap,
   type LucideProps,
 } from "lucide-react";
-import type { IconName } from "@/lib/iconNames";
+import type { IconName } from "@/lib/ui/iconNames";
 
-export { BOARD_ICON, EVENT_ICON, SPECIAL_ICON, type IconName } from "@/lib/iconNames";
+export { BOARD_ICON, EVENT_ICON, SPECIAL_ICON, type IconName } from "@/lib/ui/iconNames";
 
 type P = SVGProps<SVGSVGElement>;
 const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "square", strokeLinejoin: "miter" } as const;
@@ -78,7 +78,7 @@ const lucide = (L: ComponentType<LucideProps>) =>
     return <L strokeWidth={2.2} strokeLinecap="square" strokeLinejoin="miter" {...(p as LucideProps)} />;
   };
 
-/** Alle Icons nach Namen (Zuordnung zu Kennzahlen und Ereignissen: lib/iconNames.ts) */
+/** Alle Icons nach Namen (Zuordnung zu Kennzahlen und Ereignissen: lib/ui/iconNames.ts) */
 export const Icon: Record<IconName, (p: P) => ReactNode> = {
   login: lucide(LogIn),
   logout: lucide(LogOut),

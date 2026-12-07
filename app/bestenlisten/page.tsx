@@ -5,18 +5,18 @@ import { Board, BoardPlace } from "@/components/Board";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
-import { loadTracker } from "@/lib/data";
-import { ago, num } from "@/lib/format";
-import { SOURCES } from "@/lib/sources";
-import type { SpecialKey } from "@/lib/leaderboards";
+import { loadTracker } from "@/lib/core/data";
+import { ago, num } from "@/lib/ui/format";
+import { SOURCES } from "@/lib/ui/sources";
+import type { SpecialKey } from "@/lib/stats/leaderboards";
 import { BoardValue } from "@/components/BoardValue";
 import { BoardMove } from "@/components/BoardMove";
-import { passedPlayers } from "@/lib/boardRows";
-import { isAfkKey, isBoardKey, listMetric, listRanksBefore, listRows, type ListKey, type ListRow } from "@/lib/leaderboardRows";
+import { passedPlayers } from "@/lib/stats/boardRows";
+import { isAfkKey, isBoardKey, listMetric, listRanksBefore, listRows, type ListKey, type ListRow } from "@/lib/stats/leaderboardRows";
 import type { Icon } from "@/components/Icons";
 import { HowLink } from "@/components/HowLink";
 import { ItemPicker } from "@/components/ItemPicker";
-import { graphHref } from "@/lib/graphQuery";
+import { graphHref } from "@/lib/stats/graphQuery";
 import {
   LEADERBOARDS,
   LEADERBOARD_GROUPS,
@@ -31,7 +31,7 @@ import {
   itemHref,
   parseItemParam,
   type LeaderboardMeta,
-} from "@/lib/leaderboards";
+} from "@/lib/stats/leaderboards";
 
 export const metadata: Metadata = { title: "Bestenlisten" };
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { num } from "@/lib/format";
-import { notSaved, postJson } from "@/lib/postJson";
+import { num } from "@/lib/ui/format";
+import { notSaved, postJson } from "@/lib/ui/postJson";
 
 /**
  * Entscheidungen einer Prüfseite: sofort anzeigen, speichern, bei Fehler zurücknehmen. `body` baut die Anfrage,

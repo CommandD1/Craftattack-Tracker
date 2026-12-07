@@ -4,11 +4,11 @@
  *
  *   DATABASE_URL=… node scripts/vod-chat.mjs [--deadline 2026-11-30T00:00:00Z] [--once]
  *
- * Liest die Chat-Wiedergabe der Archiv-VODs (twitch_vods, siehe lib/twitchHistory.ts) über die GQL-Schnittstelle der
+ * Liest die Chat-Wiedergabe der Archiv-VODs (twitch_vods, siehe lib/twitch/twitchHistory.ts) über die GQL-Schnittstelle der
  * Twitch-Website, die der Tracker auch für Follower-Zahlen nutzt. Nur Seiten nach Zeitpunkt (Seiten per Cursor
  * verlangen eine Integritätsprüfung, die wird nicht umgangen). Ältestes zuerst, alle Kanäle zeitlich gleichauf.
  *
- * Gelesen wird nur, was der Live-Chat (lib/twitchIrc.ts) nicht hat: alles vor CHAT_START (Chat zwischen Spielern
+ * Gelesen wird nur, was der Live-Chat (lib/twitch/twitchIrc.ts) nicht hat: alles vor CHAT_START (Chat zwischen Spielern
  * erst ab da, Abos ab dem 14.10.) und danach Zeitfenster, in denen der Live-Chat nichts aufgezeichnet hat.
  *
  * Aus den Zeilen der Wiedergabe:
@@ -460,7 +460,7 @@ const FOLLOW_MS = 90 * 60_000;
 const COPY_MS = 5_000;
 
 /**
- * Zuschauerwanderung wie lib/chatMoves.ts: schreibt jemand bei A und bis 45 Min später bei B, zählt das als Wechsel.
+ * Zuschauerwanderung wie lib/viewers/chatMoves.ts: schreibt jemand bei A und bis 45 Min später bei B, zählt das als Wechsel.
  * Nutzernamen liegen nur im Arbeitsspeicher (höchstens 90 Min Wiedergabezeit) und werden nie geschrieben oder geloggt.
  * `count(at, from, to)` entscheidet, ob ein Wechsel gezählt wird (Lücken: nur, was der Live-Chat verpasst hat).
  */
@@ -727,7 +727,7 @@ async function backfill() {
   await db.end();
 }
 
-/* ---------- Lücken des Live-Chats seit Beginn der Mitschrift (lib/ircCoverage.ts) ---------- */
+/* ---------- Lücken des Live-Chats seit Beginn der Mitschrift (lib/twitch/ircCoverage.ts) ---------- */
 
 /**
  * Seit der Tracker irc_uptime/irc_joined schreibt, sind Lücken genau bekannt:
@@ -837,7 +837,7 @@ async function fillGaps() {
 }
 
 /**
- * Wiedereinstiege des Live-Chats (irc_rejoin, lib/ircCoverage.ts): nach einem Neustart des Trackers oder einem
+ * Wiedereinstiege des Live-Chats (irc_rejoin, lib/twitch/ircCoverage.ts): nach einem Neustart des Trackers oder einem
  * Verbindungsabbruch fehlen je Kanal bis zu ~1 Min, bis alle Kanäle wieder beigetreten sind. Das Fenster wird aus den
  * VODs der dann live gewesenen Kanäle gelesen; was der Live-Chat schon hatte, erkennt handle(). OHNE
  * Zuschauerwanderung: viewer_chat_moves wird aufaddiert, und der Live-Chat hat das Fenster zum Teil schon gezählt.

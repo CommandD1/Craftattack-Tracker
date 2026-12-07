@@ -1,6 +1,6 @@
 import { NextResponse, connection } from "next/server";
-import { loadTracker } from "@/lib/data";
-import { vodsBetween } from "@/lib/twitch";
+import { loadTracker } from "@/lib/core/data";
+import { vodsBetween } from "@/lib/twitch/twitch";
 
 /**
  * Twitch-VODs der Spieler in einem Zeitraum, für den Graphen: ?spieler=a,b&von=<ms>&bis=<ms>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Section } from "@/components/Section";
-import { numberFmt } from "@/lib/format";
+import { numberFmt } from "@/lib/ui/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AREAS, areasOf, type Edge, type Graph, type Kind, type Node } from "./areas";
 import { AreaMap, FlowMap } from "./CodeMap";
@@ -180,7 +180,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
     (from: number, m: Mode) => {
       const d = new Map([[from, 0]]);
       // migrate() legt beim Start alle Tabellen an und hängt an getDb: darüber hinge jede Funktion an jeder Tabelle
-      const setup = m === "nah" ? -1 : (g?.nodes.findIndex((x) => x.n === "migrate" && x.f === "lib/db.ts") ?? -1);
+      const setup = m === "nah" ? -1 : (g?.nodes.findIndex((x) => x.n === "migrate" && x.f === "lib/core/db.ts") ?? -1);
       let cur = [from];
       for (let s = 1; cur.length && (m !== "nah" || s === 1); s++) {
         const next: number[] = [];

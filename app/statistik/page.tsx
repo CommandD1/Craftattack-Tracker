@@ -1,26 +1,26 @@
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
-import { trackedSecondsOf } from "@/lib/playtime";
+import { trackedSecondsOf } from "@/lib/players/playtime";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
-import { loadTracker } from "@/lib/data";
-import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll, getSeries, type SeriesMetric } from "@/lib/store";
+import { loadTracker } from "@/lib/core/data";
+import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll, getSeries, type SeriesMetric } from "@/lib/core/store";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import type { PlayerState } from "@/lib/types";
-import { boardValue, dateTime, duration, num } from "@/lib/format";
-import { type SparkPoint } from "@/components/Sparkline";
+import type { PlayerState } from "@/lib/core/types";
+import { boardValue, dateTime, duration, num } from "@/lib/ui/format";
+import { type SparkPoint } from "@/lib/players/sparkSeries";
 import { Chart, Record } from "@/components/StatCards";
-import { dayKey, getAfkSeries, getStatsExtras } from "@/lib/analytics";
-import { StatsExtras } from "@/components/StatsExtras";
-import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
+import { dayKey, getAfkSeries, getStatsExtras } from "@/lib/stats/analytics";
+import { StatsExtras } from "@/app/statistik/StatsExtras";
+import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { HowLink } from "@/components/HowLink";
-import { graphHref } from "@/lib/graphQuery";
+import { graphHref } from "@/lib/stats/graphQuery";
 
 
 export const metadata: Metadata = { title: "Statistik" };
@@ -116,7 +116,7 @@ async function Stats(props: PageProps<"/statistik">) {
         <h2 className="t-2" id="rec-h" style={{ marginBottom: 16 }}>
           Rekorde
         </h2>
-        {/* Nach Art der Kennzahl gruppiert: jede Gruppe hat ihre Farbe (lib/statTone.ts) */}
+        {/* Nach Art der Kennzahl gruppiert: jede Gruppe hat ihre Farbe (lib/ui/statTone.ts) */}
         <div className="records-groups">
           <section className="records-group" aria-labelledby="rec-server">
             <h3 className="eyebrow records-group__h" id="rec-server">

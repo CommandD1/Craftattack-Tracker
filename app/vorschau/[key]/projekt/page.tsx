@@ -2,9 +2,9 @@ import { PageHead } from "@/components/PageHead";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { previewGate } from "@/lib/preview";
-import { getProjectNumbers } from "@/lib/projectMap";
-import { PROJECT_MILESTONES, PROJECT_PRS } from "@/lib/projectTimeline";
+import { previewGate } from "@/lib/preview/preview";
+import { getProjectNumbers } from "@/lib/preview/projectMap";
+import { PROJECT_MILESTONES, PROJECT_PRS } from "@/lib/preview/projectTimeline";
 import { ProjectExplorer } from "./ProjectExplorer";
 import "./projekt.css";
 

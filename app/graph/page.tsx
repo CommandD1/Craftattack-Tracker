@@ -2,10 +2,10 @@ import { Section } from "@/components/Section";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { GraphBuilder } from "@/components/GraphBuilder";
-import { loadTracker } from "@/lib/data";
-import { parseGraphQuery, toSearch } from "@/lib/graphQuery";
-import { itemOptions } from "@/lib/leaderboards";
+import { GraphBuilder } from "@/app/graph/GraphBuilder";
+import { loadTracker } from "@/lib/core/data";
+import { parseGraphQuery, toSearch } from "@/lib/stats/graphQuery";
+import { itemOptions } from "@/lib/stats/leaderboards";
 
 export const metadata: Metadata = { title: "Graph" };
 

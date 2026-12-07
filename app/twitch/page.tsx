@@ -3,10 +3,10 @@ import { Fig } from "@/components/Fig";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dayRange } from "@/lib/dayRange";
-import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/dateFormats";
+import { dayRange } from "@/lib/core/dayRange";
+import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import { boardHref } from "@/lib/leaderboards";
+import { boardHref } from "@/lib/stats/leaderboards";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -15,16 +15,16 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { EventFeed } from "@/components/EventFeed";
-import { LiveStreams } from "@/components/LiveStreams";
+import { LiveStreams } from "@/app/twitch/LiveStreams";
 import { Chart, Record } from "@/components/StatCards";
-import { craftFilter, loadTracker } from "@/lib/data";
-import { getHistoryAll, getSeries, getTwitchSubscriptionBoard, getTwitchSubscriptionMinuteRecord } from "@/lib/store";
-import { getEarningsTotals, getSubsTotals } from "@/lib/earnings";
-import { getFeedFilter } from "@/lib/feedThresholds";
-import { getTwitchPage, type TwHour } from "@/lib/twitchPage";
-import { eur, num, bigNum, bigParts, dec } from "@/lib/format";
-import { METRIC_TONE } from "@/lib/statTone";
-import { graphHref } from "@/lib/graphQuery";
+import { craftFilter, loadTracker } from "@/lib/core/data";
+import { getHistoryAll, getSeries, getTwitchSubscriptionBoard, getTwitchSubscriptionMinuteRecord } from "@/lib/core/store";
+import { getEarningsTotals, getSubsTotals } from "@/lib/twitch/earnings";
+import { getFeedFilter } from "@/lib/events/feedThresholds";
+import { getTwitchPage, type TwHour } from "@/lib/twitch/twitchPage";
+import { eur, num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { METRIC_TONE } from "@/lib/ui/statTone";
+import { graphHref } from "@/lib/stats/graphQuery";
 import "../youtube/youtube.css";
 import "./twitch.css";
 
@@ -188,7 +188,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   const [{ state, events, now }, data, subsTotals, eurTotals] = await Promise.all([loadTracker(), getTwitchPage(), getSubsTotals(), getEarningsTotals()]);
   const name = (id: string) => state.players[id]?.name ?? id;
 
-  // Stunden je Spieler (sortiert nach Zeit, aus lib/twitchPage.ts)
+  // Stunden je Spieler (sortiert nach Zeit, aus lib/twitch/twitchPage.ts)
   const byPlayer = new Map<string, TwHour[]>();
   for (const r of data.hours) if (state.players[r.player]) (byPlayer.get(r.player) ?? byPlayer.set(r.player, []).get(r.player)!).push(r);
   const streamers = [...byPlayer].filter(([, rows]) => rows.some((r) => r.so > 0)).map(([id]) => id);
@@ -199,7 +199,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   const total = agg(hours);
   const pname = player ? name(player) : "";
   const P = player ? encodeURIComponent(player) : "";
-  // Aus VODs ergänzte Stream-Zeit in Tracker-Lücken (lib/twitchPage.ts vodFill), je Spieler
+  // Aus VODs ergänzte Stream-Zeit in Tracker-Lücken (lib/twitch/twitchPage.ts vodFill), je Spieler
   const fills = data.fill.filter((f) => state.players[f.player] && (!player || f.player === player));
   const fillOf = new Map<string, { s: number; so: number; vh: number }>();
   for (const f of data.fill) {

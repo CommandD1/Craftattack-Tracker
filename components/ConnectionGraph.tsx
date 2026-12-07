@@ -1,11 +1,11 @@
 "use client";
 
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { useRouter } from "next/navigation";
 import { Delaunay } from "d3-delaunay";
 import { useEffect, useRef, useState } from "react";
-import { duration, headUrl, num } from "@/lib/format";
-import type { LinkCounts, LinkKind } from "@/lib/connectionWeights";
+import { duration, headUrl, num } from "@/lib/ui/format";
+import type { LinkCounts, LinkKind } from "@/lib/community/connectionWeights";
 
 export interface GraphNode {
   id: string;

@@ -6,9 +6,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PageSkeleton } from "@/components/Skeletons";
-import { CommunityExplorer, type CommunityView } from "@/components/CommunityExplorer";
-import { getDailyNetwork } from "@/lib/connections";
-import { caModeOf } from "@/lib/onlineSpans";
+import { CommunityExplorer, type CommunityView } from "@/app/verbindungen/CommunityExplorer";
+import { getDailyNetwork } from "@/lib/community/connections";
+import { caModeOf } from "@/lib/players/onlineSpans";
 
 export const metadata: Metadata = {
   title: "Verbindungen",

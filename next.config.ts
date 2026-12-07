@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-/** Schätzungs-Ausgabe (siehe lib/estimateMode.ts): gleiche App unter /schaetzung, eigenes Build-Verzeichnis */
+/** Schätzungs-Ausgabe (siehe lib/core/estimateMode.ts): gleiche App unter /schaetzung, eigenes Build-Verzeichnis */
 const estimate = process.env.CA_ESTIMATE === "1";
 
 const nextConfig: NextConfig = {

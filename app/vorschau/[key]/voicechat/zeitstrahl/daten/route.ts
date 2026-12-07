@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { addVoiceFix, isDay, loadVoiceFixes, loadVoiceIndex, removeVoiceFix, type VoiceFix } from "@/lib/voiceDays";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { addVoiceFix, isDay, loadVoiceFixes, loadVoiceIndex, removeVoiceFix, type VoiceFix } from "@/lib/voice/voiceDays";
 
 /**
  * Korrekturen des Voicechat-Zeitstrahls lesen und speichern. Nur POST (der Cache-Server reicht POST immer durch).

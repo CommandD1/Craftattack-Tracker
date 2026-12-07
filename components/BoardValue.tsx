@@ -1,4 +1,4 @@
-import { boardParts } from "@/lib/format";
+import { boardParts } from "@/lib/ui/format";
 
 /** Wert einer Hauptliste; die Einheit (z. B. „Herzen") steht kleiner dahinter, damit Namen in engen Listen Platz behalten. */
 export function BoardValue({ k, v }: { k: string; v: number }) {

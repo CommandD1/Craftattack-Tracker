@@ -3,8 +3,8 @@ import { Section } from "@/components/Section";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { previewGate } from "@/lib/preview";
-import { getCaCandidates } from "@/lib/youtubeCaReview";
+import { previewGate } from "@/lib/preview/preview";
+import { getCaCandidates } from "@/lib/youtube/youtubeCaReview";
 import { CaReviewList } from "./CaReviewList";
 
 export const metadata: Metadata = { title: "YouTube prüfen" };

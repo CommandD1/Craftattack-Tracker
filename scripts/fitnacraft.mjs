@@ -240,7 +240,7 @@ for (const c of clipRows) {
 }
 clips.sort((a, b) => b.views - a.views);
 
-// Verbindungen (gleiche Felder wie LinkCounts in lib/connectionWeights.ts) plus gemeinsame Zeit auf FitnaCraft
+// Verbindungen (gleiche Felder wie LinkCounts in lib/community/connectionWeights.ts) plus gemeinsame Zeit auf FitnaCraft
 const links = new Map();
 const link = (x, y) => {
   const [a, b] = x < y ? [x, y] : [y, x];

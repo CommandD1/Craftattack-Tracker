@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
-import { fcBase, fcData, fcGate, who } from "@/lib/fitnacraft";
-import { dateTime, duration, num } from "@/lib/format";
+import { fcBase, fcData, fcGate, who } from "@/lib/fitnacraft/fitnacraft";
+import { dateTime, duration, num } from "@/lib/ui/format";
 import { FcHead, fcPlayerHref } from "../../_components/FcNav";
 import { FcGraph } from "../../_components/FcGraph";
 

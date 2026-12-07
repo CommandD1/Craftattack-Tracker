@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/selectedPlayer";
+import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 
 /**
- * Hält den gewählten Spieler seitenübergreifend (lib/selectedPlayer.ts). Gehört auf Seiten, die einen Spieler über
+ * Hält den gewählten Spieler seitenübergreifend (lib/ui/selectedPlayer.ts). Gehört auf Seiten, die einen Spieler über
  * `?spieler=` auswählen: gewählter (vom Server geprüfter) Spieler → merken; `?spieler=` leer → vergessen; Adresse ohne
  * `spieler` → den gemerkten übernehmen, wenn ihn diese Seite kennt (`known`). Rendert nichts.
  */

@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { saveFanReview, type FanStatus } from "@/lib/youtubeFanReview";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { saveFanReview, type FanStatus } from "@/lib/youtube/youtubeFanReview";
 
 /**
  * Entscheidung der Seite „Fan-Kanäle prüfen“ speichern (nur POST):

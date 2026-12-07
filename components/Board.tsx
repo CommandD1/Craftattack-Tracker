@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { BoardValLink } from "./BoardValLink";
 import { Head } from "./Head";
 import { Icon } from "./Icons";
