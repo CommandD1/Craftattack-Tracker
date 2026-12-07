@@ -13,9 +13,10 @@ const MAX_UNITS = 400;
 
 const berlinDay = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
 
-async function refreshStats(table: "youtube_fan_videos" | "youtube_videos"): Promise<{ videos: number; units: number }> {
+/** Nur, was heute noch nicht aufgefrischt ist: Ein wiederholter Lauf darf das Kontingent nicht noch einmal verbrauchen */
+async function refreshStats(day: string, table: "youtube_fan_videos" | "youtube_videos"): Promise<{ videos: number; units: number }> {
   const db = await getDb();
-  const ids = (await db.query<{ id: string }>(`SELECT id FROM ${table} ORDER BY fetched_at`)).rows.map((r) => r.id);
+  const ids = (await db.query<{ id: string }>(`SELECT id FROM ${table} WHERE (fetched_at AT TIME ZONE 'Europe/Berlin')::date < $1::date ORDER BY fetched_at`, [day])).rows.map((r) => r.id);
   let units = 0;
   let videos = 0;
   for (let i = 0; i < ids.length && units < MAX_UNITS; i += 50) {
@@ -39,13 +40,16 @@ async function refreshStats(table: "youtube_fan_videos" | "youtube_videos"): Pro
   return { videos, units };
 }
 
+/** Ein Video kann bei Gästen und Fans zugleich stehen, gespeichert wird es einmal */
 async function snapshot(day: string): Promise<number> {
   const db = await getDb();
   await db.query(
     `INSERT INTO youtube_video_daily (day, id, kind, views, likes, comments)
-       SELECT $1::date, id, 'own', views, likes, comments FROM youtube_videos
-       UNION ALL SELECT $1::date, id, 'fan', views, likes, comments FROM youtube_fan_videos
-       UNION ALL SELECT $1::date, id, 'gast', views, likes, comments FROM guest_yt_videos
+       SELECT DISTINCT ON (id) $1::date, id, kind, views, likes, comments FROM (
+         SELECT 1 AS rang, id, 'own' AS kind, views, likes, comments FROM youtube_videos
+         UNION ALL SELECT 2, id, 'gast', views, likes, comments FROM guest_yt_videos
+         UNION ALL SELECT 3, id, 'fan', views, likes, comments FROM youtube_fan_videos
+       ) v ORDER BY id, rang
      ON CONFLICT (day, id) DO UPDATE SET views = EXCLUDED.views, likes = EXCLUDED.likes, comments = EXCLUDED.comments`,
     [day],
   );
@@ -66,8 +70,8 @@ export function startYoutubeDaily() {
     if (done > 0) return;
     running = true;
     try {
-      const f = await refreshStats("youtube_fan_videos");
-      const o = await refreshStats("youtube_videos");
+      const f = await refreshStats(day, "youtube_fan_videos");
+      const o = await refreshStats(day, "youtube_videos");
       const n = await snapshot(day);
       console.log(`[youtube-tag] ${day}: ${f.videos} Fan- und ${o.videos} Teilnehmer-Uploads aufgefrischt (${f.units + o.units} Einheiten), ${n} Tagesstände gespeichert`);
     } catch (e) {
