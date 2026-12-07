@@ -265,7 +265,8 @@ export function startGuestTracking() {
     if (running) return;
     running = true;
     try {
-      const guests = await loadGuests();
+      // offiziell geführte Gäste erfasst der normale Tracker
+      const guests = (await loadGuests()).filter((g) => !g.player);
       const logins = guests.map((g) => g.login);
       if (socket) syncJoins(logins);
       else connectIrc(logins);
