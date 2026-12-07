@@ -123,7 +123,7 @@ Auf einem Rechner brauchen beide verschiedene Ports, z. B. `PORT=3001 npm run st
 
 ### Render
 
-`render.yaml` richtet einen Starter-Web-Service (512 MB) ein. Der Heap ist auf 280 MB Old Space plus 16 MB
+`render.yaml` richtet einen Starter-Web-Service (512 MB) ein. Er liefert nur die Website; soll dort auch der Tracker laufen (nur, wenn kein anderer auf dieselbe Datenbank schreibt), `RENDER_TRACKER=1` setzen. Der Heap ist auf 280 MB Old Space plus 16 MB
 Semi Space begrenzt, teure Abfragen werden zwischengespeichert (`lib/core/swrCache.ts`) und `/api/warm` füllt sie nach
 dem Start. Beim Blueprint `DATABASE_URL` (die **Internal Database URL**) und `CRON_SECRET` eintragen; Twitch-Daten
 sind optional. Mehr Luft gibt es, wenn der Tracker als eigener Worker mit `npm run start:tracker` läuft.
