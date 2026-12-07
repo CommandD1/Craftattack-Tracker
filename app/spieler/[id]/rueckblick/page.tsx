@@ -17,7 +17,7 @@ import { BOARD_TONE } from "@/lib/statTone";
 import type { BoardKey } from "@/lib/types";
 import { getNetworkSummary } from "@/lib/networkSummary";
 import { closeness, distancesFrom } from "@/lib/network";
-import { getAdvancementBoard } from "@/lib/playerAdvancements";
+import { advTime, getAdvancementBoard } from "@/lib/playerAdvancements";
 import { getTopClips } from "@/lib/clips";
 import { getTwitchSubscriptionProfile } from "@/lib/store";
 import { dailyHighlights } from "@/lib/highlights";
@@ -163,7 +163,7 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
 
   /* ---- Fortschritte ---- */
   const advTotal = Object.keys(adv.mine).length;
-  const reported = Object.entries(adv.mine).filter(([, s]) => s.at);
+  const reported = Object.entries(adv.mine).filter(([, s]) => advTime(s));
   const rare = reported
     .map(([aid]) => ({ a: ADV_BY_ID.get(aid), n: (adv.others[aid]?.[0] ?? 0) + (adv.others[aid]?.[1] ?? 0) }))
     .filter((x) => x.a?.parent)
@@ -337,12 +337,12 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
           )}
 
           {advTotal > 0 && (
-            <Card tone="diamond" span={4} kicker="Fortschritte" help="Gemeldet: im Feed von craftattack.one gesehen. Dazu vermutete: ein späterer Fortschritt setzt sie voraus, oder die Statistik zeigt es. Selten = wenige Spieler haben ihn.">
+            <Card tone="diamond" span={4} kicker="Fortschritte" help="Gemeldet: im Feed von craftattack.one gesehen. Gelesen: fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Streams. Dazu vermutete: ein späterer Fortschritt setzt sie voraus, oder die Statistik zeigt es. Selten = wenige Spieler haben ihn.">
               <p className="wr-mid num">
                 {num(advTotal)} <span className="wr-unit">von {num(ADVANCEMENTS.length)}</span>
               </p>
               <p className="wr-small">
-                {num(reported.length)} davon gemeldet, die übrigen vermutet. Die seltensten:
+                {num(reported.length)} davon gemeldet oder in Streams gelesen, die übrigen vermutet. Die seltensten:
               </p>
               <ol className="wr-list">
                 {rare.map((x) => (
