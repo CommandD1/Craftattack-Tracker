@@ -22,6 +22,11 @@ async function Inner(props: PageProps<"/vorschau/[key]/projekt">) {
             Woher die Daten kommen, was mit ihnen passiert und wo sie landen: vom Abruf auf craftattack.one über den Scan der Twitch-Aufzeichnungen bis zum
             Rückblick-Video. Alle Zahlen sind live.
           </p>
+          <p>
+            <a className="btn btn--small" href={`${root}/projekt/code`}>
+              Code-Netz: alle Funktionen und ihre Verbindungen
+            </a>
+          </p>
         </div>
       </section>
       <ProjectExplorer x={x} prs={PROJECT_PRS} milestones={PROJECT_MILESTONES} root={root} />
