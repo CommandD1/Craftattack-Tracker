@@ -1,7 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import type { TwitchChatMessage } from "@/lib/core/store";
+import type { TwitchChatMessage } from "@/lib/twitch/chatStore";
 import { ago, dateTime } from "@/lib/ui/format";
 import { Head } from "./Head";
 import { Icon } from "./Icons";

@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { loadTracker } from "@/lib/core/data";
-import { getDayTimeline, getTimelapse } from "@/lib/stats/analytics";
+import { getDayTimeline, getTimelapse } from "@/lib/stats/dayTimeline";
 import { duration, num, time } from "@/lib/ui/format";
 import { DayPicker } from "@/components/DayPicker";
 import { dayRange } from "@/lib/core/dayRange";

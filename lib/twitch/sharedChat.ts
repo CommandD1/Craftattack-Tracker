@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { getActiveSharedChatSessions, saveSharedChatSession, type SharedChatSession } from "../core/store";
+import { getActiveSharedChatSessions, saveSharedChatSession, type SharedChatSession } from "./chatStore";
 import { fetchSharedChatSession, TWITCH_ENABLED } from "./twitch";
 import type { PlayerState, TrackerEvent } from "../core/types";
 

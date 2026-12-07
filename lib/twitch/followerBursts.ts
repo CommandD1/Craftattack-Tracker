@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "../core/db";
-import { insertPastEvents } from "../core/store";
+import { insertPastEvents } from "../events/eventStore";
 import type { TrackerEvent } from "../core/types";
 
 /**

@@ -1,8 +1,8 @@
 import { Section } from "@/components/Section";
 import type { PlayerPoint, PlayerState, TrackerEvent } from "@/lib/core/types";
 import { Fold } from "@/components/Fold";
-import type { StoredSession } from "@/lib/core/store";
-import { RATE_KEYS, type PlayerRates, type RateKey } from "@/lib/stats/analytics";
+import type { StoredSession } from "@/lib/players/sessions";
+import { RATE_KEYS, type PlayerRates, type RateKey } from "@/lib/players/playerRates";
 import { distance, duration, num, dateTime, dec1Fmt } from "@/lib/ui/format";
 import { BOARD_ICON, Icon } from "@/components/Icons";
 import { BOARD_TONE } from "@/lib/ui/statTone";

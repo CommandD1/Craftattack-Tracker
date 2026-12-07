@@ -1,5 +1,5 @@
 import { NextResponse, connection } from "next/server";
-import { explainChange } from "@/lib/core/store";
+import { explainChange } from "@/lib/stats/series";
 
 /**
  * Erklärung einer Veränderung im Graphen: ?metric=&von=<ms>&bis=<ms>&spieler=a,b

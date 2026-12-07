@@ -1,4 +1,4 @@
-import type { StoredSession } from "../core/store";
+import type { StoredSession } from "../players/sessions";
 
 interface Overlap {
   player: string;

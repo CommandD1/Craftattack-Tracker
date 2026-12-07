@@ -4,9 +4,9 @@ import Link from "next/link";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
 import { duration, num, time } from "@/lib/ui/format";
-import type { DayNav, TimelineRow } from "@/lib/stats/analytics";
+import type { DayNav, TimelineRow } from "@/lib/stats/dayTimeline";
 import { getVoiceGantt } from "@/lib/voice/voiceGantt";
-import { getTrackerGaps } from "@/lib/core/store";
+import { getTrackerGaps } from "@/lib/players/sessions";
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 /** Mitspieler mit weniger gemeinsamer Zeit erst auf Wunsch (Spielerfilter) */

@@ -263,7 +263,7 @@ try {
       if (!match) continue;
       match.left -= 1;
       // Vorhandene Angaben des Zähler-Tods haben Vorrang. `beforeTracking` nicht übernehmen: der Zähler-Tod wurde live
-      // erfasst; mit der Markierung fiele er aus den Statistiken (lib/stats/analytics.ts zählt solche Tode nicht).
+      // erfasst; mit der Markierung fiele er aus den Statistiken (lib/stats/statsExtras.ts zählt solche Tode nicht).
       const { beforeTracking: _ignored, ...feedMeta } = f.meta ?? {};
       void _ignored;
       await dst.query(`UPDATE events SET meta = $2::jsonb || COALESCE(meta, '{}'::jsonb) WHERE id = $1`, [match.id, JSON.stringify(feedMeta)]);

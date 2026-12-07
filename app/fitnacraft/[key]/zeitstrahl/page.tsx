@@ -11,7 +11,7 @@ import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { DayStackChart } from "@/components/ViewerCharts";
 import { Head } from "@/components/Head";
 import { nextBerlinMidnight } from "@/lib/core/berlin";
-import type { Timelapse as TimelapseData, TimelapseFrame } from "@/lib/stats/analytics";
+import type { Timelapse as TimelapseData, TimelapseFrame } from "@/lib/stats/dayTimeline";
 import { fcBase, fcData, fcGate, who, type FcData } from "@/lib/fitnacraft/fitnacraft";
 import { duration, num, time } from "@/lib/ui/format";
 import { FcHead, fcPlayerHref } from "../../_components/FcNav";

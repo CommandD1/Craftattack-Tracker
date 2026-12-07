@@ -3,7 +3,7 @@
 import { timeFmt } from "@/lib/ui/dateFormats";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { TrendPoint } from "@/lib/stats/analytics";
+import type { TrendPoint } from "@/lib/stats/statsExtras";
 import { num } from "@/lib/ui/format";
 import { EstimateRects, EstimateTip, useEstimateGaps } from "@/components/Estimates";
 

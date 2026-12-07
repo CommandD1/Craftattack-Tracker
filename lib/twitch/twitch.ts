@@ -1,6 +1,6 @@
 import "server-only";
 import type { TrackerEvent } from "../core/types";
-import { updateEventMeta } from "../core/store";
+import { updateEventMeta } from "../events/eventStore";
 
 /**
  * Twitch-Helix-Anbindung: findet zu einem Zeitpunkt das passende Archiv-VOD eines Kanals,

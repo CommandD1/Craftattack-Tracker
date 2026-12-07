@@ -22,7 +22,7 @@ import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { closeness, distancesFrom } from "@/lib/community/network";
 import { advTime, getAdvancementBoard } from "@/lib/players/playerAdvancements";
 import { getTopClips } from "@/lib/twitch/clips";
-import { getTwitchSubscriptionProfile } from "@/lib/core/store";
+import { getTwitchSubscriptionProfile } from "@/lib/twitch/supportStore";
 import { dailyHighlights } from "@/lib/events/highlights";
 import { EVENT_META } from "@/lib/events/events";
 import { ADVANCEMENTS, ADV_BY_ID } from "@/lib/players/advancements";

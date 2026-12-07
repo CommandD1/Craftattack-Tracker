@@ -1,7 +1,7 @@
 import "server-only";
 import { findVodAt, vodLink } from "@/lib/twitch/twitch";
 import type { TrackerEvent } from "@/lib/core/types";
-import type { StoredSession } from "@/lib/core/store";
+import type { StoredSession } from "@/lib/players/sessions";
 
 interface StreamSession {
   start: string;

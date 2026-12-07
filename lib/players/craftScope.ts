@@ -35,7 +35,7 @@ interface Stream {
   ca: boolean;
 }
 
-/** Zeit ohne Minecraft-Daten (lib/core/store.ts getTrackerGaps) */
+/** Zeit ohne Minecraft-Daten (lib/players/sessions.ts getTrackerGaps) */
 export interface Gap {
   from: number;
   to: number;

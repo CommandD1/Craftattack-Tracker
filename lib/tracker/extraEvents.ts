@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "../core/db";
-import { insertPastEvents } from "../core/store";
+import { insertPastEvents } from "../events/eventStore";
 import { EXTRA_HISTORY_KEYS, EXTRA_STATS, type ExtraStatKey } from "../players/playerStats";
 import type { TrackerEvent } from "../core/types";
 
