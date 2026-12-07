@@ -182,15 +182,3 @@ export function who(d: FcData, id: string | null | undefined): { id: string; nam
   const n = d.names[id];
   return { id, name: n?.[0] ?? id, uuid: n?.[1] ?? "" };
 }
-
-/** Wer an Berliner Tag `day` (YYYY-MM-DD) auf FitnaCraft war, mit Abschnitten [von, bis] in ms */
-export function daySegments(d: FcData, from: number, to: number) {
-  const rows: { id: string; name: string; uuid: string; seconds: number; segs: FcSession[] }[] = [];
-  for (const p of d.players) {
-    const segs = d.sessions.filter((s) => s.p === p.id && s.a < to && s.b > from);
-    if (!segs.length) continue;
-    const seconds = segs.reduce((x, s) => x + (Math.min(s.b, to) - Math.max(s.a, from)) / 1000, 0);
-    rows.push({ id: p.id, name: p.name, uuid: p.uuid, seconds, segs });
-  }
-  return rows.sort((a, b) => b.seconds - a.seconds);
-}

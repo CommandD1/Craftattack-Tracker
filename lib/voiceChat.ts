@@ -1,27 +1,13 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { deleteEvents, getEvents, getState, insertPastEvents, updateEventMeta } from "./store";
 import type { TrackerEvent } from "./types";
 import { loadVoicePairs, loadVoiceSummary } from "./voiceSummary";
 
-/**
- * Voicechat als Datenquelle: Wer war mit wem in einer Gruppe von Simple Voice Chat? Gelesen vom VOD-Scan des
- * Videoprojekts (~/craftattack-stats) aus der Gruppenliste in den Stream-Aufnahmen, ein Bild alle 10 Sekunden, nur
- * solange der Streamer auf dem Server und nicht AFK war. Nur, was in der Liste eines gescannten Streamers zu sehen war;
- * Stellen, an denen sich zwei Streamer derselben Gruppe widersprechen, zählen nicht.
- *
- * - Tracker: liest stündlich voice-events.json (scripts/chat/export-voice-events.mjs) und trägt Ereignisse ein:
- *   `voice_session` (Sitzung ab 10 min, mit Mitspielern und Sprung ins VOD), `voice_first` (erstes Mal zusammen,
- *   Paare ab 1 h insgesamt). IDs: Spieler + Beginn bzw. Paar, bleiben also stabil; ändert sich der Inhalt (Scan
- *   nachgebessert), wird `meta` aktualisiert, fehlt ein Ereignis in einer neuen Datei, wird es gelöscht.
- * - Verbindungen (lib/connections.ts): Minuten je Mitspieler (`meta.with` + `meta.withMin`) ergeben die Voicechat-Zeit.
- * - Website: Zahlen je Spieler und für /voicechat aus voice-summary.json und voice-pairs.json (lib/voiceSummary.ts).
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-const FILE = join(DIR, "voice-events.json");
+const FILE = join(REVIEW_DIR, "voice-events.json");
 const TYPES = ["voice_session", "voice_first"] as const;
 const SYNC_MS = 30 * 60_000;
 /** Höchstens so viele Mitspieler mit Namen im Text, der Rest als „und N weiteren“ */

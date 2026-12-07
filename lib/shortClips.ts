@@ -1,16 +1,8 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Sichere Paare Twitch-Clip → Fan-Upload auf YouTube aus ~/craftattack-stats/scripts/youtube/match-shorts.mjs
- * (FACE_REVIEW_DIR/short-clips.json): Clip-Link in der Beschreibung, Bildabgleich mit klarem Abstand oder Audio-Fingerabdruck
- * (scripts/youtube/audio-plan.mjs --export, Abgleich auf dem Laptop). Dazu je
- * Fan-Kanal das eigene Twitch-Konto (Name wie der Kanal) und die Ersteller der verlinkten Clips.
- * Nur für /vorschau/<key>/short-clips; je Aufruf gelesen (kleine Datei).
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 
 export interface ShortClipPair {
   short: string;
@@ -56,7 +48,7 @@ export interface ShortClips {
 
 export async function loadShortClips(): Promise<ShortClips | null> {
   try {
-    return JSON.parse(await readFile(join(DIR, "short-clips.json"), "utf8")) as ShortClips;
+    return JSON.parse(await readFile(join(REVIEW_DIR, "short-clips.json"), "utf8")) as ShortClips;
   } catch {
     return null;
   }

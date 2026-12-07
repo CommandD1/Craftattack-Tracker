@@ -1,3 +1,4 @@
+import { WEEKDAYS, dayDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { StatsExtras as Data } from "@/lib/analytics";
 import { dateTime, duration, num } from "@/lib/format";
@@ -7,9 +8,7 @@ import { Head } from "@/components/Head";
 import { graphHref } from "@/lib/graphQuery";
 import { ShowMore } from "@/components/ShowMore";
 
-const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const dayShort = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
-const dayLabel = (day: string) => dayShort.format(new Date(`${day}T12:00:00Z`));
+const dayLabel = (day: string) => dayDmFmt.format(new Date(`${day}T12:00:00Z`));
 
 function Card({ title, sub, children, wide = false, tone = "white" }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean; tone?: string }) {
   return (
@@ -65,13 +64,13 @@ function Heatmap({ values, afk }: { values: (number | null)[][]; afk: (number | 
       </div>
       {values.map((row, d) => (
         <div className="hm__row" key={d}>
-          <span className="hm__day">{DAYS[d]}</span>
+          <span className="hm__day">{WEEKDAYS[d]}</span>
           {row.map((v, h) => (
             <span
               key={h}
               className="hm__cell tip"
               style={{ "--a": v === null ? 0 : Math.max(0.08, v / max), "--afk": afk[d]?.[h] ?? 0 } as React.CSSProperties}
-              data-tip={`${DAYS[d]} ${String(h).padStart(2, "0")}–${String(h + 1).padStart(2, "0")} Uhr · ${v === null ? "keine Daten" : `Ø ${num(v)} online${afk[d]?.[h] ? ` · ${Math.round(afk[d][h]! * 100)} % AFK` : ""}`}`}
+              data-tip={`${WEEKDAYS[d]} ${String(h).padStart(2, "0")}–${String(h + 1).padStart(2, "0")} Uhr · ${v === null ? "keine Daten" : `Ø ${num(v)} online${afk[d]?.[h] ? ` · ${Math.round(afk[d][h]! * 100)} % AFK` : ""}`}`}
               tabIndex={0}
             />
           ))}

@@ -1,3 +1,4 @@
+import { dayLongFmt, dMonthFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -12,7 +13,7 @@ import { loadTracker } from "@/lib/data";
 import { getRhythmMedians, getRhythms } from "@/lib/rhythm";
 import { classifiable, traitReason } from "@/lib/rhythmCore";
 import { playtimeOf } from "@/lib/playtime";
-import { boardValue, duration, num } from "@/lib/format";
+import { boardValue, duration, num, dec1Fmt } from "@/lib/format";
 import { BOARD_TONE } from "@/lib/statTone";
 import type { BoardKey } from "@/lib/types";
 import { getNetworkSummary } from "@/lib/networkSummary";
@@ -39,10 +40,7 @@ export default function Page(props: PageProps<"/spieler/[id]/rueckblick">) {
   );
 }
 
-const DAY = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
-const SHORT = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin" });
-const dec = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
-const dayLabel = (d: string) => DAY.format(new Date(`${d}T12:00:00Z`));
+const dayLabel = (d: string) => dayLongFmt.format(new Date(`${d}T12:00:00Z`));
 
 const STATS: BoardKey[] = ["diamonds", "blocksBroken", "mobsKilled", "distance", "damageDealt", "deaths"];
 const LABEL: Partial<Record<BoardKey, string>> = {
@@ -67,7 +65,7 @@ const causeOf = (msg: string) => msg.replace(/^\S+\s+/, "");
 function vsMedian(v: number, med: number) {
   if (!med) return null;
   const f = v / med;
-  if (f >= 1.15) return `${dec.format(f)}× so viel wie die Server-Mitte`;
+  if (f >= 1.15) return `${dec1Fmt.format(f)}× so viel wie die Server-Mitte`;
   if (f <= 0.87) return `${Math.round(f * 100)} % der Server-Mitte`;
   return "etwa wie die Server-Mitte";
 }
@@ -80,10 +78,10 @@ function example(k: BoardKey, v: number, hours: number): string | null {
     case "blocksBroken":
       return hours > 1 ? `${num(Math.round(v / hours))} Blöcke pro Spielstunde, etwa ${num(Math.round(v / hours / 60))} pro Minute` : null;
     case "mobsKilled":
-      return hours > 1 ? `${dec.format(v / hours)} pro Spielstunde` : null;
+      return hours > 1 ? `${dec1Fmt.format(v / hours)} pro Spielstunde` : null;
     case "distance": {
       const km = v / 1000;
-      return km >= 150 ? `etwa ${dec.format(km / 290)}× Berlin–Hamburg (290 km)` : `etwa ${dec.format(km / 42.195)} Marathons`;
+      return km >= 150 ? `etwa ${dec1Fmt.format(km / 290)}× Berlin–Hamburg (290 km)` : `etwa ${dec1Fmt.format(km / 42.195)} Marathons`;
     }
     case "damageDealt":
       return `so viel wie rund ${num(Math.round(v / 200))} Zombies (je 10 Herzen)`;
@@ -105,7 +103,8 @@ function Card({ tone, span, kicker, help, children }: { tone: string; span: 4 | 
   );
 }
 
-async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick">["params"] }) {
+/** Alle Zahlen des Rückblicks */
+async function loadWrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick">["params"] }) {
   await connection();
   const { id: raw } = await params;
   const id = decodeURIComponent(raw).toLowerCase();
@@ -191,257 +190,35 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
   const records = mine.filter((e) => e.type === "record").length;
   const firstAt = mine.find((e) => e.type === "join" || e.type === "first_join")?.at ?? p.firstSeen;
 
+  return { id, p, firstAt, href, play, playRank, allPlay, r, hours, med, stats, best, top, topSum, topFacts, deaths, kills, causes, killers, advTotal, reported, rare, adv, near, byId, nm, streams, streamSeconds, subs, raidsOut, raidsIn, clip, milestones, leads, records };
+}
+type WrappedView = Awaited<ReturnType<typeof loadWrapped>>;
+
+async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick">["params"] }) {
+  const v = await loadWrapped({ params });
   return (
     <>
-      <section className="block block--tight wr-hero" data-tone="grass">
-        <div className="wrap wr-hero__in">
-          <Head id={id} uuid={p.uuid} name={p.name} size={72} src={128} />
-          <div className="wr-hero__text">
-            <p className="eyebrow">Staffel-Rückblick · CraftAttack 14</p>
-            <h1 className="t-2">{p.name}</h1>
-            <p>Dabei seit {SHORT.format(new Date(firstAt))}. Alles, was der Tracker bis heute mitbekommen hat, im Vergleich mit allen anderen Spielern.</p>
-          </div>
-          <div className="wr-actions">
-            <Link className="btn btn--small" data-tone="white" href={href}>
-              Zum Profil
-            </Link>
-            <ShareButton title={`Staffel-Rückblick von ${p.name}`} />
-          </div>
-        </div>
-      </section>
+      <Titel v={v} />
 
       <section className="block block--tight" data-tone="paper">
         <div className="wrap wr-grid">
-          <Card
-            tone="sky"
-            span={6}
-            kicker="Online"
-            help="Spielzeit laut craftattack.one (zwischen zwei Abrufen mit der vom Tracker gemessenen Zeit ergänzt). Sessions und Tage misst der Tracker selbst; Pausen bis 1 Std zählen zur selben Session."
-          >
-            <p className="wr-big num">{duration(play)}</p>
-            <p>
-              Platz <b>{num(playRank.rank)}</b> von {num(playRank.of)} · {vsMedian(play, median(allPlay))}.
-            </p>
-            {r && r.activeDays > 0 && (
-              <ul className="wr-facts">
-                <li>
-                  An <b>{num(r.activeDays)} von {num(r.spanDays)} Tagen</b> online, im Schnitt {duration(r.minutesPerDay * 60)} pro Tag
-                </li>
-                <li>
-                  <b>{num(r.sessions)} Sessions</b>, die längste {duration(r.longestSession * 60)} am Stück
-                </li>
-                <li className="muted">Zum Vergleich: etwa {num(Math.round(hours / 8))} Arbeitstage à 8 Stunden</li>
-              </ul>
-            )}
-          </Card>
+          <OnlineKarte v={v} />
 
-          {r && classifiable(r) ? (
-            <Card
-              tone="ender"
-              span={6}
-              kicker="Spielertyp"
-              help="Ein Typ gilt, wenn jemand damit zum auffälligsten Fünftel aller Spieler gehört und eine Mindestgrenze erreicht. Uhrzeiten in deutscher Zeit."
-            >
-              {r.traits.length ? (
-                <ul className="wr-traits">
-                  {r.traits.slice(0, 3).map((t) => (
-                    <li key={t.key}>
-                      <TraitBadge k={t.key} score={t.score} href={`/spielertypen?typ=${t.key}#liste`} />
-                      <span>{traitReason(r, t.key, med)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>
-                  <b>Ausgeglichen</b>: kein Merkmal sticht heraus, gespielt wird zu ähnlichen Zeiten und Längen wie bei den meisten.
-                </p>
-              )}
-              <div className="wr-hours">
-                <HourBars hours={r.hours} label={`Online-Zeit je Stunde, am meisten um ${r.peakHour} Uhr`} />
-                <span className="wr-hours__axis" aria-hidden="true">
-                  <span>0</span>
-                  <span>6</span>
-                  <span>12</span>
-                  <span>18</span>
-                  <span>24 Uhr</span>
-                </span>
-              </div>
-              <p className="wr-small">
-                Am meisten um {r.peakHour} Uhr{r.typicalStart !== null ? `, erster Login meist gegen ${clock(r.typicalStart)}` : ""}.{" "}
-                <Link href="/spielertypen">Alle Typen</Link>
-              </p>
-            </Card>
-          ) : (
-            <Card tone="ender" span={6} kicker="Spielertyp">
-              <p>Noch zu wenig Daten: eingeordnet wird ab 8 Std an 4 Tagen.</p>
-            </Card>
-          )}
+          <TypKarte v={v} />
 
-          {stats.length > 0 && (
-            <Card tone="white" span={12} kicker="In Zahlen" help="Werte laut craftattack.one. Platz unter allen Spielern mit einem Wert; Server-Mitte = Median, also der Wert, den die Hälfte übertrifft.">
-              {best && (
-                <p>
-                  Am stärksten bei <b>{LABEL[best.k]}</b>: Platz {num(best.rank)} von {num(best.of)}, unter den besten {topShare(best.rank, best.of)} %.
-                </p>
-              )}
-              <dl className="wr-stats">
-                {stats.map((s) => (
-                  <div key={s.k} className="wr-stat" data-tone={BOARD_TONE[s.k]}>
-                    <dt>{LABEL[s.k]}</dt>
-                    <dd className="wr-stat__v num">{boardValue(s.k, s.v)}</dd>
-                    <dd className="wr-stat__rank">
-                      Platz {num(s.rank)} von {num(s.of)} · {vsMedian(s.v, s.med)}
-                    </dd>
-                    {example(s.k, s.v, hours) && <dd className="wr-stat__ex">{example(s.k, s.v, hours)}</dd>}
-                  </div>
-                ))}
-              </dl>
-            </Card>
-          )}
+          <ZahlenKarte v={v} />
 
-          {top && topSum && (
-            <Card tone="gold" span={6} kicker="Der längste Tag" help="Der Kalendertag mit der meisten Online-Zeit laut Tracker.">
-              <p className="wr-mid">{dayLabel(top.day)}</p>
-              <p>
-                <b>{duration(top.minutes * 60)}</b> online
-                {r && r.minutesPerDay > 0 && <>, {dec.format(top.minutes / r.minutesPerDay)}× so lang wie an einem normalen Tag</>}.
-              </p>
-              {topFacts.length > 0 && <p className="wr-small">An dem Tag: {topFacts.join(" · ")}</p>}
-              <p className="wr-small">
-                <Link href={`/zeitstrahl?tag=${top.day}`}>Im Zeitstrahl ansehen</Link>
-              </p>
-            </Card>
-          )}
+          <TagKarte v={v} />
 
-          {(deaths.length > 0 || kills > 0) && (
-            <Card tone="redstone" span={6} kicker="Friedhof" help="Tode aus dem Feed von craftattack.one, mit der Todesnachricht aus dem Spiel. Nicht jeder Tod hat eine Nachricht; „erledigt“ zählt Spieler, die er selbst getötet hat.">
-              <p className="wr-mid num">{num(p.stats.deaths ?? deaths.length)}× gestorben</p>
-              <ul className="wr-facts">
-                {causes[0] && (
-                  <li>
-                    Meistens <b>„{causes[0][0]}“</b> ({num(causes[0][1])}×){causes[1] && <>, danach „{causes[1][0]}“ ({num(causes[1][1])}×)</>}
-                  </li>
-                )}
-                {killers[0] && (
-                  <li>
-                    Am häufigsten erwischt von <b>{killers[0][0]}</b> ({num(killers[0][1])}×)
-                  </li>
-                )}
-                {kills > 0 && (
-                  <li>
-                    Selbst <b>{num(kills)}× einen Spieler</b> erledigt
-                  </li>
-                )}
-              </ul>
-            </Card>
-          )}
+          <TodeKarte v={v} />
 
-          {advTotal > 0 && (
-            <Card tone="diamond" span={4} kicker="Fortschritte" help="Gemeldet: im Feed von craftattack.one gesehen. Gelesen: fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Streams. Dazu vermutete: ein späterer Fortschritt setzt sie voraus, oder die Statistik zeigt es. Selten = wenige Spieler haben ihn.">
-              <p className="wr-mid num">
-                {num(advTotal)} <span className="wr-unit">von {num(ADVANCEMENTS.length)}</span>
-              </p>
-              <p className="wr-small">
-                {num(reported.length)} davon gemeldet oder in Streams gelesen, die übrigen vermutet. Die seltensten:
-              </p>
-              <ol className="wr-list">
-                {rare.map((x) => (
-                  <li key={x.a!.id}>
-                    <b>„{x.a!.title}“</b>{" "}
-                    <span className="wr-small">
-                      {num(x.n)} von {num(adv.players)} · {x.a!.desc}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          )}
+          <FortschrittKarte v={v} />
 
-          {near.length > 0 && (
-            <Card tone="amethyst" span={4} kicker="Engste Verbindungen" help="Nähe über den kürzesten Weg im Netz aus Raids, geteiltem Chat, Voicechat, Namen im Stream-Titel und Chat-Nachrichten, in Richtung der anderen. 50 % = direkt mit 1 Punkt verbunden.">
-              <ol className="wr-friends">
-                {near.map((x) => (
-                  <li key={x.id}>
-                    <Link href={`/spieler/${encodeURIComponent(x.id)}`}>
-                      <Head id={x.id} uuid={byId.get(x.id)?.uuid} name={nm(x.id)} size={28} src={32} decorative />
-                      <span>{nm(x.id)}</span>
-                    </Link>
-                    <span className="wr-small num">{Math.round(closeness(x.dist) * 100)} %</span>
-                    <span className="wr-small wr-friends__how">{x.hops === 1 ? "direkt verbunden" : `über ${x.path.slice(1, -1).map(nm).join(", ")}`}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="wr-small">
-                <Link href={`/verbindungen?ansicht=distanz&spieler=${encodeURIComponent(id)}`}>Alle Verbindungen</Link>
-              </p>
-            </Card>
-          )}
+          <NaeheKarte v={v} />
 
-          {streams > 0 && (
-            <Card tone="twitch" span={near.length > 0 && advTotal > 0 ? 4 : 6} kicker="Auf Twitch" help="Live-Zeit und Streams laut Tracker (Stream an/aus), Zuschauer-Spitze und Subs laut Twitch, Raids aus dem Chat.">
-              <p className="wr-mid num">{duration(streamSeconds)}</p>
-              <ul className="wr-facts">
-                <li>
-                  {num(streams)} Streams, im Schnitt {duration(streamSeconds / streams)}
-                </li>
-                {p.peakViewers > 0 && (
-                  <li>
-                    Bis zu <b>{num(p.peakViewers)} Zuschauer</b> gleichzeitig
-                  </li>
-                )}
-                {subs && subs.total > 0 && (
-                  <li>
-                    <b>{num(subs.total)} Subs</b> erfasst
-                  </li>
-                )}
-                {(raidsOut > 0 || raidsIn > 0) && (
-                  <li>
-                    {num(raidsOut)}× geraidet, {num(raidsIn)}× selbst geraidet worden
-                  </li>
-                )}
-              </ul>
-              {clip && (
-                <a className="wr-clip" href={clip.url} target="_blank" rel="noopener noreferrer" title="Beliebtester Clip">
-                  {clip.thumbnail && <img src={clip.thumbnail} alt="" width={96} height={54} loading="lazy" />}
-                  <span>
-                    <b>{clip.title}</b>
-                    <span className="wr-small">Top-Clip · {num(clip.views)} Aufrufe</span>
-                  </span>
-                </a>
-              )}
-            </Card>
-          )}
+          <StreamKarte v={v} />
 
-          {(milestones.length > 0 || leads > 0 || records > 0) && (
-            <Card tone="white" span={12} kicker="Meilensteine" help="Runde Marken (z. B. 1.000 Diamanten), Platz 1 in einer Bestenliste übernommen, neue Server-Rekorde.">
-              <dl className="wr-mini">
-                <div>
-                  <dt>Marken geknackt</dt>
-                  <dd className="num">{num(milestones.length)}</dd>
-                </div>
-                <div>
-                  <dt>Platz 1 übernommen</dt>
-                  <dd className="num">{num(leads)}×</dd>
-                </div>
-                <div>
-                  <dt>Server-Rekorde</dt>
-                  <dd className="num">{num(records)}</dd>
-                </div>
-              </dl>
-              {milestones.length > 0 && (
-                <p className="wr-small">
-                  Zuletzt:{" "}
-                  {milestones
-                    .map((e) => EVENT_META.milestone.text(e))
-                    .filter((t) => !/ erreicht$/.test(t))
-                    .slice(-3)
-                    .reverse()
-                    .map((t) => `${p.name} ${t}`)
-                    .join(" · ")}
-                </p>
-              )}
-            </Card>
-          )}
+          <RekordKarte v={v} />
         </div>
         <p className="wrap wr-foot muted">
           Die Staffel läuft noch, der Rückblick wächst mit. Lücken des Trackers (vor allem vor dem 13. Oktober) fehlen in den Zeiten. Grafiken aus Minecraft © Mojang, keine
@@ -449,6 +226,314 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
         </p>
       </section>
     </>
+  );
+}
+
+/** Kopf mit Namen und Teilen-Knopf */
+function Titel({ v }: { v: WrappedView }) {
+  const { id, p, firstAt, href } = v;
+  return (
+    <section className="block block--tight wr-hero" data-tone="grass">
+      <div className="wrap wr-hero__in">
+        <Head id={id} uuid={p.uuid} name={p.name} size={72} src={128} />
+        <div className="wr-hero__text">
+          <p className="eyebrow">Staffel-Rückblick · CraftAttack 14</p>
+          <h1 className="t-2">{p.name}</h1>
+          <p>Dabei seit {dMonthFmt.format(new Date(firstAt))}. Alles, was der Tracker bis heute mitbekommen hat, im Vergleich mit allen anderen Spielern.</p>
+        </div>
+        <div className="wr-actions">
+          <Link className="btn btn--small" data-tone="white" href={href}>
+            Zum Profil
+          </Link>
+          <ShareButton title={`Staffel-Rückblick von ${p.name}`} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Spielzeit */
+function OnlineKarte({ v }: { v: WrappedView }) {
+  const { play, playRank, allPlay, r, hours } = v;
+  return (
+    <Card
+      tone="sky"
+      span={6}
+      kicker="Online"
+      help="Spielzeit laut craftattack.one (zwischen zwei Abrufen mit der vom Tracker gemessenen Zeit ergänzt). Sessions und Tage misst der Tracker selbst; Pausen bis 1 Std zählen zur selben Session."
+    >
+      <p className="wr-big num">{duration(play)}</p>
+      <p>
+        Platz <b>{num(playRank.rank)}</b> von {num(playRank.of)} · {vsMedian(play, median(allPlay))}.
+      </p>
+      {r && r.activeDays > 0 && (
+        <ul className="wr-facts">
+          <li>
+            An <b>{num(r.activeDays)} von {num(r.spanDays)} Tagen</b> online, im Schnitt {duration(r.minutesPerDay * 60)} pro Tag
+          </li>
+          <li>
+            <b>{num(r.sessions)} Sessions</b>, die längste {duration(r.longestSession * 60)} am Stück
+          </li>
+          <li className="muted">Zum Vergleich: etwa {num(Math.round(hours / 8))} Arbeitstage à 8 Stunden</li>
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Spielertyp und Tagesrhythmus */
+function TypKarte({ v }: { v: WrappedView }) {
+  const { r, med } = v;
+  return (
+    r && classifiable(r) ? (
+      <Card
+        tone="ender"
+        span={6}
+        kicker="Spielertyp"
+        help="Ein Typ gilt, wenn jemand damit zum auffälligsten Fünftel aller Spieler gehört und eine Mindestgrenze erreicht. Uhrzeiten in deutscher Zeit."
+      >
+        {r.traits.length ? (
+          <ul className="wr-traits">
+            {r.traits.slice(0, 3).map((t) => (
+              <li key={t.key}>
+                <TraitBadge k={t.key} score={t.score} href={`/spielertypen?typ=${t.key}#liste`} />
+                <span>{traitReason(r, t.key, med)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>
+            <b>Ausgeglichen</b>: kein Merkmal sticht heraus, gespielt wird zu ähnlichen Zeiten und Längen wie bei den meisten.
+          </p>
+        )}
+        <div className="wr-hours">
+          <HourBars hours={r.hours} label={`Online-Zeit je Stunde, am meisten um ${r.peakHour} Uhr`} />
+          <span className="wr-hours__axis" aria-hidden="true">
+            <span>0</span>
+            <span>6</span>
+            <span>12</span>
+            <span>18</span>
+            <span>24 Uhr</span>
+          </span>
+        </div>
+        <p className="wr-small">
+          Am meisten um {r.peakHour} Uhr{r.typicalStart !== null ? `, erster Login meist gegen ${clock(r.typicalStart)}` : ""}.{" "}
+          <Link href="/spielertypen">Alle Typen</Link>
+        </p>
+      </Card>
+    ) : (
+      <Card tone="ender" span={6} kicker="Spielertyp">
+        <p>Noch zu wenig Daten: eingeordnet wird ab 8 Std an 4 Tagen.</p>
+      </Card>
+    )
+  );
+}
+
+/** Server-Werte im Vergleich */
+function ZahlenKarte({ v }: { v: WrappedView }) {
+  const { stats, best, hours } = v;
+  return (
+    stats.length > 0 && (
+      <Card tone="white" span={12} kicker="In Zahlen" help="Werte laut craftattack.one. Platz unter allen Spielern mit einem Wert; Server-Mitte = Median, also der Wert, den die Hälfte übertrifft.">
+        {best && (
+          <p>
+            Am stärksten bei <b>{LABEL[best.k]}</b>: Platz {num(best.rank)} von {num(best.of)}, unter den besten {topShare(best.rank, best.of)} %.
+          </p>
+        )}
+        <dl className="wr-stats">
+          {stats.map((s) => (
+            <div key={s.k} className="wr-stat" data-tone={BOARD_TONE[s.k]}>
+              <dt>{LABEL[s.k]}</dt>
+              <dd className="wr-stat__v num">{boardValue(s.k, s.v)}</dd>
+              <dd className="wr-stat__rank">
+                Platz {num(s.rank)} von {num(s.of)} · {vsMedian(s.v, s.med)}
+              </dd>
+              {example(s.k, s.v, hours) && <dd className="wr-stat__ex">{example(s.k, s.v, hours)}</dd>}
+            </div>
+          ))}
+        </dl>
+      </Card>
+    )
+  );
+}
+
+/** Der längste Tag */
+function TagKarte({ v }: { v: WrappedView }) {
+  const { top, topSum, r, topFacts } = v;
+  return (
+    top && topSum && (
+      <Card tone="gold" span={6} kicker="Der längste Tag" help="Der Kalendertag mit der meisten Online-Zeit laut Tracker.">
+        <p className="wr-mid">{dayLabel(top.day)}</p>
+        <p>
+          <b>{duration(top.minutes * 60)}</b> online
+          {r && r.minutesPerDay > 0 && <>, {dec1Fmt.format(top.minutes / r.minutesPerDay)}× so lang wie an einem normalen Tag</>}.
+        </p>
+        {topFacts.length > 0 && <p className="wr-small">An dem Tag: {topFacts.join(" · ")}</p>}
+        <p className="wr-small">
+          <Link href={`/zeitstrahl?tag=${top.day}`}>Im Zeitstrahl ansehen</Link>
+        </p>
+      </Card>
+    )
+  );
+}
+
+/** Tode und Kills */
+function TodeKarte({ v }: { v: WrappedView }) {
+  const { deaths, kills, p, causes, killers } = v;
+  return (
+    (deaths.length > 0 || kills > 0) && (
+      <Card tone="redstone" span={6} kicker="Friedhof" help="Tode aus dem Feed von craftattack.one, mit der Todesnachricht aus dem Spiel. Nicht jeder Tod hat eine Nachricht; „erledigt“ zählt Spieler, die er selbst getötet hat.">
+        <p className="wr-mid num">{num(p.stats.deaths ?? deaths.length)}× gestorben</p>
+        <ul className="wr-facts">
+          {causes[0] && (
+            <li>
+              Meistens <b>„{causes[0][0]}“</b> ({num(causes[0][1])}×){causes[1] && <>, danach „{causes[1][0]}“ ({num(causes[1][1])}×)</>}
+            </li>
+          )}
+          {killers[0] && (
+            <li>
+              Am häufigsten erwischt von <b>{killers[0][0]}</b> ({num(killers[0][1])}×)
+            </li>
+          )}
+          {kills > 0 && (
+            <li>
+              Selbst <b>{num(kills)}× einen Spieler</b> erledigt
+            </li>
+          )}
+        </ul>
+      </Card>
+    )
+  );
+}
+
+/** Fortschritte */
+function FortschrittKarte({ v }: { v: WrappedView }) {
+  const { advTotal, reported, rare, adv } = v;
+  return (
+    advTotal > 0 && (
+      <Card tone="diamond" span={4} kicker="Fortschritte" help="Gemeldet: im Feed von craftattack.one gesehen. Gelesen: fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Streams. Dazu vermutete: ein späterer Fortschritt setzt sie voraus, oder die Statistik zeigt es. Selten = wenige Spieler haben ihn.">
+        <p className="wr-mid num">
+          {num(advTotal)} <span className="wr-unit">von {num(ADVANCEMENTS.length)}</span>
+        </p>
+        <p className="wr-small">
+          {num(reported.length)} davon gemeldet oder in Streams gelesen, die übrigen vermutet. Die seltensten:
+        </p>
+        <ol className="wr-list">
+          {rare.map((x) => (
+            <li key={x.a!.id}>
+              <b>„{x.a!.title}“</b>{" "}
+              <span className="wr-small">
+                {num(x.n)} von {num(adv.players)} · {x.a!.desc}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    )
+  );
+}
+
+/** Engste Verbindungen */
+function NaeheKarte({ v }: { v: WrappedView }) {
+  const { near, byId, nm, id } = v;
+  return (
+    near.length > 0 && (
+      <Card tone="amethyst" span={4} kicker="Engste Verbindungen" help="Nähe über den kürzesten Weg im Netz aus Raids, geteiltem Chat, Voicechat, Namen im Stream-Titel und Chat-Nachrichten, in Richtung der anderen. 50 % = direkt mit 1 Punkt verbunden.">
+        <ol className="wr-friends">
+          {near.map((x) => (
+            <li key={x.id}>
+              <Link href={`/spieler/${encodeURIComponent(x.id)}`}>
+                <Head id={x.id} uuid={byId.get(x.id)?.uuid} name={nm(x.id)} size={28} src={32} decorative />
+                <span>{nm(x.id)}</span>
+              </Link>
+              <span className="wr-small num">{Math.round(closeness(x.dist) * 100)} %</span>
+              <span className="wr-small wr-friends__how">{x.hops === 1 ? "direkt verbunden" : `über ${x.path.slice(1, -1).map(nm).join(", ")}`}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="wr-small">
+          <Link href={`/verbindungen?ansicht=distanz&spieler=${encodeURIComponent(id)}`}>Alle Verbindungen</Link>
+        </p>
+      </Card>
+    )
+  );
+}
+
+/** Auf Twitch */
+function StreamKarte({ v }: { v: WrappedView }) {
+  const { streams, near, advTotal, streamSeconds, p, subs, raidsOut, raidsIn, clip } = v;
+  return (
+    streams > 0 && (
+      <Card tone="twitch" span={near.length > 0 && advTotal > 0 ? 4 : 6} kicker="Auf Twitch" help="Live-Zeit und Streams laut Tracker (Stream an/aus), Zuschauer-Spitze und Subs laut Twitch, Raids aus dem Chat.">
+        <p className="wr-mid num">{duration(streamSeconds)}</p>
+        <ul className="wr-facts">
+          <li>
+            {num(streams)} Streams, im Schnitt {duration(streamSeconds / streams)}
+          </li>
+          {p.peakViewers > 0 && (
+            <li>
+              Bis zu <b>{num(p.peakViewers)} Zuschauer</b> gleichzeitig
+            </li>
+          )}
+          {subs && subs.total > 0 && (
+            <li>
+              <b>{num(subs.total)} Subs</b> erfasst
+            </li>
+          )}
+          {(raidsOut > 0 || raidsIn > 0) && (
+            <li>
+              {num(raidsOut)}× geraidet, {num(raidsIn)}× selbst geraidet worden
+            </li>
+          )}
+        </ul>
+        {clip && (
+          <a className="wr-clip" href={clip.url} target="_blank" rel="noopener noreferrer" title="Beliebtester Clip">
+            {clip.thumbnail && <img src={clip.thumbnail} alt="" width={96} height={54} loading="lazy" />}
+            <span>
+              <b>{clip.title}</b>
+              <span className="wr-small">Top-Clip · {num(clip.views)} Aufrufe</span>
+            </span>
+          </a>
+        )}
+      </Card>
+    )
+  );
+}
+
+/** Meilensteine, Plätze, Rekorde */
+function RekordKarte({ v }: { v: WrappedView }) {
+  const { milestones, leads, records, p } = v;
+  return (
+    (milestones.length > 0 || leads > 0 || records > 0) && (
+      <Card tone="white" span={12} kicker="Meilensteine" help="Runde Marken (z. B. 1.000 Diamanten), Platz 1 in einer Bestenliste übernommen, neue Server-Rekorde.">
+        <dl className="wr-mini">
+          <div>
+            <dt>Marken geknackt</dt>
+            <dd className="num">{num(milestones.length)}</dd>
+          </div>
+          <div>
+            <dt>Platz 1 übernommen</dt>
+            <dd className="num">{num(leads)}×</dd>
+          </div>
+          <div>
+            <dt>Server-Rekorde</dt>
+            <dd className="num">{num(records)}</dd>
+          </div>
+        </dl>
+        {milestones.length > 0 && (
+          <p className="wr-small">
+            Zuletzt:{" "}
+            {milestones
+              .map((e) => EVENT_META.milestone.text(e))
+              .filter((t) => !/ erreicht$/.test(t))
+              .slice(-3)
+              .reverse()
+              .map((t) => `${p.name} ${t}`)
+              .join(" · ")}
+          </p>
+        )}
+      </Card>
+    )
   );
 }
 

@@ -6,7 +6,7 @@ import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { loadTracker } from "@/lib/data";
-import { num } from "@/lib/format";
+import { num, percent } from "@/lib/format";
 import "@/components/detail/detail.css";
 import { getRaidAnalysis, type RaidPlayer } from "@/lib/raidAnalysis";
 import { caModeOf, caParam } from "@/lib/onlineSpans";
@@ -17,7 +17,6 @@ import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = { title: "Raids" };
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const fac = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v);
 
 /** Spalten der Tabelle; `v` = Sortierwert */
@@ -29,7 +28,7 @@ const COLS: { key: string; label: string; hint: string; v: (p: RaidPlayer) => nu
     label: "Raid-Rate",
     hint: "Raids an Erfasste ÷ Stream-Enden, bei denen jemand Erfasstes live war (er hätte raiden können)",
     v: (p) => (p.opportunities ? (p.given - p.givenExternal) / p.opportunities : -1),
-    show: (p) => (p.opportunities ? `${pct((p.given - p.givenExternal) / p.opportunities)} von ${num(p.opportunities)}` : "–"),
+    show: (p) => (p.opportunities ? `${percent((p.given - p.givenExternal) / p.opportunities)} von ${num(p.opportunities)}` : "–"),
   },
   { key: "bekommen", label: "Bekommen", hint: "Raids, die er bekommen hat (von Erfassten)", v: (p) => p.received, show: (p) => num(p.received) },
   { key: "zbekommen", label: "Zuschauer bekommen", hint: "Zuschauer, die zu ihm geschickt wurden", v: (p) => p.receivedViewers, show: (p) => num(p.receivedViewers) },
@@ -52,14 +51,14 @@ const COLS: { key: string; label: string; hint: string; v: (p: RaidPlayer) => nu
     label: "In Gruppe",
     hint: "Anteil seiner Raids an Erfasste, die in der eigenen Gruppe blieben (Gruppen ohne Raids berechnet)",
     v: (p) => (p.given - p.givenExternal ? p.givenInGroup / (p.given - p.givenExternal) : -1),
-    show: (p) => (p.given - p.givenExternal ? pct(p.givenInGroup / (p.given - p.givenExternal)) : "–"),
+    show: (p) => (p.given - p.givenExternal ? percent(p.givenInGroup / (p.given - p.givenExternal)) : "–"),
   },
   {
     key: "abstand",
     label: "Weit weg",
     hint: "Anteil seiner Raids an Erfasste, die 3+ Schritte entfernt oder gar nicht verbunden waren (Netz ohne Raids)",
     v: (p) => (p.given - p.givenExternal ? (p.givenHops[3] + p.givenHops[0]) / (p.given - p.givenExternal) : -1),
-    show: (p) => (p.given - p.givenExternal ? pct((p.givenHops[3] + p.givenHops[0]) / (p.given - p.givenExternal)) : "–"),
+    show: (p) => (p.given - p.givenExternal ? percent((p.givenHops[3] + p.givenHops[0]) / (p.given - p.givenExternal)) : "–"),
   },
 ];
 
@@ -113,8 +112,8 @@ async function Raids(props: PageProps<"/raids">) {
               <FigValue>{num(a.viewers)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
-              <dt title={`Zufällig unter den Live-Spielern wären es ${pct(inGexp)}`}>In die eigene Gruppe</dt>
-              <FigValue unit={`statt ${pct(inGexp)}`}>{pct(inG)}</FigValue>
+              <dt title={`Zufällig unter den Live-Spielern wären es ${percent(inGexp)}`}>In die eigene Gruppe</dt>
+              <FigValue unit={`statt ${percent(inGexp)}`}>{percent(inG)}</FigValue>
             </div>
           </dl>
         </div>
@@ -217,12 +216,12 @@ async function Raids(props: PageProps<"/raids">) {
                 ].map((r) => (
                   <div key={r.label} style={{ display: "contents" }}>
                     <dt>{r.label}</dt>
-                    <dd className="vs-compare__bar" title={`tatsächlich ${pct(r.actual)}, zufällig ${pct(r.expected)}`}>
+                    <dd className="vs-compare__bar" title={`tatsächlich ${percent(r.actual)}, zufällig ${percent(r.expected)}`}>
                       <span style={{ width: `${Math.min(100, r.actual * 100)}%` }} />
                       <i style={{ left: `${Math.min(100, r.expected * 100)}%` }} />
                     </dd>
                     <dd className="num" style={{ margin: 0 }}>
-                      {pct(r.actual)} <span className="muted">/ {pct(r.expected)}</span>
+                      {percent(r.actual)} <span className="muted">/ {percent(r.expected)}</span>
                     </dd>
                   </div>
                 ))}

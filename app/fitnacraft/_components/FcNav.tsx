@@ -1,3 +1,4 @@
+import { dMonthFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fcBase, type FcData } from "@/lib/fitnacraft";
@@ -13,7 +14,6 @@ const TABS = [
 ] as const;
 export type FcTab = (typeof TABS)[number]["href"];
 
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin" });
 
 /** Kopf jeder FitnaCraft-Seite: Titel, Hinweis auf die Datenquelle und die Reiter */
 export function FcHead({ k, d, tab, eyebrow, title, children }: { k: string; d: FcData; tab: FcTab; eyebrow?: string; title: string; children?: ReactNode }) {
@@ -21,7 +21,7 @@ export function FcHead({ k, d, tab, eyebrow, title, children }: { k: string; d: 
   return (
     <section className="block page-head" data-tone="ender">
       <div className="wrap">
-        <p className="eyebrow">{eyebrow ?? `FitnaCraft-Rückblick · ${dayFmt.format(d.from)} – ${dayFmt.format(d.to)}`}</p>
+        <p className="eyebrow">{eyebrow ?? `FitnaCraft-Rückblick · ${dMonthFmt.format(d.from)} – ${dMonthFmt.format(d.to)}`}</p>
         <h1 className="t-1">{title}</h1>
         {children}
         <nav aria-label="FitnaCraft-Rückblick" style={{ marginTop: 20 }}>

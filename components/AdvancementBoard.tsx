@@ -1,5 +1,6 @@
 "use client";
 
+import { dMonTimeFmt } from "@/lib/dateFormats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,6 @@ interface Status {
 type State = "done" | "chat" | "guess" | "open";
 const stateOf = (s?: Status): State => (s?.at ? "done" : s?.chat ? "chat" : s?.guess ? "guess" : "open");
 
-const date = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const FRAME_LABEL = { task: "Fortschritt", goal: "Ziel", challenge: "Aufgabe" } as const;
 const BG: Record<AdvCategory, string> = { story: "stone", nether: "nether", end: "end", adventure: "adventure", husbandry: "husbandry" };
 
@@ -342,12 +342,12 @@ function Tip({
       <b className="fstree__tiphead">{a.title}</b>
       <span>{a.desc}</span>
       <span className="fstree__tipmeta">
-        {state === "done" && <>Erzielt am {date.format(s!.at!)}</>}
-        {state === "chat" && <>Erzielt am {date.format(s!.chat!)}</>}
+        {state === "done" && <>Erzielt am {dMonTimeFmt.format(s!.at!)}</>}
+        {state === "chat" && <>Erzielt am {dMonTimeFmt.format(s!.chat!)}</>}
         {state === "guess" && <>Vermutlich erzielt: {s!.guess}</>}
         {state === "open" && <>Noch nicht gesehen</>} · {FRAME_LABEL[a.frame]}
       </span>
-      {state === "done" && s?.chat && <span className="fstree__tipmeta">Auch im Chat gelesen am {date.format(s.chat)}</span>}
+      {state === "done" && s?.chat && <span className="fstree__tipmeta">Auch im Chat gelesen am {dMonTimeFmt.format(s.chat)}</span>}
       {s?.chatNote && <span className="fstree__tipmeta">{s.chatNote}</span>}
       <span className="fstree__tipmeta">
         {players ? Math.round((100 * (rep + gue)) / players) : 0} % der Spieler ({rep + gue} von {players}

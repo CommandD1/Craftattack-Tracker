@@ -1,10 +1,10 @@
 "use client";
 
+import { dmFmt } from "@/lib/dateFormats";
 import { useMemo, useState } from "react";
 import type { CaCandidate } from "@/lib/youtubeCaReview";
 
 const FORMAT: Record<string, string> = { video: "Video", short: "Short", livestream: "Livestream" };
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
 const url = (c: CaCandidate) => (c.format === "short" ? `https://www.youtube.com/shorts/${c.id}` : `https://www.youtube.com/watch?v=${c.id}`);
 
 type View = "offen" | "ja" | "nein";
@@ -83,7 +83,7 @@ export function CaReviewList({ items, endpoint }: { items: CaCandidate[]; endpoi
                   {c.title}
                 </a>
                 <small className="muted">
-                  {c.playerName} · {c.channel} · {FORMAT[c.format] ?? c.format} · {dateFmt.format(new Date(c.at))} · {c.views.toLocaleString("de-DE")} Aufrufe
+                  {c.playerName} · {c.channel} · {FORMAT[c.format] ?? c.format} · {dmFmt.format(new Date(c.at))} · {c.views.toLocaleString("de-DE")} Aufrufe
                   {c.names.length > 0 && <> · nennt {c.names.map(([, n]) => n).join(", ")}</>}
                 </small>
               </div>

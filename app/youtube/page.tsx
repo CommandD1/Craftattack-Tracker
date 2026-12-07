@@ -1,3 +1,5 @@
+import { dayRange } from "@/lib/dayRange";
+import { WEEKDAYS, isoDayFmt, weekdayHourFmt, utcDmFmt, utcDayFmt, dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { boardHref } from "@/lib/leaderboards";
 import { Suspense } from "react";
@@ -9,7 +11,7 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/data";
-import { num } from "@/lib/format";
+import { num, dec } from "@/lib/format";
 import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtubePage";
 import { getYoutubeSubs } from "@/lib/youtubeSubsView";
 import { SubsSection } from "./SubsSection";
@@ -29,17 +31,10 @@ const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
   { key: "short", label: "Short", plural: "Shorts" },
   { key: "livestream", label: "Livestream", plural: "Livestreams" },
 ];
-const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
-const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
-const berlinParts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hourCycle: "h23" });
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
-const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const short = (d: string) => dayFmt.format(new Date(`${d}T12:00:00Z`));
-const long = (d: string) => dayLong.format(new Date(`${d}T12:00:00Z`));
-const dayOf = (ms: number) => berlinDay.format(new Date(ms));
-const dec = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
+const short = (d: string) => utcDmFmt.format(new Date(`${d}T12:00:00Z`));
+const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
+const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
 const h = (s: number) => `${dec(s / 3600)} h`;
 const factor = (f: number) => `×${f.toLocaleString("de-DE", { maximumFractionDigits: f >= 10 ? 0 : 1, minimumFractionDigits: f >= 10 ? 0 : 1 })}`;
 const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 0)} Tsd.` : num(n));
@@ -53,14 +48,9 @@ const median = (a: number[]) => {
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
 function weekdayHour(ms: number) {
-  const p = berlinParts.formatToParts(new Date(ms));
+  const p = weekdayHourFmt.formatToParts(new Date(ms));
   const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.find((x) => x.type === "weekday")!.value);
   return { wd, hour: Number(p.find((x) => x.type === "hour")!.value) };
-}
-function days(from: string, to: string) {
-  const out: string[] = [];
-  for (let t = Date.parse(`${from}T12:00:00Z`); t <= Date.parse(`${to}T12:00:00Z`); t += 86400_000) out.push(new Date(t).toISOString().slice(0, 10));
-  return out;
 }
 
 /* ---------- Diagramme (SVG, ohne Bibliothek) ---------- */
@@ -278,7 +268,8 @@ function Bar({ v, max, cls = "" }: { v: number; max: number; cls?: string }) {
 
 /* ---------- Seite ---------- */
 
-async function Youtube(props: PageProps<"/youtube">) {
+/** Alle Zahlen der Seite; die Abschnitte darunter zeigen sie nur an */
+async function loadYoutube(props: PageProps<"/youtube">) {
   const sp = await props.searchParams;
   const [data, { state }, subsHist] = await Promise.all([getYoutubePage(), loadTracker(), getYoutubeSubs()]);
   const name = (id: string) => state.players[id]?.name ?? id;
@@ -334,7 +325,7 @@ async function Youtube(props: PageProps<"/youtube">) {
   // Tagesverlauf
   const lastDay = dayOf(data.made);
   const firstDay = player && mine.length ? [CHART_FROM, dayOf(mine[0].at)].sort()[0] : CHART_FROM;
-  const span = days(firstDay, lastDay);
+  const span = dayRange(firstDay, lastDay);
   const byDay = new Map(span.map((d) => [d, { video: 0, short: 0, livestream: 0, views: 0, n: 0 }]));
   for (const v of mine) {
     const d = byDay.get(dayOf(v.at));
@@ -403,287 +394,31 @@ async function Youtube(props: PageProps<"/youtube">) {
   const maxLive = Math.max(1, ...liveRows.map((r) => r.twitchS + r.youtubeOnlyS));
 
   const base = "/youtube";
+
+  return { player, name, pick, base, creators, mine, views, likes, comments, liveS, subs, me, per, rank, data, all, perDay, peak, chartDays, span, twitchKnown, insightDay, viewDays, top, who, maxCreatorViews, formats, maxFmtViews, named, maxNamed, namedBy, maxNamedBy, medianBonus, bonusUp, bonus, bonusSkipped, liveRows, maxLive, subsHist };
+}
+type YoutubeView = Awaited<ReturnType<typeof loadYoutube>>;
+
+async function Youtube(props: PageProps<"/youtube">) {
+  const v = await loadYoutube(props);
+  const { player, name, all, subsHist, data, creators, who } = v;
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Uploads</p>
-          <h1 className="t-1">{player ? `${name(player)} auf YouTube` : "YouTube"}</h1>
-          <p className="lead">
-            Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
-            Zahlen von der offiziellen YouTube-Schnittstelle, alle 6 Stunden aktualisiert. Als CraftAttack zählt, was „Craft Attack“ im Titel oder Staffel 14 in der
-            Beschreibung nennt.
-          </p>
-          <div className="yt-pick">
-            <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
-          </div>
-          <PlayerMemory value={player} known={creators} />
-        </div>
-      </section>
+      <Kopf v={v} />
 
-      <section className="block block--tight" data-tone="ink">
-        <div className="wrap">
-          <dl className="grid st-figs st-figs--7">
-            <Link href={boardHref("youtubeUploads")} className="box st-fig" data-tone="youtube">
-              <dt>Uploads</dt>
-              <FigValue>{num(mine.length)}</FigValue>
-            </Link>
-            <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
-              <dt title="Summe der aktuellen Aufrufe aller CraftAttack-Uploads">Aufrufe</dt>
-              <FigValue unit={fig(views)[1]}>{fig(views)[0]}</FigValue>
-            </Link>
-            <div className="box st-fig" data-tone="white">
-              <dt>Likes</dt>
-              <FigValue unit={fig(likes)[1]}>{fig(likes)[0]}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>Kommentare</dt>
-              <FigValue unit={fig(comments)[1]}>{fig(comments)[0]}</FigValue>
-            </div>
-            <Link href={"#yt-live"} className="box st-fig" data-tone="white">
-              <dt title="Live-Zeit der CraftAttack-Livestreams auf YouTube">Live auf YouTube</dt>
-              <FigValue unit="h">{dec(liveS / 3600, 0)}</FigValue>
-            </Link>
-            <Link href={"#yt-abos"} className="box st-fig" data-tone="white">
-              <dt title="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)">Abos</dt>
-              <FigValue unit={fig(subs)[1]}>{fig(subs)[0]}</FigValue>
-            </Link>
-            {player && me ? (
-              <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
-                <dt title="Platz nach Aufrufen unter allen Creators mit CraftAttack-Uploads">Platz</dt>
-                <FigValue unit={`von ${per.length}`}>{num(rank)}</FigValue>
-              </Link>
-            ) : (
-              <Link href={"#yt-creator"} className="box st-fig" data-tone="white">
-                <dt>Creator</dt>
-                <FigValue>{num(creators.length)}</FigValue>
-              </Link>
-            )}
-          </dl>
-        </div>
-      </section>
+      <Kennzahlen v={v} />
 
-      {player && me && (
-        <section className="block" data-tone="paper" aria-labelledby="yt-kanaele">
-          <div className="wrap">
-            <h2 className="t-2" id="yt-kanaele">
-              Kanäle
-            </h2>
-            <ul className="yt-channels">
-              {data.channels
-                .filter((c) => c.player === player)
-                .sort((a, b) => (b.subs ?? 0) - (a.subs ?? 0))
-                .map((c) => {
-                  const n = all.filter((v) => v.channel === c.id).length;
-                  return (
-                    <li key={c.id} className="box" data-tone="white">
-                      <a href={`https://www.youtube.com/channel/${encodeURIComponent(c.id)}`} target="_blank" rel="noopener noreferrer">
-                        <b>{c.title}</b>
-                      </a>
-                      <small className="muted">
-                        {c.handle ?? ""} · {c.subs !== null ? `${compact(c.subs)} Abos` : "Abos verborgen"} · {num(n)} CraftAttack-Uploads
-                      </small>
-                    </li>
-                  );
-                })}
-            </ul>
-            <p className="yt-lead">
-              {me.share !== null && (
-                <>
-                  Seit Staffelstart waren <strong>{Math.round(me.share * 100)} %</strong> aller Uploads von {name(player)} CraftAttack ({num(Math.round(me.share * (data.seasonUploads[player] ?? 0)))} von{" "}
-                  {num(data.seasonUploads[player] ?? 0)}).{" "}
-                </>
-              )}
-              Im Schnitt {num(me.avg)} Aufrufe je Upload (alle Creator: {num(median(per.map((r) => r.avg)))} im Median), {dec(me.likeRate)} Likes je 1.000 Aufrufe.{" "}
-              <Link href={`/spieler/${encodeURIComponent(player)}`}>Profil von {name(player)}</Link>
-            </p>
-          </div>
-        </section>
-      )}
+      <Kanaele v={v} />
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-verlauf">
-        <div className="wrap">
-          <h2 className="t-2" id="yt-verlauf">
-            Uploads je Tag
-          </h2>
-          <p className="yt-lead">
-            Bis zum 31.10. im Schnitt <strong>{dec(perDay(SEASON_DAY, DEATH_DAY))}</strong> CraftAttack-Uploads am Tag, ab dem Todestag{" "}
-            <strong>{dec(perDay(DEATH_DAY, "9999"))}</strong>
-            {peak && peak.n > 0 ? ` · am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"} Stunden live auf Twitch, auch vor der Staffel
-            {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
-            {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
-          </p>
-          <DayChart
-            data={chartDays}
-            label="CraftAttack-Uploads auf YouTube pro Tag neben Twitch-Stream-Zeit"
-            barUnit={(v) => `${num(v)} Uploads`}
-            lines={[
-              { cls: "yt-chart__viewers", label: "Stunden live auf Twitch", values: span.map(twitchKnown), unit: (v) => `${dec(v, 0)} h` },
-              ...(player ? [] : [{ cls: "yt-chart__online", label: "Spieler online, Tageshöchstwert", values: span.map((d) => insightDay.get(d)?.onlineMax ?? null), unit: (v: number) => num(v) }]),
-            ]}
-          />
-        </div>
-      </section>
+      <Verlauf v={v} />
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-aufrufe">
-        <div className="wrap">
-          <h2 className="t-2" id="yt-aufrufe">
-            Aufrufe nach Veröffentlichungstag
-          </h2>
-          <p className="yt-lead">Heutige Aufrufe aller Uploads, nach dem Tag, an dem sie erschienen sind. Ältere Videos hatten mehr Zeit, Aufrufe zu sammeln.</p>
-          <DayChart data={viewDays} label="Aufrufe der CraftAttack-Uploads nach Veröffentlichungstag" barUnit={(v) => `${compact(v)} Aufrufe`} lines={[]} />
-        </div>
-      </section>
+      <AufrufeJeTag v={v} />
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-top">
-        <div className="wrap">
-          <h2 className="t-2" id="yt-top">
-            {player ? "Alle Uploads" : "Meistgesehen"}
-          </h2>
-          <ShowMore height={620} label="Uploads">
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    <th className="yt-num">#</th>
-                    <th>Titel</th>
-                    {!player && <th>Creator</th>}
-                    <th>Art</th>
-                    <th className="yt-num">Erschienen</th>
-                    <th className="yt-num">Länge</th>
-                    <th className="yt-num">Aufrufe</th>
-                    <th className="yt-num">Likes</th>
-                    <th className="yt-num">Kommentare</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(player ? top : top.slice(0, 50)).map((v, i) => (
-                    <tr key={v.id}>
-                      <td className="yt-num">{i + 1}</td>
-                      <td className="yt-title">
-                        <a href={watch(v.id)} target="_blank" rel="noopener noreferrer">
-                          {v.title}
-                        </a>
-                      </td>
-                      {!player && <td>{who(v.player)}</td>}
-                      <td>
-                        <i className={`yt-key yt-key--${v.format}`} /> {FORMATS.find((f) => f.key === v.format)!.label}
-                      </td>
-                      <td className="yt-num">{dateFmt.format(new Date(v.at))}</td>
-                      <td className="yt-num">{v.format === "livestream" && v.liveS ? len(v.liveS) : len(v.dur)}</td>
-                      <td className="yt-num">
-                        <strong>{num(v.views)}</strong>
-                      </td>
-                      <td className="yt-num">{v.likes !== null ? num(v.likes) : "–"}</td>
-                      <td className="yt-num">{v.comments !== null ? num(v.comments) : "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </ShowMore>
-        </div>
-      </section>
+      <TopVideos v={v} />
 
-      {!player && (
-        <section className="block" data-tone="paper" aria-labelledby="yt-creator">
-          <div className="wrap">
-            <h2 className="t-2" id="yt-creator">
-              Creator
-            </h2>
-            <p className="yt-lead">
-              Alle Teilnehmer mit CraftAttack-Uploads nach Aufrufen. „Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die
-              Einzelansicht.
-            </p>
-            <ShowMore height={720} label="Creator">
-              <div className="yt-scroll">
-                <table className="yt-table">
-                  <thead>
-                    <tr>
-                      <th className="yt-num">#</th>
-                      <th>Creator</th>
-                      <th className="yt-num">Uploads</th>
-                      <th className="yt-num" title="Videos / Shorts / Livestreams">V / S / L</th>
-                      <th className="yt-num">Aufrufe</th>
-                      <th aria-hidden="true" />
-                      <th className="yt-num">Ø je Upload</th>
-                      <th className="yt-num" title="Likes je 1.000 Aufrufe">Likes ‰</th>
-                      <th className="yt-num">Anteil CA</th>
-                      <th className="yt-num">Abos</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {per.map((r, i) => (
-                      <tr key={r.p}>
-                        <td className="yt-num">{i + 1}</td>
-                        <td>{who(r.p)}</td>
-                        <td className="yt-num">{num(r.n)}</td>
-                        <td className="yt-num">
-                          <small>
-                            {r.video} / {r.short} / {r.live}
-                          </small>
-                        </td>
-                        <td className="yt-num">
-                          <strong>{compact(r.views)}</strong>
-                        </td>
-                        <td className="yt-barcell">
-                          <Bar v={r.views} max={maxCreatorViews} />
-                        </td>
-                        <td className="yt-num">{compact(r.avg)}</td>
-                        <td className="yt-num">{dec(r.likeRate)}</td>
-                        <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
-                        <td className="yt-num">{r.subs ? compact(r.subs) : "–"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </ShowMore>
-          </div>
-        </section>
-      )}
+      <CreatorTabelle v={v} />
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-formate">
-        <div className="wrap yt-two">
-          <div>
-            <h2 className="t-2" id="yt-formate">
-              Formate
-            </h2>
-            <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Art</th>
-                  <th className="yt-num">Anzahl</th>
-                  <th className="yt-num">Aufrufe</th>
-                  <th aria-hidden="true" />
-                  <th className="yt-num" title="Typische Aufrufe je Upload">Median</th>
-                </tr>
-              </thead>
-              <tbody>
-                {formats.map((f) => (
-                  <tr key={f.key}>
-                    <td>
-                      <i className={`yt-key yt-key--${f.key}`} /> {f.plural}
-                    </td>
-                    <td className="yt-num">{num(f.n)}</td>
-                    <td className="yt-num">{compact(f.views)}</td>
-                    <td className="yt-barcell">
-                      <Bar v={f.views} max={maxFmtViews} cls={`yt-bar--${f.key}`} />
-                    </td>
-                    <td className="yt-num">{f.n ? compact(f.med) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          </div>
-          <div>
-            <h2 className="t-2">Wann hochgeladen wird</h2>
-            <Heatmap videos={mine} />
-          </div>
-        </div>
-      </section>
+      <Formate v={v} />
 
       <section className="block" data-tone="paper" aria-labelledby="yt-laenge">
         <div className="wrap">
@@ -695,184 +430,536 @@ async function Youtube(props: PageProps<"/youtube">) {
         </div>
       </section>
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-namen">
-        <div className="wrap yt-two">
-          <div>
-            <h2 className="t-2" id="yt-namen">
-              {player ? `Wen ${name(player)} im Titel nennt` : "Wer in Titeln genannt wird"}
-            </h2>
-            <p className="yt-lead">Name oder Twitch-Name eines anderen Teilnehmers im Titel eines CraftAttack-Uploads (auch als @Erwähnung).</p>
-            {named.length ? (
-              <ShowMore height={420} label="Spieler">
-                <ol className="yt-rank">
-                  {named.map(([id, n]) => (
-                    <li key={id}>
-                      {who(id)} <Bar v={n} max={maxNamed} /> <b className="yt-num">{num(n)}</b>
-                    </li>
-                  ))}
-                </ol>
-              </ShowMore>
-            ) : (
-              <p className="muted">Niemand.</p>
-            )}
-          </div>
-          <div>
-            <h2 className="t-2">{player ? `Wer ${name(player)} im Titel nennt` : "Wer andere im Titel nennt"}</h2>
-            <p className="yt-lead">{player ? "Uploads anderer Creator mit seinem Namen im Titel." : "Creator nach Zahl der Nennungen anderer Teilnehmer in ihren Titeln."}</p>
-            {namedBy.length ? (
-              <ShowMore height={420} label="Spieler">
-                <ol className="yt-rank">
-                  {namedBy.map(([id, n]) => (
-                    <li key={id}>
-                      {who(id)} <Bar v={n} max={maxNamedBy} /> <b className="yt-num">{num(n)}</b>
-                    </li>
-                  ))}
-                </ol>
-              </ShowMore>
-            ) : (
-              <p className="muted">Niemand.</p>
-            )}
-          </div>
-        </div>
-      </section>
+      <Namen v={v} />
 
       <SubsSection subs={subsHist} channels={data.channels} players={creators} player={player} who={(id) => who(id)} name={name} />
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-bonus">
+      <Bonus v={v} />
+
+      <LiveVergleich v={v} />
+    </>
+  );
+}
+
+/** Titel und Kanal-Auswahl */
+function Kopf({ v }: { v: YoutubeView }) {
+  const { player, name, pick, base, creators } = v;
+  return (
+    <section className="block page-head" data-tone="ender">
+      <div className="wrap">
+        <p className="eyebrow">Uploads</p>
+        <h1 className="t-1">{player ? `${name(player)} auf YouTube` : "YouTube"}</h1>
+        <p className="lead">
+          Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
+          Zahlen von der offiziellen YouTube-Schnittstelle, alle 6 Stunden aktualisiert. Als CraftAttack zählt, was „Craft Attack“ im Titel oder Staffel 14 in der
+          Beschreibung nennt.
+        </p>
+        <div className="yt-pick">
+          <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
+        </div>
+        <PlayerMemory value={player} known={creators} />
+      </div>
+    </section>
+  );
+}
+
+/** Kacheln mit den Summen */
+function Kennzahlen({ v }: { v: YoutubeView }) {
+  const { mine, views, likes, comments, liveS, subs, player, me, per, rank, creators } = v;
+  return (
+    <section className="block block--tight" data-tone="ink">
+      <div className="wrap">
+        <dl className="grid st-figs st-figs--7">
+          <Link href={boardHref("youtubeUploads")} className="box st-fig" data-tone="youtube">
+            <dt>Uploads</dt>
+            <FigValue>{num(mine.length)}</FigValue>
+          </Link>
+          <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
+            <dt title="Summe der aktuellen Aufrufe aller CraftAttack-Uploads">Aufrufe</dt>
+            <FigValue unit={fig(views)[1]}>{fig(views)[0]}</FigValue>
+          </Link>
+          <div className="box st-fig" data-tone="white">
+            <dt>Likes</dt>
+            <FigValue unit={fig(likes)[1]}>{fig(likes)[0]}</FigValue>
+          </div>
+          <div className="box st-fig" data-tone="white">
+            <dt>Kommentare</dt>
+            <FigValue unit={fig(comments)[1]}>{fig(comments)[0]}</FigValue>
+          </div>
+          <Link href={"#yt-live"} className="box st-fig" data-tone="white">
+            <dt title="Live-Zeit der CraftAttack-Livestreams auf YouTube">Live auf YouTube</dt>
+            <FigValue unit="h">{dec(liveS / 3600, 0)}</FigValue>
+          </Link>
+          <Link href={"#yt-abos"} className="box st-fig" data-tone="white">
+            <dt title="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)">Abos</dt>
+            <FigValue unit={fig(subs)[1]}>{fig(subs)[0]}</FigValue>
+          </Link>
+          {player && me ? (
+            <Link href={boardHref("youtubeViews")} className="box st-fig" data-tone="white">
+              <dt title="Platz nach Aufrufen unter allen Creators mit CraftAttack-Uploads">Platz</dt>
+              <FigValue unit={`von ${per.length}`}>{num(rank)}</FigValue>
+            </Link>
+          ) : (
+            <Link href={"#yt-creator"} className="box st-fig" data-tone="white">
+              <dt>Creator</dt>
+              <FigValue>{num(creators.length)}</FigValue>
+            </Link>
+          )}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+/** Kanäle des gewählten Spielers */
+function Kanaele({ v }: { v: YoutubeView }) {
+  const { player, me, data, all, name, per } = v;
+  return (
+    player && me && (
+      <section className="block" data-tone="paper" aria-labelledby="yt-kanaele">
         <div className="wrap">
-          <h2 className="t-2" id="yt-bonus">
-            Hat sich CraftAttack auf YouTube gelohnt?
+          <h2 className="t-2" id="yt-kanaele">
+            Kanäle
           </h2>
+          <ul className="yt-channels">
+            {data.channels
+              .filter((c) => c.player === player)
+              .sort((a, b) => (b.subs ?? 0) - (a.subs ?? 0))
+              .map((c) => {
+                const n = all.filter((v) => v.channel === c.id).length;
+                return (
+                  <li key={c.id} className="box" data-tone="white">
+                    <a href={`https://www.youtube.com/channel/${encodeURIComponent(c.id)}`} target="_blank" rel="noopener noreferrer">
+                      <b>{c.title}</b>
+                    </a>
+                    <small className="muted">
+                      {c.handle ?? ""} · {c.subs !== null ? `${compact(c.subs)} Abos` : "Abos verborgen"} · {num(n)} CraftAttack-Uploads
+                    </small>
+                  </li>
+                );
+              })}
+          </ul>
           <p className="yt-lead">
-            Verglichen wird <strong>je Kanal</strong>: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat
-            andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Shorts und Livestreams), mindestens
-            drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen nicht.
-          </p>
-          <p className="yt-lead">
-            „Typisch“ ist der Median: Ein einzelnes Video mit sehr vielen Aufrufen verschiebt ihn kaum, anders als den Durchschnitt. „Darüber“ zeigt zusätzlich, wie viele
-            CraftAttack-Videos mehr Aufrufe hatten als das typische andere Video.
-            {medianBonus !== null && (
+            {me.share !== null && (
               <>
-                {" "}
-                Auf {num(bonusUp)} von {num(data.insights.bonus.length)} Kanälen lief CraftAttack besser, im Mittel mit {factor(medianBonus)} so vielen Aufrufen.
+                Seit Staffelstart waren <strong>{Math.round(me.share * 100)} %</strong> aller Uploads von {name(player)} CraftAttack ({num(Math.round(me.share * (data.seasonUploads[player] ?? 0)))} von{" "}
+                {num(data.seasonUploads[player] ?? 0)}).{" "}
               </>
             )}
+            Im Schnitt {num(me.avg)} Aufrufe je Upload (alle Creator: {num(median(per.map((r) => r.avg)))} im Median), {dec(me.likeRate)} Likes je 1.000 Aufrufe.{" "}
+            <Link href={`/spieler/${encodeURIComponent(player)}`}>Profil von {name(player)}</Link>
           </p>
-          {bonus.length ? (
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    <th>Creator</th>
-                    <th>Kanal</th>
-                    <th className="yt-num">CraftAttack</th>
-                    <th className="yt-num">Andere</th>
-                    <th className="yt-num" title="CraftAttack-Videos mit mehr Aufrufen als das typische andere Video">Darüber</th>
-                    <th className="yt-num">Faktor</th>
-                    <th aria-hidden="true" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {bonus.map((r) => {
-                    const f = Math.max(-1, Math.min(1, Math.log10(r.factor) / 1.3));
-                    return (
-                      <tr key={r.channel}>
-                        <td>{who(r.player)}</td>
-                        <td>{r.channelTitle}</td>
-                        <td className="yt-num">
-                          {num(Math.round(r.caMedian))} <small>({r.ca} Videos)</small>
-                        </td>
-                        <td className="yt-num">
-                          {num(Math.round(r.otherMedian))} <small>({r.other})</small>
-                        </td>
-                        <td className="yt-num">
-                          {r.above} von {r.ca}
-                        </td>
-                        <td className="yt-num">
-                          <strong data-up={r.factor >= 1 ? "" : undefined}>{factor(r.factor)}</strong>
-                        </td>
-                        <td className="yt-factor">
-                          <span>
-                            <i style={{ left: `${50 + Math.min(0, f) * 50}%`, width: `${Math.abs(f) * 50}%` }} data-up={f >= 0 ? "" : undefined} />
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="muted">Zu wenige Videos für einen Vergleich (mindestens fünf CraftAttack- und fünf andere Videos auf einem Kanal seit Staffelbeginn).</p>
-          )}
-          {bonusSkipped.length > 0 && (
-            <p className="yt-lead muted">
-              Nicht vergleichbar, weil auf dem Kanal zu wenige Videos der einen oder anderen Art liegen (CraftAttack / andere):{" "}
-              {bonusSkipped.map((r, i) => (
-                <span key={r.channelTitle + r.player}>
-                  {i ? ", " : ""}
-                  {r.channelTitle}
-                  {r.channelTitle.toLowerCase().includes(name(r.player).toLowerCase()) ? "" : ` (${name(r.player)})`} {r.ca}/{r.other}
-                </span>
-              ))}
-              . Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle) lassen sich so nicht bewerten.
-            </p>
-          )}
         </div>
       </section>
+    )
+  );
+}
 
-      <section className="block" data-tone="paper" aria-labelledby="yt-live">
+/** Uploads je Tag */
+function Verlauf({ v }: { v: YoutubeView }) {
+  const { perDay, peak, player, data, chartDays, span, twitchKnown, insightDay } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-verlauf">
+      <div className="wrap">
+        <h2 className="t-2" id="yt-verlauf">
+          Uploads je Tag
+        </h2>
+        <p className="yt-lead">
+          Bis zum 31.10. im Schnitt <strong>{dec(perDay(SEASON_DAY, DEATH_DAY))}</strong> CraftAttack-Uploads am Tag, ab dem Todestag{" "}
+          <strong>{dec(perDay(DEATH_DAY, "9999"))}</strong>
+          {peak && peak.n > 0 ? ` · am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"} Stunden live auf Twitch, auch vor der Staffel
+          {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
+          {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
+        </p>
+        <DayChart
+          data={chartDays}
+          label="CraftAttack-Uploads auf YouTube pro Tag neben Twitch-Stream-Zeit"
+          barUnit={(v) => `${num(v)} Uploads`}
+          lines={[
+            { cls: "yt-chart__viewers", label: "Stunden live auf Twitch", values: span.map(twitchKnown), unit: (v) => `${dec(v, 0)} h` },
+            ...(player ? [] : [{ cls: "yt-chart__online", label: "Spieler online, Tageshöchstwert", values: span.map((d) => insightDay.get(d)?.onlineMax ?? null), unit: (v: number) => num(v) }]),
+          ]}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** Aufrufe nach Upload-Tag */
+function AufrufeJeTag({ v }: { v: YoutubeView }) {
+  const { viewDays } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-aufrufe">
+      <div className="wrap">
+        <h2 className="t-2" id="yt-aufrufe">
+          Aufrufe nach Veröffentlichungstag
+        </h2>
+        <p className="yt-lead">Heutige Aufrufe aller Uploads, nach dem Tag, an dem sie erschienen sind. Ältere Videos hatten mehr Zeit, Aufrufe zu sammeln.</p>
+        <DayChart data={viewDays} label="Aufrufe der CraftAttack-Uploads nach Veröffentlichungstag" barUnit={(v) => `${compact(v)} Aufrufe`} lines={[]} />
+      </div>
+    </section>
+  );
+}
+
+/** Meistgesehene Uploads */
+function TopVideos({ v }: { v: YoutubeView }) {
+  const { player, top, who } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-top">
+      <div className="wrap">
+        <h2 className="t-2" id="yt-top">
+          {player ? "Alle Uploads" : "Meistgesehen"}
+        </h2>
+        <ShowMore height={620} label="Uploads">
+          <div className="yt-scroll">
+            <table className="yt-table">
+              <thead>
+                <tr>
+                  <th className="yt-num">#</th>
+                  <th>Titel</th>
+                  {!player && <th>Creator</th>}
+                  <th>Art</th>
+                  <th className="yt-num">Erschienen</th>
+                  <th className="yt-num">Länge</th>
+                  <th className="yt-num">Aufrufe</th>
+                  <th className="yt-num">Likes</th>
+                  <th className="yt-num">Kommentare</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(player ? top : top.slice(0, 50)).map((v, i) => (
+                  <tr key={v.id}>
+                    <td className="yt-num">{i + 1}</td>
+                    <td className="yt-title">
+                      <a href={watch(v.id)} target="_blank" rel="noopener noreferrer">
+                        {v.title}
+                      </a>
+                    </td>
+                    {!player && <td>{who(v.player)}</td>}
+                    <td>
+                      <i className={`yt-key yt-key--${v.format}`} /> {FORMATS.find((f) => f.key === v.format)!.label}
+                    </td>
+                    <td className="yt-num">{dmTimeFmt.format(new Date(v.at))}</td>
+                    <td className="yt-num">{v.format === "livestream" && v.liveS ? len(v.liveS) : len(v.dur)}</td>
+                    <td className="yt-num">
+                      <strong>{num(v.views)}</strong>
+                    </td>
+                    <td className="yt-num">{v.likes !== null ? num(v.likes) : "–"}</td>
+                    <td className="yt-num">{v.comments !== null ? num(v.comments) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ShowMore>
+      </div>
+    </section>
+  );
+}
+
+/** Alle Creator nach Aufrufen */
+function CreatorTabelle({ v }: { v: YoutubeView }) {
+  const { player, per, who, maxCreatorViews } = v;
+  return (
+    !player && (
+      <section className="block" data-tone="paper" aria-labelledby="yt-creator">
         <div className="wrap">
-          <h2 className="t-2" id="yt-live">
-            Live-Zeit auf beiden Plattformen
+          <h2 className="t-2" id="yt-creator">
+            Creator
           </h2>
           <p className="yt-lead">
-            Alle Livestreams seit Staffelbeginn, die auf YouTube als Video geblieben sind (nicht nur CraftAttack), neben der Twitch-Zeit laut Tracker. „Nur YouTube“ = kein
-            gleichzeitiger Twitch-Stream.
+            Alle Teilnehmer mit CraftAttack-Uploads nach Aufrufen. „Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die
+            Einzelansicht.
           </p>
-          {liveRows.length ? (
+          <ShowMore height={720} label="Creator">
             <div className="yt-scroll">
               <table className="yt-table">
                 <thead>
                   <tr>
-                    <th>Spieler</th>
-                    <th className="yt-num">Twitch</th>
-                    <th className="yt-num">YouTube</th>
-                    <th className="yt-num">nur YouTube</th>
-                    <th className="yt-num">Gesamt</th>
+                    <th className="yt-num">#</th>
+                    <th>Creator</th>
+                    <th className="yt-num">Uploads</th>
+                    <th className="yt-num" title="Videos / Shorts / Livestreams">V / S / L</th>
+                    <th className="yt-num">Aufrufe</th>
                     <th aria-hidden="true" />
+                    <th className="yt-num">Ø je Upload</th>
+                    <th className="yt-num" title="Likes je 1.000 Aufrufe">Likes ‰</th>
+                    <th className="yt-num">Anteil CA</th>
+                    <th className="yt-num">Abos</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {liveRows.map((r) => (
-                    <tr key={r.player} data-yt={r.youtubeOnlyS > 0 ? "" : undefined}>
-                      <td>{who(r.player)}</td>
-                      <td className="yt-num">{h(r.twitchS)}</td>
+                  {per.map((r, i) => (
+                    <tr key={r.p}>
+                      <td className="yt-num">{i + 1}</td>
+                      <td>{who(r.p)}</td>
+                      <td className="yt-num">{num(r.n)}</td>
                       <td className="yt-num">
-                        {h(r.youtubeS)} · {r.youtubeStreams}×
+                        <small>
+                          {r.video} / {r.short} / {r.live}
+                        </small>
                       </td>
-                      <td className="yt-num">{r.youtubeOnlyS > 0 ? h(r.youtubeOnlyS) : "–"}</td>
                       <td className="yt-num">
-                        <strong>{h(r.twitchS + r.youtubeOnlyS)}</strong>
+                        <strong>{compact(r.views)}</strong>
                       </td>
-                      <td className="yt-stack">
-                        <span className="yt-stack__tw" style={{ width: `${(r.twitchS / maxLive) * 100}%` }} />
-                        <span className="yt-stack__yt" style={{ width: `${(r.youtubeOnlyS / maxLive) * 100}%` }} />
+                      <td className="yt-barcell">
+                        <Bar v={r.views} max={maxCreatorViews} />
                       </td>
+                      <td className="yt-num">{compact(r.avg)}</td>
+                      <td className="yt-num">{dec(r.likeRate)}</td>
+                      <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
+                      <td className="yt-num">{r.subs ? compact(r.subs) : "–"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : (
-            <p className="muted">Keine YouTube-Livestreams seit Staffelbeginn.</p>
-          )}
-          <p className="yt-lead">
-            <i className="yt-key yt-key--tw" /> Twitch <i className="yt-key yt-key--livestream" /> nur YouTube
-          </p>
+          </ShowMore>
         </div>
       </section>
-    </>
+    )
+  );
+}
+
+/** Videos, Shorts und Livestreams im Vergleich */
+function Formate({ v }: { v: YoutubeView }) {
+  const { formats, maxFmtViews, mine } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-formate">
+      <div className="wrap yt-two">
+        <div>
+          <h2 className="t-2" id="yt-formate">
+            Formate
+          </h2>
+          <div className="yt-scroll">
+          <table className="yt-table">
+            <thead>
+              <tr>
+                <th>Art</th>
+                <th className="yt-num">Anzahl</th>
+                <th className="yt-num">Aufrufe</th>
+                <th aria-hidden="true" />
+                <th className="yt-num" title="Typische Aufrufe je Upload">Median</th>
+              </tr>
+            </thead>
+            <tbody>
+              {formats.map((f) => (
+                <tr key={f.key}>
+                  <td>
+                    <i className={`yt-key yt-key--${f.key}`} /> {f.plural}
+                  </td>
+                  <td className="yt-num">{num(f.n)}</td>
+                  <td className="yt-num">{compact(f.views)}</td>
+                  <td className="yt-barcell">
+                    <Bar v={f.views} max={maxFmtViews} cls={`yt-bar--${f.key}`} />
+                  </td>
+                  <td className="yt-num">{f.n ? compact(f.med) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <div>
+          <h2 className="t-2">Wann hochgeladen wird</h2>
+          <Heatmap videos={mine} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Wer wen im Titel nennt */
+function Namen({ v }: { v: YoutubeView }) {
+  const { player, name, named, who, maxNamed, namedBy, maxNamedBy } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-namen">
+      <div className="wrap yt-two">
+        <div>
+          <h2 className="t-2" id="yt-namen">
+            {player ? `Wen ${name(player)} im Titel nennt` : "Wer in Titeln genannt wird"}
+          </h2>
+          <p className="yt-lead">Name oder Twitch-Name eines anderen Teilnehmers im Titel eines CraftAttack-Uploads (auch als @Erwähnung).</p>
+          {named.length ? (
+            <ShowMore height={420} label="Spieler">
+              <ol className="yt-rank">
+                {named.map(([id, n]) => (
+                  <li key={id}>
+                    {who(id)} <Bar v={n} max={maxNamed} /> <b className="yt-num">{num(n)}</b>
+                  </li>
+                ))}
+              </ol>
+            </ShowMore>
+          ) : (
+            <p className="muted">Niemand.</p>
+          )}
+        </div>
+        <div>
+          <h2 className="t-2">{player ? `Wer ${name(player)} im Titel nennt` : "Wer andere im Titel nennt"}</h2>
+          <p className="yt-lead">{player ? "Uploads anderer Creator mit seinem Namen im Titel." : "Creator nach Zahl der Nennungen anderer Teilnehmer in ihren Titeln."}</p>
+          {namedBy.length ? (
+            <ShowMore height={420} label="Spieler">
+              <ol className="yt-rank">
+                {namedBy.map(([id, n]) => (
+                  <li key={id}>
+                    {who(id)} <Bar v={n} max={maxNamedBy} /> <b className="yt-num">{num(n)}</b>
+                  </li>
+                ))}
+              </ol>
+            </ShowMore>
+          ) : (
+            <p className="muted">Niemand.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** CraftAttack gegen andere Videos desselben Kanals */
+function Bonus({ v }: { v: YoutubeView }) {
+  const { medianBonus, bonusUp, data, bonus, who, bonusSkipped, name } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-bonus">
+      <div className="wrap">
+        <h2 className="t-2" id="yt-bonus">
+          Hat sich CraftAttack auf YouTube gelohnt?
+        </h2>
+        <p className="yt-lead">
+          Verglichen wird <strong>je Kanal</strong>: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat
+          andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Shorts und Livestreams), mindestens
+          drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen nicht.
+        </p>
+        <p className="yt-lead">
+          „Typisch“ ist der Median: Ein einzelnes Video mit sehr vielen Aufrufen verschiebt ihn kaum, anders als den Durchschnitt. „Darüber“ zeigt zusätzlich, wie viele
+          CraftAttack-Videos mehr Aufrufe hatten als das typische andere Video.
+          {medianBonus !== null && (
+            <>
+              {" "}
+              Auf {num(bonusUp)} von {num(data.insights.bonus.length)} Kanälen lief CraftAttack besser, im Mittel mit {factor(medianBonus)} so vielen Aufrufen.
+            </>
+          )}
+        </p>
+        {bonus.length ? (
+          <div className="yt-scroll">
+            <table className="yt-table">
+              <thead>
+                <tr>
+                  <th>Creator</th>
+                  <th>Kanal</th>
+                  <th className="yt-num">CraftAttack</th>
+                  <th className="yt-num">Andere</th>
+                  <th className="yt-num" title="CraftAttack-Videos mit mehr Aufrufen als das typische andere Video">Darüber</th>
+                  <th className="yt-num">Faktor</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {bonus.map((r) => {
+                  const f = Math.max(-1, Math.min(1, Math.log10(r.factor) / 1.3));
+                  return (
+                    <tr key={r.channel}>
+                      <td>{who(r.player)}</td>
+                      <td>{r.channelTitle}</td>
+                      <td className="yt-num">
+                        {num(Math.round(r.caMedian))} <small>({r.ca} Videos)</small>
+                      </td>
+                      <td className="yt-num">
+                        {num(Math.round(r.otherMedian))} <small>({r.other})</small>
+                      </td>
+                      <td className="yt-num">
+                        {r.above} von {r.ca}
+                      </td>
+                      <td className="yt-num">
+                        <strong data-up={r.factor >= 1 ? "" : undefined}>{factor(r.factor)}</strong>
+                      </td>
+                      <td className="yt-factor">
+                        <span>
+                          <i style={{ left: `${50 + Math.min(0, f) * 50}%`, width: `${Math.abs(f) * 50}%` }} data-up={f >= 0 ? "" : undefined} />
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">Zu wenige Videos für einen Vergleich (mindestens fünf CraftAttack- und fünf andere Videos auf einem Kanal seit Staffelbeginn).</p>
+        )}
+        {bonusSkipped.length > 0 && (
+          <p className="yt-lead muted">
+            Nicht vergleichbar, weil auf dem Kanal zu wenige Videos der einen oder anderen Art liegen (CraftAttack / andere):{" "}
+            {bonusSkipped.map((r, i) => (
+              <span key={r.channelTitle + r.player}>
+                {i ? ", " : ""}
+                {r.channelTitle}
+                {r.channelTitle.toLowerCase().includes(name(r.player).toLowerCase()) ? "" : ` (${name(r.player)})`} {r.ca}/{r.other}
+              </span>
+            ))}
+            . Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle) lassen sich so nicht bewerten.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Live-Zeit auf Twitch und YouTube */
+function LiveVergleich({ v }: { v: YoutubeView }) {
+  const { liveRows, who, maxLive } = v;
+  return (
+    <section className="block" data-tone="paper" aria-labelledby="yt-live">
+      <div className="wrap">
+        <h2 className="t-2" id="yt-live">
+          Live-Zeit auf beiden Plattformen
+        </h2>
+        <p className="yt-lead">
+          Alle Livestreams seit Staffelbeginn, die auf YouTube als Video geblieben sind (nicht nur CraftAttack), neben der Twitch-Zeit laut Tracker. „Nur YouTube“ = kein
+          gleichzeitiger Twitch-Stream.
+        </p>
+        {liveRows.length ? (
+          <div className="yt-scroll">
+            <table className="yt-table">
+              <thead>
+                <tr>
+                  <th>Spieler</th>
+                  <th className="yt-num">Twitch</th>
+                  <th className="yt-num">YouTube</th>
+                  <th className="yt-num">nur YouTube</th>
+                  <th className="yt-num">Gesamt</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {liveRows.map((r) => (
+                  <tr key={r.player} data-yt={r.youtubeOnlyS > 0 ? "" : undefined}>
+                    <td>{who(r.player)}</td>
+                    <td className="yt-num">{h(r.twitchS)}</td>
+                    <td className="yt-num">
+                      {h(r.youtubeS)} · {r.youtubeStreams}×
+                    </td>
+                    <td className="yt-num">{r.youtubeOnlyS > 0 ? h(r.youtubeOnlyS) : "–"}</td>
+                    <td className="yt-num">
+                      <strong>{h(r.twitchS + r.youtubeOnlyS)}</strong>
+                    </td>
+                    <td className="yt-stack">
+                      <span className="yt-stack__tw" style={{ width: `${(r.twitchS / maxLive) * 100}%` }} />
+                      <span className="yt-stack__yt" style={{ width: `${(r.youtubeOnlyS / maxLive) * 100}%` }} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">Keine YouTube-Livestreams seit Staffelbeginn.</p>
+        )}
+        <p className="yt-lead">
+          <i className="yt-key yt-key--tw" /> Twitch <i className="yt-key yt-key--livestream" /> nur YouTube
+        </p>
+      </div>
+    </section>
   );
 }
 

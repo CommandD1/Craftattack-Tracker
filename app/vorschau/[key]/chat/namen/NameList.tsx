@@ -1,5 +1,6 @@
 "use client";
 
+import { percent } from "@/lib/format";
 import { useMemo, useState } from "react";
 import type { ChatNames, ReadName } from "@/lib/chatNames";
 
@@ -7,7 +8,6 @@ type Player = { id: string; name: string };
 type View = "auffaellig" | "alle";
 
 const SUSPICIOUS = 0.6;
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /** Gelesene Namen je Spieler mit Ähnlichkeit; Regel je gelesenem Namen setzen */
 export function NameList({ data, players, endpoint }: { data: ChatNames; players: Player[]; endpoint: string }) {
@@ -67,7 +67,7 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
       <td className="yt-num">{n.n}</td>
       <td className="yt-num" title="Ähnlichkeit zum Namen des Spielers">
         <span className="cn-sim" style={{ "--s": n.sim } as React.CSSProperties}>
-          {pct(n.sim)}
+          {percent(n.sim)}
         </span>
       </td>
       <td>
@@ -151,7 +151,7 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
       )}
       {view === "auffaellig" ? (
         <>
-          <p className="muted">Gelesene Namen, die dem zugeordneten Spieler wenig ähneln (unter {pct(SUSPICIOUS)}) und nicht schon per Regel bestätigt sind, häufigste zuerst.</p>
+          <p className="muted">Gelesene Namen, die dem zugeordneten Spieler wenig ähneln (unter {percent(SUSPICIOUS)}) und nicht schon per Regel bestätigt sind, häufigste zuerst.</p>
           <div className="yt-scroll">
             <table className="yt-table cn-table">
               {head(true)}

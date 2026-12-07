@@ -1,3 +1,4 @@
+import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/types";
 import { EVENT_META, eventBadge, eventDetailHref, eventHref, isShownEvent, momentLink, sharedChatPlayers } from "@/lib/events";
@@ -6,13 +7,6 @@ import { Head } from "./Head";
 import { BOARD_ICON, EVENT_ICON, Icon } from "./Icons";
 import { EXTRA_STATS } from "@/lib/playerStats";
 
-const dayFmt = new Intl.DateTimeFormat("de-DE", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "Europe/Berlin",
-});
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 
 function combineGiftSubscriptions(events: TrackerEvent[]): TrackerEvent[] {
   const combined: TrackerEvent[] = [];
@@ -383,7 +377,7 @@ export function EventFeed({
   };
   for (const e of visibleEvents) {
     const d = new Date(e.at);
-    const k = dayKey.format(d);
+    const k = isoDayFmt.format(d);
     const m = `${k} ${time(e.at)}`;
     if (m !== lastMin) {
       flush();
@@ -393,7 +387,7 @@ export function EventFeed({
       lastDay = k;
       out.push(
         <li key={`day-${k}`} className="feed__day" aria-hidden="true">
-          {dayFmt.format(d)}
+          {dayLongFmt.format(d)}
         </li>,
       );
     }

@@ -1,3 +1,4 @@
+import { dmTimeFmt, dayDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -12,8 +13,6 @@ import "../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Gast-Streamer" };
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const day = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
 const hours = (s: number) => `${(s / 3600).toLocaleString("de-DE", { maximumFractionDigits: 1 })} h`;
 const KIND: Record<string, string> = { raid: "Raids in den Kanal", sub: "Abos (neu und verlängert)", gift: "Geschenk-Abos", cheer: "Cheers" };
 
@@ -37,7 +36,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
         <div className="wrap">
           {v.live ? (
             <p className="lead">
-              <b>Live</b> seit {when.format(new Date(v.live.since))} Uhr mit {num(v.live.viewers)} Zuschauern · {v.live.game ?? "?"} · „{v.live.title}“ ·{" "}
+              <b>Live</b> seit {dmTimeFmt.format(new Date(v.live.since))} Uhr mit {num(v.live.viewers)} Zuschauern · {v.live.game ?? "?"} · „{v.live.title}“ ·{" "}
               <a href={`https://www.twitch.tv/${v.guest.login}`} target="_blank" rel="noopener noreferrer">
                 twitch.tv/{v.guest.login}
               </a>
@@ -105,7 +104,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <ul>
                   {v.feed.map((f, i) => (
                     <li key={i}>
-                      {when.format(new Date(f.at))} · {f.victim ? <Link href={`/spieler/${encodeURIComponent(f.victim)}`}>{f.message}</Link> : f.message}
+                      {dmTimeFmt.format(new Date(f.at))} · {f.victim ? <Link href={`/spieler/${encodeURIComponent(f.victim)}`}>{f.message}</Link> : f.message}
                     </li>
                   ))}
                 </ul>
@@ -117,7 +116,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <ul>
                   {v.raids.map((r, i) => (
                     <li key={i}>
-                      {when.format(new Date(r.at))} · {r.player ? <Link href={`/spieler/${encodeURIComponent(r.player)}`}>{r.from}</Link> : r.from} mit {num(r.viewers)} Zuschauern
+                      {dmTimeFmt.format(new Date(r.at))} · {r.player ? <Link href={`/spieler/${encodeURIComponent(r.player)}`}>{r.from}</Link> : r.from} mit {num(r.viewers)} Zuschauern
                     </li>
                   ))}
                 </ul>
@@ -129,8 +128,8 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <ul>
                   {v.costream.map((c, i) => (
                     <li key={i}>
-                      {when.format(new Date(c.at))}
-                      {c.end ? `–${when.format(new Date(c.end))}` : " (läuft)"} · bei {c.host} mit{" "}
+                      {dmTimeFmt.format(new Date(c.at))}
+                      {c.end ? `–${dmTimeFmt.format(new Date(c.end))}` : " (läuft)"} · bei {c.host} mit{" "}
                       {c.with.map((w, j) => (
                         <span key={j}>
                           {j > 0 && ", "}
@@ -168,7 +167,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <tbody>
                   {v.streams.map((s) => (
                     <tr key={s.id}>
-                      <td>{when.format(new Date(s.id))}</td>
+                      <td>{dmTimeFmt.format(new Date(s.id))}</td>
                       <td className="num">{duration(s.minutes * 60)}</td>
                       <td className="num">{num(s.avg)}</td>
                       <td className="num">{num(s.peak)}</td>
@@ -207,10 +206,10 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
               <tbody>
                 {v.vods.map((x) => (
                   <tr key={x.id}>
-                    <td>{day.format(new Date(x.at))}</td>
+                    <td>{dayDmFmt.format(new Date(x.at))}</td>
                     <td>
                       <a href={`https://www.twitch.tv/videos/${x.id}`} target="_blank" rel="noopener noreferrer">
-                        {when.format(new Date(x.at))}
+                        {dmTimeFmt.format(new Date(x.at))}
                       </a>
                     </td>
                     <td className="num">{duration(x.seconds)}</td>
@@ -257,7 +256,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                       <tr key={x.id}>
                         <td>
                           <a href={`https://www.youtube.com/watch?v=${x.id}`} target="_blank" rel="noopener noreferrer">
-                            {when.format(new Date(x.at))}
+                            {dmTimeFmt.format(new Date(x.at))}
                           </a>
                         </td>
                         <td>{x.live ? <b>live</b> : x.format === "livestream" ? "Livestream" : x.format === "short" ? "Short" : "Video"}</td>
@@ -292,7 +291,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <a href={c.url} target="_blank" rel="noopener noreferrer">
                   {c.title}
                 </a>{" "}
-                · {num(c.views)} Aufrufe · {when.format(new Date(c.at))}
+                · {num(c.views)} Aufrufe · {dmTimeFmt.format(new Date(c.at))}
                 {c.creator ? ` · von ${c.creator}` : ""}
               </li>
             ))}

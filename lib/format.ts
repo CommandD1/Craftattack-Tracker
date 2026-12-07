@@ -1,23 +1,30 @@
-const nf = new Intl.NumberFormat("de-DE");
-const dtf = new Intl.DateTimeFormat("de-DE", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Berlin",
-});
-const tf = new Intl.DateTimeFormat("de-DE", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Berlin",
-});
+import { dayTimeFmt, timeFmt } from "./dateFormats";
 
-export const num = (n: number) => nf.format(Math.round(n));
+/** 1.234,567 */
+export const numberFmt = new Intl.NumberFormat("de-DE");
+/** höchstens eine Nachkommastelle */
+export const dec1Fmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+/** höchstens zwei Nachkommastellen */
+export const dec2Fmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+/** ohne Nachkommastellen */
+export const dec0Fmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+/** Zahl mit höchstens d Nachkommastellen */
+export const dec = (v: number, d = 1) => v.toLocaleString("de-DE", { maximumFractionDigits: d });
+/** Anteil 0–1 als „42 %“ */
+export const percent = (v: number) => `${Math.round(v * 100)} %`;
+/** Stunden, „3,5 h“ */
+export const hoursText = (v: number) => `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} h`;
+/** Prozentwert 0–100, fehlend „–“ */
+export const percentText = (v: number | null | undefined) => (v == null ? "–" : `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`);
+/** Link auf ein Video oder Short */
+export const youtubeUrl = (id: string, format: string) => (format === "short" ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`);
+
+
+export const num = (n: number) => numberFmt.format(Math.round(n));
 const ef = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Euro ohne Cent, z. B. „1.234 €“ */
 export const eur = (n: number) => ef.format(n);
-export const hearts = (damage: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(damage / 20);
+export const hearts = (damage: number) => dec1Fmt.format(damage / 20);
 
 export function duration(sec: number) {
   const d = Math.floor(sec / 86400);
@@ -30,7 +37,7 @@ export function duration(sec: number) {
 
 export function distance(m: number) {
   const r = Math.round(m);
-  return r >= 1000 ? `${nf.format(Math.round(r / 100) / 10)} km` : `${r} m`;
+  return r >= 1000 ? `${numberFmt.format(Math.round(r / 100) / 10)} km` : `${r} m`;
 }
 
 export function ago(iso: string | null | undefined, now = Date.now()) {
@@ -45,8 +52,8 @@ export function ago(iso: string | null | undefined, now = Date.now()) {
   return `vor ${Math.round(s / 86400)} T`;
 }
 
-export const dateTime = (iso: string) => dtf.format(new Date(iso));
-export const time = (iso: string) => tf.format(new Date(iso));
+export const dateTime = (iso: string) => dayTimeFmt.format(new Date(iso));
+export const time = (iso: string) => timeFmt.format(new Date(iso));
 
 /** Wert und Einheit getrennt, damit die Einheit in engen Listen kleiner gesetzt werden kann */
 export function boardParts(key: string, v: number): { value: string; unit: string | null } {

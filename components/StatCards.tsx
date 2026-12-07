@@ -1,10 +1,10 @@
 /** Verlaufs-Karte (Sparkline mit Achse, Link in den Graphen) und Rekord-Kachel; genutzt von /statistik und /twitch */
+import { dMonTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Head } from "@/components/Head";
 import { Sparkline, type SparkPoint } from "@/components/Sparkline";
 import { boardValue, dateTime, eur, num } from "@/lib/format";
 
-const dtf = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 type Kind = "num" | "eur" | "playtimeSeconds" | "distance" | "damageDealt";
 const fmt = (kind: Kind, v: number) => (kind === "num" ? num(v) : kind === "eur" ? eur(v) : boardValue(kind, v));
@@ -45,9 +45,9 @@ export function Chart({
           <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} />
         )}
         <div className="chart__axis">
-          <span>{dtf.format(t0)}</span>
+          <span>{dMonTimeFmt.format(t0)}</span>
           <span className="chart__max">max {fmt(kind, max)}</span>
-          <span>{dtf.format(t1)}</span>
+          <span>{dMonTimeFmt.format(t1)}</span>
         </div>
       </>
     );

@@ -84,8 +84,3 @@ export async function snapshot<T>(key: string, compute: () => Promise<T>, maxAge
   }
   return p;
 }
-
-/** Zeitpunkt, zu dem `key` zuletzt berechnet wurde (ohne Daten zu laden) */
-export function snapshotAt(key: string): number | null {
-  return mem.get(key)?.at ?? null;
-}

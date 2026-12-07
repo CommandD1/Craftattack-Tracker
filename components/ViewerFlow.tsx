@@ -1,8 +1,9 @@
+import { timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Head } from "./Head";
 import { Explain } from "./Explain";
 import type { FlowEvent, PairFlow, SourceSummary, StartSummary } from "@/lib/viewerFlowCore";
-import { num } from "@/lib/format";
+import { num, dec0Fmt } from "@/lib/format";
 import { compareHref } from "@/lib/compareHref";
 
 /**
@@ -12,9 +13,7 @@ import { compareHref } from "@/lib/compareHref";
 
 export type Names = Record<string, { name: string; uuid: string } | undefined>;
 
-const pct0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
-export const pct = (x: number) => `${pct0.format(x * 100)} %`;
-const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+export const pct = (x: number) => `${dec0Fmt.format(x * 100)} %`;
 
 export function Person({ id, names, size = 22, href }: { id: string; names: Names; size?: number; href?: string }) {
   const p = names[id];
@@ -37,7 +36,7 @@ export function FlowRow({ e, names }: { e: FlowEvent; names: Names }) {
   const rest = Math.max(0, e.pool - e.found);
   return (
     <li className="vf__row">
-      <span className="vf__time num">{time.format(e.at)}</span>
+      <span className="vf__time num">{timeFmt.format(e.at)}</span>
       <div className="vf__body">
         <p className="vf__head">
           <Person id={e.from} names={names} />

@@ -11,7 +11,7 @@ import { loadTracker } from "@/lib/data";
 import { compareHref } from "@/lib/compareHref";
 import { EVENT_META } from "@/lib/events";
 import { ROLE_LABEL } from "@/lib/groups";
-import { duration, num, skinUrl } from "@/lib/format";
+import { duration, num, skinUrl, percent } from "@/lib/format";
 import { STRENGTH_MIN_HOURS, getComparison, leadOf, startData, type CompareData, type CompareRow, type Friend, type Strength, type ViewerSide } from "@/lib/playerCompare";
 import type { Rhythm } from "@/lib/rhythm";
 import { getThirdParties, type AudienceKind, type CircleKey, type CircleList } from "@/lib/thirdParties";
@@ -22,7 +22,6 @@ export const metadata: Metadata = {
   description: "Zwei CraftAttack-Spieler Kopf an Kopf: Statistiken, Rhythmus, Netz, gemeinsame Dritte, Zuschauer und Fortschritte.",
 };
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const dec = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
 const pctFine = (v: number) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: v < 0.1 ? 1 : 0 }).format(v * 100)} %`;
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.round(Math.abs(v) * 100)} %`;
@@ -126,10 +125,10 @@ async function Start({ bad, focus, names }: { bad: boolean; focus?: string; name
                     <Link href={`/spieler/${encodeURIComponent(s.id)}`}>{names.nameOf(s.id)}</Link>
                     <small className="muted">stärkste Kennzahl: {s.best.label}</small>
                   </span>
-                  <span className="cmp-strong__bar" title={`Übertrifft im Schnitt ${pct(s.score)} der Spieler`}>
+                  <span className="cmp-strong__bar" title={`Übertrifft im Schnitt ${percent(s.score)} der Spieler`}>
                     <span style={{ width: `${s.score * 100}%` }} />
                   </span>
-                  <span className="num cmp-strong__score">{pct(s.score)}</span>
+                  <span className="num cmp-strong__score">{percent(s.score)}</span>
                   {focus ? (
                     s.id !== focus && (
                       <Link className="btn btn--small" data-tone="white" href={names.pair(focus, s.id)} title={`${names.nameOf(focus)} mit ${names.nameOf(s.id)} vergleichen`}>
@@ -266,7 +265,7 @@ function PlayerCard({ p, side, s, of }: { p: CompareData["a"]; side: "a" | "b"; 
           </span>
         )}
         {s && (
-          <span className="tag" data-tone="gold" title={`Gesamtstärke: übertrifft im Schnitt ${pct(s.score)} der Spieler · stärkste Kennzahl ${s.best.label}`}>
+          <span className="tag" data-tone="gold" title={`Gesamtstärke: übertrifft im Schnitt ${percent(s.score)} der Spieler · stärkste Kennzahl ${s.best.label}`}>
             <Icon.crown width={14} height={14} aria-hidden="true" /> Stärke #{s.place} / {of}
           </span>
         )}
@@ -391,7 +390,7 @@ function HourCompare({ a, b, nameA, nameB }: { a: Rhythm; b: Rhythm; nameA: stri
         <rect x={0} y={0} width={x(6)} height={H} className="cmp-hours__night" />
         {nb.map((v, h) => (
           <rect key={h} x={x(h) + 1} y={y(Math.min(v, na[h]))} width={W / 24 - 2} height={H - y(Math.min(v, na[h]))} className="cmp-hours__both">
-            <title>{`${h}–${h + 1} Uhr: ${nameA} ${pct(na[h])}, ${nameB} ${pct(v)}`}</title>
+            <title>{`${h}–${h + 1} Uhr: ${nameA} ${percent(na[h])}, ${nameB} ${percent(v)}`}</title>
           </rect>
         ))}
         <path d={path(na)} className="cmp-hours__line" data-side="a" />
@@ -420,7 +419,7 @@ function RhythmSection({ d }: { d: CompareData }) {
           </h2>
           {d.hourSimilarity !== null && (
             <p className="tag" data-tone="gold" title="Wie stark sich die Tagesprofile decken: 100 % = beide verteilen ihre Spielzeit gleich über den Tag">
-              Tagesprofile decken sich zu {pct(d.hourSimilarity)}
+              Tagesprofile decken sich zu {percent(d.hourSimilarity)}
             </p>
           )}
         </div>
@@ -437,8 +436,8 @@ function RhythmSection({ d }: { d: CompareData }) {
               { label: "Erster Login meist", a: ra.typicalStart !== null ? clock(ra.typicalStart) : "–", b: rb.typicalStart !== null ? clock(rb.typicalStart) : "–" },
               { label: "Stärkste Stunde", a: `${ra.peakHour}–${ra.peakHour + 1} Uhr`, b: `${rb.peakHour}–${rb.peakHour + 1} Uhr` },
               { label: "Nacht / Morgen / Tag / Abend (%)", a: parts(ra), b: parts(rb), hint: "Anteile der Online-Zeit: 0–6, 6–12, 12–18, 18–24 Uhr" },
-              { label: "Wochenende", a: pct(ra.weekend), b: pct(rb.weekend) },
-              { label: "Davon live", a: ra.liveShare !== null ? pct(ra.liveShare) : "streamt nicht", b: rb.liveShare !== null ? pct(rb.liveShare) : "streamt nicht" },
+              { label: "Wochenende", a: percent(ra.weekend), b: percent(rb.weekend) },
+              { label: "Davon live", a: ra.liveShare !== null ? percent(ra.liveShare) : "streamt nicht", b: rb.liveShare !== null ? percent(rb.liveShare) : "streamt nicht" },
               { label: "Aktivster Tag", a: ra.topDay ? `${dayLabel(ra.topDay.day)} · ${duration(ra.topDay.minutes * 60)}` : "–", b: rb.topDay ? `${dayLabel(rb.topDay.day)} · ${duration(rb.topDay.minutes * 60)}` : "–" },
             ]}
           />
@@ -538,7 +537,7 @@ function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
           </div>
           <div className="box st-fig" data-tone="white">
             <dt>Freundeskreis deckt sich</dt>
-            <dd className="num">{pct(n.overlap)}</dd>
+            <dd className="num">{percent(n.overlap)}</dd>
             <p className="muted cmp-fig__note">Wie ähnlich sich die Verbindungsstärke auf dieselben Leute verteilt</p>
           </div>
         </dl>
@@ -836,7 +835,7 @@ async function ThirdSection({ d, names }: { d: CompareData; names: Names }) {
                   <span className="cmp-friends__bar" aria-hidden="true">
                     <span style={{ width: `${(r.seconds / maxServer) * 100}%` }} />
                   </span>
-                  <span className="num muted cmp-friends__w">{pct(r.seconds / t.server.both)}</span>
+                  <span className="num muted cmp-friends__w">{percent(r.seconds / t.server.both)}</span>
                 </li>
               ))}
             </ol>
@@ -853,7 +852,7 @@ function ViewerSection({ d, names }: { d: CompareData; names: Names }) {
   const v = d.viewers;
   if (!v.a.days && !v.b.days && !v.a.raid && !v.b.raid) return null;
   const raid = (s: ViewerSide, f: (r: NonNullable<ViewerSide["raid"]>) => string) => (s.raid ? f(s.raid) : "–");
-  const rate = (r: NonNullable<ViewerSide["raid"]>) => (r.opportunities ? pct((r.given - r.givenExternal) / r.opportunities) : "–");
+  const rate = (r: NonNullable<ViewerSide["raid"]>) => (r.opportunities ? percent((r.given - r.givenExternal) / r.opportunities) : "–");
   const magnet = (r: NonNullable<ViewerSide["raid"]>) => (r.expected >= 0.5 ? `${dec(r.received / r.expected)}×` : "–");
   const bilanz = (r: NonNullable<ViewerSide["raid"]>) => `${r.receivedViewers - r.givenViewers > 0 ? "+" : ""}${num(r.receivedViewers - r.givenViewers)}`;
   const flow = (x: CompareData["viewers"]["ab"], place: number | null) => (x ? `${num(x.viewers)}${x.raid ? ` (${num(x.raid)} per Raid)` : ""}${place ? ` · Ziel Nr. ${place}` : ""}` : "–");
@@ -921,7 +920,7 @@ function ViewerSection({ d, names }: { d: CompareData; names: Names }) {
             head={[`${d.a.name} → ${d.b.name}`, `${d.b.name} → ${d.a.name}`]}
             rows={[
               { label: "Zuschauer gewandert", a: flow(v.ab, v.placeAB), b: flow(v.ba, v.placeBA) },
-              { label: "Nach 60 Min noch da", a: v.ab?.stay != null ? pct(v.ab.stay) : "–", b: v.ba?.stay != null ? pct(v.ba.stay) : "–" },
+              { label: "Nach 60 Min noch da", a: v.ab?.stay != null ? percent(v.ab.stay) : "–", b: v.ba?.stay != null ? percent(v.ba.stay) : "–" },
             ]}
           />
           <SideTable d={d} rows={[{ label: "Wohin die eigenen Zuschauer am meisten gehen", a: destinations(v.a), b: destinations(v.b) }]} />
@@ -1015,7 +1014,7 @@ function TogetherSection({ d }: { d: CompareData }) {
           <div className="box st-fig" data-tone="paper">
             <dt>Anteil der Online-Zeit</dt>
             <dd className="num">
-              {pct(t.shareA)} <span className="muted">/</span> {pct(t.shareB)}
+              {percent(t.shareA)} <span className="muted">/</span> {percent(t.shareB)}
             </dd>
             <p className="muted cmp-fig__note">
               So viel seiner Zeit war der andere dabei ({a.name} / {b.name})

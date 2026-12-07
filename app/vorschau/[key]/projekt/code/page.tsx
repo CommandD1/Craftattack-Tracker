@@ -18,8 +18,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/projekt/code">) {
           </p>
           <h1 className="t-1">Code-Netz</h1>
           <p className="lead">
-            Jeder Punkt ist ein Stück des echten Codes: Funktionen, Objekte, Seiten, Tabellen, Dateien und externe Dienste. Linien zeigen, wer wen aufruft, liest oder
-            schreibt. Klick einen Punkt an oder such nach einem Namen.
+            Der echte Code in drei Stufen: erst die Bereiche, dann der Ablauf einer einzelnen Seite von der Adresse bis zur Tabelle, zuletzt das ganze Netz mit jeder Funktion.
           </p>
         </div>
       </section>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { headUrl } from "@/lib/format";
+import { headUrl, percent } from "@/lib/format";
 import type { Centrality } from "@/lib/network";
 import { KIND_INFO } from "@/lib/connectionWeights";
 import type { GraphEdge, GraphNode } from "./ConnectionGraph";
@@ -10,7 +10,6 @@ import { fitView, PanZoomSvg } from "./PanZoomSvg";
 
 const R = 430;
 const HEAD = 22;
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /**
  * Nähe ohne gewählten Spieler: alle auf Ringen nach ihrer Zentralität, die Zentralsten in der Mitte. Gruppen liegen
@@ -55,7 +54,7 @@ export function CentralRings({
     });
     const rings = [0.75, 0.5, 0.25].map((f) => ({
       r: 50 + (1 - f) * (R - 50),
-      text: `Zentralität ${pct(max * f)}`,
+      text: `Zentralität ${percent(max * f)}`,
     }));
     return { pos, rings };
   }, [central, groupOf]);
@@ -159,7 +158,7 @@ export function CentralRings({
                   }}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${n.name}: Zentralität ${pct(c.score)}, auswählen`}
+                  aria-label={`${n.name}: Zentralität ${percent(c.score)}, auswählen`}
                   onKeyDown={(e) =>
                     (e.key === "Enter" || e.key === " ") && onSelect(c.id)
                   }
@@ -202,7 +201,7 @@ export function CentralRings({
       <div className="radial__tip" role="status">
         {h ? (
           <p>
-            <b>{byId.get(h.id)?.name ?? h.id}</b>: Zentralität {pct(h.score)} ·{" "}
+            <b>{byId.get(h.id)?.name ?? h.id}</b>: Zentralität {percent(h.score)} ·{" "}
             {h.direct} direkt verbunden · {h.reached} erreichbar
             {hoverEdges.length > 0 && (
               <span className="muted">

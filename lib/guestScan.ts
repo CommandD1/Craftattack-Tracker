@@ -1,13 +1,13 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 /**
  * Gäste aus dem VOD-Scan des Videoprojekts (scripts/chat/export-guests.mjs → guest-scan.json, stündlich): Skin,
  * Voicechat-Zeit (Kopf in der Gruppenliste eines Streams) und Ingame-Chat. Nur, was in Aufnahmen zu sehen war.
  */
-const FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "guest-scan.json");
+const FILE = join(REVIEW_DIR, "guest-scan.json");
 
 export interface GuestScan {
   mc: string;

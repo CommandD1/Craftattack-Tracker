@@ -1,12 +1,12 @@
 "use client";
 
+import { timeFmt } from "@/lib/dateFormats";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { TrendPoint } from "@/lib/analytics";
 import { num } from "@/lib/format";
 import { EstimateRects, EstimateTip, useEstimateGaps } from "./Estimates";
 
-const tf = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dtf = new Intl.DateTimeFormat("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const RANGES = [6, 24, 72] as const;
 
@@ -77,7 +77,7 @@ export function TrendChart({ points, now, hrefs }: { points: TrendPoint[]; now: 
       {h && <line x1={x(h.at)} x2={x(h.at)} y1={0} y2={H - pad} className="trend__cursor" vectorEffect="non-scaling-stroke" />}
       {[0, 0.5, 1].map((f) => (
         <text key={f} x={f * W} y={H - 4} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"} className="trend__axis">
-          {hours > 24 ? dtf.format(t0 + span * f) : tf.format(t0 + span * f)}
+          {hours > 24 ? dtf.format(t0 + span * f) : timeFmt.format(t0 + span * f)}
         </text>
       ))}
     </svg>

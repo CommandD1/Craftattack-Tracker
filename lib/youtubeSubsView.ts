@@ -1,19 +1,10 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 
-/**
- * Abozuwachs für /youtube:
- * - rückwirkend von vidIQ (öffentliche Statistikseiten, einmal gesichert, scripts/youtube/vidiq-history.mjs und
- *   export-subs.mjs im Videoprojekt) → FACE_REVIEW_DIR/youtube-subs.json: je Kanal Monate [Monat, Abos am Ende, Zuwachs],
- *   Tage [Tag, Zuwachs] und Anfang/Ende der Tagestabelle (laufender Monat). Gerundet wie bei YouTube.
- * - laufend aus `youtube_channel_history` (lib/youtubeSubs.ts): offizielle Zahl und Mixerno-Schätzung, erster und
- *   letzter Messpunkt je Kanal.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 
 export interface SubsChannel {
   months: [string, number, number][];
@@ -37,7 +28,7 @@ export function getYoutubeSubs(): Promise<YoutubeSubsData> {
   return swr("subs", 15 * 60_000, async () => {
     let file: { made: string; channels: Record<string, SubsChannel> } | null = null;
     try {
-      file = JSON.parse(await readFile(join(DIR, "youtube-subs.json"), "utf8"));
+      file = JSON.parse(await readFile(join(REVIEW_DIR, "youtube-subs.json"), "utf8"));
     } catch {
       file = null;
     }

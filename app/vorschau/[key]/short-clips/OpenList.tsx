@@ -1,12 +1,12 @@
 "use client";
 
+import { dmTimeFmt } from "@/lib/dateFormats";
+import { youtubeUrl } from "@/lib/format";
 import { useMemo, useState } from "react";
 import type { ShortClipOpen } from "@/lib/shortClips";
 import type { ShortReview, ShortReviewStatus } from "@/lib/shortClipReview";
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const n = (v: number) => v.toLocaleString("de-DE");
-const videoUrl = (id: string, format: string) => (format === "short" ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`);
 const dur = (s: number | null) => (s == null ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`);
 
 type Saved = { status: ShortReviewStatus; clips: string[] } | null;
@@ -82,19 +82,19 @@ export function OpenList({ items, review, names, endpoint }: { items: ShortClipO
             const multi = st?.status === "mehrere";
             return (
               <li key={o.s.id} className="box sc-open" data-tone="white">
-                <a className="sc-frames" href={videoUrl(o.s.id, o.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
+                <a className="sc-frames" href={youtubeUrl(o.s.id, o.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
                   {[1, 2, 3].map((k) => (
                     <img key={k} src={`/api/yt-thumb/${o.s.id}?f=sd${k}`} alt="" width={90} height={160} loading="lazy" decoding="async" />
                   ))}
                 </a>
                 <div className="sc-text">
                   <p>
-                    <a href={videoUrl(o.s.id, o.s.format)} target="_blank" rel="noopener noreferrer">
+                    <a href={youtubeUrl(o.s.id, o.s.format)} target="_blank" rel="noopener noreferrer">
                       <b>{o.s.title}</b>
                     </a>
                   </p>
                   <small className="muted">
-                    {o.s.ch} · {o.s.format === "short" ? "Short" : "Video"} {dur(o.s.dur)} · {dateFmt.format(new Date(o.s.at))} · {n(o.s.views)} Aufrufe
+                    {o.s.ch} · {o.s.format === "short" ? "Short" : "Video"} {dur(o.s.dur)} · {dmTimeFmt.format(new Date(o.s.at))} · {n(o.s.views)} Aufrufe
                     {o.s.players.length ? ` · nennt ${o.s.players.map((p) => names[p] ?? p).join(", ")}` : ""}
                   </small>
                   <small>
@@ -110,7 +110,7 @@ export function OpenList({ items, review, names, endpoint }: { items: ShortClipO
                             „{g.title}“
                           </a>{" "}
                           <small className="muted">
-                            {names[g.player] ?? g.player} · {dateFmt.format(new Date(g.at))} · Ton {g.score} Punkte
+                            {names[g.player] ?? g.player} · {dmTimeFmt.format(new Date(g.at))} · Ton {g.score} Punkte
                           </small>{" "}
                           <button type="button" className="btn btn--small" data-tone="white" disabled={busy === o.s.id} onClick={() => save(o.s.id, { status: "clip", clips: [g.clip] })}>
                             Passt

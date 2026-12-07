@@ -1,5 +1,8 @@
 "use client";
 
+import { numberFmt } from "@/lib/format";
+import { dayTimeFmt, dmShortFmt, hourFmt } from "@/lib/dateFormats";
+import { niceTicks } from "@/lib/chartScale";
 import { useRef, useState } from "react";
 
 /**
@@ -7,22 +10,8 @@ import { useRef, useState } from "react";
  * Farben aus `.mig` (geprüfte Palette, hell/dunkel); Fadenkreuz mit Tooltip, je Tag eine Beschriftung.
  */
 
-const nf = new Intl.NumberFormat("de-DE");
-const tipFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
-const hourFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const short = (v: number) => (v >= 10_000 ? `${nf.format(Math.round(v / 1000))} Tsd.` : nf.format(Math.round(v)));
+const short = (v: number) => (v >= 10_000 ? `${numberFmt.format(Math.round(v / 1000))} Tsd.` : numberFmt.format(Math.round(v)));
 
-function niceTicks(max: number, count = 4): number[] {
-  if (max <= 0) return [0];
-  const raw = max / count;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((f) => f * pow).find((s) => s >= raw) ?? raw;
-  const out: number[] = [];
-  for (let v = 0; v <= max + step * 0.001; v += step) out.push(v);
-  if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
-  return out;
-}
 
 export function FcStackChart({
   times,
@@ -97,7 +86,7 @@ export function FcStackChart({
               <g key={t}>
                 <line x1={x(i)} x2={x(i)} y1={T} y2={H - B} className="mig__grid" opacity={0.5} />
                 <text x={x(i)} y={H - 8} textAnchor="middle" className="mig__tick">
-                  {dayFmt.format(t)}
+                  {dmShortFmt.format(t)}
                 </text>
               </g>
             ))}
@@ -117,11 +106,11 @@ export function FcStackChart({
         {hover !== null && (
           <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
             <b>
-              {tipFmt.format(times[hover])} · {nf.format(Math.round(totals[hover]))} {unit}
+              {dayTimeFmt.format(times[hover])} · {numberFmt.format(Math.round(totals[hover]))} {unit}
             </b>
             {[...series].reverse().map((s) => (
               <span key={s.name}>
-                <i className={s.cls} aria-hidden="true" /> {s.name}: {nf.format(Math.round(s.values[hover]))}
+                <i className={s.cls} aria-hidden="true" /> {s.name}: {numberFmt.format(Math.round(s.values[hover]))}
               </span>
             ))}
           </div>

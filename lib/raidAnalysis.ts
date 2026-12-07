@@ -1,3 +1,4 @@
+import { hourFmt } from "./dateFormats";
 import "server-only";
 import { berlinDay } from "./berlin";
 import { getConnections } from "./connections";
@@ -63,7 +64,6 @@ export interface RaidAnalysis {
   days: number;
 }
 
-const hourFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
 const hourOf = (ms: number) => Number(hourFmt.formatToParts(ms).find((p) => p.type === "hour")?.value ?? 0);
 const HOP_KEYS = [
   { key: "1", label: "direkt verbunden" },

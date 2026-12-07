@@ -1,7 +1,9 @@
 "use client";
 
+import { timeFmt, hourFmt } from "@/lib/dateFormats";
+import { niceTicks } from "@/lib/chartScale";
 import { useRef, useState } from "react";
-import { headUrl } from "@/lib/format";
+import { headUrl, numberFmt, dec0Fmt } from "@/lib/format";
 
 /**
  * Interaktive Diagramme der Zuschauer-Seite: Tagesverteilung als gestapelte Fläche und der
@@ -9,26 +11,12 @@ import { headUrl } from "@/lib/format";
  * VOD an dieser Stelle. Farben kommen aus `.mig` in globals.css (geprüfte Palette, hell/dunkel).
  */
 
-const nf = new Intl.NumberFormat("de-DE");
-const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const hourFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
 /** Stunde in Berlin als Zahl („de-DE“ formatiert eine reine Stunde als „17 Uhr“) */
 const hourOf = (t: number) => Number(hourFmt.formatToParts(t).find((p) => p.type === "hour")?.value ?? 0);
 
-/** Runde Achsenschritte (1, 2, 5 · 10^n) */
-function niceTicks(max: number, count = 4): number[] {
-  if (max <= 0) return [0];
-  const raw = max / count;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((f) => f * pow).find((s) => s >= raw) ?? raw;
-  const out: number[] = [];
-  for (let v = 0; v <= max + step * 0.001; v += step) out.push(v);
-  if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
-  return out;
-}
 
 const dayShortFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
-const short = (v: number) => (v >= 10_000 ? `${nf.format(Math.round(v / 1000))} Tsd.` : nf.format(Math.round(v)));
+const short = (v: number) => (v >= 10_000 ? `${numberFmt.format(Math.round(v / 1000))} Tsd.` : numberFmt.format(Math.round(v)));
 
 /** Zeigerposition im SVG-Koordinatensystem (viewBox) */
 function svgX(svg: SVGSVGElement, clientX: number, width: number) {
@@ -134,11 +122,11 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
         {hover !== null && (
           <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
             <b>
-              {timeFmt.format(times[hover])} · {covered[hover] ? `${nf.format(totals[hover])} Zuschauer` : "keine Daten (Tracker lief nicht)"}
+              {timeFmt.format(times[hover])} · {covered[hover] ? `${numberFmt.format(totals[hover])} Zuschauer` : "keine Daten (Tracker lief nicht)"}
             </b>
             {tip.slice(0, 8).map((r) => (
               <span key={r.name}>
-                <i className={r.k === series.length - 1 && !series[r.k].id ? "mig__c0" : `mig__c${r.k + 1}`} aria-hidden="true" /> {r.name}: {nf.format(r.v)}
+                <i className={r.k === series.length - 1 && !series[r.k].id ? "mig__c0" : `mig__c${r.k + 1}`} aria-hidden="true" /> {r.name}: {numberFmt.format(r.v)}
               </span>
             ))}
           </div>
@@ -444,9 +432,9 @@ export function StreamerDayChart({
           <div className="mig__tip" style={{ left: `${(x(ht) / W) * 100}%` }} role="status">
             <b>
               {timeFmt.format(ht)}
-              {hi >= 0 ? ` · ${nf.format(points[hi][1])} Zuschauer` : " · offline"}
+              {hi >= 0 ? ` · ${numberFmt.format(points[hi][1])} Zuschauer` : " · offline"}
             </b>
-            {hi >= 0 && on.trend && trend[hi] !== null && <span className="muted">Trend {nf.format(trend[hi]!)}</span>}
+            {hi >= 0 && on.trend && trend[hi] !== null && <span className="muted">Trend {numberFmt.format(trend[hi]!)}</span>}
             {hm.map((m, i) => (
               <span key={i}>
                 <i className={`mig__mk-${m.tone}`} aria-hidden="true" /> {m.icon} {timeFmt.format(m.at)} {m.label}
@@ -458,7 +446,7 @@ export function StreamerDayChart({
                 {hb.reasons.length ? ` · ${hb.reasons.join(" · ")}` : " · ungeklärt, vermutlich der Stream selbst"}
               </span>
             )}
-            {hc && <span className="muted">{hc.n} andere CraftAttack-Streams live ({nf.format(hc.viewers)} Zuschauer)</span>}
+            {hc && <span className="muted">{hc.n} andere CraftAttack-Streams live ({numberFmt.format(hc.viewers)} Zuschauer)</span>}
             {hv && <span className="muted">Klick: VOD ab {timeFmt.format(Math.max(hv.vodStart, ht - VOD_LEAD_S * 1000))}</span>}
           </div>
         )}
@@ -526,7 +514,7 @@ export function SeasonChart({
             <g key={v}>
               <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 1 ? "mig__ref" : "mig__grid"} />
               <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {pctFmt.format(v * 100)} %
+                {dec0Fmt.format(v * 100)} %
               </text>
             </g>
           ))}
@@ -549,10 +537,10 @@ export function SeasonChart({
         {hd && hover !== null && (
           <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
             <b>
-              {dayLbl(hd.day)}: Ø {nf.format(hd.avg)} Zuschauer
+              {dayLbl(hd.day)}: Ø {numberFmt.format(hd.avg)} Zuschauer
             </b>
             <span>
-              {pctFmt.format(hd.share * 100)} % des CraftAttack-Publikums · {hd.others.toLocaleString("de-DE")} andere live
+              {dec0Fmt.format(hd.share * 100)} % des CraftAttack-Publikums · {hd.others.toLocaleString("de-DE")} andere live
             </span>
             {hd.outlier && <span>{hd.outlier === "hype" ? "Besser als an den Tagen davor und danach" : "Schwächer als an den Tagen davor und danach"}{hd.reasons.length ? `: ${hd.reasons.join(" · ")}` : ""}</span>}
             <span className="muted">Klick: diesen Tag ansehen</span>
@@ -565,7 +553,6 @@ export function SeasonChart({
 
 /* ------------------------------------------------------------------ Raid-Bindung */
 
-const pctFmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 
 export function RetentionChart({ curve }: { curve: { m: number; median: number; p25: number; p75: number; n: number }[] }) {
   const ref = useRef<SVGSVGElement>(null);
@@ -617,7 +604,7 @@ export function RetentionChart({ curve }: { curve: { m: number; median: number; 
             <g key={v}>
               <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 0 || v === 1 ? "mig__ref" : "mig__grid"} />
               <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {pctFmt.format(v * 100)} %
+                {dec0Fmt.format(v * 100)} %
               </text>
             </g>
           ))}
@@ -640,10 +627,10 @@ export function RetentionChart({ curve }: { curve: { m: number; median: number; 
         {hc && (
           <div className="mig__tip" style={{ left: `${(x(hc.m) / W) * 100}%` }} role="status">
             <b>
-              {hc.m === 0 ? "Beim Raid" : `${hc.m} Min nach dem Raid`}: {pctFmt.format(hc.median * 100)} % noch da
+              {hc.m === 0 ? "Beim Raid" : `${hc.m} Min nach dem Raid`}: {dec0Fmt.format(hc.median * 100)} % noch da
             </b>
             <span>
-              mittlere Hälfte: {pctFmt.format(hc.p25 * 100)}–{pctFmt.format(hc.p75 * 100)} %
+              mittlere Hälfte: {dec0Fmt.format(hc.p25 * 100)}–{dec0Fmt.format(hc.p75 * 100)} %
             </span>
             <span className="muted">{hc.n} Raids</span>
           </div>

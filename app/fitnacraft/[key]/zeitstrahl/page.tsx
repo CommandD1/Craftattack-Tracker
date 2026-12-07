@@ -1,3 +1,4 @@
+import { dayLongFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -15,7 +16,6 @@ import { FcHead, fcPlayerHref } from "../../_components/FcNav";
 
 export const metadata: Metadata = { title: "Zeitstrahl" };
 
-const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 const STATE_LABEL: Record<string, string> = { "1": "auf FitnaCraft", "2": "auf CraftAttack", "3": "live mit anderem Inhalt" };
 
@@ -123,7 +123,7 @@ async function Timeline(props: PageProps<"/fitnacraft/[key]/zeitstrahl">) {
         <div className="wrap">
           <div className="section-head">
             <div>
-              <h2 className="t-2">{dayLong.format(from + 12 * 3600_000)}</h2>
+              <h2 className="t-2">{dayLongFmt.format(from + 12 * 3600_000)}</h2>
               <p className="muted num" style={{ marginTop: 8 }}>
                 {num(rows.length)} Spieler · {duration(total)} auf FitnaCraft zusammen · Spitze {num(Math.max(0, ...frames.map((f) => f.online.length)))} gleichzeitig
               </p>

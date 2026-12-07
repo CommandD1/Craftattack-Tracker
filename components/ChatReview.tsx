@@ -1,12 +1,11 @@
 "use client";
 
+import { numberFmt } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatBundleHead, ChatEvent, ChatKind, ChatLabel, ChatLabels, ChatReviewData } from "@/lib/chatReview";
 import { faceUrl } from "@/lib/faceBmp";
 import "./chatReview.css";
 
-/** Prüfliste für /vorschau/<key>/chat (Daten: lib/chatReview.ts, erzeugt von scripts/chat/chat-review.mjs) */
-const fmtN = new Intl.NumberFormat("de-DE");
 const fmtT = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Berlin" });
 const KIND: Record<ChatKind, string> = { chat: "Chat", join: "Beitritt", leave: "Verlassen", advancement: "Fortschritt", death: "Tod", waypoint: "Wegpunkt" };
 const OUT: Record<string, string> = { "?": "Fremder Spieler", x: "Unsinn / keine echte Zeile", skip: "Weiß nicht" };
@@ -234,7 +233,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
             ))}
           </tbody>
         </table>
-        {e.more ? <p className="cr-muted cr-small">+ {fmtN.format(e.more)} weitere Lesungen</p> : null}
+        {e.more ? <p className="cr-muted cr-small">+ {numberFmt.format(e.more)} weitere Lesungen</p> : null}
         {e.ctx && e.ctx.length > 0 && (
           <details className="cr-ctx">
             <summary>Gleichzeitig im Chat (±60 s)</summary>
@@ -273,8 +272,8 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
     <div className="cr">
       <div className="cr-stats">
         <p>
-          <b>{fmtN.format(stats.events)}</b> Ereignisse aus {fmtN.format(stats.lines)} Lesungen · <b>{autoShare} %</b> automatisch sicher ·{" "}
-          <b>{fmtN.format(openEvents)}</b> offen · von dir entschieden: <b>{fmtN.format(done.length)}</b> Namen ({fmtN.format(doneEvents)} Ereignisse)
+          <b>{numberFmt.format(stats.events)}</b> Ereignisse aus {numberFmt.format(stats.lines)} Lesungen · <b>{autoShare} %</b> automatisch sicher ·{" "}
+          <b>{numberFmt.format(openEvents)}</b> offen · von dir entschieden: <b>{numberFmt.format(done.length)}</b> Namen ({numberFmt.format(doneEvents)} Ereignisse)
           {!loaded && " · lade Auswahl …"}
         </p>
         <p className="cr-muted cr-small">
@@ -306,7 +305,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
               onClick={() => { setKind(kind === "advancement" ? "all" : "advancement"); setLimit(PAGE); setActiveKey(null); }}
               title="Nur Namen mit offenen Fortschritt-Zeilen, die meisten zuerst; aufgeklappt nur die Fortschritte"
             >
-              Nur Fortschritte ({fmtN.format(stats.byKind.advancement?.open ?? 0)} offen)
+              Nur Fortschritte ({numberFmt.format(stats.byKind.advancement?.open ?? 0)} offen)
             </button>
             <label className="cr-filter">
               <span className="cr-lbl">Art</span>
@@ -314,7 +313,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
                 <option value="all">Alle</option>
                 {(Object.keys(KIND) as ChatKind[]).map((k) => (
                   <option key={k} value={k}>
-                    {KIND[k]} ({fmtN.format(stats.byKind[k]?.open ?? 0)} offen)
+                    {KIND[k]} ({numberFmt.format(stats.byKind[k]?.open ?? 0)} offen)
                   </option>
                 ))}
               </select>
@@ -348,7 +347,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
       ) : (
         <div className="cr-list">
           <p className="cr-small cr-muted">
-            {fmtN.format(shown.length)} Namen in dieser Ansicht
+            {numberFmt.format(shown.length)} Namen in dieser Ansicht
             {kind !== "all" &&
               ` · gefiltert auf ${KIND[kind]}: Eine Wahl im Bündel gilt als Namensregel trotzdem für alle Zeilen mit diesem Namen; nur einzelne Zeilen ändern geht unten bei „Ereignisse ansehen“.`}
           </p>
@@ -368,11 +367,11 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
                     ))}
                   </h2>
                   <p className="cr-meta">
-                    <b>{fmtN.format(b.n)}</b> {b.n === 1 ? "Ereignis" : "Ereignisse"}
-                    {b.open !== b.n && ` (${fmtN.format(b.open)} offen)`}
+                    <b>{numberFmt.format(b.n)}</b> {b.n === 1 ? "Ereignis" : "Ereignisse"}
+                    {b.open !== b.n && ` (${numberFmt.format(b.open)} offen)`}
                     {kind !== "all" && (
                       <>
-                        {" "}· <b>{fmtN.format(openOf(b))}</b> {KIND[kind]} offen
+                        {" "}· <b>{numberFmt.format(openOf(b))}</b> {KIND[kind]} offen
                       </>
                     )}{" "}
                     ·{" "}
@@ -424,7 +423,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
                     void loadBundle(b.key);
                   }}
                 >
-                  {isOpen ? "Ereignisse ausblenden" : `Ereignisse ansehen (${fmtN.format(b.n)}) – Lesungen aus allen Streams vergleichen`}
+                  {isOpen ? "Ereignisse ausblenden" : `Ereignisse ansehen (${numberFmt.format(b.n)}) – Lesungen aus allen Streams vergleichen`}
                 </button>
                 {isOpen && (
                   <div className="cr-events">
@@ -439,7 +438,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
                               <EventRow key={e.id} e={e} bundleKey={b.key} />
                             ))}
                         </ul>
-                        {ev.hidden > 0 && <p className="cr-muted cr-small">+ {fmtN.format(ev.hidden)} weitere Ereignisse mit diesem Namen (gelten über die Namensregel mit)</p>}
+                        {ev.hidden > 0 && <p className="cr-muted cr-small">+ {numberFmt.format(ev.hidden)} weitere Ereignisse mit diesem Namen (gelten über die Namensregel mit)</p>}
                       </>
                     )}
                   </div>
@@ -449,7 +448,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
           })}
           {shown.length > limit && (
             <button type="button" className="cr-more" onClick={() => setLimit((l) => l + PAGE)}>
-              Weitere {fmtN.format(Math.min(PAGE, shown.length - limit))} Namen zeigen
+              Weitere {numberFmt.format(Math.min(PAGE, shown.length - limit))} Namen zeigen
             </button>
           )}
         </div>

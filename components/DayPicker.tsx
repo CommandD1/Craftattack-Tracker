@@ -1,12 +1,10 @@
 "use client";
 
+import { utcDayLongFmt, utcDayFmt, WEEKDAYS } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-const LONG = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
-const SHORT = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
 const MONTH = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
-const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const at = (d: string) => Date.parse(`${d}T12:00:00Z`);
 const key = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -68,7 +66,7 @@ export function DayPicker({
 
   const arrow = (d: string | null, dir: "prev" | "next") =>
     d ? (
-      <Link className="daypick__arrow" href={hrefs[d]} scroll={false} aria-label={`${dir === "prev" ? "Vortag" : "Folgetag"}: ${LONG.format(at(d))}`} title={SHORT.format(at(d))}>
+      <Link className="daypick__arrow" href={hrefs[d]} scroll={false} aria-label={`${dir === "prev" ? "Vortag" : "Folgetag"}: ${utcDayLongFmt.format(at(d))}`} title={utcDayFmt.format(at(d))}>
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
           <path d={dir === "prev" ? "M11 2L5 8l6 6" : "M5 2l6 6-6 6"} fill="none" stroke="currentColor" strokeWidth="3" />
         </svg>
@@ -88,7 +86,7 @@ export function DayPicker({
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M2 4h12v10H2zM2 7h12M5 2v3M11 2v3" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
-        {today && day === today ? `Heute, ${SHORT.format(at(day)).replace(/^\S+ /, "")}` : today && at(today) - at(day) === 86_400_000 ? `Gestern, ${SHORT.format(at(day)).replace(/^\S+ /, "")}` : LONG.format(at(day))}
+        {today && day === today ? `Heute, ${utcDayFmt.format(at(day)).replace(/^\S+ /, "")}` : today && at(today) - at(day) === 86_400_000 ? `Gestern, ${utcDayFmt.format(at(day)).replace(/^\S+ /, "")}` : utcDayLongFmt.format(at(day))}
       </button>
       {arrow(next, "next")}
       {open && (
@@ -113,7 +111,7 @@ export function DayPicker({
                       className="daypick__cell"
                       aria-current={d === day ? "date" : undefined}
                       data-today={d === today || undefined}
-                      aria-label={LONG.format(at(d))}
+                      aria-label={utcDayLongFmt.format(at(d))}
                       onClick={() => setOpen(false)}
                     >
                       {Number(d.slice(8))}

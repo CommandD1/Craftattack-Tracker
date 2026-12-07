@@ -1,8 +1,8 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 import { open } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { loadVoiceSummary } from "./voiceSummary";
 
@@ -13,7 +13,7 @@ type ChatStats = { lines: number; events: number; byStatus?: Record<string, numb
  * 16 KB statt der ganzen Datei, damit die Website nichts Großes im Speicher hält.
  */
 async function chatStats(): Promise<ChatStats | null> {
-  const file = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "chat-review.json");
+  const file = join(REVIEW_DIR, "chat-review.json");
   let fh: Awaited<ReturnType<typeof open>> | null = null;
   try {
     fh = await open(file, "r");

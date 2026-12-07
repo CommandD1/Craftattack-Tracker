@@ -1,3 +1,4 @@
+import { WEEKDAYS } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Fold } from "./Fold";
 import { Explain } from "./Explain";
@@ -16,7 +17,6 @@ import { GROUP_TONE } from "@/lib/statTone";
 import { classifiable, type Rhythm } from "@/lib/rhythmCore";
 import { TraitBadges, clock } from "./Rhythm";
 
-const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 /** Wochentag (0 = Montag) und Stunde in Berlin für einen Zeitpunkt */
 const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short", hour: "numeric", hourCycle: "h23" });
@@ -283,7 +283,7 @@ export function PlayerActivity({
                 <>
                   <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
                     {typical ? `Meist zwischen ${typical[0]} und ${typical[1] === 0 ? 24 : typical[1]} Uhr` : ""}
-                    {topDay !== null ? `, stärkster Tag ${DAYS[topDay]}` : ""}. Insgesamt {duration(total * 60)} seit Tracker-Start
+                    {topDay !== null ? `, stärkster Tag ${WEEKDAYS[topDay]}` : ""}. Insgesamt {duration(total * 60)} seit Tracker-Start
                     {afkTotal > 0 ? `, davon ${duration(afkTotal * 60)} AFK` : ""}. Je grauer ein Feld, desto größer der AFK-Anteil.
                   </p>
                   <div className="heat" role="img" aria-label="Online-Zeit nach Wochentag und Uhrzeit">
@@ -295,7 +295,7 @@ export function PlayerActivity({
                     ))}
                     {grid.map((row, d) => (
                       <div key={d} className="heat__row">
-                        <span className="heat__d">{DAYS[d]}</span>
+                        <span className="heat__d">{WEEKDAYS[d]}</span>
                         {row.map((v, h) => {
                           const afkMin = Math.min(v, afkGrid[d][h]);
                           const share = v > 0 ? afkMin / v : 0;
@@ -304,7 +304,7 @@ export function PlayerActivity({
                               key={h}
                               className="heat__c tip"
                               style={{ "--a": v > 0 ? 0.15 + 0.85 * (v / max) : 0, "--afk": share } as React.CSSProperties}
-                              data-tip={`${DAYS[d]} ${String(h).padStart(2, "0")}–${String(h + 1).padStart(2, "0")} Uhr · ${v > 0 ? `${num(Math.round(v))} Min online${afkMin >= 1 ? ` · davon ${num(Math.round(afkMin))} Min AFK` : ""}` : "nie"}`}
+                              data-tip={`${WEEKDAYS[d]} ${String(h).padStart(2, "0")}–${String(h + 1).padStart(2, "0")} Uhr · ${v > 0 ? `${num(Math.round(v))} Min online${afkMin >= 1 ? ` · davon ${num(Math.round(afkMin))} Min AFK` : ""}` : "nie"}`}
                               tabIndex={0}
                             />
                           );

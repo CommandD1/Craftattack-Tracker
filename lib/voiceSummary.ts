@@ -1,14 +1,8 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Voicechat-Auswertung des VOD-Scans (Rückblick-Video) für /vorschau/<key>/voicechat. Erzeugt im Videoprojekt von
- * scripts/chat/export-voice.mjs als voice-summary.json (FACE_REVIEW_DIR, Standard ~/craftattack-stats/review).
- * Stunden = Anzahl 10-s-Takte; eine Gruppe, die mehrere Streamer gleichzeitig zeigen, zählt je Takt einmal.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
 
 export type VoiceSummary = {
   made: string;
@@ -36,7 +30,7 @@ export type VoiceSummary = {
 
 export async function loadVoiceSummary(): Promise<VoiceSummary | null> {
   try {
-    return JSON.parse(await readFile(join(DIR, "voice-summary.json"), "utf8")) as VoiceSummary;
+    return JSON.parse(await readFile(join(REVIEW_DIR, "voice-summary.json"), "utf8")) as VoiceSummary;
   } catch {
     return null;
   }
@@ -47,7 +41,7 @@ export type VoicePairs = { made: string; pairs: [string, string, number][] };
 
 export async function loadVoicePairs(): Promise<VoicePairs | null> {
   try {
-    return JSON.parse(await readFile(join(DIR, "voice-pairs.json"), "utf8")) as VoicePairs;
+    return JSON.parse(await readFile(join(REVIEW_DIR, "voice-pairs.json"), "utf8")) as VoicePairs;
   } catch {
     return null;
   }
@@ -66,7 +60,7 @@ export type OverlayInfo = {
 
 export async function loadOverlays(): Promise<Record<string, OverlayInfo> | null> {
   try {
-    return JSON.parse(await readFile(join(DIR, "overlays.json"), "utf8")) as Record<string, OverlayInfo>;
+    return JSON.parse(await readFile(join(REVIEW_DIR, "overlays.json"), "utf8")) as Record<string, OverlayInfo>;
   } catch {
     return null;
   }
@@ -76,7 +70,7 @@ export async function loadOverlays(): Promise<Record<string, OverlayInfo> | null
 export async function readOverlayImage(file: string): Promise<Buffer | null> {
   if (!/^[a-z0-9_]+\.png$/.test(file)) return null;
   try {
-    return await readFile(join(DIR, "overlays", file));
+    return await readFile(join(REVIEW_DIR, "overlays", file));
   } catch {
     return null;
   }
@@ -89,7 +83,7 @@ export async function readOverlayImage(file: string): Promise<Buffer | null> {
 export type VoicePublicSeg = [number, number, number, string | null, number];
 export type VoicePublicDay = { day: string; start: number; made: string; rows: Record<string, VoicePublicSeg[]>; colors: number[] };
 
-const PUB = join(DIR, "voice-public");
+const PUB = join(REVIEW_DIR, "voice-public");
 export const isVoiceDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 export async function readVoicePublicDay(day: string): Promise<string | null> {

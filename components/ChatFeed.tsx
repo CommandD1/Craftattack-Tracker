@@ -1,17 +1,16 @@
+import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { TwitchChatMessage } from "@/lib/store";
 import { ago, dateTime } from "@/lib/format";
 import { Head } from "./Head";
 import { Icon } from "./Icons";
 
-const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
-const keyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 
 function dayLabel(iso: string, now: number) {
-  const key = keyFmt.format(new Date(iso));
-  if (key === keyFmt.format(new Date(now))) return "Heute";
-  if (key === keyFmt.format(new Date(now - 24 * 3600_000))) return "Gestern";
-  return dayFmt.format(new Date(iso));
+  const key = isoDayFmt.format(new Date(iso));
+  if (key === isoDayFmt.format(new Date(now))) return "Heute";
+  if (key === isoDayFmt.format(new Date(now - 24 * 3600_000))) return "Gestern";
+  return dayLongFmt.format(new Date(iso));
 }
 
 /** Kopf eines Spielers als Link; der Absender behält den Namen daneben, der Kanal nur den Kopf (Name im Tooltip) */

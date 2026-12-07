@@ -1,6 +1,6 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 /**
@@ -8,7 +8,7 @@ import { join } from "node:path";
  * `{"guests":[{"login","name","note","youtube"}], "dismissed":["login", …]}`. `dismissed` = Vorschläge der stündlichen Suche,
  * die keine Gäste sind (z. B. Nachahmer-Server); die Suche schlägt sie nicht wieder vor.
  */
-const FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "guests.json");
+const FILE = join(REVIEW_DIR, "guests.json");
 const DEFAULT_GUESTS: Guest[] = [{ login: "jjcrash", name: "JJCrash", note: "Tötete am 22.10. mehrere Spieler, streamt „Craft Attack 14“" }];
 const LOGIN = /^[a-z0-9_]{3,25}$/;
 

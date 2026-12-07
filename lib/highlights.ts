@@ -1,3 +1,4 @@
+import { isoDayFmt } from "./dateFormats";
 import type { TrackerEvent } from "./types";
 
 /**
@@ -25,9 +26,8 @@ export interface DaySummary {
   streamSeconds: number;
 }
 
-const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 /** Kalendertag in Berlin als YYYY-MM-DD */
-export const berlinDay = (at: string | number) => dayFmt.format(new Date(at));
+export const berlinDay = (at: string | number) => isoDayFmt.format(new Date(at));
 
 const MAX_HIGHLIGHTS = 6;
 

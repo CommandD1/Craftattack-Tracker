@@ -1,6 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
-import { getEvents, getState } from "./store";
+import { craftScope } from "./craftScope";
+import { getAllSessions, getEvents, getState, getTrackerGaps } from "./store";
 import { runsTracker } from "./mode";
 import { startPolling } from "./tracker";
 import { attachVods, withLiveLinks } from "./twitch";
@@ -29,3 +30,9 @@ export async function loadTracker(): Promise<{ state: TrackerState; events: Trac
 
 /** Läuft gerade eine VOD-Nachzieh-Runde? Es gibt höchstens eine gleichzeitig. */
 let vodRun: Promise<void> | null = null;
+
+/** Filter „nur CraftAttack“ (lib/craftScope.ts) mit Sessions und Tracker-Lücken aus der Datenbank */
+export async function craftFilter(events: TrackerEvent[], state: TrackerState, now: number) {
+  const [sessions, gaps] = await Promise.all([getAllSessions(), getTrackerGaps()]);
+  return craftScope(events, sessions, Object.values(state.players), now, gaps);
+}

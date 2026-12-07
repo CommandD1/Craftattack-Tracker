@@ -1,18 +1,10 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-/**
- * Interne Vorschau-Seite „Ingame-Chat aufräumen“ (/vorschau/<key>/chat) für den VOD-Scan des Rückblick-Videos: Lesungen
- * derselben Chatzeile aus mehreren Streams sind zu Ereignissen zusammengefasst (scripts/chat/chat-review.mjs im
- * Videoprojekt), offene Ereignisse nach OCR-Namen gebündelt. Dateien in FACE_REVIEW_DIR (Standard
- * ~/craftattack-stats/review): chat-review.json (nur gelesen), chat-labels.json (hier geschrieben). Keine Verbindung zur
- * Tracker-Datenbank.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-const DATA = join(DIR, "chat-review.json");
-const LABELS = join(DIR, "chat-labels.json");
+const DATA = join(REVIEW_DIR, "chat-review.json");
+const LABELS = join(REVIEW_DIR, "chat-labels.json");
 
 export type ChatKind = "chat" | "join" | "leave" | "advancement" | "death" | "waypoint";
 /** Eine OCR-Lesung in einem Stream */

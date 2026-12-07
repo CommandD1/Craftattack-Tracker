@@ -1,12 +1,12 @@
+import { percent } from "@/lib/format";
 import Link from "next/link";
 import { TRAITS, type TraitHit, type TraitKey } from "@/lib/rhythmCore";
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /** Abzeichen eines Spielertyps; Erklärung und Deutlichkeit im Tooltip */
 export function TraitBadge({ k, score, href }: { k: TraitKey; score?: number; href?: string }) {
   const t = TRAITS[k];
-  const title = `${t.hint}${score !== undefined ? ` · auffälliger als ${pct(score)} der Spieler` : ""}`;
+  const title = `${t.hint}${score !== undefined ? ` · auffälliger als ${percent(score)} der Spieler` : ""}`;
   const style = { "--tone": `var(${t.tone})` } as React.CSSProperties;
   return href ? (
     <Link className="rh-badge" style={style} href={href} title={title}>

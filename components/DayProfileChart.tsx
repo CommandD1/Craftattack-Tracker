@@ -1,5 +1,7 @@
 "use client";
 
+import { isoDayFmt, dayShortFmt } from "@/lib/dateFormats";
+import { niceStep } from "@/lib/chartScale";
 import { useRef, useState } from "react";
 
 /**
@@ -25,16 +27,14 @@ export interface DayLine {
   points: { at: string; v: number }[];
 }
 
-const dayFmt = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Berlin" });
 const hmFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const dayLabelFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" });
 
 /** Berliner Tag „YYYY-MM-DD“ und Minute des Tages */
 function berlin(ms: number): { day: string; minute: number } {
   const parts = hmFmt.formatToParts(ms);
   const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
-  return { day: dayFmt.format(ms), minute: h * 60 + m };
+  return { day: isoDayFmt.format(ms), minute: h * 60 + m };
 }
 
 /** Wochentag eines Tages „YYYY-MM-DD“: 1 = Montag … 7 = Sonntag */
@@ -49,8 +49,8 @@ export function daysBetween(a: number, b: number, weekdays: Set<number>): string
   const out: string[] = [];
   let last = "";
   for (let t = a; t <= b + 3_600_000; t += 3_600_000) {
-    const d = dayFmt.format(t);
-    if (d !== last && d <= dayFmt.format(b)) {
+    const d = isoDayFmt.format(t);
+    if (d !== last && d <= isoDayFmt.format(b)) {
       last = d;
       if (weekdays.has(weekdayOf(d))) out.push(d);
     }
@@ -60,7 +60,7 @@ export function daysBetween(a: number, b: number, weekdays: Set<number>): string
 
 export const dayLabel = (day: string) => {
   const [y, m, d] = day.split("-").map(Number);
-  return dayLabelFmt.format(Date.UTC(y, m - 1, d, 12));
+  return dayShortFmt.format(Date.UTC(y, m - 1, d, 12));
 };
 
 interface Folded {
@@ -127,12 +127,6 @@ function fold(line: DayLine, days: string[], slotMin: number, spread: DaySpread)
   return { line, byDay: byDay.map((row, di) => (useDay[di] ? row : row.map(() => null))), avg, sum, lo, hi };
 }
 
-function niceStep(max: number, ticks: number) {
-  const raw = max / ticks;
-  const mag = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-9)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
-  return 10 * mag;
-}
 
 const slotTime = (s: number, slotMin: number) => `${String(Math.floor((s * slotMin) / 60)).padStart(2, "0")}:${String((s * slotMin) % 60).padStart(2, "0")}`;
 

@@ -13,10 +13,8 @@ import type { CommunityCtx } from "./communityCtx";
 import { GroupCards, GroupDetail, GroupMap } from "./GroupViews";
 import { ROLE_LABEL, type Role } from "@/lib/groups";
 import { adjacency, centralities, closeness, directed, distancesFrom } from "@/lib/network";
-import { duration, num } from "@/lib/format";
+import { duration, num, dec2Fmt, percent } from "@/lib/format";
 
-const dec = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /** Spieler in Tabellen: anklicken wählt ihn aus (wie im Graphen) */
 export function Person({ c, id, size = 22 }: { c: CommunityCtx; id: string; size?: number }) {
@@ -191,7 +189,7 @@ export function NetzView({ c }: { c: CommunityCtx }) {
                         <td className="num">{mAB ? num(mAB) : "–"}</td>
                         <td className="num">{mBA ? num(mBA) : "–"}</td>
                         <td className="num">
-                          <b>{dec.format(e.weight)}</b>
+                          <b>{dec2Fmt.format(e.weight)}</b>
                         </td>
                       </tr>
                     );
@@ -295,7 +293,7 @@ export function NaeheView({ c }: { c: CommunityCtx }) {
                         </td>
                         <td className="num">
                           <span className="conn__near" style={{ "--near": r.score / Math.max(1e-9, central[0].score) } as React.CSSProperties}>
-                            {pct(r.score)}
+                            {percent(r.score)}
                           </span>
                         </td>
                         <td className="num">{num(r.direct)}</td>
@@ -388,7 +386,7 @@ export function NaeheView({ c }: { c: CommunityCtx }) {
                       </td>
                       <td className="num">
                         <span className="conn__near" style={{ "--near": closeness(r.dist) } as React.CSSProperties}>
-                          {pct(closeness(r.dist))}
+                          {percent(closeness(r.dist))}
                         </span>
                       </td>
                       <td className="num">{r.hops === 1 ? "direkt" : num(r.hops)}</td>

@@ -1,3 +1,4 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -8,15 +9,13 @@ import { loadChatAdvancements, type AdvExample, type AdvStreamer } from "@/lib/c
 import { getDb } from "@/lib/db";
 import { loadTracker } from "@/lib/data";
 import { PlayerAdvancements } from "./PlayerAdvancements";
-import { num } from "@/lib/format";
+import { num, percentText } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import "../../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Fortschritte im Chat" };
 
-const pct = (v: number | null | undefined) => (v == null ? "–" : `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`);
 const share = (a: number, b: number) => (b ? Math.round((1000 * a) / b) / 10 : null);
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const advTitle = new Map(ADVANCEMENTS.map((a) => [a.id, a.title]));
 const adv = (id: string | null | undefined) => (id ? (advTitle.get(id) ?? id.replace(/^minecraft:/, "")) : "–");
 const FRAME: Record<string, string> = { task: "Fortschritt", goal: "Ziel", challenge: "Aufgabe" };
@@ -47,7 +46,7 @@ function Examples({ items, name, extra }: { items: AdvExample[]; name: (id: stri
               <td>{name(e.source)}</td>
               <td>
                 <a href={e.url} target="_blank" rel="noopener noreferrer">
-                  {when.format(new Date(e.at))}
+                  {dmTimeFmt.format(new Date(e.at))}
                 </a>
               </td>
             </tr>
@@ -102,7 +101,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
           aber verworfen (Rauschzeichen „||“ vor der Klammer, geringe Sicherheit). Seit 4.12. hängt der Chat-Parser sie an, auch nachträglich für gespeicherte Zeilen. {num(s.cutBefore)} Zeilen waren abgeschnitten, {num(s.joined)} davon hat diese Auswertung aus den
           Rohzeilen zusammengesetzt ({num(s.joinedResolved)} danach erkannt). Übrig: {num(s.cut)} ohne vollständigen Titel, davon {num(s.cutResolved)} am Anfang des Titels
           trotzdem eindeutig, {num(s.cut - s.cutResolved)} nicht – meist wurde die zweite Zeile gar nicht gelesen oder das
-          „]“ als „l“ verlesen. Am stärksten betroffen: {worstCut.map((x) => `${x.name} ${pct(x.cut)}`).join(", ")}.
+          „]“ als „l“ verlesen. Am stärksten betroffen: {worstCut.map((x) => `${x.name} ${percentText(x.cut)}`).join(", ")}.
         </>
       ),
     },
@@ -111,7 +110,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
       title: "Spieler nicht erkannt",
       text: (
         <>
-          {num(noPlayer)} Zeilen ({pct(share(noPlayer, s.lines))}) ohne Spieler. Typische Lesefehler im Namen („R“ als „Fi“ wie Fiotpilz, „W“ als „Ll“/„Li“/„H“ wie
+          {num(noPlayer)} Zeilen ({percentText(share(noPlayer, s.lines))}) ohne Spieler. Typische Lesefehler im Namen („R“ als „Fi“ wie Fiotpilz, „W“ als „Ll“/„Li“/„H“ wie
           Llichtiger) dreht der Chat-Parser seit 4.12. selbst zurück. Übrig sind vor allem abgeschnittene Namen (Maximal, TheF) und stärker verlesene. Für {num(suggested.length)} der häufigsten Namen gibt es einen
           Vorschlag ({num(suggestedN)} Zeilen), Liste unten. Zuordnen lassen sie sich auf <Link href={`${root}/chat?art=fortschritt`}>Ingame-Chat aufräumen (nur Fortschritte)</Link>; fehlende Ingame-Namen (wenn der Feed von craftattack.one sie nicht kennt) auf <Link href={`${root}/namen`}>Namen und Spitznamen</Link>.
         </>
@@ -136,8 +135,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
       text: (
         <>
           Von {num(s.feedCovered)} Fortschritten aus dem Feed von craftattack.one, zu deren Zeitpunkt mindestens ein VOD-Bild gelesen wurde, fand der Chat {num(s.feedCoveredFound)}{" "}
-          ({pct(recall)}). Je VOD ist die Quote viel niedriger, weil viele Streamer den Chat zu der Zeit nicht offen hatten (Menü, Vollbild, Chat ausgeblendet). Niedrigste Quote
-          je Streamer: {worstRecall.map((x) => `${x.name} ${pct(share(x.feedLine, x.feedSeen))}`).join(", ")}.
+          ({percentText(recall)}). Je VOD ist die Quote viel niedriger, weil viele Streamer den Chat zu der Zeit nicht offen hatten (Menü, Vollbild, Chat ausgeblendet). Niedrigste Quote
+          je Streamer: {worstRecall.map((x) => `${x.name} ${percentText(share(x.feedLine, x.feedSeen))}`).join(", ")}.
         </>
       ),
     },
@@ -166,7 +165,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
             Alle Chatzeilen „… has made the advancement […]“ / „… hat den Fortschritt […] erzielt“ aus dem VOD-Scan: Titel erkannt, Spieler zugeordnet und mit dem Feed von
             craftattack.one verglichen. Die Sprache der Meldung hängt vom Client des Streamers ab, nicht vom Spieler: dieselbe Meldung steht bei einem Streamer englisch,
             beim nächsten deutsch. Titel werden deshalb gegen beide Sprachen (Minecraft 26.3) geprüft, die Art (Fortschritt, Ziel, Aufgabe) muss zum Titel passen. Stand{" "}
-            {when.format(new Date(s.made))} Uhr (wird täglich gegen 5:30 Uhr neu berechnet).
+            {dmTimeFmt.format(new Date(s.made))} Uhr (wird täglich gegen 5:30 Uhr neu berechnet).
           </p>
         </div>
       </section>
@@ -180,19 +179,19 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>englisch / deutsch</dt>
-              <FigValue>{`${pct(share(s.en, s.lines))} / ${pct(share(s.de, s.lines))}`}</FigValue>
+              <FigValue>{`${percentText(share(s.en, s.lines))} / ${percentText(share(s.de, s.lines))}`}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>Titel erkannt</dt>
-              <FigValue>{pct(share(s.title, s.lines))}</FigValue>
+              <FigValue>{percentText(share(s.title, s.lines))}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>Spieler erkannt</dt>
-              <FigValue>{pct(share(s.player, s.lines))}</FigValue>
+              <FigValue>{percentText(share(s.player, s.lines))}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt>beides</dt>
-              <FigValue>{pct(share(s.both, s.lines))}</FigValue>
+              <FigValue>{percentText(share(s.both, s.lines))}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="gleiche Meldung in mehreren VODs zusammengefasst">Ereignisse</dt>
@@ -200,7 +199,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Feed-Fortschritte, zu deren Zeit mindestens ein VOD-Bild gelesen wurde">Feed gefunden</dt>
-              <FigValue>{pct(recall)}</FigValue>
+              <FigValue>{percentText(recall)}</FigValue>
             </div>
             <div className="box st-fig" data-tone="white">
               <dt title="Chat-Zeit minus Feed-Zeit, Median (10–90 %)">Zeitversatz</dt>
@@ -258,12 +257,12 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
                     <td>{x.name}</td>
                     <td>{x.de > x.en ? "deutsch" : x.en ? "englisch" : "–"}</td>
                     <td className="yt-num">{num(x.lines)}</td>
-                    <td className="yt-num">{pct(x.title)}</td>
-                    <td className="yt-num">{pct(x.player)}</td>
-                    <td className="yt-num">{pct(x.both)}</td>
-                    <td className="yt-num">{pct(x.cut)}</td>
+                    <td className="yt-num">{percentText(x.title)}</td>
+                    <td className="yt-num">{percentText(x.player)}</td>
+                    <td className="yt-num">{percentText(x.both)}</td>
+                    <td className="yt-num">{percentText(x.cut)}</td>
                     <td className="yt-num">{num(x.feedSeen)}</td>
-                    <td className="yt-num">{x.feedSeen ? pct(share(x.feedFound, x.feedSeen)) : "–"}</td>
+                    <td className="yt-num">{x.feedSeen ? percentText(share(x.feedFound, x.feedSeen)) : "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -364,7 +363,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
                       <td>{name(m.source)}</td>
                       <td>
                         <a href={m.url} target="_blank" rel="noopener noreferrer">
-                          {when.format(new Date(m.at))}
+                          {dmTimeFmt.format(new Date(m.at))}
                         </a>
                       </td>
                     </tr>

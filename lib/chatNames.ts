@@ -3,11 +3,11 @@
  * export-chat-names.mjs) für die versteckte Seite /vorschau/<key>/chat/namen. Korrekturen sind Namensregeln in
  * chat-labels.json (lib/chatReview.ts saveChatLabel), wirksam nach chat-review.mjs --apply.
  */
+import { REVIEW_DIR } from "./reviewDir";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-const FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "chat-names.json");
+const FILE = join(REVIEW_DIR, "chat-names.json");
 
 export interface ReadName {
   /** gefalteter Name (OCR-Verwechslungen zusammengelegt) = Schlüssel der Namensregel */

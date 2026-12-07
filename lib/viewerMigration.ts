@@ -1,8 +1,9 @@
+import { isoDayFmt } from "./dateFormats";
 import "server-only";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 import { vodsBetween } from "./twitch";
-import { computeFlows, type FlowResult } from "./viewerFlowCore";
+import { computeFlows, type FlowResult, lowerBound } from "./viewerFlowCore";
 import { loadChatMoves } from "./chatMoves";
 import { snapshot } from "./snapshots";
 import { getNetwork } from "./connections";
@@ -77,16 +78,6 @@ interface Base {
 
 /* ------------------------------------------------------------------ Hilfen */
 
-function lowerBound(t: Float64Array, x: number) {
-  let lo = 0;
-  let hi = t.length;
-  while (lo < hi) {
-    const m = (lo + hi) >> 1;
-    if (t[m] < x) lo = m + 1;
-    else hi = m;
-  }
-  return lo;
-}
 
 function avg(s: Series, a: number, b: number): number | null {
   const i = lowerBound(s.t, a);
@@ -102,7 +93,6 @@ function pointAt(s: Series, x: number) {
 
 const mean = (l: number[]) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0);
 const berlinHour = new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const berlinDay = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Berlin" });
 const hourCache = new Map<number, number>();
 function hourBlock(min: number) {
   const h = Math.floor(min / 60);
@@ -114,7 +104,7 @@ function hourBlock(min: number) {
   return v;
 }
 /** Berliner Kalendertag „YYYY-MM-DD“ */
-export const dayOf = (ms: number) => berlinDay.format(new Date(ms));
+export const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
 
 /** Mitternacht (Berlin) eines Tages und des Folgetags in ms */
 export function dayBounds(day: string): [number, number] {

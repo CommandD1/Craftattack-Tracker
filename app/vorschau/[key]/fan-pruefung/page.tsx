@@ -1,3 +1,4 @@
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -9,7 +10,6 @@ import { FanReviewList } from "./FanReviewList";
 
 export const metadata: Metadata = { title: "Fan-Kanäle prüfen" };
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 async function Inner(props: PageProps<"/vorschau/[key]/fan-pruefung">) {
   const root = await previewGate(props.params);
@@ -26,7 +26,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/fan-pruefung">) {
             Kanäle, die laut YouTube-Suche seit Staffelbeginn CraftAttack-Uploads veröffentlicht haben, aber nicht zu den Teilnehmern gehören. Die Suche läuft einmal am
             Tag und findet mit jedem Lauf mehr. „Fan“ nimmt den Kanal in die Auswertung auf, „Kein Fan“ blendet ihn aus (News, Reuploads, Zufallstreffer),
             „Teilnehmer“ merkt ihn als fehlenden Kanal eines Spielers vor.
-            {data.searchedAt ? ` Letzte Suche ${when.format(new Date(data.searchedAt))} Uhr, ${num(data.videos)} Uploads von ${num(data.channels.length)} Kanälen.` : " Noch keine Suche gelaufen."}
+            {data.searchedAt ? ` Letzte Suche ${dmTimeFmt.format(new Date(data.searchedAt))} Uhr, ${num(data.videos)} Uploads von ${num(data.channels.length)} Kanälen.` : " Noch keine Suche gelaufen."}
           </p>
         </div>
       </section>

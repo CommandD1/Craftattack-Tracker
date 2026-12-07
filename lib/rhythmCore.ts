@@ -1,3 +1,5 @@
+import { percent } from "./format";
+
 /**
  * Spielrhythmus: wann, wie lange und wie regelmäßig jemand spielt, und daraus ein Spielertyp. Nur Rechnen (ohne
  * `server-only`), damit es sich auch außerhalb von Next.js prüfen lässt. Grundlage sind die Sessions (Join/Leave),
@@ -330,7 +332,6 @@ export function rhythmMedians(list: Omit<Rhythm, "traits">[]): RhythmMedians {
   };
 }
 
-const p100 = (v: number) => `${Math.round(v * 100)} %`;
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} Std${min % 60 >= 1 ? ` ${Math.round(min % 60)} Min` : ""}` : `${Math.round(min)} Min`);
 const at = (h: number) => {
   const m = Math.round(h * 60) % 1440;
@@ -341,29 +342,29 @@ const at = (h: number) => {
 export function traitReason(r: Omit<Rhythm, "traits">, k: TraitKey, med: RhythmMedians): string {
   switch (k) {
     case "nachteule":
-      return `${p100(r.parts.night)} der Spielzeit zwischen 0 und 6 Uhr (Server-Mitte ${p100(med.night)})`;
+      return `${percent(r.parts.night)} der Spielzeit zwischen 0 und 6 Uhr (Server-Mitte ${percent(med.night)})`;
     case "fruehaufsteher":
-      return `${p100(r.parts.morning)} der Spielzeit zwischen 6 und 12 Uhr (Server-Mitte ${p100(med.morning)})`;
+      return `${percent(r.parts.morning)} der Spielzeit zwischen 6 und 12 Uhr (Server-Mitte ${percent(med.morning)})`;
     case "tagschicht":
-      return `${p100(r.parts.day)} der Spielzeit zwischen 12 und 18 Uhr (Server-Mitte ${p100(med.day)})`;
+      return `${percent(r.parts.day)} der Spielzeit zwischen 12 und 18 Uhr (Server-Mitte ${percent(med.day)})`;
     case "feierabend":
-      return `${p100(r.parts.evening)} der Spielzeit zwischen 18 und 24 Uhr (Server-Mitte ${p100(med.evening)})`;
+      return `${percent(r.parts.evening)} der Spielzeit zwischen 18 und 24 Uhr (Server-Mitte ${percent(med.evening)})`;
     case "wochenende":
-      return `${p100(r.weekend)} der Spielzeit am Samstag und Sonntag (Server-Mitte ${p100(med.weekend)}, gleichmäßig wären 29 %)`;
+      return `${percent(r.weekend)} der Spielzeit am Samstag und Sonntag (Server-Mitte ${percent(med.weekend)}, gleichmäßig wären 29 %)`;
     case "marathon":
       return `eine Session dauert meist ${hm(r.medianSession)} (Server-Mitte ${hm(med.medianSession)})`;
     case "kurzbesucher":
       return `eine Session dauert meist ${hm(r.medianSession)}, im Schnitt ${hm(r.minutesPerDay)} pro Tag (Server-Mitte ${hm(med.medianSession)} bzw. ${hm(med.minutesPerDay)})`;
     case "dauergast":
     case "gelegenheit":
-      return `an ${r.activeDays} von ${r.spanDays} Tagen online (${p100(r.activeRatio)}, Server-Mitte ${p100(med.activeRatio)})`;
+      return `an ${r.activeDays} von ${r.spanDays} Tagen online (${percent(r.activeRatio)}, Server-Mitte ${percent(med.activeRatio)})`;
     case "gewohnheit":
       return r.typicalStart !== null && r.startSpread !== null ? `erster Login fast immer gegen ${at(r.typicalStart)}, meist nur ±${hm(r.startSpread * 60)} daneben` : "loggt sich meist zur selben Zeit ein";
     case "nurlive":
-      return `${p100(r.liveShare ?? 0)} der Spielzeit live auf Twitch (Server-Mitte ${p100(med.liveShare)})`;
+      return `${percent(r.liveShare ?? 0)} der Spielzeit live auf Twitch (Server-Mitte ${percent(med.liveShare)})`;
     case "offstream":
-      return `nur ${p100(r.liveShare ?? 0)} der Spielzeit live, der Rest ohne Stream (Server-Mitte ${p100(med.liveShare)})`;
+      return `nur ${percent(r.liveShare ?? 0)} der Spielzeit live, der Rest ohne Stream (Server-Mitte ${percent(med.liveShare)})`;
     case "afk":
-      return `${p100(r.afkShare)} der Online-Zeit AFK, z. B. an einer Farm (Server-Mitte ${p100(med.afkShare)})`;
+      return `${percent(r.afkShare)} der Online-Zeit AFK, z. B. an einer Farm (Server-Mitte ${percent(med.afkShare)})`;
   }
 }

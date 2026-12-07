@@ -1,14 +1,9 @@
+import { SEASON_START } from "./season";
 import "server-only";
 import { getDb } from "./db";
 import { createSwrCache } from "./swrCache";
 import { getYoutubeInsights, type YoutubeInsights } from "./youtubeInsights";
 
-/**
- * Daten für die Seite /youtube: alle Uploads zu CraftAttack 14 (gut 1.000 Zeilen, kompakt), Kanäle mit Abos, Zahl aller
- * Uploads seit Staffelbeginn je Spieler (für den CraftAttack-Anteil) und Twitch-Stream-Zeit je Spieler und Tag (aus den
- * Twitch-VODs, nach Starttag). Die Seite rechnet daraus Gesamt- und Spieleransicht; einmal für alle Besucher zwischengespeichert.
- */
-const SEASON_START = process.env.CA_SEASON_START ?? "2026-10-10T10:00:00Z";
 /** Twitch-Stunden ab hier (vor Staffelbeginn aus twitch_vods_pre, soweit Twitch die VODs noch hatte) */
 const TWITCH_FROM = "2026-09-01";
 

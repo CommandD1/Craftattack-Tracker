@@ -1,17 +1,11 @@
+import { REVIEW_DIR } from "./reviewDir";
 import "server-only";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { getDb } from "./db";
 import { cleanMc, normName, type PersonRow, type PlayerNameEntry, type PlayerNames } from "./playerNames";
 
-/**
- * Gepflegte Spitznamen und Abkürzungen der Teilnehmer: FACE_REVIEW_DIR/player-names.json (schreibt die Seite
- * /vorschau/<key>/namen). Gelesen von der Namenserkennung (lib/playerNames.ts) in der Fan-Suche (lib/youtubeFans.ts,
- * der Tracker setzt nach einer Änderung die Teilnehmer aller gespeicherten Fan-Titel neu) und der CA-Prüfung.
- */
-const DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
-export const PLAYER_NAMES_FILE = join(DIR, "player-names.json");
+export const PLAYER_NAMES_FILE = join(REVIEW_DIR, "player-names.json");
 
 export async function loadPlayerNames(): Promise<PlayerNames> {
   try {

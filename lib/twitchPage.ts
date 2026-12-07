@@ -6,9 +6,10 @@
  * mehr; danach wird deshalb nur ab der vorletzten Stunde neu gerechnet. Ein Eintrag im SWR-Zwischenspeicher, wächst
  * nur mit der Staffel (~30 000 Stunden-Zeilen nach zwei Monaten, gepackt unter 1 MB).
  */
+import { REVIEW_DIR } from "./reviewDir";
+import { isoDayFmt } from "./dateFormats";
 import { getDb } from "./db";
 import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { ensureLoaded, getAllSessions } from "./store";
 import { createSwrCache } from "./swrCache";
@@ -169,7 +170,6 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
   return { k: packed, fill: estimateViewers(fill, rows), gaps };
 }
 
-const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
 
 /** Zuschauer für die aus VODs ergänzten Stunden aus dem Schnitt des Streamers schätzen (TwFill.vhEst) */
 function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour[]): TwFill[] {
@@ -183,12 +183,12 @@ function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour
   };
   for (const r of rows) {
     if (!r.so) continue;
-    add(day, `${r.player}|${berlinDay.format(new Date(r.h))}`, r);
+    add(day, `${r.player}|${isoDayFmt.format(new Date(r.h))}`, r);
     add(all, r.player, r);
   }
   // Ein Tag zählt erst ab einer gemessenen Stunde auf dem Server, sonst schwankt der Schnitt zu stark
   return fill.map((f) => {
-    const d = day.get(`${f.player}|${berlinDay.format(new Date(f.h))}`);
+    const d = day.get(`${f.player}|${isoDayFmt.format(new Date(f.h))}`);
     const a = all.get(f.player);
     const [src, from] = d && d.so >= 3600 ? [d, "tag" as const] : a && a.so > 0 ? [a, "staffel" as const] : [null, null];
     return { ...f, vhEst: src && f.so > 0 ? Math.round((f.so / 3600) * (src.vh / (src.so / 3600)) * 10) / 10 : 0, estFrom: f.so > 0 ? from : null };
@@ -200,7 +200,7 @@ function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour
  * in denen sein VOD in einer Tracker-Lücke CraftAttack zeigt (Chat mit Teilnehmern oder Voicechat-Gruppe mit ihnen).
  * Fehlt die Datei, gilt nur die Regel davor/danach und der Titel.
  */
-const PRESENCE_FILE = join(process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review"), "gap-presence.json");
+const PRESENCE_FILE = join(REVIEW_DIR, "gap-presence.json");
 let presenceCache: { mtime: number; byPlayer: Map<string, [number, number][]> } | null = null;
 async function gapPresence(): Promise<Map<string, [number, number][]>> {
   const m = await stat(PRESENCE_FILE).then((x) => x.mtimeMs, () => 0);

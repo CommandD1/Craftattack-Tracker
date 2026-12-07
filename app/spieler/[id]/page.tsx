@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import { BOARD_TONE } from "@/lib/statTone";
-import { loadTracker } from "@/lib/data";
+import { craftFilter, loadTracker } from "@/lib/data";
 import { EVENT_DETAIL_BASE, chatVodLinks, eventPlayers, sharedChatPlayers } from "@/lib/events";
 import { getFeedFilter } from "@/lib/feedThresholds";
 import { thinHistory } from "@/lib/thinHistory";
@@ -27,7 +27,7 @@ import { getYoutubeStats, type YoutubeFormat } from "@/lib/youtubeStats";
 import { getYoutubeLives } from "@/lib/youtubeLive";
 import { getVoiceProfile } from "@/lib/voiceChat";
 import { EstimatePlayer, PlayerEstimateSummary } from "@/components/Estimates";
-import { getTrackerGaps, getAllSessions, getFullBoard, getPlayerHistory, getPlayerSharedChatSessions, getPlayerTopHistory, getPlayerTwitchChat, getTwitchCheerBoard, getTwitchCheerProfile, getTwitchSubscriptionBoard, getTwitchSubscriptionProfile } from "@/lib/store";
+import { getAllSessions, getFullBoard, getPlayerHistory, getPlayerSharedChatSessions, getPlayerTopHistory, getPlayerTwitchChat, getTwitchCheerBoard, getTwitchCheerProfile, getTwitchSubscriptionBoard, getTwitchSubscriptionProfile } from "@/lib/store";
 import { SharedChatList } from "@/components/SharedChatList";
 import { ChatFeed, ChatPartners } from "@/components/ChatFeed";
 import { companionsOf, overlapsFor } from "@/lib/overlap";
@@ -49,7 +49,7 @@ import { DayHighlights } from "@/components/DayHighlights";
 import { HowLink, PresenceLegend } from "@/components/HowLink";
 import { graphHref, type Metric } from "@/lib/graphQuery";
 import { getNetworkSummary } from "@/lib/networkSummary";
-import { craftScope, scopeOf, type Scope } from "@/lib/craftScope";
+import { scopeOf, type Scope } from "@/lib/craftScope";
 import { ScopeToggle } from "@/components/ScopeToggle";
 import { getAdvancementBoard } from "@/lib/playerAdvancements";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
@@ -741,7 +741,8 @@ async function DetailsSection({ params }: { params: Params }) {
   );
 }
 
-async function TimelineSection({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
+/** Daten für Verlauf, Gesellschaft und Sessions */
+async function loadTimeline({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
   const { id: raw } = await params;
   const [{ id, state, now, p, events }, { scope, keep }] = await Promise.all([getCtx(raw), scopeFrom(searchParams)]);
   if (!p) return null;
@@ -772,7 +773,7 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
   ].sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
   // Verlauf: alles, woran der Spieler beteiligt ist – auch als Täter, Raid-Ziel, Schenker oder Kanal
   const isShown = await getFeedFilter();
-  const inCa = scope === "ca" ? craftScope(events, allSessions, Object.values(state.players), now, await getTrackerGaps()) : null;
+  const inCa = scope === "ca" ? await craftFilter(events, state, now) : null;
   const shown = events.filter((e) => eventPlayers(e).includes(id) && isShown(e) && (!inCa || inCa(e)));
   // Sichtbar sind ohnehin nur die ersten (ShowMore); der Rest steht unter „Alle …“ in /ereignisse
   const recent = [...shown].reverse().slice(0, 50);
@@ -785,163 +786,25 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
     now,
   });
   const deaths = mine.filter((e) => e.type === "death").reduce((s, e) => s + (e.delta ?? 0), 0);
+
+  return { id, scope, keep, shown, recent, p, getTimeState, isShown, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, sparkHistory, graphHref, overlaps, nameOf, state, phases, allSessions, now };
+}
+type TimelineView = NonNullable<Awaited<ReturnType<typeof loadTimeline>>>;
+
+async function TimelineSection({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
+  const v = await loadTimeline({ params, searchParams });
+  if (!v) return null;
+  const { id } = v;
   return (
     <EstimatePlayer id={id}>
     <section className="block" data-tone="paper">
       <div className="wrap">
         <div className="tl-grid">
-          <div>
-            <Fold
-              id="profil.verlauf"
-              titleId="verlauf-h"
-              title="Verlauf"
-              aside={
-                <>
-                  <ScopeToggle path={`/spieler/${encodeURIComponent(id)}`} scope={scope} keep={keep} hash="verlauf-h" />
-                  <Link className="btn btn--small" data-tone="white" href={`/ereignisse?spieler=${encodeURIComponent(id)}${scope === "alles" ? "&wo=alles" : ""}`}>
-                    Alle {num(shown.length)}
-                  </Link>
-                </>
-              }
-            >
-              <ShowMore height={1400} label="Ereignisse">
-                <EventFeed events={recent} focus={id} empty={`Für ${p.name} wurde noch nichts aufgezeichnet.`} getTimeState={getTimeState} isShown={isShown} />
-              </ShowMore>
-              <PresenceLegend />
-            </Fold>
-          </div>
+          <VerlaufSpalte v={v} />
           <aside className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
-            <div className="box" data-tone="white">
-              <p className="eyebrow" style={{ marginBottom: 10 }}>
-                Vom Tracker gemessen
-              </p>
-              <dl className="player-card__stats" style={{ borderTop: 0, paddingTop: 0 }}>
-                <dt>Sessions</dt>
-                <dd className="num">{num(p.sessions)}</dd>
-                <dt>Online-Zeit</dt>
-                <dd className="num">{duration(onlineSeconds)}</dd>
-                <dt title="Online-Zeit abzüglich AFK-Phasen">Aktiv (ohne AFK)</dt>
-                <dd className="num">{duration(activeSeconds)}</dd>
-                <dt>Tode gesehen</dt>
-                <dd className="num">{num(deaths)}</dd>
-                <dt>Längste Session</dt>
-                <dd className="num">{p.longestSession > 0 ? duration(p.longestSession) : "–"}</dd>
-                <dt title="Laut Server: online, aber mindestens 5 Minuten keine Bewegung. Zählt zur Online-Zeit dazu.">AFK-Zeit</dt>
-                <dd className="num">
-                  {afkSeconds > 0 ? duration(afkSeconds) : "–"}
-                  {afkSeconds > 0 && onlineSeconds > 0 && <small className="muted"> {Math.round((afkSeconds / onlineSeconds) * 100)} %</small>}
-                </dd>
-                <dt title="AFK-Zeit, in der trotzdem mindestens zehn Mobs bzw. zehn Blöcke pro Minute fielen">AFK-Farmen</dt>
-                <dd className="num">
-                  {afkFarm.mobs > 0 || afkFarm.blocks > 0 ? [afkFarm.mobs > 0 ? `Mobs ${duration(afkFarm.mobs)}` : null, afkFarm.blocks > 0 ? `Blöcke ${duration(afkFarm.blocks)}` : null].filter(Boolean).join(" · ") : "–"}
-                </dd>
-                <dt>Peak-Zuschauer</dt>
-                <dd className="num">{num(p.peakViewers)}</dd>
-                <dt title="Höchste Zuschauerzahl, während der Spieler gleichzeitig auf dem Server war">Peak auf dem Server</dt>
-                <dd className="num">{num(p.peakViewersOnServer ?? 0)}</dd>
-                {streamSeconds > 0 && (
-                  <>
-                    <dt title="Stream-Zeit, während der Spieler gleichzeitig auf dem Server war">Stream auf dem Server</dt>
-                    <dd className="num">{duration(p.streamOnServerSeconds ?? 0)}</dd>
-                    <dt title="Stream-Zeit, während der Spieler nicht auf dem Server war">Stream ohne Server</dt>
-                    <dd className="num">{duration(p.streamOffServerSeconds ?? 0)}</dd>
-                  </>
-                )}
-                <dt>Ereignisse</dt>
-                <dd className="num">{num(mine.length)}</dd>
-              </dl>
-              {history.some((h) => h.viewers !== null) && (
-                <div style={{ marginTop: 12 }}>
-                  <p className="eyebrow" style={{ marginBottom: 6 }}>
-                    Zuschauer
-                  </p>
-                  <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
-                </div>
-              )}
-            </div>
-            <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="b-with">
-              <header className="pbox__head">
-                <h3 className="eyebrow" id="b-with">
-                  Mitspieler
-                </h3>
-                <p className="muted">Meiste gemeinsame Online-Zeit</p>
-              </header>
-              <ol className="st-board__list">
-                {overlaps.length === 0 ? (
-                  <li className="st-board__note">Noch keine Überschneidung gesehen.</li>
-                ) : (
-                  overlaps.slice(0, 10).map((o, i) => (
-                    <li key={o.player}>
-                      <Link
-                        className="st-board__row"
-                        href={`/spieler/${encodeURIComponent(o.player)}`}
-                        title={`${nameOf(o.player)}: ${duration(o.seconds)} gemeinsam online in ${num(o.sessions)} Sessions`}
-                      >
-                        <span className="st-board__rank num">{i + 1}</span>
-                        <Head id={o.player} uuid={state.players[o.player]?.uuid} name={nameOf(o.player)} decorative />
-                        <span className="st-board__name">
-                          {nameOf(o.player)}
-                          {o.now && <span className="dot" style={{ marginLeft: 8 }} title="gerade gemeinsam online" />}
-                        </span>
-                        <span className="st-board__val num">{duration(o.seconds)}</span>
-                      </Link>
-                    </li>
-                  ))
-                )}
-              </ol>
-
-            </section>
-            <div className="box" data-tone="white">
-              <p className="eyebrow" style={{ marginBottom: 10 }}>
-                Sessions &amp; Streams
-              </p>
-              {phases.length === 0 ? (
-                <p className="muted">Noch keine komplette Session gesehen.</p>
-              ) : (
-                <ShowMore height={640} label="Sessions">
-                <ul className="sessions">
-                  {phases.slice(0, 40).map((s) => {
-                    const with_ = s.kind === "server" ? companionsOf(id, s.start, s.end, allSessions, now) : [];
-                    const shown = with_.slice(0, 8);
-                    const extra =
-                      s.kind !== "server"
-                        ? [s.peak ? `Peak ${num(s.peak)} Zuschauer` : null, s.overlap > 0 ? `davon ${duration(s.overlap)} auf dem Server` : "nicht auf dem Server"].filter(Boolean).join(" · ")
-                        : s.overlap > 0
-                          ? `davon ${duration(s.overlap)} live`
-                          : null;
-                    return (
-                      <li key={`${s.kind}${s.start}`} className={`sessions__${s.kind}`}>
-                        <span>
-                          {s.kind === "youtube" ? (
-                            <a className="sessions__kind tag" data-tone="youtube" href={`https://www.youtube.com/watch?v=${encodeURIComponent(s.videoId ?? "")}`} target="_blank" rel="noopener" title="Livestream auf YouTube ansehen">
-                              YouTube-Live
-                            </a>
-                          ) : (
-                            <span className="sessions__kind tag" data-tone={s.kind === "stream" ? METRIC_TONE.liveCount : METRIC_TONE.onlineCount}>
-                              {s.kind === "stream" ? "Stream" : "Server"}
-                            </span>
-                          )}{" "}
-                          {dateTime(s.start)}
-                          {s.end ? ` – ${dateTime(s.end).split(", ").pop()}` : " – jetzt"}
-                          {extra && <span className="muted session-with">{extra}</span>}
-                          {with_.length > 0 && (
-                            <span className="muted session-with session-with--heads">
-                              mit
-                              {shown.map((w) => (
-                                <Head key={w.player} id={w.player} uuid={state.players[w.player]?.uuid} name={`${nameOf(w.player)} · ${duration(w.seconds)}`} size={20} src={32} />
-                              ))}
-                              {with_.length > shown.length ? ` +${with_.length - shown.length}` : ""}
-                            </span>
-                          )}
-                        </span>
-                        <span className="num">{duration(s.seconds)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                </ShowMore>
-              )}
-            </div>
+            <GemesseneZeit v={v} />
+            <Gesellschaft v={v} />
+            <SessionListe v={v} />
           </aside>
         </div>
       </div>
@@ -950,11 +813,190 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
   );
 }
 
+/** Letzte Ereignisse des Spielers */
+function VerlaufSpalte({ v }: { v: TimelineView }) {
+  const { id, scope, keep, shown, recent, p, getTimeState, isShown } = v;
+  return (
+    <div>
+      <Fold
+        id="profil.verlauf"
+        titleId="verlauf-h"
+        title="Verlauf"
+        aside={
+          <>
+            <ScopeToggle path={`/spieler/${encodeURIComponent(id)}`} scope={scope} keep={keep} hash="verlauf-h" />
+            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?spieler=${encodeURIComponent(id)}${scope === "alles" ? "&wo=alles" : ""}`}>
+              Alle {num(shown.length)}
+            </Link>
+          </>
+        }
+      >
+        <ShowMore height={1400} label="Ereignisse">
+          <EventFeed events={recent} focus={id} empty={`Für ${p.name} wurde noch nichts aufgezeichnet.`} getTimeState={getTimeState} isShown={isShown} />
+        </ShowMore>
+        <PresenceLegend />
+      </Fold>
+    </div>
+  );
+}
+
+/** Online-, AFK- und Stream-Zeit laut Tracker */
+function GemesseneZeit({ v }: { v: TimelineView }) {
+  const { p, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, sparkHistory, graphHref } = v;
+  return (
+    <div className="box" data-tone="white">
+      <p className="eyebrow" style={{ marginBottom: 10 }}>
+        Vom Tracker gemessen
+      </p>
+      <dl className="player-card__stats" style={{ borderTop: 0, paddingTop: 0 }}>
+        <dt>Sessions</dt>
+        <dd className="num">{num(p.sessions)}</dd>
+        <dt>Online-Zeit</dt>
+        <dd className="num">{duration(onlineSeconds)}</dd>
+        <dt title="Online-Zeit abzüglich AFK-Phasen">Aktiv (ohne AFK)</dt>
+        <dd className="num">{duration(activeSeconds)}</dd>
+        <dt>Tode gesehen</dt>
+        <dd className="num">{num(deaths)}</dd>
+        <dt>Längste Session</dt>
+        <dd className="num">{p.longestSession > 0 ? duration(p.longestSession) : "–"}</dd>
+        <dt title="Laut Server: online, aber mindestens 5 Minuten keine Bewegung. Zählt zur Online-Zeit dazu.">AFK-Zeit</dt>
+        <dd className="num">
+          {afkSeconds > 0 ? duration(afkSeconds) : "–"}
+          {afkSeconds > 0 && onlineSeconds > 0 && <small className="muted"> {Math.round((afkSeconds / onlineSeconds) * 100)} %</small>}
+        </dd>
+        <dt title="AFK-Zeit, in der trotzdem mindestens zehn Mobs bzw. zehn Blöcke pro Minute fielen">AFK-Farmen</dt>
+        <dd className="num">
+          {afkFarm.mobs > 0 || afkFarm.blocks > 0 ? [afkFarm.mobs > 0 ? `Mobs ${duration(afkFarm.mobs)}` : null, afkFarm.blocks > 0 ? `Blöcke ${duration(afkFarm.blocks)}` : null].filter(Boolean).join(" · ") : "–"}
+        </dd>
+        <dt>Peak-Zuschauer</dt>
+        <dd className="num">{num(p.peakViewers)}</dd>
+        <dt title="Höchste Zuschauerzahl, während der Spieler gleichzeitig auf dem Server war">Peak auf dem Server</dt>
+        <dd className="num">{num(p.peakViewersOnServer ?? 0)}</dd>
+        {streamSeconds > 0 && (
+          <>
+            <dt title="Stream-Zeit, während der Spieler gleichzeitig auf dem Server war">Stream auf dem Server</dt>
+            <dd className="num">{duration(p.streamOnServerSeconds ?? 0)}</dd>
+            <dt title="Stream-Zeit, während der Spieler nicht auf dem Server war">Stream ohne Server</dt>
+            <dd className="num">{duration(p.streamOffServerSeconds ?? 0)}</dd>
+          </>
+        )}
+        <dt>Ereignisse</dt>
+        <dd className="num">{num(mine.length)}</dd>
+      </dl>
+      {history.some((h) => h.viewers !== null) && (
+        <div style={{ marginTop: 12 }}>
+          <p className="eyebrow" style={{ marginBottom: 6 }}>
+            Zuschauer
+          </p>
+          <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Mit wem der Spieler am meisten online war */
+function Gesellschaft({ v }: { v: TimelineView }) {
+  const { overlaps, nameOf, state } = v;
+  return (
+    <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="b-with">
+      <header className="pbox__head">
+        <h3 className="eyebrow" id="b-with">
+          Mitspieler
+        </h3>
+        <p className="muted">Meiste gemeinsame Online-Zeit</p>
+      </header>
+      <ol className="st-board__list">
+        {overlaps.length === 0 ? (
+          <li className="st-board__note">Noch keine Überschneidung gesehen.</li>
+        ) : (
+          overlaps.slice(0, 10).map((o, i) => (
+            <li key={o.player}>
+              <Link
+                className="st-board__row"
+                href={`/spieler/${encodeURIComponent(o.player)}`}
+                title={`${nameOf(o.player)}: ${duration(o.seconds)} gemeinsam online in ${num(o.sessions)} Sessions`}
+              >
+                <span className="st-board__rank num">{i + 1}</span>
+                <Head id={o.player} uuid={state.players[o.player]?.uuid} name={nameOf(o.player)} decorative />
+                <span className="st-board__name">
+                  {nameOf(o.player)}
+                  {o.now && <span className="dot" style={{ marginLeft: 8 }} title="gerade gemeinsam online" />}
+                </span>
+                <span className="st-board__val num">{duration(o.seconds)}</span>
+              </Link>
+            </li>
+          ))
+        )}
+      </ol>
+
+    </section>
+  );
+}
+
+/** Server-Sessions und Streams */
+function SessionListe({ v }: { v: TimelineView }) {
+  const { phases, id, allSessions, now, state, nameOf } = v;
+  return (
+    <div className="box" data-tone="white">
+      <p className="eyebrow" style={{ marginBottom: 10 }}>
+        Sessions &amp; Streams
+      </p>
+      {phases.length === 0 ? (
+        <p className="muted">Noch keine komplette Session gesehen.</p>
+      ) : (
+        <ShowMore height={640} label="Sessions">
+        <ul className="sessions">
+          {phases.slice(0, 40).map((s) => {
+            const with_ = s.kind === "server" ? companionsOf(id, s.start, s.end, allSessions, now) : [];
+            const shown = with_.slice(0, 8);
+            const extra =
+              s.kind !== "server"
+                ? [s.peak ? `Peak ${num(s.peak)} Zuschauer` : null, s.overlap > 0 ? `davon ${duration(s.overlap)} auf dem Server` : "nicht auf dem Server"].filter(Boolean).join(" · ")
+                : s.overlap > 0
+                  ? `davon ${duration(s.overlap)} live`
+                  : null;
+            return (
+              <li key={`${s.kind}${s.start}`} className={`sessions__${s.kind}`}>
+                <span>
+                  {s.kind === "youtube" ? (
+                    <a className="sessions__kind tag" data-tone="youtube" href={`https://www.youtube.com/watch?v=${encodeURIComponent(s.videoId ?? "")}`} target="_blank" rel="noopener" title="Livestream auf YouTube ansehen">
+                      YouTube-Live
+                    </a>
+                  ) : (
+                    <span className="sessions__kind tag" data-tone={s.kind === "stream" ? METRIC_TONE.liveCount : METRIC_TONE.onlineCount}>
+                      {s.kind === "stream" ? "Stream" : "Server"}
+                    </span>
+                  )}{" "}
+                  {dateTime(s.start)}
+                  {s.end ? ` – ${dateTime(s.end).split(", ").pop()}` : " – jetzt"}
+                  {extra && <span className="muted session-with">{extra}</span>}
+                  {with_.length > 0 && (
+                    <span className="muted session-with session-with--heads">
+                      mit
+                      {shown.map((w) => (
+                        <Head key={w.player} id={w.player} uuid={state.players[w.player]?.uuid} name={`${nameOf(w.player)} · ${duration(w.seconds)}`} size={20} src={32} />
+                      ))}
+                      {with_.length > shown.length ? ` +${with_.length - shown.length}` : ""}
+                    </span>
+                  )}
+                </span>
+                <span className="num">{duration(s.seconds)}</span>
+              </li>
+            );
+          })}
+        </ul>
+        </ShowMore>
+      )}
+    </div>
+  );
+}
+
 async function ChatSection({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
   const [{ id, state, events, now, p }, { scope, keep }] = await Promise.all([ctxFor(params), scopeFrom(searchParams)]);
   if (!p) return null;
   // CraftAttack: Nachrichten und geteilte Chats nur aus Streams, in denen der Streamer auf dem Server war (lib/craftScope.ts)
-  const inCa = scope === "ca" ? craftScope(events, await getAllSessions(), Object.values(state.players), now, await getTrackerGaps()) : null;
+  const inCa = scope === "ca" ? await craftFilter(events, state, now) : null;
   const [chat, allShared] = await Promise.all([
     getPlayerTwitchChat(id, 20, inCa ? (m) => inCa({ id: "", at: m.at, type: "chat", where: "twitch", player: m.senderId, meta: { channelId: m.channelId } }) : undefined),
     getPlayerSharedChatSessions(id, inCa ? 100 : 20),

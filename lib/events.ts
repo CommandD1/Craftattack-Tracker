@@ -88,9 +88,6 @@ function voiceWith(e: TrackerEvent): string {
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} und ${names.at(-1)}`;
 }
 
-/** YouTube-Ereignis mit eigenem Link (Video bzw. Livestream) */
-export const isYoutubeEvent = (e: TrackerEvent) => e.type.startsWith("youtube_");
-
 export const EVENT_META: Record<EventType, EventMeta> = {
   join: { label: "Join", tone: "white", text: () => "ist auf den Server gekommen" },
   afk_start: {

@@ -38,12 +38,6 @@ export function getYoutubeLives(): Promise<YoutubeLive[]> {
   }).catch(() => []);
 }
 
-/** Livestream des Spielers, der zu diesem Zeitpunkt lief, mit Position in Sekunden */
-export function youtubeAt(lives: YoutubeLive[], player: string, atMs: number): { id: string; offset: number } | null {
-  const l = lives.find((x) => x.player === player && atMs >= x.start && atMs <= x.end);
-  return l ? { id: l.id, offset: Math.max(0, (atMs - l.start) / 1000) } : null;
-}
-
 export function youtubeMomentUrl(id: string, offsetS: number, leadS = LEAD_S): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${Math.max(0, Math.floor(offsetS - leadS))}s`;
 }

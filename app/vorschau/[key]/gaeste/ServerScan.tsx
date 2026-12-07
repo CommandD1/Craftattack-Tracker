@@ -1,9 +1,8 @@
+import { dmTimeFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { duration, num } from "@/lib/format";
 import type { GuestScan } from "@/lib/guestScan";
 
-const when = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const KIND: Record<string, string> = { advancement: "Fortschritt", chat: "Nachricht", death: "Tod", kill: "Kill", join: "Beigetreten", leave: "Verlassen" };
 const vodAt = (vod: string, s: number) => `https://www.twitch.tv/videos/${vod}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
 
@@ -39,7 +38,7 @@ export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string
           </span>
         </p>
         <p className="muted">
-          Gelesen aus den Aufnahmen aller Streamer, stündlich ergänzt (Stand {when.format(new Date(s.made))}). Nur was dort zu sehen war, also nicht vollständig.{" "}
+          Gelesen aus den Aufnahmen aller Streamer, stündlich ergänzt (Stand {dmTimeFmt.format(new Date(s.made))}). Nur was dort zu sehen war, also nicht vollständig.{" "}
           {s.scan.frames ? `Aus dem eigenen Stream: ${num(s.scan.frames)} Bilder gelesen.` : "Eigener Stream bisher nicht gelesen."}
           {s.scan.open > 0 && ` Noch ${num(s.scan.open)} Abschnitte in der Warteschlange.`}
         </p>
@@ -61,7 +60,7 @@ export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string
                   <tr key={x.from}>
                     <td>
                       <a href={vodAt(x.vod, x.sec)} target="_blank" rel="noopener noreferrer">
-                        {when.format(new Date(x.from))}–{time.format(new Date(x.to))}
+                        {dmTimeFmt.format(new Date(x.from))}–{timeFmt.format(new Date(x.to))}
                       </a>
                     </td>
                     <td className="num">{duration(x.minutes * 60)}</td>
@@ -90,7 +89,7 @@ export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string
                   <tr key={i}>
                     <td>
                       <a href={vodAt(e.vod, e.sec)} target="_blank" rel="noopener noreferrer">
-                        {when.format(new Date(e.at))}
+                        {dmTimeFmt.format(new Date(e.at))}
                       </a>
                     </td>
                     <td>{KIND[e.kind] ?? e.kind}</td>
