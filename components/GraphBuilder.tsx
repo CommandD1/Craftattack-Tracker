@@ -1,5 +1,7 @@
 "use client";
 
+import { Seg } from "@/components/Seg";
+import { playerHref } from "@/lib/playerHref";
 import { timeFmt, dayShortFmt, dayTimeFmt } from "@/lib/dateFormats";
 import { niceStep } from "@/lib/chartScale";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1106,7 +1108,7 @@ function SpielerZeile({ v }: { v: GraphView }) {
         <PlayerMulti
           players={players}
           selected={q.spieler}
-          profileHref={(id) => `/spieler/${encodeURIComponent(id)}`}
+          profileHref={(id) => playerHref(id)}
           max={12}
           onAdd={togglePlayer}
           onRemove={togglePlayer}
@@ -1167,13 +1169,7 @@ function Darstellung({ v }: { v: GraphView }) {
           <input type="datetime-local" value={q.bis} onChange={(e) => set({ bis: e.target.value })} aria-label="Bis" />
         </span>
       )}
-      <div className="gb__seg" role="group" aria-label="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst">
-        {RASTER.map((r) => (
-          <button key={r.key} type="button" aria-pressed={q.raster === r.key} onClick={() => set({ raster: r.key })}>
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <Seg label="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst" items={RASTER} value={q.raster} onPick={(raster) => set({ raster })} />
       {anyCounter && q.ansicht === "zeit" && (
         <div className="gb__seg" role="group" aria-label="Anzeige" title={q.modus === "zuwachs" && multi ? "Zuwachs gilt nur für Zähler, andere Kennzahlen zeigen den Stand" : undefined}>
           <button type="button" aria-pressed={q.modus === "wert"} onClick={() => set({ modus: "wert" })}>

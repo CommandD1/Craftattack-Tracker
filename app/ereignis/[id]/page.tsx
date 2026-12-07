@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { berlinDay } from "@/lib/berlin";
 import { notFound } from "next/navigation";
@@ -135,33 +137,31 @@ async function Detail(props: PageProps<"/ereignis/[id]">) {
         </div>
       </section>
 
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap stack">
-          <VorherNachher v={v} />
+      <Section tone="paper" tight wrap="stack">
+        <VorherNachher v={v} />
 
-          <Verlaeufe v={v} />
+        <Verlaeufe v={v} />
 
-          <Stufen v={v} />
+        <Stufen v={v} />
 
-          <Leiter v={v} />
+        <Leiter v={v} />
 
-          <PaarGespraeche v={v} />
+        <PaarGespraeche v={v} />
 
-          <PaarVerlauf v={v} />
+        <PaarVerlauf v={v} />
 
-          <GleicherFortschritt v={v} />
+        <GleicherFortschritt v={v} />
 
-          <Haeufigkeit v={v} />
+        <Haeufigkeit v={v} />
 
-          <DavorDanach v={v} />
+        <DavorDanach v={v} />
 
-          <PaarDavorDanach v={v} />
+        <PaarDavorDanach v={v} />
 
-          <SonstPassiert v={v} />
+        <SonstPassiert v={v} />
 
-          <WerDaWar v={v} />
-        </div>
-      </section>
+        <WerDaWar v={v} />
+      </Section>
     </>
   );
 }
@@ -173,7 +173,7 @@ function Held({ v }: { v: DetailView }) {
     <div className="vs-hero">
       {/* Kopf öffnet das Profil (statt eines eigenen „Profil von …“-Knopfs) */}
       {e.player && !pair && (
-        <Link href={`/spieler/${encodeURIComponent(e.player)}`} className="vs-face" title={`Profil von ${name}`}>
+        <Link href={playerHref(e.player)} className="vs-face" title={`Profil von ${name}`}>
           <Head id={e.player} uuid={e.uuid ?? p?.uuid} name={name} size={72} src={128} decorative />
         </Link>
       )}
@@ -184,7 +184,7 @@ function Held({ v }: { v: DetailView }) {
         </h1>
         {pair ? (
           <div className="vs-pair" style={{ marginTop: 12 }}>
-            <Link className="vs-pair__side" href={`/spieler/${encodeURIComponent(pair.giver)}`}>
+            <Link className="vs-pair__side" href={playerHref(pair.giver)}>
               <Head id={pair.giver} uuid={puuid(pair.giver)} name={pname(pair.giver)} size={56} src={64} decorative />
               <span>
                 <b>{pname(pair.giver)}</b>
@@ -194,7 +194,7 @@ function Held({ v }: { v: DetailView }) {
             <span className="vs-pair__arrow" aria-hidden="true">
               →
             </span>
-            <Link className="vs-pair__side" href={`/spieler/${encodeURIComponent(pair.receiver)}`}>
+            <Link className="vs-pair__side" href={playerHref(pair.receiver)}>
               <Head id={pair.receiver} uuid={puuid(pair.receiver)} name={pname(pair.receiver)} size={56} src={64} decorative />
               <span>
                 <b>{pname(pair.receiver)}</b>
@@ -218,7 +218,7 @@ function Held({ v }: { v: DetailView }) {
               .split(",")
               .filter((x) => state.players[x])
               .map((x) => (
-                <Link key={x} href={`/spieler/${encodeURIComponent(x)}`} title={pname(x)}>
+                <Link key={x} href={playerHref(x)} title={pname(x)}>
                   <Head id={x} uuid={state.players[x]?.uuid ?? null} name={pname(x)} size={28} />
                 </Link>
               ))}
@@ -351,7 +351,7 @@ function Beteiligte({ v }: { v: DetailView }) {
         {others.map((o, i) => (
           <span key={o}>
             {i > 0 && ", "}
-            <Link href={`/spieler/${encodeURIComponent(o)}`}>
+            <Link href={playerHref(o)}>
               {state.players[o]?.name ?? o}
             </Link>
           </span>
@@ -540,7 +540,7 @@ function PaarGespraeche({ v }: { v: DetailView }) {
               const back = from === pair.receiver;
               return (
                 <li key={m.id} data-cur={m.id === e.id ? "" : undefined} data-in={back ? "" : undefined}>
-                  <Link href={`/spieler/${encodeURIComponent(from)}`} title={`Profil von ${pname(from)}`}>
+                  <Link href={playerHref(from)} title={`Profil von ${pname(from)}`}>
                     <Head id={from} uuid={puuid(from)} name={pname(from)} size={32} decorative />
                   </Link>
                   <Link className="vs-talk__bubble" href={href(m)}>
@@ -780,7 +780,7 @@ function WerDaWar({ v }: { v: DetailView }) {
       <ul className="vs-heads">
         {[...onServer, ...liveElsewhere].map((x) => (
           <li key={x.id} data-live={x.viewers !== null ? "" : undefined} data-off={!x.online ? "" : undefined}>
-            <Link href={`/spieler/${encodeURIComponent(x.id)}`} title={`${x.p!.name}${x.viewers !== null ? ` · ${num(x.viewers)} Zuschauer` : ""}${x.online ? "" : " · nicht auf dem Server"}`}>
+            <Link href={playerHref(x.id)} title={`${x.p!.name}${x.viewers !== null ? ` · ${num(x.viewers)} Zuschauer` : ""}${x.online ? "" : " · nicht auf dem Server"}`}>
               <Head id={x.id} uuid={x.p!.uuid} name={x.p!.name} size={32} />
             </Link>
           </li>

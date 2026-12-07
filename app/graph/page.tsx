@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -26,12 +27,10 @@ async function Graph(props: PageProps<"/graph">) {
           <p>Jede Kennzahl, jeder Rang und jeder Block – für den Server oder einzelne Spieler. Der Link lässt sich teilen.</p>
         </div>
       </section>
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap">
-          {/* key: bei neuen Adress-Parametern (z. B. Link aus dem Profil) die Auswahl neu aufsetzen */}
-          <GraphBuilder key={toSearch(initial).toString()} players={players} initial={initial} items={itemOptions(all)} />
-        </div>
-      </section>
+      <Section tone="paper" tight>
+        {/* key: bei neuen Adress-Parametern (z. B. Link aus dem Profil) die Auswahl neu aufsetzen */}
+        <GraphBuilder key={toSearch(initial).toString()} players={players} initial={initial} items={itemOptions(all)} />
+      </Section>
     </>
   );
 }

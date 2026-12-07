@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { dayTimeFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -97,7 +98,7 @@ export function GraphExplain({
                     <ol className="gx__list">
                       {r.contributions.map((c) => (
                         <li key={c.id}>
-                          <Link href={`/spieler/${encodeURIComponent(c.id)}`} className="gx__who">
+                          <Link href={playerHref(c.id)} className="gx__who">
                             <Head id={c.id} uuid={c.uuid} name={c.name} size={20} src={32} decorative /> {c.name}
                           </Link>
                           <span className="gx__bar" aria-hidden="true">

@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { headUrl, num } from "@/lib/format";
@@ -69,7 +70,7 @@ export function RaidScatter({
         aria-label={label}
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
-        onClick={() => h && router.push(`/spieler/${encodeURIComponent(h.id)}`)}
+        onClick={() => h && router.push(playerHref(h.id))}
         style={{ cursor: h ? "pointer" : undefined }}
       >
         {ticks.map((v) => (

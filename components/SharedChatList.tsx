@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import Link from "next/link";
 import type { SharedChatSession } from "@/lib/store";
 import type { PlayerState } from "@/lib/types";
@@ -29,7 +30,7 @@ export function SharedChatList({
             <span className="shared__state">{running ? "läuft" : "beendet"}</span>
             <span className="shared__who">
               {partners.map((id) => (
-                <Link key={id} className="chat__who" data-role="to" href={`/spieler/${encodeURIComponent(id)}`}>
+                <Link key={id} className="chat__who" data-role="to" href={playerHref(id)}>
                   <Head id={id} uuid={players[id]?.uuid} name={players[id]?.name} size={20} src={32} className="chat__head" />
                 </Link>
               ))}

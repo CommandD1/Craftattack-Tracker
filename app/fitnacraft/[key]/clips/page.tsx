@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -26,27 +27,25 @@ async function Clips(props: PageProps<"/fitnacraft/[key]/clips">) {
       <FcHead k={key} d={d} tab="/clips" title="Clips">
         <p>Die meistgesehenen der {num(total)} Clips aus FitnaCraft-Streams.</p>
       </FcHead>
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap stack">
-          <ul className="filters" aria-label="Spieler">
-            <li>
-              <Link className="tag" href={`${base}/clips`} aria-current={!spieler ? "true" : undefined}>
-                Alle
-              </Link>
-            </li>
-            {d.players
-              .filter((p) => p.clips > 0)
-              .map((p) => (
-                <li key={p.id}>
-                  <Link className="tag" href={`${base}/clips?spieler=${encodeURIComponent(p.id)}`} aria-current={spieler === p.id ? "true" : undefined}>
-                    {p.name} <span className="num">({num(p.clips)})</span>
-                  </Link>
-                </li>
-              ))}
-          </ul>
-          <ClipGrid clips={clips} showPlayer={!spieler} />
-        </div>
-      </section>
+      <Section tone="paper" tight wrap="stack">
+        <ul className="filters" aria-label="Spieler">
+          <li>
+            <Link className="tag" href={`${base}/clips`} aria-current={!spieler ? "true" : undefined}>
+              Alle
+            </Link>
+          </li>
+          {d.players
+            .filter((p) => p.clips > 0)
+            .map((p) => (
+              <li key={p.id}>
+                <Link className="tag" href={`${base}/clips?spieler=${encodeURIComponent(p.id)}`} aria-current={spieler === p.id ? "true" : undefined}>
+                  {p.name} <span className="num">({num(p.clips)})</span>
+                </Link>
+              </li>
+            ))}
+        </ul>
+        <ClipGrid clips={clips} showPlayer={!spieler} />
+      </Section>
     </>
   );
 }

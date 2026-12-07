@@ -1,4 +1,7 @@
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Board, BoardPlace } from "@/components/Board";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
@@ -8,11 +11,9 @@ import { SOURCES } from "@/lib/sources";
 import type { SpecialKey } from "@/lib/leaderboards";
 import { BoardValue } from "@/components/BoardValue";
 import { BoardMove } from "@/components/BoardMove";
-import { BoardValLink } from "@/components/BoardValLink";
 import { passedPlayers } from "@/lib/boardRows";
 import { isAfkKey, isBoardKey, listMetric, listRanksBefore, listRows, type ListKey, type ListRow } from "@/lib/leaderboardRows";
-import { Icon } from "@/components/Icons";
-import { Head } from "@/components/Head";
+import type { Icon } from "@/components/Icons";
 import { HowLink } from "@/components/HowLink";
 import { ItemPicker } from "@/components/ItemPicker";
 import { graphHref } from "@/lib/graphQuery";
@@ -64,7 +65,6 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
 
   const { rows, fmt } = await listRows(key, item, state, now);
   const inApi = new Set((isBoardKey(key) ? (state.latest?.boards?.[key] ?? []) : []).map((e) => e.id));
-  const IconCmp = Icon[b.icon as keyof typeof Icon] ?? Icon.trophy;
   const graphMetric = listMetric(key, item);
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
   const spanHref = (s: Span) =>
@@ -79,7 +79,7 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
     return e.at && now - Date.parse(e.at) > 3600_000 ? `Stand ${ago(e.at, now)}` : "";
   };
 
-  return { quelle, key, spanHref, span, options, item, hasMovement, b, IconCmp, rows, ranksBefore, meta, graphMetric, fmt };
+  return { quelle, key, spanHref, span, options, item, hasMovement, b, rows, ranksBefore, meta, graphMetric, fmt };
 }
 type BoardView = Awaited<ReturnType<typeof loadBoard>>;
 
@@ -87,26 +87,20 @@ async function Boards(props: PageProps<"/bestenlisten">) {
   const v = await loadBoard(props);
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Mehr als Top 10</p>
-          <h1 className="t-1">Bestenlisten</h1>
-          <p>Jeder Spieler, den der Tracker je gesehen hat – nicht nur die Top 10 der API.</p>
-        </div>
-      </section>
+      <PageHead eyebrow="Mehr als Top 10" title="Bestenlisten">
+        <p>Jeder Spieler, den der Tracker je gesehen hat – nicht nur die Top 10 der API.</p>
+      </PageHead>
 
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap bl-layout">
-          {/* Auswahl links, die Liste daneben sofort sichtbar (schmal: Liste zuerst) */}
-          <Auswahl v={v} />
+      <Section tone="paper" tight wrap="bl-layout">
+        {/* Auswahl links, die Liste daneben sofort sichtbar (schmal: Liste zuerst) */}
+        <Auswahl v={v} />
 
-          <Liste v={v} />
-          <HowLink section="bestenlisten" />
-          <a className="bl-jump" href="#listen">
-            Liste wechseln ↓
-          </a>
-        </div>
-      </section>
+        <Liste v={v} />
+        <HowLink section="bestenlisten" />
+        <a className="bl-jump" href="#listen">
+          Liste wechseln ↓
+        </a>
+      </Section>
     </>
   );
 }
@@ -182,68 +176,41 @@ function Auswahl({ v }: { v: BoardView }) {
 
 /** Alle Plätze der gewählten Liste */
 function Liste({ v }: { v: BoardView }) {
-  const { b, IconCmp, rows, key, ranksBefore, span, meta, graphMetric, fmt, hasMovement } = v;
+  const { b, rows, key, ranksBefore, span, meta, graphMetric, fmt, hasMovement } = v;
+  const empty = `Noch keiner. ${key === "followers" ? "Die Liste füllt sich, sobald Follower-Zuwächse während Server-Sessions erfasst werden." : "Die Liste füllt sich, sobald Spieler in der API auftauchen."}`;
+  const title = (
+    <>
+      {b.title} <span className="num">({num(rows.length)})</span>
+    </>
+  );
   return (
-    <section className="box st-board bl-main" data-tone={b.tone} aria-labelledby="fb-h">
-      <header className="st-board__head">
-        <span className="st-board__icon">
-          <IconCmp aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="t-3" id="fb-h">
-            {b.title} <span className="num">({num(rows.length)})</span>
-          </h2>
-          <p className="st-board__sub">
-            {b.sub}
-
-          </p>
-        </div>
-      </header>
-      <ol className="st-board__list st-board__list--full">
-        {rows.length === 0 ? (
-          <li className="st-board__note">
-            Noch keiner. {key === "followers" ? "Die Liste füllt sich, sobald Follower-Zuwächse während Server-Sessions erfasst werden." : "Die Liste füllt sich, sobald Spieler in der API auftauchen."}
-          </li>
-        ) : (
-          rows.map((e, i) => {
-            const before = ranksBefore[e.id];
-            const diff = before === undefined ? null : before - (i + 1);
-            const title = `Vor ${SPANS[span].label} Platz ${before}`;
-            return (
-              <li key={e.id}>
-                <Link className="st-board__row st-board__row--full" href={`/spieler/${encodeURIComponent(e.id)}`}>
-                  <span className="st-board__rank num">{i + 1}</span>
-                  <Head id={e.id} uuid={e.uuid} name={e.name} decorative />
-                  <span className="st-board__name">
-                    {e.name}
-                    {e.online && <span className="dot" style={{ display: "inline-block", marginLeft: 8, verticalAlign: "middle" }} title="online" />}
-                  </span>
-                  <span className="st-board__meta">{meta(e)}</span>
-                  <span className="st-board__val num" data-linked={graphMetric ? true : undefined} aria-hidden={graphMetric ? true : undefined}>
-                    {key === "damageDealt" ? <BoardValue k={key} v={e.value} /> : fmt(e.value)}
-                  </span>
-                  {/* Platzhalter: der Pfeil liegt als eigener Link darüber */}
-                  <span className="st-board__mv" aria-hidden="true" />
-                </Link>
-                {graphMetric && (
-                  <BoardValLink href={graphHref(graphMetric, [e.id])} name={e.name}>
-                    {key === "damageDealt" ? <BoardValue k={key} v={e.value} /> : fmt(e.value)}
-                  </BoardValLink>
-                )}
-                {hasMovement && (
-                  <BoardMove
-                    diff={diff}
-                    title={title}
-                    newTitle={`Vor ${SPANS[span].label} noch nicht erfasst`}
-                    href={graphMetric ? graphHref(graphMetric, [e.id, ...passedPlayers(rows, i, ranksBefore)], span) : null}
-                  />
-                )}
-              </li>
-            );
-          })
-        )}
-      </ol>
-    </section>
+    <Board full id="fb-h" tone={b.tone} icon={b.icon as keyof typeof Icon} title={title} sub={b.sub} empty={empty}>
+      {rows.map((e, i) => {
+        const before = ranksBefore[e.id];
+        return (
+          <BoardPlace
+            key={e.id}
+            full
+            gap
+            rank={i + 1}
+            player={e}
+            meta={meta(e)}
+            value={key === "damageDealt" ? <BoardValue k={key} v={e.value} /> : fmt(e.value)}
+            graph={graphMetric && graphHref(graphMetric, [e.id])}
+            move={
+              hasMovement && (
+                <BoardMove
+                  diff={before === undefined ? null : before - (i + 1)}
+                  title={`Vor ${SPANS[span].label} Platz ${before}`}
+                  newTitle={`Vor ${SPANS[span].label} noch nicht erfasst`}
+                  href={graphMetric ? graphHref(graphMetric, [e.id, ...passedPlayers(rows, i, ranksBefore)], span) : null}
+                />
+              )
+            }
+          />
+        );
+      })}
+    </Board>
   );
 }
 

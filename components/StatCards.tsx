@@ -1,4 +1,5 @@
 /** Verlaufs-Karte (Sparkline mit Achse, Link in den Graphen) und Rekord-Kachel; genutzt von /statistik und /twitch */
+import { playerHref } from "@/lib/playerHref";
 import { dMonTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Head } from "@/components/Head";
@@ -90,7 +91,7 @@ export function Record({
       <dd>
         <span className="num record__val">{value}</span>
         {who && (
-          <Link className="record__who" href={`/spieler/${encodeURIComponent(who.id)}`}>
+          <Link className="record__who" href={playerHref(who.id)}>
             <Head id={who.id} uuid={uuid} name={who.name} size={24} decorative />
             <span>{who.name}</span>
           </Link>

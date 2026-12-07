@@ -1,12 +1,14 @@
 "use client";
 
+import { Seg } from "@/components/Seg";
+import { playerHref } from "@/lib/playerHref";
+import { Fig } from "@/components/Fig";
 import { utcDayDmFmt } from "@/lib/dateFormats";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/selectedPlayer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetzView, NaeheView } from "./CommunityViews";
 import { recolor } from "./GroupViews";
-import { FigValue } from "./FigValue";
 import { Head } from "./Head";
 import { PlayerSearch } from "./PlayerSearch";
 import type { GraphEdge, GraphNode } from "./ConnectionGraph";
@@ -268,34 +270,13 @@ function Kennzahlen({ v }: { v: ExplorerView }) {
   const { raids, chats, voiceHours, titleHours, msgs, counts, activeCount, s, fg, linked, analysis } = v;
   return (
     <dl className="grid st-figs st-figs--7">
-      <div className="box st-fig" data-tone="twitch">
-        <dt>Raids</dt>
-        <FigValue>{num(raids)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="diamond">
-        <dt title="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">Geteilte Chats</dt>
-        <FigValue>{num(chats)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="amethyst">
-        <dt title="Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)">Voicechat</dt>
-        <FigValue unit="Std">{num(voiceHours)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="grass">
-        <dt title="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar">Im Titel genannt</dt>
-        <FigValue unit="Std">{num(titleHours)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="gold">
-        <dt title="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">Chat-Nachrichten</dt>
-        <FigValue>{num(msgs)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="pink">
-        <dt title={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>Verbindungen</dt>
-        <FigValue>{num(counts.length)}</FigValue>
-      </div>
-      <div className="box st-fig" data-tone="sky">
-        <dt>{!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"}</dt>
-        <FigValue unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</FigValue>
-      </div>
+      <Fig tone="twitch" label="Raids">{num(raids)}</Fig>
+      <Fig tone="diamond" label="Geteilte Chats" hint="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">{num(chats)}</Fig>
+      <Fig tone="amethyst" label="Voicechat" hint="Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)" unit="Std">{num(voiceHours)}</Fig>
+      <Fig tone="grass" label="Im Titel genannt" hint="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar" unit="Std">{num(titleHours)}</Fig>
+      <Fig tone="gold" label="Chat-Nachrichten" hint="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">{num(msgs)}</Fig>
+      <Fig tone="pink" label="Verbindungen" hint={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>{num(counts.length)}</Fig>
+      <Fig tone="sky" label={!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"} unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</Fig>
     </dl>
   );
 }
@@ -355,7 +336,7 @@ function ProfilLink({ v }: { v: ExplorerView }) {
   const { focus, name, byId, fg, linkedFocus, analysis } = v;
   return (
     focus && (
-      <Link className="cs__profile" href={`/spieler/${encodeURIComponent(focus)}`} title={`Profil von ${name(focus)} öffnen`}>
+      <Link className="cs__profile" href={playerHref(focus)} title={`Profil von ${name(focus)} öffnen`}>
         <Head id={focus} uuid={byId.get(focus)?.uuid} name={name(focus)} size={24} decorative />
         <span>
           <b>Profil von {name(focus)}</b>
@@ -608,14 +589,3 @@ function DayRange({ last, from, to, label, onChange }: { last: number; from: num
   );
 }
 
-function Seg<K extends string>({ label, items, value, onPick }: { label: string; items: { key: K; label: string; hint: string }[]; value: K; onPick: (k: K) => void }) {
-  return (
-    <div className="gb__seg" role="group" aria-label={label}>
-      {items.map((i) => (
-        <button key={i.key} type="button" aria-pressed={value === i.key} title={i.hint || undefined} onClick={() => onPick(i.key)}>
-          {i.label}
-        </button>
-      ))}
-    </div>
-  );
-}

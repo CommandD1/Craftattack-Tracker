@@ -1,3 +1,6 @@
+import { DataTable } from "@/components/DataTable";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -29,63 +32,47 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/namen">) {
   const name = (id: string) => state.players[id]?.name ?? id;
   return (
     <div className="cq">
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            Vorschau · <Link href={`${root}/chat`}>Ingame-Chat</Link> · <Link href={`${root}/chat/qualitaet`}>Qualität</Link>
-          </p>
-          <h1>Ingame-Namen</h1>
-          <p className="lead">
-            Welche gelesenen Namen welchem Spieler zugeordnet sind. Die Texterkennung verwechselt ähnliche Zeichen (m/n, l/i, 0/O …); diese Varianten sind
-            zusammengelegt. Eine Regel gilt für alle Lesungen dieses Namens, auch künftige, und wirkt nach der nächsten Chat-Auswertung.
-            {data ? ` Stand ${dmTimeFmt.format(new Date(data.made))} Uhr.` : ""}
-          </p>
-        </div>
-      </section>
-      <section className="block">
-        <div className="wrap">
-          {data ? <NameList data={slim(data)} players={players} endpoint={`${root}/chat/namen/daten`} /> : <p>Noch keine Daten (scripts/chat/export-chat-names.mjs).</p>}
-        </div>
-      </section>
+      <PageHead eyebrow={<>Vorschau · <Link href={`${root}/chat`}>Ingame-Chat</Link> · <Link href={`${root}/chat/qualitaet`}>Qualität</Link></>} title="Ingame-Namen">
+        <p className="lead">
+          Welche gelesenen Namen welchem Spieler zugeordnet sind. Die Texterkennung verwechselt ähnliche Zeichen (m/n, l/i, 0/O …); diese Varianten sind
+          zusammengelegt. Eine Regel gilt für alle Lesungen dieses Namens, auch künftige, und wirkt nach der nächsten Chat-Auswertung.
+          {data ? ` Stand ${dmTimeFmt.format(new Date(data.made))} Uhr.` : ""}
+        </p>
+      </PageHead>
+      <Section>
+        {data ? <NameList data={slim(data)} players={players} endpoint={`${root}/chat/namen/daten`} /> : <p>Noch keine Daten (scripts/chat/export-chat-names.mjs).</p>}
+      </Section>
       {data?.mixed && data.mixedStats && (
-        <section className="block" data-tone="paper">
-          <div className="wrap">
-            <h2 className="t-2">Zusammengelegte Ereignisse verschiedener Spieler</h2>
-            <p className="yt-lead">
-              Schreiben viele gleichzeitig dasselbe („liege wie“, „vote …“), legt die Auswertung die Lesungen zu einem Ereignis zusammen, obwohl sie von verschiedenen
-              Spielern stammen. Betroffen: {num(data.mixedStats.mixed)} von {num(data.mixedStats.events)} mehrfach gelesenen Ereignissen, darin etwa{" "}
-              {num(data.mixedStats.lost)} Nachrichten anderer Spieler. Das ist ein Fehler der Zusammenfassung, keine Namensfrage – eine Regel hilft hier nicht.
-            </p>
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    <th>Zeit</th>
-                    <th>Art</th>
-                    <th>Text</th>
-                    <th>gezählt für</th>
-                    <th>gelesene Spieler (Lesungen)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.mixed.slice(0, 40).map((m) => (
-                    <tr key={m.id}>
-                      <td>{dmTimeFmt.format(new Date(m.at))}</td>
-                      <td>{KIND[m.kind] ?? m.kind}</td>
-                      <td>{m.text}</td>
-                      <td>
-                        <b>{name(m.player)}</b>
-                      </td>
-                      <td>
-                        <small>{m.who.map(([p, c]) => `${name(p)} ${c}`).join(", ")}</small>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+        <Section title="Zusammengelegte Ereignisse verschiedener Spieler" tone="paper">
+          <p className="yt-lead">
+            Schreiben viele gleichzeitig dasselbe („liege wie“, „vote …“), legt die Auswertung die Lesungen zu einem Ereignis zusammen, obwohl sie von verschiedenen
+            Spielern stammen. Betroffen: {num(data.mixedStats.mixed)} von {num(data.mixedStats.events)} mehrfach gelesenen Ereignissen, darin etwa{" "}
+            {num(data.mixedStats.lost)} Nachrichten anderer Spieler. Das ist ein Fehler der Zusammenfassung, keine Namensfrage – eine Regel hilft hier nicht.
+          </p>
+          <DataTable
+            head={[
+              "Zeit",
+              "Art",
+              "Text",
+              "gezählt für",
+              "gelesene Spieler (Lesungen)",
+            ]}
+          >
+            {data.mixed.slice(0, 40).map((m) => (
+              <tr key={m.id}>
+                <td>{dmTimeFmt.format(new Date(m.at))}</td>
+                <td>{KIND[m.kind] ?? m.kind}</td>
+                <td>{m.text}</td>
+                <td>
+                  <b>{name(m.player)}</b>
+                </td>
+                <td>
+                  <small>{m.who.map(([p, c]) => `${name(p)} ${c}`).join(", ")}</small>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        </Section>
       )}
     </div>
   );

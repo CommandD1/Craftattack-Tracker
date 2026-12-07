@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { headUrl, percent } from "@/lib/format";
@@ -154,7 +155,7 @@ export function CentralRings({
                   onClick={() => onSelect(c.id)}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    router.push(`/spieler/${encodeURIComponent(c.id)}`);
+                    router.push(playerHref(c.id));
                   }}
                   role="button"
                   tabIndex={0}

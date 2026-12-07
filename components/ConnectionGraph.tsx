@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { useRouter } from "next/navigation";
 import { Delaunay } from "d3-delaunay";
 import { useEffect, useRef, useState } from "react";
@@ -559,7 +560,7 @@ export function ConnectionGraph({
         selectRef.current(was.id);
         return;
       }
-      router.push(hrefRef.current?.(was.id) ?? `/spieler/${encodeURIComponent(was.id)}`);
+      router.push(hrefRef.current?.(was.id) ?? playerHref(was.id));
     };
     // Mit Auswahl beim Anklicken: Rechtsklick (Handy: lange drücken) öffnet das Profil
     const onContext = (ev: MouseEvent) => {
@@ -568,7 +569,7 @@ export function ConnectionGraph({
       if (!n) return;
       ev.preventDefault();
       drag = null;
-      router.push(hrefRef.current?.(n.id) ?? `/spieler/${encodeURIComponent(n.id)}`);
+      router.push(hrefRef.current?.(n.id) ?? playerHref(n.id));
     };
     const onLeave = () => {
       if (drag) return;

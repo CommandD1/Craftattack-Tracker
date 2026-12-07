@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -155,7 +156,7 @@ export function Timelapse({ data }: { data: TimelapseData }) {
               const state = isLive && isOn ? (isAfk ? `live, auf dem Server, ${afkText}` : "live, auf dem Server") : isLive ? "live, nicht auf dem Server" : isAfk ? `auf dem Server, ${afkText}` : isOn ? "auf dem Server" : "";
               return (
                 <li key={p.id} data-on={isOn ? "true" : undefined} data-afk={isAfk ? (farm ?? "true") : undefined} data-live={isLive ? "true" : undefined}>
-                  <Link href={`/spieler/${encodeURIComponent(p.id)}`}>
+                  <Link href={playerHref(p.id)}>
                     <Head id={p.id} uuid={p.uuid} name={`${p.name}${state ? ` · ${state}` : ""}`} size={40} className="" />
                     {isAfk && (
                       <span className={farm ? "zr__afk zr__afk--farm" : "zr__afk"} aria-hidden="true">

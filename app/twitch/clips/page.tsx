@@ -1,9 +1,12 @@
+import { Fig } from "@/components/Fig";
+import { DataTable } from "@/components/DataTable";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dayDmTimeFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
@@ -67,55 +70,50 @@ async function Clips(props: PageProps<"/twitch/clips">) {
   const clipperTable = (rows: Clipper[], main: "clips" | "views" | "streamers") => {
     const max = Math.max(1, ...rows.map((r) => (main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length)));
     return (
-      <div className="yt-scroll">
-        <table className="yt-table">
-          <thead>
-            <tr>
-              <th className="yt-num">#</th>
-              <th>Clipper</th>
-              <th className="yt-num">Clips</th>
-              <th className="yt-num">Aufrufe</th>
-              <th className="yt-num">Streamer</th>
-              <th aria-hidden="true" />
-              <th>clippt vor allem</th>
-              <th>meistgesehener Clip</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.name}>
-                <td className="yt-num">{i + 1}</td>
-                <td>
-                  <strong>{r.name}</strong>
-                </td>
-                <td className="yt-num">{num(r.clips)}</td>
-                <td className="yt-num">{num(r.views)}</td>
-                <td className="yt-num">{num(r.streamers.length)}</td>
-                <td className="yt-barcell">
-                  <Bar v={main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length} max={max} />
-                </td>
-                <td>
-                  {r.streamers.slice(0, 3).map(([id, n], k) => (
-                    <span key={id}>
-                      {k > 0 && ", "}
-                      <Link href={`/twitch/clips?spieler=${encodeURIComponent(id)}`} scroll={false}>
-                        {name(id)}
-                      </Link>{" "}
-                      <small className="muted">{num(n)}</small>
-                    </span>
-                  ))}
-                </td>
-                <td>
-                  <a href={r.best.url} target="_blank" rel="noopener">
-                    {r.best.title}
-                  </a>{" "}
-                  <small className="muted">{num(r.best.views)}</small>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        head={[
+          { label: "#", num: true },
+          "Clipper",
+          { label: "Clips", num: true },
+          { label: "Aufrufe", num: true },
+          { label: "Streamer", num: true },
+          "",
+          "clippt vor allem",
+          "meistgesehener Clip",
+        ]}
+      >
+        {rows.map((r, i) => (
+          <tr key={r.name}>
+            <td className="yt-num">{i + 1}</td>
+            <td>
+              <strong>{r.name}</strong>
+            </td>
+            <td className="yt-num">{num(r.clips)}</td>
+            <td className="yt-num">{num(r.views)}</td>
+            <td className="yt-num">{num(r.streamers.length)}</td>
+            <td className="yt-barcell">
+              <Bar v={main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length} max={max} />
+            </td>
+            <td>
+              {r.streamers.slice(0, 3).map(([id, n], k) => (
+                <span key={id}>
+                  {k > 0 && ", "}
+                  <Link href={`/twitch/clips?spieler=${encodeURIComponent(id)}`} scroll={false}>
+                    {name(id)}
+                  </Link>{" "}
+                  <small className="muted">{num(n)}</small>
+                </span>
+              ))}
+            </td>
+            <td>
+              <a href={r.best.url} target="_blank" rel="noopener">
+                {r.best.title}
+              </a>{" "}
+              <small className="muted">{num(r.best.views)}</small>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
     );
   };
 
@@ -123,181 +121,133 @@ async function Clips(props: PageProps<"/twitch/clips">) {
 
   return (
     <div className="tw-page">
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            <Link href={`/twitch${player ? `?spieler=${P}` : ""}`}>Twitch</Link> · Clips
-          </p>
-          <h1 className="t-1">{player ? `Clips von ${pname}` : "Twitch-Clips"}</h1>
-          <p className="lead">
-            Clips sind das, was die Zuschauer festhalten wollten. Gezählt werden Clips aus Streams auf dem Server. Ein Moment = Clips desselben Streams im Abstand von
-            höchstens 90 Sekunden; entscheidend ist, wie viele <em>verschiedene</em> Leute ihn geclippt haben. Bots wie Fossabot zählen nicht als Clipper.
-          </p>
-          <div className="yt-pick">
-            <PlayerPickNav players={pick} value={player} base="/twitch/clips" label="Streamer" />
-          </div>
-          <PlayerMemory value={player} known={streamers} />
+      <PageHead eyebrow={<><Link href={`/twitch${player ? `?spieler=${P}` : ""}`}>Twitch</Link> · Clips</>} title={player ? `Clips von ${pname}` : "Twitch-Clips"}>
+        <p className="lead">
+          Clips sind das, was die Zuschauer festhalten wollten. Gezählt werden Clips aus Streams auf dem Server. Ein Moment = Clips desselben Streams im Abstand von
+          höchstens 90 Sekunden; entscheidend ist, wie viele <em>verschiedene</em> Leute ihn geclippt haben. Bots wie Fossabot zählen nicht als Clipper.
+        </p>
+        <div className="yt-pick">
+          <PlayerPickNav players={pick} value={player} base="/twitch/clips" label="Streamer" />
         </div>
-      </section>
+        <PlayerMemory value={player} known={streamers} />
+      </PageHead>
 
-      <section className="block block--tight" data-tone="ink">
-        <div className="wrap">
-          <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="twitch">
-              <dt>Clips</dt>
-              <FigValue>{num(data.clips)}</FigValue>
-            </div>
-            <Link href="#cl-clipper" className="box st-fig" data-tone="twitch">
-              <dt>Clipper</dt>
-              <FigValue>{num(data.clippers)}</FigValue>
-            </Link>
-            <div className="box st-fig" data-tone="twitch">
-              <dt>Aufrufe der Clips</dt>
-              <FigValue unit={fig(data.views)[1]}>{fig(data.views)[0]}</FigValue>
-            </div>
-            <Link href="#cl-momente" className="box st-fig" data-tone="twitch">
-              <dt title="Momente, die mindestens 5 verschiedene Leute geclippt haben">Große Momente</dt>
-              <FigValue unit={`von ${num(data.moments)}`}>{num(data.bigMoments)}</FigValue>
-            </Link>
-            {!player && (
-              <Link href="#cl-gemeinsam" className="box st-fig" data-tone="twitch">
-                <dt title="Momente, die auf mindestens 3 Streams gleichzeitig geclippt wurden">Gemeinsame Momente</dt>
-                <FigValue>{num(data.shared.length)}</FigValue>
-              </Link>
-            )}
-          </dl>
-        </div>
-      </section>
-
-      <section className="block" data-tone="paper" aria-labelledby="cl-momente">
-        <div className="wrap">
-          <h2 className="t-2" id="cl-momente">
-            Meistgeclippte Momente
-          </h2>
-          <p className="yt-lead">Nach Zahl der verschiedenen Clipper. Das Bild zeigt den meistgesehenen Clip des Moments, ein Klick öffnet ihn auf Twitch.</p>
-          {data.topMoments.length ? (
-            <ShowMore height={900} label="Momente">
-              <ul className="clips">{data.topMoments.map((m) => moment(m, !player))}</ul>
-            </ShowMore>
-          ) : (
-            <p className="muted">Noch keine Clips.</p>
+      <Section tone="ink" tight>
+        <dl className="grid st-figs">
+          <Fig tone="twitch" label="Clips">{num(data.clips)}</Fig>
+          <Fig href="#cl-clipper" tone="twitch" label="Clipper">{num(data.clippers)}</Fig>
+          <Fig tone="twitch" label="Aufrufe der Clips" unit={fig(data.views)[1]}>{fig(data.views)[0]}</Fig>
+          <Fig href="#cl-momente" tone="twitch" label="Große Momente" hint="Momente, die mindestens 5 verschiedene Leute geclippt haben" unit={`von ${num(data.moments)}`}>{num(data.bigMoments)}</Fig>
+          {!player && (
+            <Fig href="#cl-gemeinsam" tone="twitch" label="Gemeinsame Momente" hint="Momente, die auf mindestens 3 Streams gleichzeitig geclippt wurden">{num(data.shared.length)}</Fig>
           )}
-        </div>
-      </section>
+        </dl>
+      </Section>
+
+      <Section id="cl-momente" title="Meistgeclippte Momente" tone="paper">
+        <p className="yt-lead">Nach Zahl der verschiedenen Clipper. Das Bild zeigt den meistgesehenen Clip des Moments, ein Klick öffnet ihn auf Twitch.</p>
+        {data.topMoments.length ? (
+          <ShowMore height={900} label="Momente">
+            <ul className="clips">{data.topMoments.map((m) => moment(m, !player))}</ul>
+          </ShowMore>
+        ) : (
+          <p className="muted">Noch keine Clips.</p>
+        )}
+      </Section>
 
       {data.shared.length > 0 && (
-        <section className="block" data-tone="paper" aria-labelledby="cl-gemeinsam">
-          <div className="wrap">
-            <h2 className="t-2" id="cl-gemeinsam">
-              Gemeinsame Momente
-            </h2>
-            <p className="yt-lead">
-              Wurde auf mindestens drei Streams innerhalb weniger Minuten geclippt (je mindestens 3 Clipper), war es vermutlich ein Ereignis, das mehrere gemeinsam erlebt
-              haben – hier aus jedem Blickwinkel.
-            </p>
-            <ol className="cl-shared">
-              {data.shared.map((s) => (
-                <li key={s.at} className="box" data-tone="white">
-                  <p className="cl-shared__head">
-                    <strong>{dayDmTimeFmt.format(new Date(s.at))}</strong> · {num(s.parts.length)} Streams · {num(s.clippers)} Clipper ·{" "}
-                    <Link href={`/zeitstrahl?tag=${isoDayFmt.format(new Date(s.at))}`}>Zeitstrahl</Link>
-                  </p>
-                  <ul className="cl-shared__parts">
-                    {s.parts.map((p) => (
-                      <li key={p.player}>
-                        {who(p.player, 18)} <small className="muted">{num(p.clippers)} Clipper</small>{" "}
-                        <a href={p.top.url} target="_blank" rel="noopener">
-                          {p.top.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <Section id="cl-gemeinsam" title="Gemeinsame Momente" tone="paper">
+          <p className="yt-lead">
+            Wurde auf mindestens drei Streams innerhalb weniger Minuten geclippt (je mindestens 3 Clipper), war es vermutlich ein Ereignis, das mehrere gemeinsam erlebt
+            haben – hier aus jedem Blickwinkel.
+          </p>
+          <ol className="cl-shared">
+            {data.shared.map((s) => (
+              <li key={s.at} className="box" data-tone="white">
+                <p className="cl-shared__head">
+                  <strong>{dayDmTimeFmt.format(new Date(s.at))}</strong> · {num(s.parts.length)} Streams · {num(s.clippers)} Clipper ·{" "}
+                  <Link href={`/zeitstrahl?tag=${isoDayFmt.format(new Date(s.at))}`}>Zeitstrahl</Link>
+                </p>
+                <ul className="cl-shared__parts">
+                  {s.parts.map((p) => (
+                    <li key={p.player}>
+                      {who(p.player, 18)} <small className="muted">{num(p.clippers)} Clipper</small>{" "}
+                      <a href={p.top.url} target="_blank" rel="noopener">
+                        {p.top.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </Section>
       )}
 
       {!player && (
-        <section className="block" data-tone="paper" aria-labelledby="cl-streamer">
-          <div className="wrap">
-            <h2 className="t-2" id="cl-streamer">
-              Streamer
-            </h2>
-            <p className="yt-lead">
-              Nach Zahl der verschiedenen Clipper. „Top 5“ = Anteil der Clips von den fünf fleißigsten Clippern: hoch heißt, eine kleine Stammgruppe clippt fast alles.
-            </p>
-            <ShowMore height={720} label="Streamer">
-              <div className="yt-scroll">
-                <table className="yt-table">
-                  <thead>
-                    <tr>
-                      <th className="yt-num">#</th>
-                      <th>Streamer</th>
-                      <th className="yt-num">Clipper</th>
-                      <th aria-hidden="true" />
-                      <th className="yt-num">Clips</th>
-                      <th className="yt-num">Aufrufe</th>
-                      <th className="yt-num" title="Momente mit mindestens 5 Clippern">Große Momente</th>
-                      <th className="yt-num" title="Anteil der Clips von den fünf fleißigsten Clippern">Top 5</th>
-                      <th className="yt-num">Bot-Clips</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {all.streamers
-                      .filter((s) => state.players[s.id])
-                      .map((s, i) => (
-                        <tr key={s.id}>
-                          <td className="yt-num">{i + 1}</td>
-                          <td>{who(s.id)}</td>
-                          <td className="yt-num">
-                            <strong>{num(s.clippers)}</strong>
-                          </td>
-                          <td className="yt-barcell">
-                            <Bar v={s.clippers} max={maxClippers} />
-                          </td>
-                          <td className="yt-num">{num(s.clips)}</td>
-                          <td className="yt-num">{num(s.views)}</td>
-                          <td className="yt-num">{num(s.bigMoments)}</td>
-                          <td className="yt-num">{Math.round(s.top5Share * 100)} %</td>
-                          <td className="yt-num">{s.bots ? num(s.bots) : "–"}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </ShowMore>
-          </div>
-        </section>
+        <Section id="cl-streamer" title="Streamer" tone="paper">
+          <p className="yt-lead">
+            Nach Zahl der verschiedenen Clipper. „Top 5“ = Anteil der Clips von den fünf fleißigsten Clippern: hoch heißt, eine kleine Stammgruppe clippt fast alles.
+          </p>
+          <ShowMore height={720} label="Streamer">
+            <DataTable
+              head={[
+                { label: "#", num: true },
+                "Streamer",
+                { label: "Clipper", num: true },
+                "",
+                { label: "Clips", num: true },
+                { label: "Aufrufe", num: true },
+                { label: "Große Momente", num: true, hint: "Momente mit mindestens 5 Clippern" },
+                { label: "Top 5", num: true, hint: "Anteil der Clips von den fünf fleißigsten Clippern" },
+                { label: "Bot-Clips", num: true },
+              ]}
+            >
+              {all.streamers
+                .filter((s) => state.players[s.id])
+                .map((s, i) => (
+                  <tr key={s.id}>
+                    <td className="yt-num">{i + 1}</td>
+                    <td>{who(s.id)}</td>
+                    <td className="yt-num">
+                      <strong>{num(s.clippers)}</strong>
+                    </td>
+                    <td className="yt-barcell">
+                      <Bar v={s.clippers} max={maxClippers} />
+                    </td>
+                    <td className="yt-num">{num(s.clips)}</td>
+                    <td className="yt-num">{num(s.views)}</td>
+                    <td className="yt-num">{num(s.bigMoments)}</td>
+                    <td className="yt-num">{Math.round(s.top5Share * 100)} %</td>
+                    <td className="yt-num">{s.bots ? num(s.bots) : "–"}</td>
+                  </tr>
+                ))}
+            </DataTable>
+          </ShowMore>
+        </Section>
       )}
 
-      <section className="block" data-tone="paper" aria-labelledby="cl-clipper">
-        <div className="wrap">
-          <h2 className="t-2" id="cl-clipper">
-            Clipper
-          </h2>
-          <p className="yt-lead">
-            Twitch-Konten, die {player ? `bei ${pname}` : "auf dem Server"} am meisten geclippt haben (ohne Bots{data.botClips ? `, die ${num(data.botClips)} Clips gemacht haben` : ""}).
-          </p>
-          <h3 className="t-3">Die meisten Clips</h3>
-          <ShowMore height={560} label="Clipper">
-            {clipperTable(data.byClips, "clips")}
-          </ShowMore>
-          <h3 className="t-3">Die meistgesehenen Clips</h3>
-          <ShowMore height={560} label="Clipper">
-            {clipperTable(data.byViews, "views")}
-          </ShowMore>
-          {!player && (
-            <>
-              <h3 className="t-3">Bei den meisten Streamern</h3>
-              <ShowMore height={560} label="Clipper">
-                {clipperTable(data.allround, "streamers")}
-              </ShowMore>
-            </>
-          )}
-        </div>
-      </section>
+      <Section id="cl-clipper" title="Clipper" tone="paper">
+        <p className="yt-lead">
+          Twitch-Konten, die {player ? `bei ${pname}` : "auf dem Server"} am meisten geclippt haben (ohne Bots{data.botClips ? `, die ${num(data.botClips)} Clips gemacht haben` : ""}).
+        </p>
+        <h3 className="t-3">Die meisten Clips</h3>
+        <ShowMore height={560} label="Clipper">
+          {clipperTable(data.byClips, "clips")}
+        </ShowMore>
+        <h3 className="t-3">Die meistgesehenen Clips</h3>
+        <ShowMore height={560} label="Clipper">
+          {clipperTable(data.byViews, "views")}
+        </ShowMore>
+        {!player && (
+          <>
+            <h3 className="t-3">Bei den meisten Streamern</h3>
+            <ShowMore height={560} label="Clipper">
+              {clipperTable(data.allround, "streamers")}
+            </ShowMore>
+          </>
+        )}
+      </Section>
     </div>
   );
 }

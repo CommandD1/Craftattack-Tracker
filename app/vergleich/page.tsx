@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -122,7 +124,7 @@ async function Start({ bad, focus, names }: { bad: boolean; focus?: string; name
                   <span className="cmp-strong__place num">{s.place}</span>
                   <Head id={s.id} uuid={names.uuidOf(s.id)} name={names.nameOf(s.id)} size={28} src={32} decorative />
                   <span className="cmp-strong__who">
-                    <Link href={`/spieler/${encodeURIComponent(s.id)}`}>{names.nameOf(s.id)}</Link>
+                    <Link href={playerHref(s.id)}>{names.nameOf(s.id)}</Link>
                     <small className="muted">stärkste Kennzahl: {s.best.label}</small>
                   </span>
                   <span className="cmp-strong__bar" title={`Übertrifft im Schnitt ${percent(s.score)} der Spieler`}>
@@ -188,47 +190,43 @@ function Compare({ d, names }: { d: CompareData; names: Names }) {
   const moreB = leads.filter((x) => x === "b").length;
   return (
     <>
-      <section className="block block--tight" data-tone="ink">
-        <div className="wrap">
-          <div className="cmp-head">
-            <PlayerCard p={a} side="a" s={d.strengthA} of={d.strengthOf} />
-            <div className="cmp-head__mid">
-              <p className="cmp-score num">
-                <span data-side="a">{moreA}</span>
-                <span className="muted">:</span>
-                <span data-side="b">{moreB}</span>
-              </p>
-              <p className="muted cmp-score__note">Kennzahlen, bei denen einer vorne liegt. Bei Toden, erlittenem Schaden, Totems und AFK gewinnt, wer weniger hat; Gleichstand und fehlende Werte zählen nicht.</p>
-            </div>
-            <PlayerCard p={b} side="b" s={d.strengthB} of={d.strengthOf} />
+      <Section tone="ink" tight>
+        <div className="cmp-head">
+          <PlayerCard p={a} side="a" s={d.strengthA} of={d.strengthOf} />
+          <div className="cmp-head__mid">
+            <p className="cmp-score num">
+              <span data-side="a">{moreA}</span>
+              <span className="muted">:</span>
+              <span data-side="b">{moreB}</span>
+            </p>
+            <p className="muted cmp-score__note">Kennzahlen, bei denen einer vorne liegt. Bei Toden, erlittenem Schaden, Totems und AFK gewinnt, wer weniger hat; Gleichstand und fehlende Werte zählen nicht.</p>
           </div>
+          <PlayerCard p={b} side="b" s={d.strengthB} of={d.strengthOf} />
         </div>
-      </section>
+      </Section>
 
       <InsightSection d={d} />
 
-      <section className="block" data-tone="paper">
-        <div className="wrap stack">
-          <div className="section-head">
-            <h2 className="t-3">Kopf an Kopf</h2>
-            <p className="muted">
-              Unter jedem Wert: je Stunde Spielzeit ({dec(d.hoursA)} bzw. {dec(d.hoursB)} Std). ↓ = weniger ist besser. Klick auf eine Kennzahl öffnet beide im Graphen.
-            </p>
-          </div>
-          <div className="cmp-groups">
-            {d.groups.map((g) => (
-              <div key={g.key} className="box cmp-group" data-tone="white">
-                <h3 className="eyebrow">{g.label}</h3>
-                <ul className="cmp-rows">
-                  {g.rows.map((r) => (
-                    <StatRow key={r.key} r={r} d={d} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+      <Section tone="paper" wrap="stack">
+        <div className="section-head">
+          <h2 className="t-3">Kopf an Kopf</h2>
+          <p className="muted">
+            Unter jedem Wert: je Stunde Spielzeit ({dec(d.hoursA)} bzw. {dec(d.hoursB)} Std). ↓ = weniger ist besser. Klick auf eine Kennzahl öffnet beide im Graphen.
+          </p>
         </div>
-      </section>
+        <div className="cmp-groups">
+          {d.groups.map((g) => (
+            <div key={g.key} className="box cmp-group" data-tone="white">
+              <h3 className="eyebrow">{g.label}</h3>
+              <ul className="cmp-rows">
+                {g.rows.map((r) => (
+                  <StatRow key={r.key} r={r} d={d} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Section>
 
       <RhythmSection d={d} />
       <NetworkSection d={d} names={names} />
@@ -245,7 +243,7 @@ function Compare({ d, names }: { d: CompareData; names: Names }) {
 function PlayerCard({ p, side, s, of }: { p: CompareData["a"]; side: "a" | "b"; s: Strength | null; of: number }) {
   return (
     <div className="cmp-card" data-side={side}>
-      <Link href={`/spieler/${encodeURIComponent(p.id)}`} className="cmp-card__link">
+      <Link href={playerHref(p.id)} className="cmp-card__link">
         <img className="cmp-card__skin" src={skinUrl(p.uuid, 256, p.id)} alt="" width={110} height={122} />
         <span className="cmp-card__name t-2">{p.name}</span>
       </Link>
@@ -279,22 +277,20 @@ function InsightSection({ d }: { d: CompareData }) {
   const diff = d.insights.filter((i) => i.kind === "anders").slice(0, 7);
   if (!same.length && !diff.length) return null;
   return (
-    <section className="block" data-tone="white">
-      <div className="wrap stack">
-        <h2 className="t-3">Gemeinsamkeiten und Unterschiede</h2>
-        <p className="muted">Automatisch aus allen Abschnitten unten herausgesucht, das Auffälligste zuerst.</p>
-        <div className="cmp-two">
-          <div className="box cmp-ins" data-tone="paper" data-kind="gleich">
-            <h3 className="eyebrow">Gleich</h3>
-            <ul>{same.length ? same.map((i) => <li key={i.text}>{i.text}</li>) : <li className="muted">Nichts, was besonders auffällt.</li>}</ul>
-          </div>
-          <div className="box cmp-ins" data-tone="paper" data-kind="anders">
-            <h3 className="eyebrow">Unterschiedlich</h3>
-            <ul>{diff.length ? diff.map((i) => <li key={i.text}>{i.text}</li>) : <li className="muted">Nichts, was besonders auffällt.</li>}</ul>
-          </div>
+    <Section tone="white" wrap="stack">
+      <h2 className="t-3">Gemeinsamkeiten und Unterschiede</h2>
+      <p className="muted">Automatisch aus allen Abschnitten unten herausgesucht, das Auffälligste zuerst.</p>
+      <div className="cmp-two">
+        <div className="box cmp-ins" data-tone="paper" data-kind="gleich">
+          <h3 className="eyebrow">Gleich</h3>
+          <ul>{same.length ? same.map((i) => <li key={i.text}>{i.text}</li>) : <li className="muted">Nichts, was besonders auffällt.</li>}</ul>
+        </div>
+        <div className="box cmp-ins" data-tone="paper" data-kind="anders">
+          <h3 className="eyebrow">Unterschiedlich</h3>
+          <ul>{diff.length ? diff.map((i) => <li key={i.text}>{i.text}</li>) : <li className="muted">Nichts, was besonders auffällt.</li>}</ul>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -411,39 +407,37 @@ function RhythmSection({ d }: { d: CompareData }) {
   if (!ra || !rb) return null;
   const parts = (r: Rhythm) => [r.parts.night, r.parts.morning, r.parts.day, r.parts.evening].map((v) => Math.round(v * 100)).join(" / ");
   return (
-    <section className="block" data-tone="white">
-      <div className="wrap stack">
-        <div className="section-head">
-          <h2 className="t-3 cmp-h">
-            <Icon.clock width={22} height={22} aria-hidden="true" /> Rhythmus
-          </h2>
-          {d.hourSimilarity !== null && (
-            <p className="tag" data-tone="gold" title="Wie stark sich die Tagesprofile decken: 100 % = beide verteilen ihre Spielzeit gleich über den Tag">
-              Tagesprofile decken sich zu {percent(d.hourSimilarity)}
-            </p>
-          )}
-        </div>
-        <div className="cmp-two">
-          <HourCompare a={ra} b={rb} nameA={d.a.name} nameB={d.b.name} />
-          <SideTable
-            d={d}
-            rows={[
-              { label: "Spieltyp", a: <TraitBadges traits={ra.traits} max={2} />, b: <TraitBadges traits={rb.traits} max={2} /> },
-              { label: "Online je aktivem Tag", a: duration(ra.minutesPerDay * 60), b: duration(rb.minutesPerDay * 60) },
-              { label: "Typische Session (Median)", a: duration(ra.medianSession * 60), b: duration(rb.medianSession * 60) },
-              { label: "Sessions je Tag", a: dec(ra.perDay), b: dec(rb.perDay) },
-              { label: "Aktive Tage", a: `${num(ra.activeDays)} von ${num(ra.spanDays)}`, b: `${num(rb.activeDays)} von ${num(rb.spanDays)}` },
-              { label: "Erster Login meist", a: ra.typicalStart !== null ? clock(ra.typicalStart) : "–", b: rb.typicalStart !== null ? clock(rb.typicalStart) : "–" },
-              { label: "Stärkste Stunde", a: `${ra.peakHour}–${ra.peakHour + 1} Uhr`, b: `${rb.peakHour}–${rb.peakHour + 1} Uhr` },
-              { label: "Nacht / Morgen / Tag / Abend (%)", a: parts(ra), b: parts(rb), hint: "Anteile der Online-Zeit: 0–6, 6–12, 12–18, 18–24 Uhr" },
-              { label: "Wochenende", a: percent(ra.weekend), b: percent(rb.weekend) },
-              { label: "Davon live", a: ra.liveShare !== null ? percent(ra.liveShare) : "streamt nicht", b: rb.liveShare !== null ? percent(rb.liveShare) : "streamt nicht" },
-              { label: "Aktivster Tag", a: ra.topDay ? `${dayLabel(ra.topDay.day)} · ${duration(ra.topDay.minutes * 60)}` : "–", b: rb.topDay ? `${dayLabel(rb.topDay.day)} · ${duration(rb.topDay.minutes * 60)}` : "–" },
-            ]}
-          />
-        </div>
+    <Section tone="white" wrap="stack">
+      <div className="section-head">
+        <h2 className="t-3 cmp-h">
+          <Icon.clock width={22} height={22} aria-hidden="true" /> Rhythmus
+        </h2>
+        {d.hourSimilarity !== null && (
+          <p className="tag" data-tone="gold" title="Wie stark sich die Tagesprofile decken: 100 % = beide verteilen ihre Spielzeit gleich über den Tag">
+            Tagesprofile decken sich zu {percent(d.hourSimilarity)}
+          </p>
+        )}
       </div>
-    </section>
+      <div className="cmp-two">
+        <HourCompare a={ra} b={rb} nameA={d.a.name} nameB={d.b.name} />
+        <SideTable
+          d={d}
+          rows={[
+            { label: "Spieltyp", a: <TraitBadges traits={ra.traits} max={2} />, b: <TraitBadges traits={rb.traits} max={2} /> },
+            { label: "Online je aktivem Tag", a: duration(ra.minutesPerDay * 60), b: duration(rb.minutesPerDay * 60) },
+            { label: "Typische Session (Median)", a: duration(ra.medianSession * 60), b: duration(rb.medianSession * 60) },
+            { label: "Sessions je Tag", a: dec(ra.perDay), b: dec(rb.perDay) },
+            { label: "Aktive Tage", a: `${num(ra.activeDays)} von ${num(ra.spanDays)}`, b: `${num(rb.activeDays)} von ${num(rb.spanDays)}` },
+            { label: "Erster Login meist", a: ra.typicalStart !== null ? clock(ra.typicalStart) : "–", b: rb.typicalStart !== null ? clock(rb.typicalStart) : "–" },
+            { label: "Stärkste Stunde", a: `${ra.peakHour}–${ra.peakHour + 1} Uhr`, b: `${rb.peakHour}–${rb.peakHour + 1} Uhr` },
+            { label: "Nacht / Morgen / Tag / Abend (%)", a: parts(ra), b: parts(rb), hint: "Anteile der Online-Zeit: 0–6, 6–12, 12–18, 18–24 Uhr" },
+            { label: "Wochenende", a: percent(ra.weekend), b: percent(rb.weekend) },
+            { label: "Davon live", a: ra.liveShare !== null ? percent(ra.liveShare) : "streamt nicht", b: rb.liveShare !== null ? percent(rb.liveShare) : "streamt nicht" },
+            { label: "Aktivster Tag", a: ra.topDay ? `${dayLabel(ra.topDay.day)} · ${duration(ra.topDay.minutes * 60)}` : "–", b: rb.topDay ? `${dayLabel(rb.topDay.day)} · ${duration(rb.topDay.minutes * 60)}` : "–" },
+          ]}
+        />
+      </div>
+    </Section>
   );
 }
 
@@ -501,110 +495,108 @@ function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
   const chat = link.chats ? `${num(link.chats)}× · ${duration(link.chatSeconds)}` : "–";
   const voice = (link.voiceSeconds ?? 0) >= 60 ? duration(link.voiceSeconds ?? 0) : "–";
   return (
-    <section className="block" data-tone="paper">
-      <div className="wrap stack">
-        <div className="section-head">
-          <h2 className="t-3 cmp-h">
-            <Icon.users width={22} height={22} aria-hidden="true" /> Netz
-          </h2>
-          <p className="tag" data-tone={v.tone} title={v.text}>
-            {v.label}
-          </p>
-        </div>
-        <p className="muted">
-          Verbindungen wie auf der Seite Verbindungen: Raids, geteilte Chats, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte. Ein Klick auf einen Namen vergleicht ihn mit dem
-          jeweiligen Spieler.
+    <Section tone="paper" wrap="stack">
+      <div className="section-head">
+        <h2 className="t-3 cmp-h">
+          <Icon.users width={22} height={22} aria-hidden="true" /> Netz
+        </h2>
+        <p className="tag" data-tone={v.tone} title={v.text}>
+          {v.label}
         </p>
-        <dl className="grid st-figs">
-          <div className="box st-fig" data-tone="white">
-            <dt>Direkte Verbindung</dt>
-            <dd className="num">{n.direct ? `${dec(n.direct)} Punkte` : "keine"}</dd>
-            <p className="muted cmp-fig__note">
-              {n.a.otherPlace || n.b.otherPlace ? `${b.name} ist Nr. ${n.a.otherPlace ?? "–"} bei ${a.name}, ${a.name} Nr. ${n.b.otherPlace ?? "–"} bei ${b.name}` : "Kein direkter Kontakt erfasst"}
-            </p>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt>Abstand</dt>
-            <dd className="num">{n.hops === null ? "getrennt" : n.hops === 1 ? "direkt" : `${n.hops} Schritte`}</dd>
-            <p className="muted cmp-fig__note">Kürzester Weg im Netz (starke Verbindungen zählen als kürzer)</p>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt>Gemeinsame Bekannte</dt>
-            <dd className="num">{num(n.commonCount)}</dd>
-            <p className="muted cmp-fig__note">
-              von {num(n.a.degree)} bzw. {num(n.b.degree)} Verbindungen
-            </p>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt>Freundeskreis deckt sich</dt>
-            <dd className="num">{percent(n.overlap)}</dd>
-            <p className="muted cmp-fig__note">Wie ähnlich sich die Verbindungsstärke auf dieselben Leute verteilt</p>
-          </div>
-        </dl>
-
-        {n.hops !== null && n.hops > 1 && (
-          <p className="cmp-path">
-            <span className="muted">Wer sie verbindet:</span>
-            {n.path.map((id, i) => (
-              <span key={id} className="cmp-path__step">
-                {i > 0 && <span className="muted">→</span>}
-                <Link href={`/spieler/${encodeURIComponent(id)}`} className="cmp-path__who">
-                  <Head id={id} uuid={names.uuidOf(id)} name={names.nameOf(id)} size={20} src={32} decorative /> {names.nameOf(id)}
-                </Link>
-              </span>
-            ))}
-          </p>
-        )}
-
-        <div className="box" data-tone="white">
-          <SideTable
-            d={d}
-            rows={[
-              { label: "Gruppe im Netz", a: group(n.a.group), b: group(n.b.group) },
-              { label: "Direkte Verbindungen", a: num(n.a.degree), b: num(n.b.degree) },
-              { label: "Gesamtstärke im Netz", a: `${dec(n.a.strength)} · Platz ${n.a.strengthRank ?? "–"}`, b: `${dec(n.b.strength)} · Platz ${n.b.strengthRank ?? "–"}`, hint: `Platz unter ${n.nodes} verbundenen Spielern` },
-              { label: "Raids an den anderen", a: num(link.raidsAB), b: num(link.raidsBA) },
-              { label: "Chat-Nachrichten beim anderen", a: num(link.msgsAB), b: num(link.msgsBA) },
-              { label: "Anderen im Stream-Titel genannt", a: link.titleAB ? duration(link.titleAB) : "–", b: link.titleBA ? duration(link.titleBA) : "–" },
-              { label: "Geteilter Chat (zusammen)", a: chat, b: chat },
-              { label: "Voicechat (zusammen)", a: voice, b: voice, hint: "Zeit in derselben Voicechat-Gruppe, aus den Stream-Aufnahmen" },
-            ]}
-          />
-        </div>
-
-        <div className="cmp-three">
-          <FriendList list={n.a.friends} max={maxA} names={names} mark={commonSet} other={a.id} title={<>Stärkste Verbindungen von {a.name}</>} />
-          <div className="box cmp-friends" data-tone="white">
-            <h3 className="eyebrow">Gemeinsame Bekannte</h3>
-            {n.common.length === 0 ? (
-              <p className="muted">Niemand, mit dem beide verbunden sind.</p>
-            ) : (
-              <ol>
-                {n.common.map((c) => (
-                  <li key={c.id} title={`${a.name}: ${dec(c.wa)} · ${b.name}: ${dec(c.wb)} Punkte`}>
-                    <Head id={c.id} uuid={names.uuidOf(c.id)} name={names.nameOf(c.id)} size={22} src={32} decorative />
-                    <span className="cmp-friends__name">
-                      <Link href={`/spieler/${encodeURIComponent(c.id)}`}>{names.nameOf(c.id)}</Link>
-                    </span>
-                    <span className="cmp-common__bars" aria-hidden="true">
-                      <span data-side="a" style={{ width: `${(c.wa / maxA) * 100}%` }} />
-                      <span data-side="b" style={{ width: `${(c.wb / maxB) * 100}%` }} />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-          <FriendList list={n.b.friends} max={maxB} names={names} mark={commonSet} other={b.id} title={<>Stärkste Verbindungen von {b.name}</>} />
-        </div>
-        {(n.a.ownCircle.length > 0 || n.b.ownCircle.length > 0) && (
-          <div className="cmp-two">
-            <FriendList list={n.a.ownCircle} max={maxA} names={names} other={a.id} title={<>Nur im Kreis von {a.name}</>} empty={`Alle Verbindungen von ${a.name} kennen auch ${b.name}.`} />
-            <FriendList list={n.b.ownCircle} max={maxB} names={names} other={b.id} title={<>Nur im Kreis von {b.name}</>} empty={`Alle Verbindungen von ${b.name} kennen auch ${a.name}.`} />
-          </div>
-        )}
       </div>
-    </section>
+      <p className="muted">
+        Verbindungen wie auf der Seite Verbindungen: Raids, geteilte Chats, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte. Ein Klick auf einen Namen vergleicht ihn mit dem
+        jeweiligen Spieler.
+      </p>
+      <dl className="grid st-figs">
+        <div className="box st-fig" data-tone="white">
+          <dt>Direkte Verbindung</dt>
+          <dd className="num">{n.direct ? `${dec(n.direct)} Punkte` : "keine"}</dd>
+          <p className="muted cmp-fig__note">
+            {n.a.otherPlace || n.b.otherPlace ? `${b.name} ist Nr. ${n.a.otherPlace ?? "–"} bei ${a.name}, ${a.name} Nr. ${n.b.otherPlace ?? "–"} bei ${b.name}` : "Kein direkter Kontakt erfasst"}
+          </p>
+        </div>
+        <div className="box st-fig" data-tone="white">
+          <dt>Abstand</dt>
+          <dd className="num">{n.hops === null ? "getrennt" : n.hops === 1 ? "direkt" : `${n.hops} Schritte`}</dd>
+          <p className="muted cmp-fig__note">Kürzester Weg im Netz (starke Verbindungen zählen als kürzer)</p>
+        </div>
+        <div className="box st-fig" data-tone="white">
+          <dt>Gemeinsame Bekannte</dt>
+          <dd className="num">{num(n.commonCount)}</dd>
+          <p className="muted cmp-fig__note">
+            von {num(n.a.degree)} bzw. {num(n.b.degree)} Verbindungen
+          </p>
+        </div>
+        <div className="box st-fig" data-tone="white">
+          <dt>Freundeskreis deckt sich</dt>
+          <dd className="num">{percent(n.overlap)}</dd>
+          <p className="muted cmp-fig__note">Wie ähnlich sich die Verbindungsstärke auf dieselben Leute verteilt</p>
+        </div>
+      </dl>
+
+      {n.hops !== null && n.hops > 1 && (
+        <p className="cmp-path">
+          <span className="muted">Wer sie verbindet:</span>
+          {n.path.map((id, i) => (
+            <span key={id} className="cmp-path__step">
+              {i > 0 && <span className="muted">→</span>}
+              <Link href={playerHref(id)} className="cmp-path__who">
+                <Head id={id} uuid={names.uuidOf(id)} name={names.nameOf(id)} size={20} src={32} decorative /> {names.nameOf(id)}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
+
+      <div className="box" data-tone="white">
+        <SideTable
+          d={d}
+          rows={[
+            { label: "Gruppe im Netz", a: group(n.a.group), b: group(n.b.group) },
+            { label: "Direkte Verbindungen", a: num(n.a.degree), b: num(n.b.degree) },
+            { label: "Gesamtstärke im Netz", a: `${dec(n.a.strength)} · Platz ${n.a.strengthRank ?? "–"}`, b: `${dec(n.b.strength)} · Platz ${n.b.strengthRank ?? "–"}`, hint: `Platz unter ${n.nodes} verbundenen Spielern` },
+            { label: "Raids an den anderen", a: num(link.raidsAB), b: num(link.raidsBA) },
+            { label: "Chat-Nachrichten beim anderen", a: num(link.msgsAB), b: num(link.msgsBA) },
+            { label: "Anderen im Stream-Titel genannt", a: link.titleAB ? duration(link.titleAB) : "–", b: link.titleBA ? duration(link.titleBA) : "–" },
+            { label: "Geteilter Chat (zusammen)", a: chat, b: chat },
+            { label: "Voicechat (zusammen)", a: voice, b: voice, hint: "Zeit in derselben Voicechat-Gruppe, aus den Stream-Aufnahmen" },
+          ]}
+        />
+      </div>
+
+      <div className="cmp-three">
+        <FriendList list={n.a.friends} max={maxA} names={names} mark={commonSet} other={a.id} title={<>Stärkste Verbindungen von {a.name}</>} />
+        <div className="box cmp-friends" data-tone="white">
+          <h3 className="eyebrow">Gemeinsame Bekannte</h3>
+          {n.common.length === 0 ? (
+            <p className="muted">Niemand, mit dem beide verbunden sind.</p>
+          ) : (
+            <ol>
+              {n.common.map((c) => (
+                <li key={c.id} title={`${a.name}: ${dec(c.wa)} · ${b.name}: ${dec(c.wb)} Punkte`}>
+                  <Head id={c.id} uuid={names.uuidOf(c.id)} name={names.nameOf(c.id)} size={22} src={32} decorative />
+                  <span className="cmp-friends__name">
+                    <Link href={playerHref(c.id)}>{names.nameOf(c.id)}</Link>
+                  </span>
+                  <span className="cmp-common__bars" aria-hidden="true">
+                    <span data-side="a" style={{ width: `${(c.wa / maxA) * 100}%` }} />
+                    <span data-side="b" style={{ width: `${(c.wb / maxB) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <FriendList list={n.b.friends} max={maxB} names={names} mark={commonSet} other={b.id} title={<>Stärkste Verbindungen von {b.name}</>} />
+      </div>
+      {(n.a.ownCircle.length > 0 || n.b.ownCircle.length > 0) && (
+        <div className="cmp-two">
+          <FriendList list={n.a.ownCircle} max={maxA} names={names} other={a.id} title={<>Nur im Kreis von {a.name}</>} empty={`Alle Verbindungen von ${a.name} kennen auch ${b.name}.`} />
+          <FriendList list={n.b.ownCircle} max={maxB} names={names} other={b.id} title={<>Nur im Kreis von {b.name}</>} empty={`Alle Verbindungen von ${b.name} kennen auch ${a.name}.`} />
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -686,7 +678,7 @@ function ThirdList({ l, d, names }: { l: CircleList; d: CompareData; names: Name
           <li key={r.id} title={`${d.a.name}: ${show(r.a)}${c.unit ? ` ${c.unit}` : ""} · ${d.b.name}: ${show(r.b)}${c.unit ? ` ${c.unit}` : ""}`}>
             <Head id={r.id} uuid={names.uuidOf(r.id)} name={names.nameOf(r.id)} size={22} src={32} decorative />
             <span className="cmp-friends__name">
-              <Link href={`/spieler/${encodeURIComponent(r.id)}`}>{names.nameOf(r.id)}</Link>
+              <Link href={playerHref(r.id)}>{names.nameOf(r.id)}</Link>
             </span>
             <span className="cmp-common__bars" aria-hidden="true">
               <span data-side="a" style={{ width: `${(r.a / max) * 100}%` }} />
@@ -713,136 +705,134 @@ async function ThirdSection({ d, names }: { d: CompareData; names: Names }) {
   const maxServer = Math.max(1, ...t.server.rows.map((r) => r.seconds));
   if (!circle.length && !au && !t.server.rows.length) return null;
   return (
-    <section className="block" data-tone="white">
-      <div className="wrap stack">
-        <h2 className="t-3 cmp-h">
-          <Icon.users width={22} height={22} aria-hidden="true" /> Gemeinsame Dritte
-        </h2>
-        <p className="muted">
-          Wer mit beiden zu tun hat: andere Streamer im Kreis, dasselbe Publikum und wer auf dem Server dabei ist, wenn beide online sind.
-        </p>
+    <Section tone="white" wrap="stack">
+      <h2 className="t-3 cmp-h">
+        <Icon.users width={22} height={22} aria-hidden="true" /> Gemeinsame Dritte
+      </h2>
+      <p className="muted">
+        Wer mit beiden zu tun hat: andere Streamer im Kreis, dasselbe Publikum und wer auf dem Server dabei ist, wenn beide online sind.
+      </p>
 
-        <h3 className="cmp-sub">Kreis</h3>
-        {circle.length === 0 ? (
-          <p className="muted">Niemand, der mit beiden über Raids, Chat, geteilten Chat, gemeinsames Streamen oder Titel verbunden ist.</p>
-        ) : (
-          <>
-            <p className="muted cmp-note">
-              Nur Leute, die bei beiden vorkommen, stärkste zuerst (nach dem kleineren der beiden Werte). Oben {a.name}, unten {b.name}. Raids, Chat und Titel
-              wie im Netz nur aus Zeiten auf CraftAttack.
-            </p>
-            <div className="cmp-three">
-              {circle.map((l) => (
-                <ThirdList key={l.key} l={l} d={d} names={names} />
-              ))}
-            </div>
-          </>
-        )}
-
-        {au && (
-          <>
-            <h3 className="cmp-sub">Publikum</h3>
-            <dl className="grid st-figs">
-              <div className="box st-fig" data-tone="paper">
-                <dt>Publikum deckt sich</dt>
-                <dd className="num">{au.similarity === null ? "–" : pctFine(au.similarity)}</dd>
-                <p className="muted cmp-fig__note">Gemeinsame Abonnenten im Verhältnis zur Größe beider (Wurzel aus dem Produkt)</p>
-              </div>
-              <div className="box st-fig" data-tone="paper">
-                <dt>Platz unter den Ähnlichsten</dt>
-                <dd className="num cmp-score--small">
-                  <span data-side="a">{au.placeA ?? "–"}</span> : <span data-side="b">{au.placeB ?? "–"}</span>
-                </dd>
-                <p className="muted cmp-fig__note">
-                  {b.name} ist Nr. {au.placeA ?? "–"} bei {a.name}, {a.name} Nr. {au.placeB ?? "–"} bei {b.name} (von {num(au.of)} Kanälen)
-                </p>
-              </div>
-            </dl>
-            <div className="cmp-two">
-              <div className="box" data-tone="paper">
-                <table className="cmp-table">
-                  <thead>
-                    <tr>
-                      <th />
-                      <th>Bei beiden</th>
-                      <th data-side="a">Anteil bei {a.name}</th>
-                      <th data-side="b">Anteil bei {b.name}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {au.rows.map((r) => (
-                      <tr key={r.kind} title={AUDIENCE[r.kind].hint}>
-                        <th scope="row">{AUDIENCE[r.kind].label}</th>
-                        <td className="num">{num(r.shared)}</td>
-                        <td className="num">
-                          {share(r.shared, r.a)} <span className="muted">von {num(r.a)}</span>
-                        </td>
-                        <td className="num">
-                          {share(r.shared, r.b)} <span className="muted">von {num(r.b)}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {au.gifters.length > 0 && (
-                <div className="box cmp-friends cmp-third" data-tone="paper">
-                  <h3 className="eyebrow">Größte Sub-Verschenker an beide</h3>
-                  <ol>
-                    {au.gifters.map((g) => {
-                      const max = Math.max(1, ...au.gifters.flatMap((x) => [x.a, x.b]));
-                      return (
-                        <li key={g.login} title={`${a.name}: ${num(g.a)} Subs · ${b.name}: ${num(g.b)} Subs`}>
-                          {g.player ? (
-                            <Head id={g.player} uuid={names.uuidOf(g.player)} name={names.nameOf(g.player)} size={22} src={32} decorative />
-                          ) : (
-                            <span />
-                          )}
-                          <span className="cmp-friends__name">
-                            {g.player ? <Link href={`/spieler/${encodeURIComponent(g.player)}`}>{names.nameOf(g.player)}</Link> : <strong>{g.login}</strong>}
-                          </span>
-                          <span className="cmp-common__bars" aria-hidden="true">
-                            <span data-side="a" style={{ width: `${(g.a / max) * 100}%` }} />
-                            <span data-side="b" style={{ width: `${(g.b / max) * 100}%` }} />
-                          </span>
-                          <span className="num cmp-third__v">
-                            <span data-side="a">{num(g.a)}</span>
-                            <span data-side="b">{num(g.b)}</span>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-
-        <h3 className="cmp-sub">Auf dem Server</h3>
-        {t.server.rows.length === 0 ? (
-          <p className="muted">{t.server.both > 0 ? "Wenn beide online waren, war sonst kaum jemand dabei." : "Beide waren nie gleichzeitig online."}</p>
-        ) : (
-          <div className="box cmp-friends cmp-third--narrow" data-tone="paper">
-            <h3 className="eyebrow">Am häufigsten dabei, wenn beide online sind · zusammen {duration(t.server.both)}</h3>
-            <ol>
-              {t.server.rows.map((r) => (
-                <li key={r.id} title={`${duration(r.seconds)} von ${duration(t.server.both)}`}>
-                  <Head id={r.id} uuid={names.uuidOf(r.id)} name={names.nameOf(r.id)} size={22} src={32} decorative />
-                  <span className="cmp-friends__name">
-                    <Link href={`/spieler/${encodeURIComponent(r.id)}`}>{names.nameOf(r.id)}</Link>
-                  </span>
-                  <span className="cmp-friends__bar" aria-hidden="true">
-                    <span style={{ width: `${(r.seconds / maxServer) * 100}%` }} />
-                  </span>
-                  <span className="num muted cmp-friends__w">{percent(r.seconds / t.server.both)}</span>
-                </li>
-              ))}
-            </ol>
+      <h3 className="cmp-sub">Kreis</h3>
+      {circle.length === 0 ? (
+        <p className="muted">Niemand, der mit beiden über Raids, Chat, geteilten Chat, gemeinsames Streamen oder Titel verbunden ist.</p>
+      ) : (
+        <>
+          <p className="muted cmp-note">
+            Nur Leute, die bei beiden vorkommen, stärkste zuerst (nach dem kleineren der beiden Werte). Oben {a.name}, unten {b.name}. Raids, Chat und Titel
+            wie im Netz nur aus Zeiten auf CraftAttack.
+          </p>
+          <div className="cmp-three">
+            {circle.map((l) => (
+              <ThirdList key={l.key} l={l} d={d} names={names} />
+            ))}
           </div>
-        )}
-      </div>
-    </section>
+        </>
+      )}
+
+      {au && (
+        <>
+          <h3 className="cmp-sub">Publikum</h3>
+          <dl className="grid st-figs">
+            <div className="box st-fig" data-tone="paper">
+              <dt>Publikum deckt sich</dt>
+              <dd className="num">{au.similarity === null ? "–" : pctFine(au.similarity)}</dd>
+              <p className="muted cmp-fig__note">Gemeinsame Abonnenten im Verhältnis zur Größe beider (Wurzel aus dem Produkt)</p>
+            </div>
+            <div className="box st-fig" data-tone="paper">
+              <dt>Platz unter den Ähnlichsten</dt>
+              <dd className="num cmp-score--small">
+                <span data-side="a">{au.placeA ?? "–"}</span> : <span data-side="b">{au.placeB ?? "–"}</span>
+              </dd>
+              <p className="muted cmp-fig__note">
+                {b.name} ist Nr. {au.placeA ?? "–"} bei {a.name}, {a.name} Nr. {au.placeB ?? "–"} bei {b.name} (von {num(au.of)} Kanälen)
+              </p>
+            </div>
+          </dl>
+          <div className="cmp-two">
+            <div className="box" data-tone="paper">
+              <table className="cmp-table">
+                <thead>
+                  <tr>
+                    <th />
+                    <th>Bei beiden</th>
+                    <th data-side="a">Anteil bei {a.name}</th>
+                    <th data-side="b">Anteil bei {b.name}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {au.rows.map((r) => (
+                    <tr key={r.kind} title={AUDIENCE[r.kind].hint}>
+                      <th scope="row">{AUDIENCE[r.kind].label}</th>
+                      <td className="num">{num(r.shared)}</td>
+                      <td className="num">
+                        {share(r.shared, r.a)} <span className="muted">von {num(r.a)}</span>
+                      </td>
+                      <td className="num">
+                        {share(r.shared, r.b)} <span className="muted">von {num(r.b)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {au.gifters.length > 0 && (
+              <div className="box cmp-friends cmp-third" data-tone="paper">
+                <h3 className="eyebrow">Größte Sub-Verschenker an beide</h3>
+                <ol>
+                  {au.gifters.map((g) => {
+                    const max = Math.max(1, ...au.gifters.flatMap((x) => [x.a, x.b]));
+                    return (
+                      <li key={g.login} title={`${a.name}: ${num(g.a)} Subs · ${b.name}: ${num(g.b)} Subs`}>
+                        {g.player ? (
+                          <Head id={g.player} uuid={names.uuidOf(g.player)} name={names.nameOf(g.player)} size={22} src={32} decorative />
+                        ) : (
+                          <span />
+                        )}
+                        <span className="cmp-friends__name">
+                          {g.player ? <Link href={playerHref(g.player)}>{names.nameOf(g.player)}</Link> : <strong>{g.login}</strong>}
+                        </span>
+                        <span className="cmp-common__bars" aria-hidden="true">
+                          <span data-side="a" style={{ width: `${(g.a / max) * 100}%` }} />
+                          <span data-side="b" style={{ width: `${(g.b / max) * 100}%` }} />
+                        </span>
+                        <span className="num cmp-third__v">
+                          <span data-side="a">{num(g.a)}</span>
+                          <span data-side="b">{num(g.b)}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <h3 className="cmp-sub">Auf dem Server</h3>
+      {t.server.rows.length === 0 ? (
+        <p className="muted">{t.server.both > 0 ? "Wenn beide online waren, war sonst kaum jemand dabei." : "Beide waren nie gleichzeitig online."}</p>
+      ) : (
+        <div className="box cmp-friends cmp-third--narrow" data-tone="paper">
+          <h3 className="eyebrow">Am häufigsten dabei, wenn beide online sind · zusammen {duration(t.server.both)}</h3>
+          <ol>
+            {t.server.rows.map((r) => (
+              <li key={r.id} title={`${duration(r.seconds)} von ${duration(t.server.both)}`}>
+                <Head id={r.id} uuid={names.uuidOf(r.id)} name={names.nameOf(r.id)} size={22} src={32} decorative />
+                <span className="cmp-friends__name">
+                  <Link href={playerHref(r.id)}>{names.nameOf(r.id)}</Link>
+                </span>
+                <span className="cmp-friends__bar" aria-hidden="true">
+                  <span style={{ width: `${(r.seconds / maxServer) * 100}%` }} />
+                </span>
+                <span className="num muted cmp-friends__w">{percent(r.seconds / t.server.both)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -860,7 +850,7 @@ function ViewerSection({ d, names }: { d: CompareData; names: Names }) {
     s.topTo.length ? (
       <span className="cmp-dest">
         {s.topTo.map((t) => (
-          <Link key={t.id} href={`/spieler/${encodeURIComponent(t.id)}`} className="cmp-path__who" title={`${num(t.viewers)} Zuschauer über die Staffel`}>
+          <Link key={t.id} href={playerHref(t.id)} className="cmp-path__who" title={`${num(t.viewers)} Zuschauer über die Staffel`}>
             <Head id={t.id} uuid={names.uuidOf(t.id)} name={names.nameOf(t.id)} size={18} src={32} decorative />
             {names.nameOf(t.id)}
           </Link>
@@ -870,63 +860,61 @@ function ViewerSection({ d, names }: { d: CompareData; names: Names }) {
       "–"
     );
   return (
-    <section className="block" data-tone="white">
-      <div className="wrap stack">
-        <h2 className="t-3 cmp-h">
-          <Icon.eye width={22} height={22} aria-hidden="true" /> Zuschauer und Raids
-        </h2>
-        <div className="cmp-two">
-          <div className="box" data-tone="paper">
-            <h3 className="eyebrow">Streams</h3>
-            <SideTable
-              d={d}
-              rows={[
-                { label: "Streamtage", a: num(v.a.days), b: num(v.b.days), hint: "Tage, an denen der Streamer auf CraftAttack live war" },
-                { label: "Stunden live", hint: "Stream-Zeit, solange der Streamer auf dem Server war", a: duration(v.a.hours * 3600), b: duration(v.b.hours * 3600) },
-                { label: "Ø Zuschauer", a: v.a.avg !== null ? num(v.a.avg) : "–", b: v.b.avg !== null ? num(v.b.avg) : "–", hint: "Ohne die erste halbe Stunde des Streams" },
-                { label: "Bester Tag", a: v.a.best ? `${dayLabel(v.a.best.day)} · Ø ${num(v.a.best.avg)}` : "–", b: v.b.best ? `${dayLabel(v.b.best.day)} · Ø ${num(v.b.best.avg)}` : "–" },
-                { label: "Anteil am CA-Publikum", a: v.a.share !== null ? pctFine(v.a.share) : "–", b: v.b.share !== null ? pctFine(v.b.share) : "–", hint: "Anteil an allen Zuschauern der CraftAttack-Streams, solange er live war" },
-                {
-                  label: "Entwicklung seit Start",
-                  a: v.a.ownChange !== null ? signed(v.a.ownChange) : "–",
-                  b: v.b.ownChange !== null ? signed(v.b.ownChange) : "–",
-                  hint: v.marketChange !== null ? `Ganz CraftAttack im selben Zeitraum: ${signed(v.marketChange)}` : undefined,
-                },
-                { label: "Halb so viel Konkurrenz bringt", a: v.a.lessCompetition !== null ? signed(v.a.lessCompetition) : "–", b: v.b.lessCompetition !== null ? signed(v.b.lessCompetition) : "–", hint: "Mehr Zuschauer, wenn halb so viele andere CraftAttack-Streams laufen" },
-              ]}
-            />
-          </div>
-          <div className="box" data-tone="paper">
-            <h3 className="eyebrow">Raids</h3>
-            <SideTable
-              d={d}
-              rows={[
-                { label: "Raids gegeben", a: raid(v.a, (r) => num(r.given)), b: raid(v.b, (r) => num(r.given)) },
-                { label: "Zuschauer weitergeschickt", a: raid(v.a, (r) => num(r.givenViewers)), b: raid(v.b, (r) => num(r.givenViewers)) },
-                { label: "Raid-Rate", a: raid(v.a, rate), b: raid(v.b, rate), hint: "Raids an Erfasste je Stream-Ende, bei dem jemand Erfasstes live war" },
-                { label: "Raids bekommen", a: raid(v.a, (r) => num(r.received)), b: raid(v.b, (r) => num(r.received)) },
-                { label: "Zuschauer bekommen", a: raid(v.a, (r) => num(r.receivedViewers)), b: raid(v.b, (r) => num(r.receivedViewers)) },
-                { label: "Raid-Magnet", a: raid(v.a, magnet), b: raid(v.b, magnet), hint: "Bekommen ÷ erwartet bei zufälliger Wahl unter den Live-Spielern" },
-                { label: "Bilanz Zuschauer", a: raid(v.a, bilanz), b: raid(v.b, bilanz) },
-              ]}
-            />
-          </div>
-        </div>
+    <Section tone="white" wrap="stack">
+      <h2 className="t-3 cmp-h">
+        <Icon.eye width={22} height={22} aria-hidden="true" /> Zuschauer und Raids
+      </h2>
+      <div className="cmp-two">
         <div className="box" data-tone="paper">
-          <h3 className="eyebrow">Zuschauer-Wanderung</h3>
-          <p className="muted cmp-note">Wie viele Zuschauer über die Staffel nach Stream-Ende, Raid oder Einbruch beim anderen wieder auftauchten – geschätzt aus den Zuschauerzahlen wie auf der Zuschauer-Seite.</p>
+          <h3 className="eyebrow">Streams</h3>
           <SideTable
             d={d}
-            head={[`${d.a.name} → ${d.b.name}`, `${d.b.name} → ${d.a.name}`]}
             rows={[
-              { label: "Zuschauer gewandert", a: flow(v.ab, v.placeAB), b: flow(v.ba, v.placeBA) },
-              { label: "Nach 60 Min noch da", a: v.ab?.stay != null ? percent(v.ab.stay) : "–", b: v.ba?.stay != null ? percent(v.ba.stay) : "–" },
+              { label: "Streamtage", a: num(v.a.days), b: num(v.b.days), hint: "Tage, an denen der Streamer auf CraftAttack live war" },
+              { label: "Stunden live", hint: "Stream-Zeit, solange der Streamer auf dem Server war", a: duration(v.a.hours * 3600), b: duration(v.b.hours * 3600) },
+              { label: "Ø Zuschauer", a: v.a.avg !== null ? num(v.a.avg) : "–", b: v.b.avg !== null ? num(v.b.avg) : "–", hint: "Ohne die erste halbe Stunde des Streams" },
+              { label: "Bester Tag", a: v.a.best ? `${dayLabel(v.a.best.day)} · Ø ${num(v.a.best.avg)}` : "–", b: v.b.best ? `${dayLabel(v.b.best.day)} · Ø ${num(v.b.best.avg)}` : "–" },
+              { label: "Anteil am CA-Publikum", a: v.a.share !== null ? pctFine(v.a.share) : "–", b: v.b.share !== null ? pctFine(v.b.share) : "–", hint: "Anteil an allen Zuschauern der CraftAttack-Streams, solange er live war" },
+              {
+                label: "Entwicklung seit Start",
+                a: v.a.ownChange !== null ? signed(v.a.ownChange) : "–",
+                b: v.b.ownChange !== null ? signed(v.b.ownChange) : "–",
+                hint: v.marketChange !== null ? `Ganz CraftAttack im selben Zeitraum: ${signed(v.marketChange)}` : undefined,
+              },
+              { label: "Halb so viel Konkurrenz bringt", a: v.a.lessCompetition !== null ? signed(v.a.lessCompetition) : "–", b: v.b.lessCompetition !== null ? signed(v.b.lessCompetition) : "–", hint: "Mehr Zuschauer, wenn halb so viele andere CraftAttack-Streams laufen" },
             ]}
           />
-          <SideTable d={d} rows={[{ label: "Wohin die eigenen Zuschauer am meisten gehen", a: destinations(v.a), b: destinations(v.b) }]} />
+        </div>
+        <div className="box" data-tone="paper">
+          <h3 className="eyebrow">Raids</h3>
+          <SideTable
+            d={d}
+            rows={[
+              { label: "Raids gegeben", a: raid(v.a, (r) => num(r.given)), b: raid(v.b, (r) => num(r.given)) },
+              { label: "Zuschauer weitergeschickt", a: raid(v.a, (r) => num(r.givenViewers)), b: raid(v.b, (r) => num(r.givenViewers)) },
+              { label: "Raid-Rate", a: raid(v.a, rate), b: raid(v.b, rate), hint: "Raids an Erfasste je Stream-Ende, bei dem jemand Erfasstes live war" },
+              { label: "Raids bekommen", a: raid(v.a, (r) => num(r.received)), b: raid(v.b, (r) => num(r.received)) },
+              { label: "Zuschauer bekommen", a: raid(v.a, (r) => num(r.receivedViewers)), b: raid(v.b, (r) => num(r.receivedViewers)) },
+              { label: "Raid-Magnet", a: raid(v.a, magnet), b: raid(v.b, magnet), hint: "Bekommen ÷ erwartet bei zufälliger Wahl unter den Live-Spielern" },
+              { label: "Bilanz Zuschauer", a: raid(v.a, bilanz), b: raid(v.b, bilanz) },
+            ]}
+          />
         </div>
       </div>
-    </section>
+      <div className="box" data-tone="paper">
+        <h3 className="eyebrow">Zuschauer-Wanderung</h3>
+        <p className="muted cmp-note">Wie viele Zuschauer über die Staffel nach Stream-Ende, Raid oder Einbruch beim anderen wieder auftauchten – geschätzt aus den Zuschauerzahlen wie auf der Zuschauer-Seite.</p>
+        <SideTable
+          d={d}
+          head={[`${d.a.name} → ${d.b.name}`, `${d.b.name} → ${d.a.name}`]}
+          rows={[
+            { label: "Zuschauer gewandert", a: flow(v.ab, v.placeAB), b: flow(v.ba, v.placeBA) },
+            { label: "Nach 60 Min noch da", a: v.ab?.stay != null ? percent(v.ab.stay) : "–", b: v.ba?.stay != null ? percent(v.ba.stay) : "–" },
+          ]}
+        />
+        <SideTable d={d} rows={[{ label: "Wohin die eigenen Zuschauer am meisten gehen", a: destinations(v.a), b: destinations(v.b) }]} />
+      </div>
+    </Section>
   );
 }
 
@@ -949,39 +937,37 @@ function AdvSection({ d }: { d: CompareData }) {
       <p className="muted">Keine.</p>
     );
   return (
-    <section className="block" data-tone="paper">
-      <div className="wrap stack">
-        <h2 className="t-3 cmp-h">
-          <Icon.star width={22} height={22} aria-hidden="true" /> Fortschritte
-        </h2>
-        <dl className="grid st-figs">
-          <div className="box st-fig" data-tone="white">
-            <dt>Gemeinsam</dt>
-            <dd className="num">{num(ad.shared)}</dd>
-            <p className="muted cmp-fig__note">
-              {d.a.name} {num(ad.countA)} · {d.b.name} {num(ad.countB)}
-            </p>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt>Wer war zuerst?</dt>
-            <dd className="num cmp-score--small">
-              <span data-side="a">{num(ad.firstA)}</span> : <span data-side="b">{num(ad.firstB)}</span>
-            </dd>
-            <p className="muted cmp-fig__note">Bei gemeinsamen Fortschritten mit bekanntem Zeitpunkt</p>
-          </div>
-        </dl>
-        <div className="cmp-two">
-          <div className="box" data-tone="white">
-            <h3 className="eyebrow">Nur {d.a.name} · seltenste zuerst</h3>
-            {list(ad.onlyA)}
-          </div>
-          <div className="box" data-tone="white">
-            <h3 className="eyebrow">Nur {d.b.name} · seltenste zuerst</h3>
-            {list(ad.onlyB)}
-          </div>
+    <Section tone="paper" wrap="stack">
+      <h2 className="t-3 cmp-h">
+        <Icon.star width={22} height={22} aria-hidden="true" /> Fortschritte
+      </h2>
+      <dl className="grid st-figs">
+        <div className="box st-fig" data-tone="white">
+          <dt>Gemeinsam</dt>
+          <dd className="num">{num(ad.shared)}</dd>
+          <p className="muted cmp-fig__note">
+            {d.a.name} {num(ad.countA)} · {d.b.name} {num(ad.countB)}
+          </p>
+        </div>
+        <div className="box st-fig" data-tone="white">
+          <dt>Wer war zuerst?</dt>
+          <dd className="num cmp-score--small">
+            <span data-side="a">{num(ad.firstA)}</span> : <span data-side="b">{num(ad.firstB)}</span>
+          </dd>
+          <p className="muted cmp-fig__note">Bei gemeinsamen Fortschritten mit bekanntem Zeitpunkt</p>
+        </div>
+      </dl>
+      <div className="cmp-two">
+        <div className="box" data-tone="white">
+          <h3 className="eyebrow">Nur {d.a.name} · seltenste zuerst</h3>
+          {list(ad.onlyA)}
+        </div>
+        <div className="box" data-tone="white">
+          <h3 className="eyebrow">Nur {d.b.name} · seltenste zuerst</h3>
+          {list(ad.onlyB)}
         </div>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -997,60 +983,58 @@ function TogetherSection({ d }: { d: CompareData }) {
   const types = [...new Set(d.pairEvents.map((p) => p.type))].filter((ty) => ty !== "chat" && ty !== "raid");
   const countOf = (ty: string, side: "a" | "b") => d.pairEvents.find((p) => p.type === ty && p.from === side)?.count ?? 0;
   return (
-    <section className="block" data-tone="white">
-      <div className="wrap stack">
-        <h2 className="t-3 cmp-h">
-          <Icon.server width={22} height={22} aria-hidden="true" /> Miteinander auf dem Server
-        </h2>
-        <dl className="grid st-figs">
-          <div className="box st-fig" data-tone="paper">
-            <dt>Gemeinsam online</dt>
-            <dd className="num">{t.seconds > 0 ? duration(t.seconds) : "–"}</dd>
-            <p className="muted cmp-fig__note">
-              {t.sessions > 0 ? `in ${num(t.sessions)} Sessions von ${a.name}` : "Nie gleichzeitig gesehen"}
-              {t.now ? " · gerade beide online" : ""}
-            </p>
-          </div>
-          <div className="box st-fig" data-tone="paper">
-            <dt>Anteil der Online-Zeit</dt>
-            <dd className="num">
-              {percent(t.shareA)} <span className="muted">/</span> {percent(t.shareB)}
-            </dd>
-            <p className="muted cmp-fig__note">
-              So viel seiner Zeit war der andere dabei ({a.name} / {b.name})
-            </p>
-          </div>
-          <div className="box st-fig" data-tone="paper">
-            <dt>Platz als Mitspieler</dt>
-            <dd className="num">
-              {t.placeInA ? `#${t.placeInA}` : "–"} <span className="muted">/</span> {t.placeInB ? `#${t.placeInB}` : "–"}
-            </dd>
-            <p className="muted cmp-fig__note">
-              {b.name} bei {a.name} / {a.name} bei {b.name}, nach gemeinsamer Zeit
-            </p>
-          </div>
-        </dl>
-        <div className="cmp-two">
-          {types.length > 0 ? (
-            <div className="box" data-tone="paper">
-              <SideTable
-                d={d}
-                head={[`${a.name} → ${b.name}`, `${b.name} → ${a.name}`]}
-                rows={types.map((ty) => ({ label: PAIR_VERB[ty] ?? EVENT_META[ty].label, a: num(countOf(ty, "a")), b: num(countOf(ty, "b")) }))}
-              />
-            </div>
-          ) : (
-            <p className="muted">Keine Kills oder Abo-Geschenke zwischen beiden erfasst.</p>
-          )}
+    <Section tone="white" wrap="stack">
+      <h2 className="t-3 cmp-h">
+        <Icon.server width={22} height={22} aria-hidden="true" /> Miteinander auf dem Server
+      </h2>
+      <dl className="grid st-figs">
+        <div className="box st-fig" data-tone="paper">
+          <dt>Gemeinsam online</dt>
+          <dd className="num">{t.seconds > 0 ? duration(t.seconds) : "–"}</dd>
+          <p className="muted cmp-fig__note">
+            {t.sessions > 0 ? `in ${num(t.sessions)} Sessions von ${a.name}` : "Nie gleichzeitig gesehen"}
+            {t.now ? " · gerade beide online" : ""}
+          </p>
+        </div>
+        <div className="box st-fig" data-tone="paper">
+          <dt>Anteil der Online-Zeit</dt>
+          <dd className="num">
+            {percent(t.shareA)} <span className="muted">/</span> {percent(t.shareB)}
+          </dd>
+          <p className="muted cmp-fig__note">
+            So viel seiner Zeit war der andere dabei ({a.name} / {b.name})
+          </p>
+        </div>
+        <div className="box st-fig" data-tone="paper">
+          <dt>Platz als Mitspieler</dt>
+          <dd className="num">
+            {t.placeInA ? `#${t.placeInA}` : "–"} <span className="muted">/</span> {t.placeInB ? `#${t.placeInB}` : "–"}
+          </dd>
+          <p className="muted cmp-fig__note">
+            {b.name} bei {a.name} / {a.name} bei {b.name}, nach gemeinsamer Zeit
+          </p>
+        </div>
+      </dl>
+      <div className="cmp-two">
+        {types.length > 0 ? (
           <div className="box" data-tone="paper">
-            <h3 className="eyebrow">Zwischen beiden</h3>
-            <div className="cmp-feed">
-              <EventFeed events={d.recent} empty="Noch keine Raids, Kills, Geschenke oder Nachrichten zwischen beiden erfasst." />
-            </div>
+            <SideTable
+              d={d}
+              head={[`${a.name} → ${b.name}`, `${b.name} → ${a.name}`]}
+              rows={types.map((ty) => ({ label: PAIR_VERB[ty] ?? EVENT_META[ty].label, a: num(countOf(ty, "a")), b: num(countOf(ty, "b")) }))}
+            />
+          </div>
+        ) : (
+          <p className="muted">Keine Kills oder Abo-Geschenke zwischen beiden erfasst.</p>
+        )}
+        <div className="box" data-tone="paper">
+          <h3 className="eyebrow">Zwischen beiden</h3>
+          <div className="cmp-feed">
+            <EventFeed events={d.recent} empty="Noch keine Raids, Kills, Geschenke oder Nachrichten zwischen beiden erfasst." />
           </div>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }
 

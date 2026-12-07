@@ -1,5 +1,7 @@
 "use client";
 
+import { Seg } from "@/components/Seg";
+import { playerHref } from "@/lib/playerHref";
 import { Explain } from "./Explain";
 import { useMemo, useState } from "react";
 import { ConnectionGraph, type GraphEdge, type GraphNode } from "./ConnectionGraph";
@@ -31,7 +33,7 @@ export function GroupMap({ c }: { c: CommunityCtx }) {
   const { analysis, weights, counts, byId } = c;
   const { mapNodes, mapEdges, leaderGroup } = useMemo(() => groupMap(analysis, byId, weights, counts), [analysis, byId, weights, counts]);
   const colorOf = useMemo(() => (id: string) => analysis.groups[leaderGroup.get(id) ?? 0]?.color ?? GROUP_COLORS[0], [leaderGroup, analysis.groups]);
-  return <ConnectionGraph nodes={mapNodes} edges={mapEdges} territoryOf={colorOf} onSelect={c.select} hrefOf={(id) => `/spieler/${encodeURIComponent(id)}`} />;
+  return <ConnectionGraph nodes={mapNodes} edges={mapEdges} territoryOf={colorOf} onSelect={c.select} hrefOf={(id) => playerHref(id)} />;
 }
 
 /** Eine Karte je Gruppe */
@@ -274,19 +276,16 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
 
       <div className="section-head" style={{ marginTop: 40 }}>
         <h3 className="t-2">Mitglieder</h3>
-        <div className="gb__seg" role="group" aria-label="Sortierung">
-          {(
-            [
-              ["rolle", "Rolle"],
-              ["zugehoerigkeit", "Zugehörigkeit"],
-              ["rang", "Einfluss"],
-            ] as const
-          ).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <Seg
+          label="Sortierung"
+          items={[
+            { key: "rolle", label: "Rolle" },
+            { key: "zugehoerigkeit", label: "Zugehörigkeit" },
+            { key: "rang", label: "Einfluss" },
+          ]}
+          value={sort}
+          onPick={setSort}
+        />
       </div>
       <ul className="grp__members">
         {sorted.map((m) => (

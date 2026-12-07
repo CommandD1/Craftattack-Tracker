@@ -35,6 +35,7 @@ Expensive analyses are precomputed by the tracker every ~10 min into table `snap
 | Page data entry point | `lib/data.ts` → `loadTracker()` (calls `connection()`, so request-only) |
 | Page structure: big pages = `load<X>()` (all numbers) + small section components that take `v`; keep it that way instead of one huge function | `app/page.tsx`, `app/twitch/page.tsx`, `app/youtube/page.tsx`, `app/ereignis/[id]/page.tsx`, rows of `/bestenlisten` in `lib/leaderboardRows.ts` |
 | Shared formats and constants, don't redefine per file | `lib/format.ts` (numbers), `lib/dateFormats.ts` (dates), `lib/chartScale.ts`, `lib/reviewDir.ts` (`REVIEW_DIR`), `lib/season.ts` |
+| Shared building blocks, use them instead of writing the markup again | `components/PageHead.tsx`, `Section.tsx` (page section with heading), `Fig.tsx` (figure tile), `DataTable.tsx`, `Board.tsx` (`Board` + `BoardPlace`), `Seg.tsx` (`Seg` buttons, `SegLinks` links); profile URLs via `playerHref()` in `lib/playerHref.ts` |
 | Day boundaries (Europe/Berlin) | `lib/berlin.ts`, `dayKey` in `lib/analytics.ts` |
 | Big analyses | `lib/analytics.ts`, `lib/viewerMigration.ts`, `lib/viewerFlowCore.ts`, `lib/network.ts`, `lib/groups.ts`, `lib/rhythmCore.ts` |
 | Startup jobs (warm caches, official events, heads/skins, Twitch history) | `instrumentation.ts` |

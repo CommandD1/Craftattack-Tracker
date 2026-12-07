@@ -1,3 +1,5 @@
+import { DataTable } from "@/components/DataTable";
+import { Section } from "@/components/Section";
 import { dmTimeFmt } from "@/lib/dateFormats";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
@@ -132,36 +134,31 @@ export async function PlayerAdvancements({
               Zeilen mit {name(player)}, Titel unsicher ({num(unclear.length)}
               {unclear.length >= 40 ? "+" : ""})
             </summary>
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    <th>Gelesen</th>
-                    <th>Grund</th>
-                    <th>Vermutung</th>
-                    <th>VOD von</th>
-                    <th>Zeit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unclear.map((e, i) => (
-                    <tr key={i}>
-                      <td>
-                        <code>{e.text}</code>
-                      </td>
-                      <td>{e.why ?? "–"}</td>
-                      <td>{e.guess ? title(e.guess) : "–"}</td>
-                      <td>{name(e.source)}</td>
-                      <td>
-                        <a href={e.url} target="_blank" rel="noopener noreferrer">
-                          {dmTimeFmt.format(new Date(e.at))}
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              head={[
+                "Gelesen",
+                "Grund",
+                "Vermutung",
+                "VOD von",
+                "Zeit",
+              ]}
+            >
+              {unclear.map((e, i) => (
+                <tr key={i}>
+                  <td>
+                    <code>{e.text}</code>
+                  </td>
+                  <td>{e.why ?? "–"}</td>
+                  <td>{e.guess ? title(e.guess) : "–"}</td>
+                  <td>{name(e.source)}</td>
+                  <td>
+                    <a href={e.url} target="_blank" rel="noopener noreferrer">
+                      {dmTimeFmt.format(new Date(e.at))}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
           </details>
         )}
       </>
@@ -169,32 +166,29 @@ export async function PlayerAdvancements({
   }
 
   return (
-    <section className="block" id="spieler">
-      <div className="wrap">
-        <h2 className="t-2">Je Spieler</h2>
-        <p className="muted">
-          Fortschritte aus dem Chat direkt dem Spieler zugeordnet und mit dem Feed zusammengeführt, dargestellt wie auf der Spielerseite. Spieler wählen oder unten
-          anklicken.
-        </p>
-        <div className="yt-pick">
-          <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
-        </div>
-        {body}
-        <ul className="adv-chips">
-          {counts.map((c) => (
-            <li key={c.id}>
-              <a
-                href={`${base}?spieler=${encodeURIComponent(c.id)}#spieler`}
-                aria-current={c.id === player ? "true" : undefined}
-                title={`${c.n} Fortschritte im Chat, ${c.missing} davon fehlen im Feed`}
-              >
-                {name(c.id)} <b>{c.n}</b>
-                {c.missing > 0 && <small> +{c.missing}</small>}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <Section title="Je Spieler" anchor="spieler">
+      <p className="muted">
+        Fortschritte aus dem Chat direkt dem Spieler zugeordnet und mit dem Feed zusammengeführt, dargestellt wie auf der Spielerseite. Spieler wählen oder unten
+        anklicken.
+      </p>
+      <div className="yt-pick">
+        <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
       </div>
-    </section>
+      {body}
+      <ul className="adv-chips">
+        {counts.map((c) => (
+          <li key={c.id}>
+            <a
+              href={`${base}?spieler=${encodeURIComponent(c.id)}#spieler`}
+              aria-current={c.id === player ? "true" : undefined}
+              title={`${c.n} Fortschritte im Chat, ${c.missing} davon fehlen im Feed`}
+            >
+              {name(c.id)} <b>{c.n}</b>
+              {c.missing > 0 && <small> +{c.missing}</small>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }

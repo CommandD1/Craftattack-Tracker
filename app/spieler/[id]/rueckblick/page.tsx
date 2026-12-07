@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import { dayLongFmt, dMonthFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -111,7 +113,7 @@ async function loadWrapped({ params }: { params: PageProps<"/spieler/[id]/rueckb
   const { state, events, now } = await loadTracker();
   const p = state.players[id];
   if (!p) notFound();
-  const href = `/spieler/${encodeURIComponent(id)}`;
+  const href = playerHref(id);
 
   const [rhythms, med, net, adv, clips, subs] = await Promise.all([
     getRhythms(),
@@ -233,22 +235,20 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
 function Titel({ v }: { v: WrappedView }) {
   const { id, p, firstAt, href } = v;
   return (
-    <section className="block block--tight wr-hero" data-tone="grass">
-      <div className="wrap wr-hero__in">
-        <Head id={id} uuid={p.uuid} name={p.name} size={72} src={128} />
-        <div className="wr-hero__text">
-          <p className="eyebrow">Staffel-Rückblick · CraftAttack 14</p>
-          <h1 className="t-2">{p.name}</h1>
-          <p>Dabei seit {dMonthFmt.format(new Date(firstAt))}. Alles, was der Tracker bis heute mitbekommen hat, im Vergleich mit allen anderen Spielern.</p>
-        </div>
-        <div className="wr-actions">
-          <Link className="btn btn--small" data-tone="white" href={href}>
-            Zum Profil
-          </Link>
-          <ShareButton title={`Staffel-Rückblick von ${p.name}`} />
-        </div>
+    <Section tone="grass" tight className="wr-hero" wrap="wr-hero__in">
+      <Head id={id} uuid={p.uuid} name={p.name} size={72} src={128} />
+      <div className="wr-hero__text">
+        <p className="eyebrow">Staffel-Rückblick · CraftAttack 14</p>
+        <h1 className="t-2">{p.name}</h1>
+        <p>Dabei seit {dMonthFmt.format(new Date(firstAt))}. Alles, was der Tracker bis heute mitbekommen hat, im Vergleich mit allen anderen Spielern.</p>
       </div>
-    </section>
+      <div className="wr-actions">
+        <Link className="btn btn--small" data-tone="white" href={href}>
+          Zum Profil
+        </Link>
+        <ShareButton title={`Staffel-Rückblick von ${p.name}`} />
+      </div>
+    </Section>
   );
 }
 
@@ -442,7 +442,7 @@ function NaeheKarte({ v }: { v: WrappedView }) {
         <ol className="wr-friends">
           {near.map((x) => (
             <li key={x.id}>
-              <Link href={`/spieler/${encodeURIComponent(x.id)}`}>
+              <Link href={playerHref(x.id)}>
                 <Head id={x.id} uuid={byId.get(x.id)?.uuid} name={nm(x.id)} size={28} src={32} decorative />
                 <span>{nm(x.id)}</span>
               </Link>

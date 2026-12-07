@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import Link from "next/link";
 import type { Clip } from "@/lib/clips";
 import { ago, num } from "@/lib/format";
@@ -21,7 +22,7 @@ export function ClipGrid({ clips, showPlayer = true }: { clips: Clip[]; showPlay
             </a>
             <p className="muted clip__meta">
               {showPlayer && (
-                <Link href={`/spieler/${encodeURIComponent(c.player)}`} className="clip__who">
+                <Link href={playerHref(c.player)} className="clip__who">
                   <Head id={c.player} uuid={c.uuid} name={c.name} size={18} src={32} decorative /> {c.name}
                 </Link>
               )}{" "}

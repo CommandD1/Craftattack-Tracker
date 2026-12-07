@@ -1,3 +1,4 @@
+import { PageHead } from "@/components/PageHead";
 import { dMonthFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -19,27 +20,23 @@ export type FcTab = (typeof TABS)[number]["href"];
 export function FcHead({ k, d, tab, eyebrow, title, children }: { k: string; d: FcData; tab: FcTab; eyebrow?: string; title: string; children?: ReactNode }) {
   const base = fcBase(k);
   return (
-    <section className="block page-head" data-tone="ender">
-      <div className="wrap">
-        <p className="eyebrow">{eyebrow ?? `FitnaCraft-Rückblick · ${dMonthFmt.format(d.from)} – ${dMonthFmt.format(d.to)}`}</p>
-        <h1 className="t-1">{title}</h1>
-        {children}
-        <nav aria-label="FitnaCraft-Rückblick" style={{ marginTop: 20 }}>
-          <ul className="filters">
-            {TABS.map((t) => (
-              <li key={t.href}>
-                <Link className="tag" href={`${base}${t.href}`} aria-current={t.href === tab ? "page" : undefined}>
-                  {t.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <p className="muted fc-source">
-          Einmalige Auswertung vom {dateTime(new Date(d.generatedAt).toISOString())} · nur Twitch-Daten der CraftAttack-Mitglieder, der FitnaCraft-Server selbst wurde nie abgefragt
-        </p>
-      </div>
-    </section>
+    <PageHead eyebrow={eyebrow ?? `FitnaCraft-Rückblick · ${dMonthFmt.format(d.from)} – ${dMonthFmt.format(d.to)}`} title={title}>
+      {children}
+      <nav aria-label="FitnaCraft-Rückblick" style={{ marginTop: 20 }}>
+        <ul className="filters">
+          {TABS.map((t) => (
+            <li key={t.href}>
+              <Link className="tag" href={`${base}${t.href}`} aria-current={t.href === tab ? "page" : undefined}>
+                {t.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <p className="muted fc-source">
+        Einmalige Auswertung vom {dateTime(new Date(d.generatedAt).toISOString())} · nur Twitch-Daten der CraftAttack-Mitglieder, der FitnaCraft-Server selbst wurde nie abgefragt
+      </p>
+    </PageHead>
   );
 }
 

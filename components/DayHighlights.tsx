@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Fold } from "./Fold";
 import { DayPicker } from "./DayPicker";
@@ -54,7 +56,7 @@ export function DayHighlights({
   players: Record<string, PlayerState>;
   now: number;
 }) {
-  const href = (d: string) => `/spieler/${encodeURIComponent(id)}?tag=${d}#highlights`;
+  const href = (d: string) => `${playerHref(id)}?tag=${d}#highlights`;
   const facts: { tone: string; text: string }[] = [
     summary.kills > 0 ? { tone: BOARD_TONE.deaths, text: `${num(summary.kills)} Spieler erledigt` } : null,
     summary.deaths > 0 ? { tone: BOARD_TONE.deaths, text: `${num(summary.deaths)} ${summary.deaths === 1 ? "Tod" : "Tode"}` } : null,
@@ -67,73 +69,71 @@ export function DayHighlights({
   ].filter((f): f is { tone: string; text: string } => f !== null);
 
   return (
-    <section className="block block--tight" data-tone="paper" id="highlights" aria-labelledby="highlights-h">
-      <div className="wrap">
-        <Fold
-          id="profil.highlights"
-          titleId="highlights-h"
-          title={
-            <>
-              Tageshighlights <Explain>Die Momente, von denen {name} an diesem Tag erzählen würde.</Explain>
-            </>
-          }
-        >
-        {days.length > 1 && (
-          <div className="hl__daypick">
-            <DayPicker hrefs={Object.fromEntries(days.map((d) => [d, href(d)]))} day={day} label="Tag mit Aktivität wählen" today={berlinDay(now)} />
-          </div>
-        )}
-        {facts.length > 0 && (
-          <ul className="hl__facts" aria-label="Tagesbilanz">
-            {facts.map((f) => (
-              <li key={f.text} className="tag" data-tone="white">
-                <span className="swatch" data-tone={f.tone} aria-hidden="true" />
-                {f.text}
+    <Section labelledBy="highlights-h" anchor="highlights" tone="paper" tight>
+      <Fold
+        id="profil.highlights"
+        titleId="highlights-h"
+        title={
+          <>
+            Tageshighlights <Explain>Die Momente, von denen {name} an diesem Tag erzählen würde.</Explain>
+          </>
+        }
+      >
+      {days.length > 1 && (
+        <div className="hl__daypick">
+          <DayPicker hrefs={Object.fromEntries(days.map((d) => [d, href(d)]))} day={day} label="Tag mit Aktivität wählen" today={berlinDay(now)} />
+        </div>
+      )}
+      {facts.length > 0 && (
+        <ul className="hl__facts" aria-label="Tagesbilanz">
+          {facts.map((f) => (
+            <li key={f.text} className="tag" data-tone="white">
+              <span className="swatch" data-tone={f.tone} aria-hidden="true" />
+              {f.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {highlights.length === 0 ? (
+        <p className="muted">Ein ruhiger Tag – nichts, wovon man im Stream erzählen würde.</p>
+      ) : (
+        <ol className="hl">
+          {highlights.map((h) => {
+            const e = h.event;
+            const { text, sub, other } = describe(h, players);
+            const tone = h.kind === "kill" ? BOARD_TONE.deaths : EVENT_META[e.type].tone;
+            const IconCmp = h.kind === "kill" ? Icon.sword : Icon[EVENT_ICON[e.type]];
+            const vod = momentLink(e)?.href ?? null;
+            return (
+              <li key={`${h.kind}-${e.id}`} className="box hl__item" data-tone={tone}>
+                <time className="hl__time num" dateTime={e.at}>
+                  {time(e.at)}
+                </time>
+                <span className="hl__icon" data-tone={tone} aria-hidden="true">
+                  <IconCmp width={18} height={18} />
+                </span>
+                <div className="hl__body">
+                  <p className="hl__text">
+                    {name} {text}
+                  </p>
+                  {sub && <p className="hl__sub muted">{sub}</p>}
+                </div>
+                {other && (
+                  <Link className="hl__other" href={playerHref(other.id)} aria-label={other.name}>
+                    <Head id={other.id} uuid={other.uuid ?? players[other.id]?.uuid} name={other.name} size={32} />
+                  </Link>
+                )}
+                {vod && (
+                  <a className="hl__vod" href={vod} target="_blank" rel="noopener" title="Diesen Moment im VOD ansehen">
+                    <Icon.twitch width={14} height={14} aria-hidden="true" /> VOD
+                  </a>
+                )}
               </li>
-            ))}
-          </ul>
-        )}
-        {highlights.length === 0 ? (
-          <p className="muted">Ein ruhiger Tag – nichts, wovon man im Stream erzählen würde.</p>
-        ) : (
-          <ol className="hl">
-            {highlights.map((h) => {
-              const e = h.event;
-              const { text, sub, other } = describe(h, players);
-              const tone = h.kind === "kill" ? BOARD_TONE.deaths : EVENT_META[e.type].tone;
-              const IconCmp = h.kind === "kill" ? Icon.sword : Icon[EVENT_ICON[e.type]];
-              const vod = momentLink(e)?.href ?? null;
-              return (
-                <li key={`${h.kind}-${e.id}`} className="box hl__item" data-tone={tone}>
-                  <time className="hl__time num" dateTime={e.at}>
-                    {time(e.at)}
-                  </time>
-                  <span className="hl__icon" data-tone={tone} aria-hidden="true">
-                    <IconCmp width={18} height={18} />
-                  </span>
-                  <div className="hl__body">
-                    <p className="hl__text">
-                      {name} {text}
-                    </p>
-                    {sub && <p className="hl__sub muted">{sub}</p>}
-                  </div>
-                  {other && (
-                    <Link className="hl__other" href={`/spieler/${encodeURIComponent(other.id)}`} aria-label={other.name}>
-                      <Head id={other.id} uuid={other.uuid ?? players[other.id]?.uuid} name={other.name} size={32} />
-                    </Link>
-                  )}
-                  {vod && (
-                    <a className="hl__vod" href={vod} target="_blank" rel="noopener" title="Diesen Moment im VOD ansehen">
-                      <Icon.twitch width={14} height={14} aria-hidden="true" /> VOD
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        </Fold>
-      </div>
-    </section>
+            );
+          })}
+        </ol>
+      )}
+      </Fold>
+    </Section>
   );
 }

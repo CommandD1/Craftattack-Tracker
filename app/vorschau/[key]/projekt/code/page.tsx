@@ -1,3 +1,4 @@
+import { PageHead } from "@/components/PageHead";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -11,17 +12,11 @@ async function Inner(props: PageProps<"/vorschau/[key]/projekt/code">) {
   const root = await previewGate(props.params);
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            Vorschau · <a href={`${root}/projekt`}>Das Projekt</a>
-          </p>
-          <h1 className="t-1">Code-Netz</h1>
-          <p className="lead">
-            Der echte Code in drei Stufen: erst die Bereiche, dann der Ablauf einer einzelnen Seite von der Adresse bis zur Tabelle, zuletzt das ganze Netz mit jeder Funktion.
-          </p>
-        </div>
-      </section>
+      <PageHead eyebrow={<>Vorschau · <a href={`${root}/projekt`}>Das Projekt</a></>} title="Code-Netz">
+        <p className="lead">
+          Der echte Code in drei Stufen: erst die Bereiche, dann der Ablauf einer einzelnen Seite von der Adresse bis zur Tabelle, zuletzt das ganze Netz mit jeder Funktion.
+        </p>
+      </PageHead>
       <CodeGraph endpoint={`${root}/projekt/code/daten`} />
     </>
   );

@@ -1,3 +1,6 @@
+import { playerHref } from "@/lib/playerHref";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { ListSearch } from "@/components/ListSearch";
 import { Suspense } from "react";
@@ -58,129 +61,123 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Alle, die der Tracker je gesehen hat</p>
-          <h1 className="t-1">Spieler</h1>
-          <p>
-            Jeder, der seit Start des Trackers online war, gestreamt hat oder in einer Bestenliste aufgetaucht ist.
-          </p>
+      <PageHead eyebrow="Alle, die der Tracker je gesehen hat" title="Spieler">
+        <p>
+          Jeder, der seit Start des Trackers online war, gestreamt hat oder in einer Bestenliste aufgetaucht ist.
+        </p>
+      </PageHead>
+
+      <Section tone="paper" tight>
+        <div className="section-head">
+          <ul className="filters" aria-label="Filter">
+            {(["alle", "online", "live", "nurserver"] as const).map((f) => (
+              <li key={f}>
+                <Link className="tag" aria-current={filter === f ? "true" : undefined} href={f === "alle" ? "/spieler" : `/spieler?filter=${f}`}>
+                  {f === "alle" ? "Alle" : f === "online" ? "Online" : f === "live" ? "Live" : "Online, nicht live"} <span className="num">({counts[f]})</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="muted num">{num(players.length)} Spieler</p>
         </div>
-      </section>
+        <ListSearch targetId="spieler-liste" label="Spieler suchen" placeholder="Spieler suchen …" />
 
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap">
-          <div className="section-head">
-            <ul className="filters" aria-label="Filter">
-              {(["alle", "online", "live", "nurserver"] as const).map((f) => (
-                <li key={f}>
-                  <Link className="tag" aria-current={filter === f ? "true" : undefined} href={f === "alle" ? "/spieler" : `/spieler?filter=${f}`}>
-                    {f === "alle" ? "Alle" : f === "online" ? "Online" : f === "live" ? "Live" : "Online, nicht live"} <span className="num">({counts[f]})</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <p className="muted num">{num(players.length)} Spieler</p>
-          </div>
-          <ListSearch targetId="spieler-liste" label="Spieler suchen" placeholder="Spieler suchen …" />
-
-          {players.length === 0 ? (
-            <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
-          ) : (
-            <ul id="spieler-liste" className="grid" style={{ "--min": "240px", "--gap": "16px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties}>
-              {players.map((p) => (
-                <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
-                  <Link className="box player-card" data-tone="white" href={`/spieler/${encodeURIComponent(p.id)}`}>
-                    <div className="player-card__top">
-                      <span className={p.online && p.afkSince ? "head-afk" : undefined} title={p.online && p.afkSince ? "AFK" : undefined}>
-                        <Head id={p.id} uuid={p.uuid} name={p.name} size={48} decorative />
-                      </span>
-                      <div>
-                        <p className="player-card__name">{p.name}</p>
-                        <div className="player-card__tags">
-                          {p.online ? (
-                            <span className="tag" data-tone="grass">
-                              <span className="dot" /> Online
-                            </span>
-                          ) : (
-                            <span className="tag" data-tone="paper">
-                              Offline
-                            </span>
-                          )}
-                          {p.online && p.afkSince && (
-                            <span className="tag" data-tone="idle" title={`Keine Bewegung seit ${ago(p.afkSince).replace("vor ", "")}${p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "farmt dabei Mobs" : "baut dabei Blöcke ab"}` : ""}`}>
-                              AFK{p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "Mobs" : "Blöcke"}` : ""}
-                            </span>
-                          )}
-                          {p.live && (
-                            <span className="tag" data-tone="twitch">
-                              <span className="dot dot--live" /> {num(p.live.viewers)}
-                            </span>
-                          )}
-                        </div>
+        {players.length === 0 ? (
+          <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
+        ) : (
+          <ul id="spieler-liste" className="grid" style={{ "--min": "240px", "--gap": "16px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties}>
+            {players.map((p) => (
+              <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
+                <Link className="box player-card" data-tone="white" href={playerHref(p.id)}>
+                  <div className="player-card__top">
+                    <span className={p.online && p.afkSince ? "head-afk" : undefined} title={p.online && p.afkSince ? "AFK" : undefined}>
+                      <Head id={p.id} uuid={p.uuid} name={p.name} size={48} decorative />
+                    </span>
+                    <div>
+                      <p className="player-card__name">{p.name}</p>
+                      <div className="player-card__tags">
+                        {p.online ? (
+                          <span className="tag" data-tone="grass">
+                            <span className="dot" /> Online
+                          </span>
+                        ) : (
+                          <span className="tag" data-tone="paper">
+                            Offline
+                          </span>
+                        )}
+                        {p.online && p.afkSince && (
+                          <span className="tag" data-tone="idle" title={`Keine Bewegung seit ${ago(p.afkSince).replace("vor ", "")}${p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "farmt dabei Mobs" : "baut dabei Blöcke ab"}` : ""}`}>
+                            AFK{p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "Mobs" : "Blöcke"}` : ""}
+                          </span>
+                        )}
+                        {p.live && (
+                          <span className="tag" data-tone="twitch">
+                            <span className="dot dot--live" /> {num(p.live.viewers)}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <dl className="player-card__stats">
-                      <dt>Spielzeit</dt>
-                      <dd className="num">
-                        {(() => {
-                          const pt = playtimeOf(p, now);
-                          if (pt.source === "api") return duration(pt.seconds);
-                          const title = pt.source === "estimate" ? "Nicht mehr in der Top 10 der API – letzter API-Wert plus seitdem vom Tracker gemessene Online-Zeit" : "Nicht in der Top 10 der API – vom Tracker gemessene Online-Zeit";
-                          return <span title={title}>{duration(pt.seconds)}*</span>;
-                        })()}
-                      </dd>
-                      <dt>Tode</dt>
-                      <dd className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</dd>
-                      {/* Kurz halten: Online-Zeit laut Tracker und Sessions stehen im Profil */}
-                      {(subscriptions.get(p.id) ?? 0) > 0 && (
-                        <>
-                          <dt>Twitch Subs</dt>
-                          <dd className="num">{num(subscriptions.get(p.id) ?? 0)}</dd>
-                        </>
-                      )}
-                      {!p.online && (
-                        <>
-                          <dt>Zuletzt</dt>
-                          <dd className="num">{ago(p.lastSeen)}</dd>
-                        </>
-                      )}
-                    </dl>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <section className="chatsection" aria-labelledby="recent-twitch-chat">
-            <div className="section-head">
-              <h2 className="t-2" id="recent-twitch-chat">
-                Chat
-              </h2>
-              <p className="muted">Was Spieler in den Twitch-Chats anderer Spieler schreiben. Mehr im Profil jedes Spielers.</p>
-            </div>
-            <div className="chatpair chatpair--single">
-              <div className="box chatbox" data-tone="white">
-                <div className="chatbox__head">
-                  <p className="eyebrow">
-                    Neueste Nachrichten <span className="num">({num(chatMessages.length)})</span>
-                  </p>
-                </div>
-                <div className="chatbox__scroll">
-                  <ChatFeed
-                    messages={chatMessages}
-                    uuidOf={(id) => state.players[id]?.uuid}
-                    nameOf={(id) => state.players[id]?.name ?? id}
-                    now={now}
-                    empty="Noch keine Nachrichten zwischen erfassten Spielern."
-                    vodOf={(mid) => chatVods.get(mid)}
-                    label="Neueste Nachrichten von Spielern in Twitch-Chats"
-                  />
-                </div>
+                  </div>
+                  <dl className="player-card__stats">
+                    <dt>Spielzeit</dt>
+                    <dd className="num">
+                      {(() => {
+                        const pt = playtimeOf(p, now);
+                        if (pt.source === "api") return duration(pt.seconds);
+                        const title = pt.source === "estimate" ? "Nicht mehr in der Top 10 der API – letzter API-Wert plus seitdem vom Tracker gemessene Online-Zeit" : "Nicht in der Top 10 der API – vom Tracker gemessene Online-Zeit";
+                        return <span title={title}>{duration(pt.seconds)}*</span>;
+                      })()}
+                    </dd>
+                    <dt>Tode</dt>
+                    <dd className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</dd>
+                    {/* Kurz halten: Online-Zeit laut Tracker und Sessions stehen im Profil */}
+                    {(subscriptions.get(p.id) ?? 0) > 0 && (
+                      <>
+                        <dt>Twitch Subs</dt>
+                        <dd className="num">{num(subscriptions.get(p.id) ?? 0)}</dd>
+                      </>
+                    )}
+                    {!p.online && (
+                      <>
+                        <dt>Zuletzt</dt>
+                        <dd className="num">{ago(p.lastSeen)}</dd>
+                      </>
+                    )}
+                  </dl>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <section className="chatsection" aria-labelledby="recent-twitch-chat">
+          <div className="section-head">
+            <h2 className="t-2" id="recent-twitch-chat">
+              Chat
+            </h2>
+            <p className="muted">Was Spieler in den Twitch-Chats anderer Spieler schreiben. Mehr im Profil jedes Spielers.</p>
+          </div>
+          <div className="chatpair chatpair--single">
+            <div className="box chatbox" data-tone="white">
+              <div className="chatbox__head">
+                <p className="eyebrow">
+                  Neueste Nachrichten <span className="num">({num(chatMessages.length)})</span>
+                </p>
+              </div>
+              <div className="chatbox__scroll">
+                <ChatFeed
+                  messages={chatMessages}
+                  uuidOf={(id) => state.players[id]?.uuid}
+                  nameOf={(id) => state.players[id]?.name ?? id}
+                  now={now}
+                  empty="Noch keine Nachrichten zwischen erfassten Spielern."
+                  vodOf={(mid) => chatVods.get(mid)}
+                  label="Neueste Nachrichten von Spielern in Twitch-Chats"
+                />
               </div>
             </div>
-          </section>
-        </div>
-      </section>
+          </div>
+        </section>
+      </Section>
     </>
   );
 }
