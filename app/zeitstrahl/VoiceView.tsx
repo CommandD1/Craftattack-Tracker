@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import Link from "next/link";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
@@ -104,7 +105,7 @@ export async function VoiceView({
           </div>
           {rows.map((r) => (
             <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
-              <Link className="gantt__name" href={`/spieler/${encodeURIComponent(r.id)}`} role="rowheader">
+              <Link className="gantt__name" href={playerHref(r.id)} role="rowheader">
                 <Head id={r.id} uuid={names[r.id]?.uuid ?? ""} name={name(r.id)} size={24} decorative />
                 <span>{name(r.id)}</span>
               </Link>

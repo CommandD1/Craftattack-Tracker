@@ -1,9 +1,13 @@
+import { playerHref } from "@/lib/playerHref";
+import { Fig } from "@/components/Fig";
+import { Section } from "@/components/Section";
 import { connection } from "next/server";
 import { trackedSecondsOf } from "@/lib/playtime";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
 import { ShowMore } from "@/components/ShowMore";
 import Link from "next/link";
+import { Board, BoardPlace } from "@/components/Board";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import { craftFilter, loadTracker } from "@/lib/data";
@@ -13,8 +17,7 @@ import { boardValue, num, duration, dateTime } from "@/lib/format";
 import { StatusLine } from "@/components/StatusLine";
 import { EventFeed } from "@/components/EventFeed";
 import { Sparkline } from "@/components/Sparkline";
-import { BOARD_ICON, Icon } from "@/components/Icons";
-import { FigValue } from "@/components/FigValue";
+import { BOARD_ICON } from "@/components/Icons";
 import { TrendChart } from "@/components/TrendChart";
 import { getBoardRanksBefore, getHistoryRange } from "@/lib/analytics";
 import { EVENT_GROUPS } from "@/lib/events";
@@ -24,16 +27,12 @@ import { getBoardRows, passedPlayers, type BoardRow } from "@/lib/boardRows";
 import { BoardMove } from "@/components/BoardMove";
 import { boardHref } from "@/lib/leaderboards";
 import { ClipGrid } from "@/components/ClipGrid";
-import { BoardValLink } from "@/components/BoardValLink";
 import { BOARD_STYLE } from "@/lib/boards";
 import { BoardValue } from "@/components/BoardValue";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
 import { Head } from "@/components/Head";
 import { HowLink } from "@/components/HowLink";
 import { graphHref } from "@/lib/graphQuery";
-
-// Titel, Untertitel und Farben wie auf craftattack.one/stats
-const BOARDS = BOARD_STYLE;
 
 
 /** Öffnet sofort mit Überschrift und Platzhaltern; die Daten werden nachgestreamt. */
@@ -150,35 +149,18 @@ function Kopf({ v }: { v: DashboardView }) {
 function Kennzahlen({ v }: { v: DashboardView }) {
   const { s, liveList, viewers } = v;
   return (
-    <section className="block block--tight" data-tone="ink" aria-labelledby="fig-h">
-      <div className="wrap">
-        <h2 className="sr-only" id="fig-h">
-          Auf einen Blick
-        </h2>
-        <dl className="grid st-figs st-figs--5">
-          <Link href="/spieler?filter=online" className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
-            <dt>Online</dt>
-            <FigValue>{s ? num(s.onlineCount) : "–"}</FigValue>
-          </Link>
-          <Link href="/twitch" className="box st-fig" data-tone={METRIC_TONE.liveCount}>
-            <dt>Live auf Twitch</dt>
-            <FigValue>{s ? num(liveList.length) : "–"}</FigValue>
-          </Link>
-          <Link href="/twitch" className="box st-fig" data-tone={METRIC_TONE.viewers}>
-            <dt>Zuschauer</dt>
-            <FigValue>{s ? num(viewers) : "–"}</FigValue>
-          </Link>
-          <div className="box st-fig" data-tone={BOARD_TONE.playtimeSeconds}>
-            <dt>Stunden gespielt</dt>
-            <FigValue>{s ? num(s.totals.playtimeSeconds / 3600) : "–"}</FigValue>
-          </div>
-          <Link href="/ereignisse?g=death" className="box st-fig" data-tone={BOARD_TONE.deaths}>
-            <dt>Tode</dt>
-            <FigValue>{s ? num(s.totals.deaths) : "–"}</FigValue>
-          </Link>
-        </dl>
-      </div>
-    </section>
+    <Section labelledBy="fig-h" tone="ink" tight>
+      <h2 className="sr-only" id="fig-h">
+        Auf einen Blick
+      </h2>
+      <dl className="grid st-figs st-figs--5">
+        <Fig href="/spieler?filter=online" tone={METRIC_TONE.onlineCount} label="Online">{s ? num(s.onlineCount) : "–"}</Fig>
+        <Fig href="/twitch" tone={METRIC_TONE.liveCount} label="Live auf Twitch">{s ? num(liveList.length) : "–"}</Fig>
+        <Fig href="/twitch" tone={METRIC_TONE.viewers} label="Zuschauer">{s ? num(viewers) : "–"}</Fig>
+        <Fig tone={BOARD_TONE.playtimeSeconds} label="Stunden gespielt">{s ? num(s.totals.playtimeSeconds / 3600) : "–"}</Fig>
+        <Fig href="/ereignisse?g=death" tone={BOARD_TONE.deaths} label="Tode">{s ? num(s.totals.deaths) : "–"}</Fig>
+      </dl>
+    </Section>
   );
 }
 
@@ -186,46 +168,44 @@ function Kennzahlen({ v }: { v: DashboardView }) {
 function GeradeOnline({ v }: { v: DashboardView }) {
   const { s } = v;
   return (
-    <section className="block block--tight" data-tone="white" aria-labelledby="online-h">
-      <div className="wrap">
-        <h2 className="t-2 st-online__h" id="online-h">
-          <span className="dot" aria-hidden="true" /> Gerade online{" "}
-          {s && s.online.length > 0 && <span className="num">({s.online.length})</span>}
-        </h2>
-        {s && s.online.length > 0 ? (
-          <ul className="st-chips">
-            {[...s.online]
-              .sort((a, b) => (b.live?.viewers ?? -1) - (a.live?.viewers ?? -1))
-              .map((p) => (
-                <li key={p.id}>
-                  <Link
-                    className="st-chip-in"
-                    data-live={p.live ? "true" : undefined}
-                    href={`/spieler/${encodeURIComponent(p.id)}`}
-                    title={p.live?.title}
-                  >
-                    <Head id={p.id} uuid={p.uuid} name={p.name} size={32} decorative />
-                    <span>{p.name}</span>
-                    {p.live && (
-                      <span className="st-livetag">
-                        <span className="dot dot--live" /> {num(p.live.viewers)}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        ) : (
-          <p className="st-online__empty">
-            {s
-              ? s.serverOnline
-                ? "Gerade ist keiner drauf. Alle am Schlafen?"
-                : "Der Server ist offline, also ist auch keiner drauf."
-              : "Sobald die erste Abfrage durch ist, siehst du hier, wer drauf ist."}
-          </p>
-        )}
-      </div>
-    </section>
+    <Section labelledBy="online-h" tone="white" tight>
+      <h2 className="t-2 st-online__h" id="online-h">
+        <span className="dot" aria-hidden="true" /> Gerade online{" "}
+        {s && s.online.length > 0 && <span className="num">({s.online.length})</span>}
+      </h2>
+      {s && s.online.length > 0 ? (
+        <ul className="st-chips">
+          {[...s.online]
+            .sort((a, b) => (b.live?.viewers ?? -1) - (a.live?.viewers ?? -1))
+            .map((p) => (
+              <li key={p.id}>
+                <Link
+                  className="st-chip-in"
+                  data-live={p.live ? "true" : undefined}
+                  href={playerHref(p.id)}
+                  title={p.live?.title}
+                >
+                  <Head id={p.id} uuid={p.uuid} name={p.name} size={32} decorative />
+                  <span>{p.name}</span>
+                  {p.live && (
+                    <span className="st-livetag">
+                      <span className="dot dot--live" /> {num(p.live.viewers)}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+        </ul>
+      ) : (
+        <p className="st-online__empty">
+          {s
+            ? s.serverOnline
+              ? "Gerade ist keiner drauf. Alle am Schlafen?"
+              : "Der Server ist offline, also ist auch keiner drauf."
+            : "Sobald die erste Abfrage durch ist, siehst du hier, wer drauf ist."}
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -233,53 +213,51 @@ function GeradeOnline({ v }: { v: DashboardView }) {
 function ZuletztPassiert({ v }: { v: DashboardView }) {
   const { trend, now, recent, isShown } = v;
   return (
-    <section className="block" data-tone="paper" aria-labelledby="feed-h">
-      <div className="wrap">
-        <Fold
-          id="start.feed"
-          titleId="feed-h"
-          title="Zuletzt passiert"
-          aside={
-            <Link className="btn btn--small" data-tone="white" href="/ereignisse">
-              Alle Ereignisse
-            </Link>
-          }
-        >
-        <div className="box trend-card" data-tone="white" style={{ marginBottom: 24 }}>
-          <div className="spark-card__head">
-            <span className="eyebrow">Verlauf</span>
-          </div>
-          <TrendChart
-            points={trend}
-            now={now}
-            hrefs={{
-              6: graphHref(["onlineCount", "liveCount", "viewers"], [], "6h"),
-              24: graphHref(["onlineCount", "liveCount", "viewers"], [], "24h"),
-              72: graphHref(["onlineCount", "liveCount", "viewers"], [], "3d"),
-            }}
-          />
+    <Section labelledBy="feed-h" tone="paper">
+      <Fold
+        id="start.feed"
+        titleId="feed-h"
+        title="Zuletzt passiert"
+        aside={
+          <Link className="btn btn--small" data-tone="white" href="/ereignisse">
+            Alle Ereignisse
+          </Link>
+        }
+      >
+      <div className="box trend-card" data-tone="white" style={{ marginBottom: 24 }}>
+        <div className="spark-card__head">
+          <span className="eyebrow">Verlauf</span>
         </div>
-        <div className="tl-grid">
-          <div className="feed-col">
-            <ul className="filters" style={{ marginBottom: 12 }} aria-label="Nur eine Kategorie zeigen">
-              {EVENT_GROUPS.map((grp) => (
-                <li key={grp.key}>
-                  <Link className="tag" data-tone="white" href={`/ereignisse?g=${grp.key}`}>
-                    <span className="swatch" data-tone={grp.tone} aria-hidden="true" />
-                    {grp.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <ShowMore height={1300} label="Ereignisse">
-              <EventFeed events={recent} isShown={isShown} />
-            </ShowMore>
-          </div>
-          <Randspalte v={v} />
-        </div>
-        </Fold>
+        <TrendChart
+          points={trend}
+          now={now}
+          hrefs={{
+            6: graphHref(["onlineCount", "liveCount", "viewers"], [], "6h"),
+            24: graphHref(["onlineCount", "liveCount", "viewers"], [], "24h"),
+            72: graphHref(["onlineCount", "liveCount", "viewers"], [], "3d"),
+          }}
+        />
       </div>
-    </section>
+      <div className="tl-grid">
+        <div className="feed-col">
+          <ul className="filters" style={{ marginBottom: 12 }} aria-label="Nur eine Kategorie zeigen">
+            {EVENT_GROUPS.map((grp) => (
+              <li key={grp.key}>
+                <Link className="tag" data-tone="white" href={`/ereignisse?g=${grp.key}`}>
+                  <span className="swatch" data-tone={grp.tone} aria-hidden="true" />
+                  {grp.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ShowMore height={1300} label="Ereignisse">
+            <EventFeed events={recent} isShown={isShown} />
+          </ShowMore>
+        </div>
+        <Randspalte v={v} />
+      </div>
+      </Fold>
+    </Section>
   );
 }
 
@@ -351,173 +329,85 @@ function Randspalte({ v }: { v: DashboardView }) {
 /** Top 10 aller Listen */
 function Listen({ v }: { v: DashboardView }) {
   return (
-    <section className="block" data-tone="paper" aria-labelledby="boards-h" style={{ paddingTop: 0 }}>
-      <div className="wrap">
-        <Fold
-          id="start.boards"
-          titleId="boards-h"
-          title="Bestenlisten"
-          aside={
-            <Link className="btn btn--small" data-tone="white" href="/bestenlisten">
-              Mehr als Top 10
-            </Link>
-          }
-        >
-        <div className="grid st-boards">
-          <ServerListen v={v} />
-          <SubListe v={v} />
-          <DauergastListe v={v} />
-        </div>
-        <HowLink section="bestenlisten" />
-        </Fold>
+    <Section labelledBy="boards-h" tone="paper" style={{ paddingTop: 0 }}>
+      <Fold
+        id="start.boards"
+        titleId="boards-h"
+        title="Bestenlisten"
+        aside={
+          <Link className="btn btn--small" data-tone="white" href="/bestenlisten">
+            Mehr als Top 10
+          </Link>
+        }
+      >
+      <div className="grid st-boards">
+        <ServerListen v={v} />
+        <SubListe v={v} />
+        <DauergastListe v={v} />
       </div>
-    </section>
+      <HowLink section="bestenlisten" />
+      </Fold>
+    </Section>
   );
 }
 
 /** Listen aus den Server-Statistiken */
 function ServerListen({ v }: { v: DashboardView }) {
   const { boardRows, ranksBefore } = v;
-  return (
-    BOARD_KEYS.map((key) => {
-      const b = BOARDS[key];
-      const IconCmp = Icon[BOARD_ICON[key]];
-      const list = boardRows[key] ?? [];
-      return (
-        <section className="box st-board" data-tone={b.tone} key={key} aria-labelledby={`b-${key}`}>
-          <header className="st-board__head">
-            <span className="st-board__icon">
-              <IconCmp aria-hidden="true" />
-            </span>
-            <div>
-              <h3 className="t-3" id={`b-${key}`}>
-                <Link className="st-board__titlelink" href={boardHref(key)} title={`Ganze Liste „${b.title}“ öffnen`}>
-                  {b.title} <span aria-hidden="true">↗</span>
-                </Link>
-              </h3>
-              <p className="st-board__sub">{b.sub}</p>
-            </div>
-          </header>
-          <ol className="st-board__list">
-            {list.length === 0 ? (
-              <li className="st-board__note">Noch keiner.</li>
-            ) : (
-              list.slice(0, 10).map((e, i) => {
-                const before = ranksBefore[key]?.[e.id];
-                const diff = before === undefined ? null : before - (i + 1);
-                return (
-                  <li key={e.id}>
-                    <Link className="st-board__row" href={`/spieler/${encodeURIComponent(e.id)}`}>
-                      <span className="st-board__rank num">{i + 1}</span>
-                      <Head id={e.id} uuid={e.uuid} name={e.name} decorative />
-                      <span className="st-board__name">{e.name}</span>
-                      <span className="st-board__val num" data-linked aria-hidden="true">
-                        <BoardValue k={key} v={e.value} />
-                      </span>
-                      {/* Platzhalter: der Pfeil liegt als eigener Link (Graph) darüber */}
-                      <span className="st-board__mv" aria-hidden="true" />
-                    </Link>
-                    <BoardValLink href={graphHref(key, [e.id])} name={e.name}>
-                      <span title={boardValue(key, e.value)}>
-                        <BoardValue k={key} v={e.value} />
-                      </span>
-                    </BoardValLink>
-                    <BoardMove
-                      diff={diff}
-                      title={`Vor 24 Stunden Platz ${before}`}
-                      newTitle="Vor 24 Stunden noch nicht erfasst"
-                      href={graphHref(key, [e.id, ...passedPlayers(list, i, ranksBefore[key] ?? {})], "24h")}
-                    />
-                  </li>
-                );
-              })
-            )}
-          </ol>
-        </section>
-      );
-    })
-  );
+  return BOARD_KEYS.map((key) => {
+    const b = BOARD_STYLE[key];
+    const list = boardRows[key] ?? [];
+    return (
+      <Board key={key} id={`b-${key}`} tone={b.tone} icon={BOARD_ICON[key]} title={b.title} href={boardHref(key)} sub={b.sub} empty="Noch keiner.">
+        {list.slice(0, 10).map((e, i) => {
+          const before = ranksBefore[key]?.[e.id];
+          return (
+            <BoardPlace
+              key={e.id}
+              rank={i + 1}
+              player={e}
+              value={<BoardValue k={key} v={e.value} />}
+              valueLink={
+                <span title={boardValue(key, e.value)}>
+                  <BoardValue k={key} v={e.value} />
+                </span>
+              }
+              graph={graphHref(key, [e.id])}
+              move={
+                <BoardMove
+                  diff={before === undefined ? null : before - (i + 1)}
+                  title={`Vor 24 Stunden Platz ${before}`}
+                  newTitle="Vor 24 Stunden noch nicht erfasst"
+                  href={graphHref(key, [e.id, ...passedPlayers(list, i, ranksBefore[key] ?? {})], "24h")}
+                />
+              }
+            />
+          );
+        })}
+      </Board>
+    );
+  });
 }
 
 /** Meiste Twitch-Abos */
 function SubListe({ v }: { v: DashboardView }) {
-  const { subscriptionBoard } = v;
   return (
-    <section className="box st-board" data-tone={METRIC_TONE.twitchSubs} aria-labelledby="b-twitch-subs">
-      <header className="st-board__head">
-        <span className="st-board__icon">
-          <Icon.gift aria-hidden="true" />
-        </span>
-        <div>
-          <h3 className="t-3" id="b-twitch-subs">
-            <Link className="st-board__titlelink" href={boardHref("twitchSubs")} title="Ganze Liste „Sub-Stars“ öffnen">
-              Sub-Stars <span aria-hidden="true">↗</span>
-            </Link>
-          </h3>
-          <p className="st-board__sub">Twitch-Abos, während die Spieler auf dem Server online waren</p>
-        </div>
-      </header>
-      <ol className="st-board__list">
-        {subscriptionBoard.length === 0 ? (
-          <li className="st-board__note">Noch keine Subs erfasst.</li>
-        ) : (
-          subscriptionBoard.slice(0, 10).map((entry, index) => (
-            <li key={entry.id}>
-              <Link className="st-board__row" href={`/spieler/${encodeURIComponent(entry.id)}`}>
-                <span className="st-board__rank num">{index + 1}</span>
-                <Head id={entry.id} uuid={entry.uuid} name={entry.name} decorative />
-                <span className="st-board__name">{entry.name}</span>
-                <span className="st-board__val num" data-linked aria-hidden="true">
-                  {num(entry.value)}
-                </span>
-                <span className="st-board__mv" aria-hidden="true" />
-              </Link>
-              <BoardValLink href={graphHref("twitchSubs", [entry.id])} name={entry.name}>
-                {num(entry.value)}
-              </BoardValLink>
-            </li>
-          ))
-        )}
-      </ol>
-    </section>
+    <Board id="b-twitch-subs" tone={METRIC_TONE.twitchSubs} icon="gift" title="Sub-Stars" href={boardHref("twitchSubs")} sub="Twitch-Abos, während die Spieler auf dem Server online waren" empty="Noch keine Subs erfasst.">
+      {v.subscriptionBoard.slice(0, 10).map((e, i) => (
+        <BoardPlace key={e.id} rank={i + 1} player={e} value={num(e.value)} graph={graphHref("twitchSubs", [e.id])} />
+      ))}
+    </Board>
   );
 }
 
 /** Längste Online-Zeit laut Tracker */
 function DauergastListe({ v }: { v: DashboardView }) {
-  const { trackedTime } = v;
   return (
-    <section className="box st-board" data-tone={METRIC_TONE.tracked} aria-labelledby="b-tracked">
-      <header className="st-board__head">
-        <span className="st-board__icon">
-          <Icon.users aria-hidden="true" />
-        </span>
-        <div>
-          <h3 className="t-3" id="b-tracked">
-            <Link className="st-board__titlelink" href={boardHref("tracked")} title="Ganze Liste „Dauergäste“ öffnen">
-              Dauergäste <span aria-hidden="true">↗</span>
-            </Link>
-          </h3>
-          <p className="st-board__sub">Online-Zeit laut Tracker, alle Spieler</p>
-        </div>
-      </header>
-      <ol className="st-board__list">
-        {trackedTime.length === 0 ? (
-          <li className="st-board__note">Noch keiner.</li>
-        ) : (
-          trackedTime.map((p, i) => (
-            <li key={p.id}>
-              <Link className="st-board__row" href={`/spieler/${encodeURIComponent(p.id)}`}>
-                <span className="st-board__rank num">{i + 1}</span>
-                <Head id={p.id} uuid={p.uuid} name={p.name} decorative />
-                <span className="st-board__name">{p.name}</span>
-                <span className="st-board__val num">{duration(p.seconds)}</span>
-              </Link>
-            </li>
-          ))
-        )}
-      </ol>
-    </section>
+    <Board id="b-tracked" tone={METRIC_TONE.tracked} icon="users" title="Dauergäste" href={boardHref("tracked")} sub="Online-Zeit laut Tracker, alle Spieler" empty="Noch keiner.">
+      {v.trackedTime.map((p, i) => (
+        <BoardPlace key={p.id} rank={i + 1} player={p} value={duration(p.seconds)} />
+      ))}
+    </Board>
   );
 }
 
@@ -532,25 +422,23 @@ async function TopClips() {
   }
   if (!clips.length) return null;
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="clips-h">
-      <div className="wrap">
-        <Fold
-          id="start.clips"
-          titleId="clips-h"
-          title={
-            <>
-              Top-Clips <Explain>Die meistgesehenen Clips {range}, höchstens zwei je Kanal.</Explain>
-            </>
-          }
-          aside={
-            <Link className="btn btn--small" data-tone="white" href="/ereignisse?t=clip">
-              Alle Clips
-            </Link>
-          }
-        >
-          <ClipGrid clips={clips} />
-        </Fold>
-      </div>
-    </section>
+    <Section labelledBy="clips-h" tone="paper" tight>
+      <Fold
+        id="start.clips"
+        titleId="clips-h"
+        title={
+          <>
+            Top-Clips <Explain>Die meistgesehenen Clips {range}, höchstens zwei je Kanal.</Explain>
+          </>
+        }
+        aside={
+          <Link className="btn btn--small" data-tone="white" href="/ereignisse?t=clip">
+            Alle Clips
+          </Link>
+        }
+      >
+        <ClipGrid clips={clips} />
+      </Fold>
+    </Section>
   );
 }

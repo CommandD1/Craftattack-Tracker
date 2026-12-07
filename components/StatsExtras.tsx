@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import { WEEKDAYS, dayDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { StatsExtras as Data } from "@/lib/analytics";
@@ -42,7 +43,7 @@ const LOYALTY = [
 function Person({ id, name, uuid, right }: { id: string; name: string; uuid: string; right: React.ReactNode }) {
   return (
     <li className="plist__row">
-      <Link className="plist__who" href={`/spieler/${encodeURIComponent(id)}`}>
+      <Link className="plist__who" href={playerHref(id)}>
         <Head id={id} uuid={uuid} name={name} size={24} decorative />
         <span>{name}</span>
       </Link>
@@ -284,7 +285,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
                               {list.map((p) => (
                                 <li key={p.id}>
                                   <Link
-                                    href={`/spieler/${encodeURIComponent(p.id)}`}
+                                    href={playerHref(p.id)}
                                     className="tip"
                                     data-tip={`${p.name} · zuletzt ${dayLabel(p.lastSeen.slice(0, 10))} · an ${num(p.activeDays)} ${p.activeDays === 1 ? "Tag" : "Tagen"} da`}
                                     aria-label={`${p.name}, zuletzt ${dayLabel(p.lastSeen.slice(0, 10))}`}

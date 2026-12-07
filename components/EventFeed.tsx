@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/types";
@@ -201,14 +202,14 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
     <li className="tile" id={`ev-${e.id}`} data-tone={meta.tone} data-type={e.type} data-highlight={highlight || undefined} data-full={tooltip(e, meta.label, text, sub, info, estimated)}>
       <Link className="tile__hit" href={hrefFor ? hrefFor(e) : eventDetailHref(e.id)} aria-label={`„${meta.label}“${e.player ? ` von ${e.playerName ?? e.player}` : ""} im Detail`} />
       {withHead && showPlayer ? (
-        <Link className="tile__head" href={`/spieler/${encodeURIComponent(e.player!)}`} aria-label={e.playerName ?? e.player}>
+        <Link className="tile__head" href={playerHref(e.player!)} aria-label={e.playerName ?? e.player}>
           <Head id={e.player!} uuid={e.uuid} name={e.playerName} size={32} className="" decorative />
         </Link>
       ) : null}
       {sharedIds.length > 0 && (
         <span className="tile__heads" aria-label={`Geteilter Chat: ${sharedNames.join(", ")}`}>
           {sharedIds.slice(0, 4).map((pid, i) => (
-            <Link key={pid} className="tile__head" href={`/spieler/${encodeURIComponent(pid)}`} aria-label={sharedNames[i] ?? pid}>
+            <Link key={pid} className="tile__head" href={playerHref(pid)} aria-label={sharedNames[i] ?? pid}>
               <Head id={pid} uuid={sharedUuids[i] || null} name={sharedNames[i]} size={32} className="" decorative />
             </Link>
           ))}
@@ -217,7 +218,7 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
       {e.type === "subscription_gift" && typeof e.meta?.giftGiverPlayerId === "string" && (
         <Link
           className="tile__head tile__head--gift"
-          href={`/spieler/${encodeURIComponent(e.meta.giftGiverPlayerId)}`}
+          href={playerHref(e.meta.giftGiverPlayerId)}
           aria-label={`Geschenk von ${String(e.meta.giftGiverName ?? e.meta.giftGiverPlayerId)}`}
         >
           <Head
@@ -240,7 +241,7 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
       {e.type === "raid" && typeof e.meta?.raidTargetPlayerId === "string" && (
         <Link
           className="tile__head tile__head--raid-target"
-          href={`/spieler/${encodeURIComponent(e.meta.raidTargetPlayerId)}`}
+          href={playerHref(e.meta.raidTargetPlayerId)}
           aria-label={`Raid-Ziel: ${String(e.meta.raidTargetName ?? e.meta.raidTargetPlayerId)}`}
         >
           <Head
@@ -260,7 +261,7 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
               <path d="M0 4h11V1l5 4-5 4V6H0z" fill="currentColor" />
             </svg>
           </span>
-          <Link className="tile__head" href={`/spieler/${encodeURIComponent(e.meta.channelId)}`} aria-label={`Im Chat von ${String(e.meta.channelName ?? e.meta.channelId)}`}>
+          <Link className="tile__head" href={playerHref(e.meta.channelId)} aria-label={`Im Chat von ${String(e.meta.channelName ?? e.meta.channelId)}`}>
             <Head
               id={e.meta.channelId}
               uuid={typeof e.meta.channelUuid === "string" ? e.meta.channelUuid : null}
@@ -292,7 +293,7 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
           <span className="tile__raid-arrow tile__killed-by" aria-hidden="true">
             <Icon.sword width={14} height={14} />
           </span>
-          <Link className="tile__head tile__head--killer" href={`/spieler/${encodeURIComponent(killer)}`} aria-label={`Getötet von ${killerName}`}>
+          <Link className="tile__head tile__head--killer" href={playerHref(killer)} aria-label={`Getötet von ${killerName}`}>
             <Head id={killer} uuid={typeof e.meta?.killerUuid === "string" ? e.meta.killerUuid : null} name={`Getötet von ${killerName}`} size={32} className="" decorative />
           </Link>
         </>

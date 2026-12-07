@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import { timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Head } from "./Head";
@@ -18,7 +19,7 @@ export const pct = (x: number) => `${dec0Fmt.format(x * 100)} %`;
 export function Person({ id, names, size = 22, href }: { id: string; names: Names; size?: number; href?: string }) {
   const p = names[id];
   return (
-    <Link href={href ?? `/spieler/${encodeURIComponent(id)}`} className="conn__person">
+    <Link href={href ?? playerHref(id)} className="conn__person">
       <Head id={id} uuid={p?.uuid} name={p?.name ?? id} size={size} decorative />
       <span>{p?.name ?? id}</span>
     </Link>

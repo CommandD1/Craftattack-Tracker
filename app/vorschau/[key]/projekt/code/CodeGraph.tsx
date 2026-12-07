@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/Section";
 import { numberFmt } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AREAS, areasOf, type Edge, type Graph, type Kind, type Node } from "./areas";
@@ -440,322 +441,318 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
 
   if (fail)
     return (
-      <section className="block">
-        <div className="wrap">
-          <p>Das Code-Netz ist noch nicht erzeugt (scripts/code-graph.mjs).</p>
-        </div>
-      </section>
+      <Section>
+        <p>Das Code-Netz ist noch nicht erzeugt (scripts/code-graph.mjs).</p>
+      </Section>
     );
   return (
-    <section className="block">
-      <div className="wrap">
-        <div className="cg-bar">
-          <div className="cg-search">
-            <label className="sr-only" htmlFor="cg-q">
-              Suchen
-            </label>
-            <input
-              id="cg-q"
-              type="search"
-              value={q}
-              placeholder="Suchen: getDb, /raids, events, twitch …"
-              autoComplete="off"
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && found[0]) pick(found[0].i);
-                if (e.key === "Escape") setQ("");
+    <Section>
+      <div className="cg-bar">
+        <div className="cg-search">
+          <label className="sr-only" htmlFor="cg-q">
+            Suchen
+          </label>
+          <input
+            id="cg-q"
+            type="search"
+            value={q}
+            placeholder="Suchen: getDb, /raids, events, twitch …"
+            autoComplete="off"
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && found[0]) pick(found[0].i);
+              if (e.key === "Escape") setQ("");
+            }}
+          />
+          {found.length > 0 && (
+            <ul className="cg-found">
+              {found.map(({ i }) => (
+                <li key={i}>
+                  <button type="button" onClick={() => pick(i)}>
+                    <Mark t={g!.nodes[i].t} /> <b>{g!.nodes[i].n}</b> <small>{g!.nodes[i].f || g!.nodes[i].k}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="cg-kinds" role="group" hidden={view !== "netz"} aria-label="Ein- und ausblenden">
+          {KINDS.map((k) => (
+            <button
+              key={k.t}
+              type="button"
+              title={k.hint}
+              aria-pressed={!off.has(k.t)}
+              onClick={() =>
+                setOff((o) => {
+                  const s = new Set(o);
+                  if (!s.delete(k.t)) s.add(k.t);
+                  return s;
+                })
+              }
+            >
+              <Mark t={k.t} /> {k.label} {g && <small>{numberFmt.format(g.nodes.filter((x) => x.t === k.t).length)}</small>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cg-modes cg-views" role="group" aria-label="Ansicht">
+        <button
+          type="button"
+          aria-pressed={view === "karte"}
+          onClick={() => {
+            setView("karte");
+            pick(null);
+          }}
+        >
+          1 Bereiche
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "ablauf"}
+          disabled={!g}
+          onClick={() => {
+            const i = sel ?? root ?? g!.nodes.findIndex((x) => x.t === "url" && x.n === "/twitch");
+            setRoot(i);
+            setSel(i);
+            setView("ablauf");
+          }}
+        >
+          2 Ablauf{view === "ablauf" && root !== null && g ? `: ${g.nodes[root].n}` : " einer Seite"}
+        </button>
+        <button type="button" aria-pressed={view === "netz"} onClick={() => setView("netz")}>
+          3 Ganzes Netz
+        </button>
+      </div>
+      <div className="cg-layout">
+        {view !== "netz" && (
+          <div className="cg-stage cg-stage--map">
+            {!g ? (
+              <p className="cg-load">Wird geladen …</p>
+            ) : view === "ablauf" && root !== null ? (
+              <FlowMap key={root} g={g} area={area} root={root} sel={sel ?? root} onPick={(i) => pick(i, { keep: true })} />
+            ) : (
+              <AreaMap
+                g={g}
+                area={area}
+                sel={areaKey}
+                onArea={(k) => {
+                  setAreaKey(k === areaKey ? null : k);
+                  setSel(null);
+                }}
+              />
+            )}
+          </div>
+        )}
+        <div className="cg-stage" hidden={view !== "netz"}>
+          <canvas
+            ref={canvas}
+            tabIndex={0}
+            role="img"
+            aria-label="Netz aus Funktionen, Objekten, URLs, Tabellen und Diensten. Alle Punkte sind auch über die Suche und die Listen daneben erreichbar."
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              if (!ptr.current.size) moved.current = 0;
+              ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }}
+            onPointerMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const p = ptr.current.get(e.pointerId);
+              if (!p) {
+                if (e.pointerType !== "mouse") return;
+                const i = hit(e.clientX - r.left, e.clientY - r.top, false);
+                setTip(i === null ? null : { i, x: e.clientX - r.left, y: e.clientY - r.top, left: e.clientX - r.left > r.width / 2 });
+                return;
+              }
+              const other = [...ptr.current].find(([id]) => id !== e.pointerId)?.[1];
+              const dx = e.clientX - p.x;
+              const dy = e.clientY - p.y;
+              moved.current += Math.abs(dx) + Math.abs(dy);
+              if (other) zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(p.x - other.x, p.y - other.y)), (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top);
+              else if (moved.current > 4) {
+                cam.current.x -= dx / cam.current.k;
+                cam.current.y -= dy / cam.current.k;
+                setTip(null);
+                redraw();
+              }
+              ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }}
+            onPointerUp={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const tap = ptr.current.size === 1 && moved.current <= (e.pointerType === "touch" ? 12 : 4);
+              ptr.current.delete(e.pointerId);
+              if (tap) pick(hit(e.clientX - r.left, e.clientY - r.top, e.pointerType === "touch"), { center: false });
+            }}
+            onPointerCancel={(e) => ptr.current.delete(e.pointerId)}
+            onPointerLeave={() => setTip(null)}
+            onKeyDown={(e) => {
+              const v = cam.current;
+              const step = 80 / (v.k || 1);
+              if (e.key === "Escape") return pick(null);
+              if (e.key === "+" || e.key === "-") return zoom(e.key === "+" ? 1.3 : 1 / 1.3);
+              const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+              if (!m) return;
+              e.preventDefault();
+              v.x += m[0];
+              v.y += m[1];
+              redraw();
+            }}
+          />
+          {!g && <p className="cg-load">Netz wird geladen …</p>}
+          {tip && g && (
+            <div className="cg-tip" style={{ left: tip.x, top: tip.y }} data-left={tip.left ? "" : undefined}>
+              <b>{g.nodes[tip.i].n}</b>
+              <span>
+                {g.nodes[tip.i].k} · {numberFmt.format(outs[tip.i].length + ins[tip.i].length)} Verbindungen
+              </span>
+            </div>
+          )}
+          <div className="cg-zoom">
+            <button type="button" aria-label="Vergrößern" onClick={() => zoom(1.5)}>
+              +
+            </button>
+            <button type="button" aria-label="Verkleinern" onClick={() => zoom(1 / 1.5)}>
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                cam.current.k = 0;
+                redraw();
               }}
-            />
-            {found.length > 0 && (
-              <ul className="cg-found">
-                {found.map(({ i }) => (
+            >
+              Alles zeigen
+            </button>
+          </div>
+        </div>
+        <div className="box cg-panel" data-tone="white" ref={panel} aria-live="polite">
+          {n && far ? (
+            <>
+              <p className="cg-nav">
+                {past.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pick(past[past.length - 1], { back: true });
+                      setPast((p) => p.slice(0, -1));
+                    }}
+                  >
+                    ← Zurück
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    pick(null);
+                    setPast([]);
+                  }}
+                >
+                  Auswahl aufheben
+                </button>
+              </p>
+              <p className="eyebrow">
+                <Mark t={n.t} /> {n.k}
+              </p>
+              <h2 className="cg-name">{n.n}</h2>
+              {n.f && (
+                <p className="cg-file">
+                  {n.f.replace(/^scan:/, "Scan-Projekt: ")}
+                  {n.l > 1 && `:${n.l}`}
+                  {n.z > 0 && ` · ${numberFmt.format(n.z)} ${n.z === 1 ? "Zeile" : "Zeilen"}`}
+                </p>
+              )}
+              {n.d && <p>{n.d}</p>}
+              {n.g && <code className="cg-sig">{n.g}</code>}
+              {view === "ablauf" && sel !== root && (
+                <button type="button" className="btn btn--small" onClick={() => setRoot(sel)}>
+                  Ablauf ab hier zeigen
+                </button>
+              )}
+              <div className="cg-modes" role="group" aria-label="Im Netz hervorheben" hidden={view !== "netz"}>
+                {MODES.map((m) => (
+                  <button key={m.m} type="button" title={m.hint} aria-pressed={mode === m.m} onClick={() => setMode(m.m)}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="cg-sum">
+                <b>Dahinter stecken:</b> {sumUp(far.hinter)}.
+                <br />
+                <b>Davon hängen ab:</b> {sumUp(far.vor)}.
+              </p>
+              {n.c &&
+                (src?.i === sel ? (
+                  <Source text={src.text} />
+                ) : (
+                  <button type="button" className="btn btn--small" onClick={loadSrc}>
+                    Code ansehen
+                  </button>
+                ))}
+              <div className="cg-links">
+                <Links key={`o${sel}`} list={outs[sel!]} side={1} names={OUT} nodes={g!.nodes} rad={rad} onPick={pick} />
+                <Links key={`i${sel}`} list={ins[sel!]} side={0} names={IN} nodes={g!.nodes} rad={rad} onPick={pick} />
+              </div>
+            </>
+          ) : view === "karte" && g && areaKey ? (
+            <AreaPanel g={g} area={area} areaKey={areaKey} rad={rad} onPick={pick} />
+          ) : view === "karte" ? (
+            <>
+              <h2 className="t-3">So liest du die Karte</h2>
+              <p>Links steht, was Besucher sehen. Rechts laufen die Sammler. In der Mitte liegen die Daten: Rechts wird geschrieben, links gelesen.</p>
+              <p>
+                Klick einen Bereich an, dann siehst du nur seine Verbindungen und hier seinen Inhalt. Klick dort eine Seite oder Funktion an, dann siehst du ihren Ablauf bis zu den Tabellen.
+              </p>
+              <p className="muted">
+                Ohne Auswahl sind nur die kräftigsten Verbindungen gezeichnet. Helfer wie <code>num</code> (schreibt 1234 als 1.234) und Typen wie <code>TrackerEvent</code> (Form eines Ereignisses)
+                stecken überall und sind hier ausgeblendet.
+              </p>
+              {g && (
+                <button type="button" className="btn btn--small" onClick={() => setAreaKey("helfer")}>
+                  Helfer und Typen ansehen
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <h2 className="t-3">Überblick</h2>
+              {g && (
+                <p>
+                  <b>{numberFmt.format(g.nodes.length)}</b> Bausteine und <b>{numberFmt.format(g.edges.length)}</b> Verbindungen aus {numberFmt.format(g.files)} Dateien mit {numberFmt.format(g.lines)} Zeilen. Jeder
+                  Kreis ist ein Bereich, große Punkte sind besonders stark vernetzt. Beim Heranzoomen erscheinen die Namen.
+                </p>
+              )}
+              <p>Gute Startpunkte:</p>
+              <ul className="cg-list">
+                {STARTS.map((s) => {
+                  const k = s.slice(0, s.indexOf(":"));
+                  const i = g?.nodes.findIndex((x) => x.t === k && x.n === s.slice(k.length + 1)) ?? -1;
+                  return i < 0 ? null : (
+                    <li key={s}>
+                      <button type="button" onClick={() => pick(i)}>
+                        <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p>Am stärksten vernetzt:</p>
+              <ul className="cg-list">
+                {top.slice(0, 12).map((i) => (
                   <li key={i}>
                     <button type="button" onClick={() => pick(i)}>
-                      <Mark t={g!.nodes[i].t} /> <b>{g!.nodes[i].n}</b> <small>{g!.nodes[i].f || g!.nodes[i].k}</small>
+                      <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n} <small>{numberFmt.format(outs[i].length + ins[i].length)}</small>
                     </button>
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-          <div className="cg-kinds" role="group" hidden={view !== "netz"} aria-label="Ein- und ausblenden">
-            {KINDS.map((k) => (
-              <button
-                key={k.t}
-                type="button"
-                title={k.hint}
-                aria-pressed={!off.has(k.t)}
-                onClick={() =>
-                  setOff((o) => {
-                    const s = new Set(o);
-                    if (!s.delete(k.t)) s.add(k.t);
-                    return s;
-                  })
-                }
-              >
-                <Mark t={k.t} /> {k.label} {g && <small>{numberFmt.format(g.nodes.filter((x) => x.t === k.t).length)}</small>}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="cg-modes cg-views" role="group" aria-label="Ansicht">
-          <button
-            type="button"
-            aria-pressed={view === "karte"}
-            onClick={() => {
-              setView("karte");
-              pick(null);
-            }}
-          >
-            1 Bereiche
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "ablauf"}
-            disabled={!g}
-            onClick={() => {
-              const i = sel ?? root ?? g!.nodes.findIndex((x) => x.t === "url" && x.n === "/twitch");
-              setRoot(i);
-              setSel(i);
-              setView("ablauf");
-            }}
-          >
-            2 Ablauf{view === "ablauf" && root !== null && g ? `: ${g.nodes[root].n}` : " einer Seite"}
-          </button>
-          <button type="button" aria-pressed={view === "netz"} onClick={() => setView("netz")}>
-            3 Ganzes Netz
-          </button>
-        </div>
-        <div className="cg-layout">
-          {view !== "netz" && (
-            <div className="cg-stage cg-stage--map">
-              {!g ? (
-                <p className="cg-load">Wird geladen …</p>
-              ) : view === "ablauf" && root !== null ? (
-                <FlowMap key={root} g={g} area={area} root={root} sel={sel ?? root} onPick={(i) => pick(i, { keep: true })} />
-              ) : (
-                <AreaMap
-                  g={g}
-                  area={area}
-                  sel={areaKey}
-                  onArea={(k) => {
-                    setAreaKey(k === areaKey ? null : k);
-                    setSel(null);
-                  }}
-                />
-              )}
-            </div>
+              <p className="muted">
+                Ziehen verschiebt, Mausrad zoomt nach einem Klick ins Netz.
+                {g && ` Stand ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(g.made))}.`}
+              </p>
+            </>
           )}
-          <div className="cg-stage" hidden={view !== "netz"}>
-            <canvas
-              ref={canvas}
-              tabIndex={0}
-              role="img"
-              aria-label="Netz aus Funktionen, Objekten, URLs, Tabellen und Diensten. Alle Punkte sind auch über die Suche und die Listen daneben erreichbar."
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                if (!ptr.current.size) moved.current = 0;
-                ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-              }}
-              onPointerMove={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                const p = ptr.current.get(e.pointerId);
-                if (!p) {
-                  if (e.pointerType !== "mouse") return;
-                  const i = hit(e.clientX - r.left, e.clientY - r.top, false);
-                  setTip(i === null ? null : { i, x: e.clientX - r.left, y: e.clientY - r.top, left: e.clientX - r.left > r.width / 2 });
-                  return;
-                }
-                const other = [...ptr.current].find(([id]) => id !== e.pointerId)?.[1];
-                const dx = e.clientX - p.x;
-                const dy = e.clientY - p.y;
-                moved.current += Math.abs(dx) + Math.abs(dy);
-                if (other) zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(p.x - other.x, p.y - other.y)), (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top);
-                else if (moved.current > 4) {
-                  cam.current.x -= dx / cam.current.k;
-                  cam.current.y -= dy / cam.current.k;
-                  setTip(null);
-                  redraw();
-                }
-                ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-              }}
-              onPointerUp={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                const tap = ptr.current.size === 1 && moved.current <= (e.pointerType === "touch" ? 12 : 4);
-                ptr.current.delete(e.pointerId);
-                if (tap) pick(hit(e.clientX - r.left, e.clientY - r.top, e.pointerType === "touch"), { center: false });
-              }}
-              onPointerCancel={(e) => ptr.current.delete(e.pointerId)}
-              onPointerLeave={() => setTip(null)}
-              onKeyDown={(e) => {
-                const v = cam.current;
-                const step = 80 / (v.k || 1);
-                if (e.key === "Escape") return pick(null);
-                if (e.key === "+" || e.key === "-") return zoom(e.key === "+" ? 1.3 : 1 / 1.3);
-                const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-                if (!m) return;
-                e.preventDefault();
-                v.x += m[0];
-                v.y += m[1];
-                redraw();
-              }}
-            />
-            {!g && <p className="cg-load">Netz wird geladen …</p>}
-            {tip && g && (
-              <div className="cg-tip" style={{ left: tip.x, top: tip.y }} data-left={tip.left ? "" : undefined}>
-                <b>{g.nodes[tip.i].n}</b>
-                <span>
-                  {g.nodes[tip.i].k} · {numberFmt.format(outs[tip.i].length + ins[tip.i].length)} Verbindungen
-                </span>
-              </div>
-            )}
-            <div className="cg-zoom">
-              <button type="button" aria-label="Vergrößern" onClick={() => zoom(1.5)}>
-                +
-              </button>
-              <button type="button" aria-label="Verkleinern" onClick={() => zoom(1 / 1.5)}>
-                −
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  cam.current.k = 0;
-                  redraw();
-                }}
-              >
-                Alles zeigen
-              </button>
-            </div>
-          </div>
-          <div className="box cg-panel" data-tone="white" ref={panel} aria-live="polite">
-            {n && far ? (
-              <>
-                <p className="cg-nav">
-                  {past.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pick(past[past.length - 1], { back: true });
-                        setPast((p) => p.slice(0, -1));
-                      }}
-                    >
-                      ← Zurück
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pick(null);
-                      setPast([]);
-                    }}
-                  >
-                    Auswahl aufheben
-                  </button>
-                </p>
-                <p className="eyebrow">
-                  <Mark t={n.t} /> {n.k}
-                </p>
-                <h2 className="cg-name">{n.n}</h2>
-                {n.f && (
-                  <p className="cg-file">
-                    {n.f.replace(/^scan:/, "Scan-Projekt: ")}
-                    {n.l > 1 && `:${n.l}`}
-                    {n.z > 0 && ` · ${numberFmt.format(n.z)} ${n.z === 1 ? "Zeile" : "Zeilen"}`}
-                  </p>
-                )}
-                {n.d && <p>{n.d}</p>}
-                {n.g && <code className="cg-sig">{n.g}</code>}
-                {view === "ablauf" && sel !== root && (
-                  <button type="button" className="btn btn--small" onClick={() => setRoot(sel)}>
-                    Ablauf ab hier zeigen
-                  </button>
-                )}
-                <div className="cg-modes" role="group" aria-label="Im Netz hervorheben" hidden={view !== "netz"}>
-                  {MODES.map((m) => (
-                    <button key={m.m} type="button" title={m.hint} aria-pressed={mode === m.m} onClick={() => setMode(m.m)}>
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="cg-sum">
-                  <b>Dahinter stecken:</b> {sumUp(far.hinter)}.
-                  <br />
-                  <b>Davon hängen ab:</b> {sumUp(far.vor)}.
-                </p>
-                {n.c &&
-                  (src?.i === sel ? (
-                    <Source text={src.text} />
-                  ) : (
-                    <button type="button" className="btn btn--small" onClick={loadSrc}>
-                      Code ansehen
-                    </button>
-                  ))}
-                <div className="cg-links">
-                  <Links key={`o${sel}`} list={outs[sel!]} side={1} names={OUT} nodes={g!.nodes} rad={rad} onPick={pick} />
-                  <Links key={`i${sel}`} list={ins[sel!]} side={0} names={IN} nodes={g!.nodes} rad={rad} onPick={pick} />
-                </div>
-              </>
-            ) : view === "karte" && g && areaKey ? (
-              <AreaPanel g={g} area={area} areaKey={areaKey} rad={rad} onPick={pick} />
-            ) : view === "karte" ? (
-              <>
-                <h2 className="t-3">So liest du die Karte</h2>
-                <p>Links steht, was Besucher sehen. Rechts laufen die Sammler. In der Mitte liegen die Daten: Rechts wird geschrieben, links gelesen.</p>
-                <p>
-                  Klick einen Bereich an, dann siehst du nur seine Verbindungen und hier seinen Inhalt. Klick dort eine Seite oder Funktion an, dann siehst du ihren Ablauf bis zu den Tabellen.
-                </p>
-                <p className="muted">
-                  Ohne Auswahl sind nur die kräftigsten Verbindungen gezeichnet. Helfer wie <code>num</code> (schreibt 1234 als 1.234) und Typen wie <code>TrackerEvent</code> (Form eines Ereignisses)
-                  stecken überall und sind hier ausgeblendet.
-                </p>
-                {g && (
-                  <button type="button" className="btn btn--small" onClick={() => setAreaKey("helfer")}>
-                    Helfer und Typen ansehen
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <h2 className="t-3">Überblick</h2>
-                {g && (
-                  <p>
-                    <b>{numberFmt.format(g.nodes.length)}</b> Bausteine und <b>{numberFmt.format(g.edges.length)}</b> Verbindungen aus {numberFmt.format(g.files)} Dateien mit {numberFmt.format(g.lines)} Zeilen. Jeder
-                    Kreis ist ein Bereich, große Punkte sind besonders stark vernetzt. Beim Heranzoomen erscheinen die Namen.
-                  </p>
-                )}
-                <p>Gute Startpunkte:</p>
-                <ul className="cg-list">
-                  {STARTS.map((s) => {
-                    const k = s.slice(0, s.indexOf(":"));
-                    const i = g?.nodes.findIndex((x) => x.t === k && x.n === s.slice(k.length + 1)) ?? -1;
-                    return i < 0 ? null : (
-                      <li key={s}>
-                        <button type="button" onClick={() => pick(i)}>
-                          <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p>Am stärksten vernetzt:</p>
-                <ul className="cg-list">
-                  {top.slice(0, 12).map((i) => (
-                    <li key={i}>
-                      <button type="button" onClick={() => pick(i)}>
-                        <Mark t={g!.nodes[i].t} /> {g!.nodes[i].n} <small>{numberFmt.format(outs[i].length + ins[i].length)}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="muted">
-                  Ziehen verschiebt, Mausrad zoomt nach einem Klick ins Netz.
-                  {g && ` Stand ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(g.made))}.`}
-                </p>
-              </>
-            )}
-          </div>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

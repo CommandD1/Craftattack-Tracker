@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -28,63 +30,55 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat/zeitstrahl">) {
   const name = (id: string) => index?.players[id]?.name ?? id;
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            Vorschau · Rückblick-Video · <Link href={`${root}/voicechat`}>Voicechat</Link> · <Link href={`${root}/gesichter`}>Gesichter zuordnen</Link>
-          </p>
-          <h1 className="t-1">Voicechat-Zeitstrahl</h1>
-          <p className="lead">
-            Wer wann mit wem im Voicechat war, je Spieltag (06:00 bis 06:00) und Spieler. Konflikte (rot umrandet) zeigen, wo die Listen verschiedener Streamer derselben Gruppe nicht
-            zusammenpassen – meist ein falsch erkannter Kopf. Dort anklicken, in den Listen den falschen Kopf ändern; das gilt sofort hier und zur
-            nächsten vollen Stunde im Scan.
-          </p>
-        </div>
-      </section>
-      <section className="block block--tight">
-        <div className="wrap">
-          {!index || !day ? (
-            <p>Noch keine Tagesdaten (scripts/chat/export-voice-days.mjs im Videoprojekt).</p>
-          ) : (
-            <>
-              <nav className="vt-days" aria-label="Tag">
-                {days.map((d) => (
-                  <Link
-                    key={d.day}
-                    href={`${base}?tag=${d.day}${player ? `&spieler=${encodeURIComponent(player)}` : ""}`}
-                    aria-current={d.day === day ? "page" : undefined}
-                    title={`${d.withGroup.toLocaleString("de-DE")} Bilder mit Gruppe${d.open != null ? ` · ${d.open.toLocaleString("de-DE")} offene Köpfe` : ""}`}
-                  >
-                    {dayLabel(d.day)}
-                  </Link>
-                ))}
-              </nav>
-              {long.length > 0 && (
-                <details className="vt-long" open={!wanted}>
-                  <summary>
-                    <b>{long.length}</b> lange Konflikte (ab 15 Min, alle Tage) – nur diese lohnen das Nachsehen
-                  </summary>
-                  <p className="muted">
-                    Kürzere sind meist Gruppenwechsel oder kurz falsch gelesene Köpfe. Die Liste wird stündlich neu berechnet; gelöste Konflikte verschwinden zur nächsten vollen Stunde.
-                  </p>
-                  <ol>
-                    {long.map((c) => (
-                      <li key={`${c.day}-${c.p.join()}-${c.a}`}>
-                        <Link href={`${base}?tag=${c.day}&spieler=${encodeURIComponent(c.p[0])}`}>
-                          {dayLabel(c.day)} {hm(c.a)}–{hm(c.b + 1)}
-                        </Link>{" "}
-                        · {c.b - c.a + 1} Min · <b>{c.p.map(name).join(" ↔ ")}</b>
-                        {c.with.length > 0 && <span className="muted"> · auch strittig: {c.with.map(name).join(", ")}</span>}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-              <VoiceTimeline key={day} day={day} players={index.players} endpoint={`${base}/daten`} fileBase={`${base}/tag`} base={base} player={player} />
-            </>
-          )}
-        </div>
-      </section>
+      <PageHead eyebrow={<>Vorschau · Rückblick-Video · <Link href={`${root}/voicechat`}>Voicechat</Link> · <Link href={`${root}/gesichter`}>Gesichter zuordnen</Link></>} title="Voicechat-Zeitstrahl">
+        <p className="lead">
+          Wer wann mit wem im Voicechat war, je Spieltag (06:00 bis 06:00) und Spieler. Konflikte (rot umrandet) zeigen, wo die Listen verschiedener Streamer derselben Gruppe nicht
+          zusammenpassen – meist ein falsch erkannter Kopf. Dort anklicken, in den Listen den falschen Kopf ändern; das gilt sofort hier und zur
+          nächsten vollen Stunde im Scan.
+        </p>
+      </PageHead>
+      <Section tight>
+        {!index || !day ? (
+          <p>Noch keine Tagesdaten (scripts/chat/export-voice-days.mjs im Videoprojekt).</p>
+        ) : (
+          <>
+            <nav className="vt-days" aria-label="Tag">
+              {days.map((d) => (
+                <Link
+                  key={d.day}
+                  href={`${base}?tag=${d.day}${player ? `&spieler=${encodeURIComponent(player)}` : ""}`}
+                  aria-current={d.day === day ? "page" : undefined}
+                  title={`${d.withGroup.toLocaleString("de-DE")} Bilder mit Gruppe${d.open != null ? ` · ${d.open.toLocaleString("de-DE")} offene Köpfe` : ""}`}
+                >
+                  {dayLabel(d.day)}
+                </Link>
+              ))}
+            </nav>
+            {long.length > 0 && (
+              <details className="vt-long" open={!wanted}>
+                <summary>
+                  <b>{long.length}</b> lange Konflikte (ab 15 Min, alle Tage) – nur diese lohnen das Nachsehen
+                </summary>
+                <p className="muted">
+                  Kürzere sind meist Gruppenwechsel oder kurz falsch gelesene Köpfe. Die Liste wird stündlich neu berechnet; gelöste Konflikte verschwinden zur nächsten vollen Stunde.
+                </p>
+                <ol>
+                  {long.map((c) => (
+                    <li key={`${c.day}-${c.p.join()}-${c.a}`}>
+                      <Link href={`${base}?tag=${c.day}&spieler=${encodeURIComponent(c.p[0])}`}>
+                        {dayLabel(c.day)} {hm(c.a)}–{hm(c.b + 1)}
+                      </Link>{" "}
+                      · {c.b - c.a + 1} Min · <b>{c.p.map(name).join(" ↔ ")}</b>
+                      {c.with.length > 0 && <span className="muted"> · auch strittig: {c.with.map(name).join(", ")}</span>}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+            <VoiceTimeline key={day} day={day} players={index.players} endpoint={`${base}/daten`} fileBase={`${base}/tag`} base={base} player={player} />
+          </>
+        )}
+      </Section>
     </>
   );
 }

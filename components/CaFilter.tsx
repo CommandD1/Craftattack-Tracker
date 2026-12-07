@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SegLinks } from "@/components/Seg";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/onlineSpans";
 
 /**
@@ -16,13 +16,7 @@ export function CaFilter({ path, sp, mode }: { path: string; sp: Record<string, 
   return (
     <div className="ca-filter">
       <span className="ca-filter__label">Daten</span>
-      <div className="gb__seg" role="group" aria-label="Daten">
-        {CA_MODES.map((m) => (
-          <Link key={m} href={href(m)} aria-current={m === mode ? "true" : undefined} title={CA_HINT[m]} scroll={false} replace>
-            {CA_LABEL[m]}
-          </Link>
-        ))}
-      </div>
+      <SegLinks label="Daten" items={CA_MODES.map((m) => ({ key: m, label: CA_LABEL[m], hint: CA_HINT[m] }))} value={mode} href={href} scroll={false} replace />
     </div>
   );
 }

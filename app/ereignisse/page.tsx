@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -101,138 +103,132 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Chronik</p>
-          <h1 className="t-1">Ereignisse</h1>
-          <p>
-            Jede Änderung, die der Tracker in den offiziellen Stats oder im Twitch-Chat entdeckt hat – mit Uhrzeit.
-          </p>
-        </div>
-      </section>
+      <PageHead eyebrow="Chronik" title="Ereignisse">
+        <p>
+          Jede Änderung, die der Tracker in den offiziellen Stats oder im Twitch-Chat entdeckt hat – mit Uhrzeit.
+        </p>
+      </PageHead>
 
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap">
-          <ul className="grid ev-summary" aria-label="Kategorien">
-            <li>
-              <Link href={`/ereignisse${qs({ ...q, g: undefined, t: undefined })}`} aria-current={!g ? "true" : undefined} data-tone={!g ? "ink" : "white"}>
-                <span className="num">{num(base.length)}</span>
-                <span className="eyebrow">Alles</span>
+      <Section tone="paper" tight>
+        <ul className="grid ev-summary" aria-label="Kategorien">
+          <li>
+            <Link href={`/ereignisse${qs({ ...q, g: undefined, t: undefined })}`} aria-current={!g ? "true" : undefined} data-tone={!g ? "ink" : "white"}>
+              <span className="num">{num(base.length)}</span>
+              <span className="eyebrow">Alles</span>
+            </Link>
+          </li>
+          {groupCounts.map((grp) => (
+            <li key={grp.key}>
+              <Link
+                href={`/ereignisse${qs({ ...q, g: grp.key, t: undefined })}`}
+                aria-current={g === grp.key && !t ? "true" : undefined}
+                data-tone={g === grp.key ? "ink" : "white"}
+              >
+                <span className="num">{num(grp.n)}</span>
+                <span className="eyebrow">
+                  <span className="swatch" data-tone={grp.tone} aria-hidden="true" /> {grp.label}
+                </span>
               </Link>
             </li>
-            {groupCounts.map((grp) => (
-              <li key={grp.key}>
-                <Link
-                  href={`/ereignisse${qs({ ...q, g: grp.key, t: undefined })}`}
-                  aria-current={g === grp.key && !t ? "true" : undefined}
-                  data-tone={g === grp.key ? "ink" : "white"}
-                >
-                  <span className="num">{num(grp.n)}</span>
-                  <span className="eyebrow">
-                    <span className="swatch" data-tone={grp.tone} aria-hidden="true" /> {grp.label}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          ))}
+        </ul>
 
-          <div className="ev-filters">
-            {typeCounts.length > 1 && (
-              <div className="ev-filters__row">
-                <p className="eyebrow">Art</p>
-                <ul className="filters" aria-label="Art">
-                  <li>
-                    <Link className="tag" aria-current={!t ? "true" : undefined} href={`/ereignisse${qs({ ...q, t: undefined })}`}>
-                      Alle
-                    </Link>
-                  </li>
-                  {typeCounts.map(({ type, n }) => {
-                    const IconCmp = Icon[EVENT_ICON[type]];
-                    return (
-                      <li key={type}>
-                        <Link className="tag" aria-current={t === type ? "true" : undefined} href={`/ereignisse${qs({ ...q, t: type })}`}>
-                          <IconCmp width={14} height={14} aria-hidden="true" /> {EVENT_META[type].label} <span className="num">({num(n)})</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
+        <div className="ev-filters">
+          {typeCounts.length > 1 && (
             <div className="ev-filters__row">
-              <p className="eyebrow">Zeitraum</p>
-              <ul className="filters" aria-label="Zeitraum">
-                {TIME_RANGES.map((r) => (
-                  <li key={r.key}>
-                    <Link
-                      className="tag"
-                      aria-current={(zeit ?? "alle") === r.key ? "true" : undefined}
-                      href={`/ereignisse${qs({ ...q, zeit: r.key === "alle" ? undefined : r.key })}`}
-                    >
-                      {r.label}
-                    </Link>
-                  </li>
-                ))}
+              <p className="eyebrow">Art</p>
+              <ul className="filters" aria-label="Art">
+                <li>
+                  <Link className="tag" aria-current={!t ? "true" : undefined} href={`/ereignisse${qs({ ...q, t: undefined })}`}>
+                    Alle
+                  </Link>
+                </li>
+                {typeCounts.map(({ type, n }) => {
+                  const IconCmp = Icon[EVENT_ICON[type]];
+                  return (
+                    <li key={type}>
+                      <Link className="tag" aria-current={t === type ? "true" : undefined} href={`/ereignisse${qs({ ...q, t: type })}`}>
+                        <IconCmp width={14} height={14} aria-hidden="true" /> {EVENT_META[type].label} <span className="num">({num(n)})</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
-
-            <div className="ev-filters__row">
-              <p className="eyebrow">Daten</p>
-              <ul className="filters" aria-label="Daten">
-                {(["ca", "alles"] as const).map((sc) => (
-                  <li key={sc}>
-                    <Link className="tag" aria-current={scope === sc ? "true" : undefined} title={SCOPE_HINT[sc]} href={`/ereignisse${qs({ ...q, wo: sc === "alles" ? "alles" : undefined })}`}>
-                      {SCOPE_LABEL[sc]}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="ev-filters__row">
-              <p className="eyebrow">Spieler</p>
-              <PlayerFilter players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
-            </div>
-          </div>
-
-          <div className="section-head">
-            <p className="muted num">
-              {num(total)} Treffer
-              {pages > 1 ? ` · Seite ${page} von ${pages}` : ""}
-            </p>
-            {(g || t || where || players.length > 0 || zeit) && (
-              <Link className="btn btn--small" data-tone="white" href="/ereignisse">
-                Filter zurücksetzen
-              </Link>
-            )}
-          </div>
-
-          <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? ev : undefined} getTimeState={getTimeState} isShown={isShown} />
-          {evIndex >= 0 && <ScrollToHighlight id={`ev-${ev}`} />}
-          {player && (
-            <PresenceLegend />
           )}
 
-          {pages > 1 && (
-            <nav className="pagination" aria-label="Seiten">
-              {page > 1 && (
-                <Link className="btn btn--small" data-tone="white" href={`/ereignisse${qs({ ...q, seite: String(page - 1) })}`}>
-                  ← Neuer
-                </Link>
-              )}
-              <span className="btn btn--small" data-tone="ink" aria-current="true">
-                {page} / {pages}
-              </span>
-              {page < pages && (
-                <Link className="btn btn--small" data-tone="white" href={`/ereignisse${qs({ ...q, seite: String(page + 1) })}`}>
-                  Älter →
-                </Link>
-              )}
-            </nav>
+          <div className="ev-filters__row">
+            <p className="eyebrow">Zeitraum</p>
+            <ul className="filters" aria-label="Zeitraum">
+              {TIME_RANGES.map((r) => (
+                <li key={r.key}>
+                  <Link
+                    className="tag"
+                    aria-current={(zeit ?? "alle") === r.key ? "true" : undefined}
+                    href={`/ereignisse${qs({ ...q, zeit: r.key === "alle" ? undefined : r.key })}`}
+                  >
+                    {r.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="ev-filters__row">
+            <p className="eyebrow">Daten</p>
+            <ul className="filters" aria-label="Daten">
+              {(["ca", "alles"] as const).map((sc) => (
+                <li key={sc}>
+                  <Link className="tag" aria-current={scope === sc ? "true" : undefined} title={SCOPE_HINT[sc]} href={`/ereignisse${qs({ ...q, wo: sc === "alles" ? "alles" : undefined })}`}>
+                    {SCOPE_LABEL[sc]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="ev-filters__row">
+            <p className="eyebrow">Spieler</p>
+            <PlayerFilter players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
+          </div>
+        </div>
+
+        <div className="section-head">
+          <p className="muted num">
+            {num(total)} Treffer
+            {pages > 1 ? ` · Seite ${page} von ${pages}` : ""}
+          </p>
+          {(g || t || where || players.length > 0 || zeit) && (
+            <Link className="btn btn--small" data-tone="white" href="/ereignisse">
+              Filter zurücksetzen
+            </Link>
           )}
         </div>
-      </section>
+
+        <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? ev : undefined} getTimeState={getTimeState} isShown={isShown} />
+        {evIndex >= 0 && <ScrollToHighlight id={`ev-${ev}`} />}
+        {player && (
+          <PresenceLegend />
+        )}
+
+        {pages > 1 && (
+          <nav className="pagination" aria-label="Seiten">
+            {page > 1 && (
+              <Link className="btn btn--small" data-tone="white" href={`/ereignisse${qs({ ...q, seite: String(page - 1) })}`}>
+                ← Neuer
+              </Link>
+            )}
+            <span className="btn btn--small" data-tone="ink" aria-current="true">
+              {page} / {pages}
+            </span>
+            {page < pages && (
+              <Link className="btn btn--small" data-tone="white" href={`/ereignisse${qs({ ...q, seite: String(page + 1) })}`}>
+                Älter →
+              </Link>
+            )}
+          </nav>
+        )}
+      </Section>
     </>
   );
 }

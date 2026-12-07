@@ -1,9 +1,12 @@
+import { Fig } from "@/components/Fig";
+import { DataTable } from "@/components/DataTable";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FigValue } from "@/components/FigValue";
 import { ADVANCEMENTS } from "@/lib/advancements";
 import { loadChatAdvancements, type AdvExample, type AdvStreamer } from "@/lib/chatAdvancements";
 import { getDb } from "@/lib/db";
@@ -24,36 +27,31 @@ const secs = (s: number | null) => (s == null ? "–" : `${s < 0 ? "−" : "+"}$
 function Examples({ items, name, extra }: { items: AdvExample[]; name: (id: string | null | undefined) => string; extra?: (e: AdvExample) => React.ReactNode }) {
   if (!items.length) return <p className="muted">Keine.</p>;
   return (
-    <div className="yt-scroll">
-      <table className="yt-table">
-        <thead>
-          <tr>
-            <th>Gelesen</th>
-            <th>Spieler</th>
-            {extra && <th>Deutung</th>}
-            <th>VOD von</th>
-            <th>Zeit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((e, i) => (
-            <tr key={i}>
-              <td>
-                <code>{e.name ? `${e.name} ` : ""}{e.text}</code>
-              </td>
-              <td>{e.player ? name(e.player) : <span className="muted">?</span>}</td>
-              {extra && <td>{extra(e)}</td>}
-              <td>{name(e.source)}</td>
-              <td>
-                <a href={e.url} target="_blank" rel="noopener noreferrer">
-                  {dmTimeFmt.format(new Date(e.at))}
-                </a>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      head={[
+        "Gelesen",
+        "Spieler",
+        !!extra && "Deutung",
+        "VOD von",
+        "Zeit",
+      ]}
+    >
+      {items.map((e, i) => (
+        <tr key={i}>
+          <td>
+            <code>{e.name ? `${e.name} ` : ""}{e.text}</code>
+          </td>
+          <td>{e.player ? name(e.player) : <span className="muted">?</span>}</td>
+          {extra && <td>{extra(e)}</td>}
+          <td>{name(e.source)}</td>
+          <td>
+            <a href={e.url} target="_blank" rel="noopener noreferrer">
+              {dmTimeFmt.format(new Date(e.at))}
+            </a>
+          </td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }
 
@@ -70,11 +68,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
   const name = (id: string | null | undefined) => (id ? (names.get(id) ?? id) : "?");
   if (!data) {
     return (
-      <section className="block">
-        <div className="wrap">
-          <p>Noch keine Auswertung (scripts/chat/advancements.mjs).</p>
-        </div>
-      </section>
+      <Section>
+        <p>Noch keine Auswertung (scripts/chat/advancements.mjs).</p>
+      </Section>
     );
   }
   const s = data.summary;
@@ -155,262 +151,195 @@ async function Inner(props: PageProps<"/vorschau/[key]/chat/fortschritte">) {
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            Vorschau · <Link href={`${root}/chat`}>Ingame-Chat</Link> · <Link href={`${root}/chat/qualitaet`}>Chat-Qualität</Link>
-          </p>
-          <h1>Fortschritte im Chat</h1>
-          <p className="lead">
-            Alle Chatzeilen „… has made the advancement […]“ / „… hat den Fortschritt […] erzielt“ aus dem VOD-Scan: Titel erkannt, Spieler zugeordnet und mit dem Feed von
-            craftattack.one verglichen. Die Sprache der Meldung hängt vom Client des Streamers ab, nicht vom Spieler: dieselbe Meldung steht bei einem Streamer englisch,
-            beim nächsten deutsch. Titel werden deshalb gegen beide Sprachen (Minecraft 26.3) geprüft, die Art (Fortschritt, Ziel, Aufgabe) muss zum Titel passen. Stand{" "}
-            {dmTimeFmt.format(new Date(s.made))} Uhr (wird täglich gegen 5:30 Uhr neu berechnet).
-          </p>
-        </div>
-      </section>
+      <PageHead eyebrow={<>Vorschau · <Link href={`${root}/chat`}>Ingame-Chat</Link> · <Link href={`${root}/chat/qualitaet`}>Chat-Qualität</Link></>} title="Fortschritte im Chat">
+        <p className="lead">
+          Alle Chatzeilen „… has made the advancement […]“ / „… hat den Fortschritt […] erzielt“ aus dem VOD-Scan: Titel erkannt, Spieler zugeordnet und mit dem Feed von
+          craftattack.one verglichen. Die Sprache der Meldung hängt vom Client des Streamers ab, nicht vom Spieler: dieselbe Meldung steht bei einem Streamer englisch,
+          beim nächsten deutsch. Titel werden deshalb gegen beide Sprachen (Minecraft 26.3) geprüft, die Art (Fortschritt, Ziel, Aufgabe) muss zum Titel passen. Stand{" "}
+          {dmTimeFmt.format(new Date(s.made))} Uhr (wird täglich gegen 5:30 Uhr neu berechnet).
+        </p>
+      </PageHead>
 
-      <section className="block">
-        <div className="wrap">
-          <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="white">
-              <dt>Zeilen</dt>
-              <FigValue>{num(s.lines)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>englisch / deutsch</dt>
-              <FigValue>{`${percentText(share(s.en, s.lines))} / ${percentText(share(s.de, s.lines))}`}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>Titel erkannt</dt>
-              <FigValue>{percentText(share(s.title, s.lines))}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>Spieler erkannt</dt>
-              <FigValue>{percentText(share(s.player, s.lines))}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>beides</dt>
-              <FigValue>{percentText(share(s.both, s.lines))}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="gleiche Meldung in mehreren VODs zusammengefasst">Ereignisse</dt>
-              <FigValue>{num(s.events)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="Feed-Fortschritte, zu deren Zeit mindestens ein VOD-Bild gelesen wurde">Feed gefunden</dt>
-              <FigValue>{percentText(recall)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="Chat-Zeit minus Feed-Zeit, Median (10–90 %)">Zeitversatz</dt>
-              <FigValue>{secs(s.offsetMedian)}</FigValue>
-            </div>
-          </dl>
-          <p className="muted" style={{ marginTop: 8 }}>
-            Deutsch spielen (Client): {deStreamers.join(", ") || "–"}. {num(s.events)} Ereignisse aus dem Chat, davon {num(s.feedMatch)} Lesungen-Gruppen auch im Feed; {num(s.notInFeed)}{" "}
-            nur im Chat (der Feed von craftattack.one ist lückenhaft: {num(s.feed)} Einträge seit Staffelbeginn). Zeitversatz Chat − Feed: {secs(s.offsetP10)} bis {secs(s.offsetP90)}{" "}
-            (Feed-Zeit = Abfragezeit des Trackers, daher meist später).
-          </p>
-        </div>
-      </section>
+      <Section>
+        <dl className="grid st-figs">
+          <Fig tone="white" label="Zeilen">{num(s.lines)}</Fig>
+          <Fig tone="white" label="englisch / deutsch">{`${percentText(share(s.en, s.lines))} / ${percentText(share(s.de, s.lines))}`}</Fig>
+          <Fig tone="white" label="Titel erkannt">{percentText(share(s.title, s.lines))}</Fig>
+          <Fig tone="white" label="Spieler erkannt">{percentText(share(s.player, s.lines))}</Fig>
+          <Fig tone="white" label="beides">{percentText(share(s.both, s.lines))}</Fig>
+          <Fig tone="white" label="Ereignisse" hint="gleiche Meldung in mehreren VODs zusammengefasst">{num(s.events)}</Fig>
+          <Fig tone="white" label="Feed gefunden" hint="Feed-Fortschritte, zu deren Zeit mindestens ein VOD-Bild gelesen wurde">{percentText(recall)}</Fig>
+          <Fig tone="white" label="Zeitversatz" hint="Chat-Zeit minus Feed-Zeit, Median (10–90 %)">{secs(s.offsetMedian)}</Fig>
+        </dl>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Deutsch spielen (Client): {deStreamers.join(", ") || "–"}. {num(s.events)} Ereignisse aus dem Chat, davon {num(s.feedMatch)} Lesungen-Gruppen auch im Feed; {num(s.notInFeed)}{" "}
+          nur im Chat (der Feed von craftattack.one ist lückenhaft: {num(s.feed)} Einträge seit Staffelbeginn). Zeitversatz Chat − Feed: {secs(s.offsetP10)} bis {secs(s.offsetP90)}{" "}
+          (Feed-Zeit = Abfragezeit des Trackers, daher meist später).
+        </p>
+      </Section>
 
       <PlayerAdvancements data={data} players={tracker.state.players} player={player} base={`${root}/chat/fortschritte`} name={name} />
 
-      <section className="block" data-tone="paper">
-        <div className="wrap">
-          <h2 className="t-2">Worauf wir uns konzentrieren sollten</h2>
-          <ol className="adv-focus">
-            {focus.map((f) => (
-              <li key={f.title}>
-                <h3 className="t-3">
-                  {f.title} <small className="muted">· {num(f.n)}</small>
-                </h3>
-                <p>{f.text}</p>
-              </li>
+      <Section title="Worauf wir uns konzentrieren sollten" tone="paper">
+        <ol className="adv-focus">
+          {focus.map((f) => (
+            <li key={f.title}>
+              <h3 className="t-3">
+                {f.title} <small className="muted">· {num(f.n)}</small>
+              </h3>
+              <p>{f.text}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section title="Je Streamer (VOD)">
+        <p className="muted">Sprache = Client des Streamers. „Feed im Bild“: Feed-Fortschritte, während Bilder dieses VODs gelesen wurden; „gefunden“: Zeile mit Spieler und Titel.</p>
+        <DataTable
+          head={[
+            "Streamer",
+            "Sprache",
+            { label: "Zeilen", num: true },
+            { label: "Titel", num: true },
+            { label: "Spieler", num: true },
+            { label: "beides", num: true },
+            { label: "abgeschnitten", num: true, hint: "ohne vollständigen Titel, nach dem Zusammensetzen" },
+            { label: "Feed im Bild", num: true },
+            { label: "gefunden", num: true },
+          ]}
+        >
+          {st.map((x: AdvStreamer) => (
+            <tr key={x.id}>
+              <td>{x.name}</td>
+              <td>{x.de > x.en ? "deutsch" : x.en ? "englisch" : "–"}</td>
+              <td className="yt-num">{num(x.lines)}</td>
+              <td className="yt-num">{percentText(x.title)}</td>
+              <td className="yt-num">{percentText(x.player)}</td>
+              <td className="yt-num">{percentText(x.both)}</td>
+              <td className="yt-num">{percentText(x.cut)}</td>
+              <td className="yt-num">{num(x.feedSeen)}</td>
+              <td className="yt-num">{x.feedSeen ? percentText(share(x.feedFound, x.feedSeen)) : "–"}</td>
+            </tr>
+          ))}
+        </DataTable>
+      </Section>
+
+      <Section title="Nicht zugeordnete Namen" tone="paper">
+        <p className="muted">
+          Häufigste gelesene Namen ohne Spieler, mit Vorschlag (typische Lesefehler zurückgedreht). Zuordnen auf <Link href={`${root}/chat?art=fortschritt`}>Ingame-Chat aufräumen (nur Fortschritte)</Link>.
+        </p>
+        <DataTable
+          head={[
+            "Gelesen",
+            { label: "Zeilen", num: true },
+            "Vorschlag",
+          ]}
+        >
+          {data.names.slice(0, 40).map((n) => (
+            <tr key={n.name}>
+              <td>
+                <code>{n.name}</code>
+              </td>
+              <td className="yt-num">{num(n.n)}</td>
+              <td>{n.sugg ? `${name(n.sugg.player)} (${n.sugg.mc})` : <span className="muted">–</span>}</td>
+            </tr>
+          ))}
+        </DataTable>
+      </Section>
+
+      <Section title="Beispiele" wrap="adv-ex">
+        <details>
+          <summary>
+            <b>Titel nicht erkannt</b> ({num(s.why["Titel unbekannt"] ?? 0)})
+          </summary>
+          <Examples items={data.examples.titleUnknown} name={name} extra={(e) => <>„{e.title}“ · am nächsten: {adv(e.guess)}</>} />
+        </details>
+        <details>
+          <summary>
+            <b>Abgeschnitten oder mehrdeutig</b> ({num((s.why["abgeschnitten, mehrdeutig"] ?? 0) + (s.why["mehrdeutig"] ?? 0))})
+          </summary>
+          <Examples items={data.examples.ambiguous} name={name} extra={(e) => <>„{e.title}“: {adv(e.guess)} oder {adv(e.rival)}</>} />
+        </details>
+        <details>
+          <summary>
+            <b>Ohne Spieler</b> ({num(noPlayer)})
+          </summary>
+          <Examples items={data.examples.noPlayer} name={name} extra={(e) => adv(e.adv)} />
+        </details>
+        <details>
+          <summary>
+            <b>Art passt nicht zum Titel</b> ({num(data.examples.frameBad.length)} Beispiele)
+          </summary>
+          <Examples items={data.examples.frameBad} name={name} extra={(e) => <>{adv(e.adv)} · gelesen als {FRAME[e.frame ?? ""] ?? e.frame}</>} />
+        </details>
+        <details>
+          <summary>
+            <b>Feed meldet zur selben Zeit jemand anderen</b> ({num(s.otherPlayer)})
+          </summary>
+          <Examples items={data.examples.otherPlayer} name={name} extra={(e) => <>{adv(e.adv)} · Feed: {name(e.feedPlayer)}</>} />
+        </details>
+        <details>
+          <summary>
+            <b>Nur im Chat, nicht im Feed</b> ({num(s.notInFeed)})
+          </summary>
+          <Examples items={data.examples.notInFeed} name={name} extra={(e) => <>{adv(e.adv)} · in {e.vods} VODs</>} />
+        </details>
+        <details>
+          <summary>
+            <b>Im Feed, im Bild, aber keine Chatzeile</b>
+          </summary>
+          <DataTable
+            head={[
+              "Spieler",
+              "Fortschritt",
+              "VOD von",
+              "Zeit",
+            ]}
+          >
+            {data.examples.missed.map((m, i) => (
+              <tr key={i}>
+                <td>{name(m.player)}</td>
+                <td>{adv(m.adv)}</td>
+                <td>{name(m.source)}</td>
+                <td>
+                  <a href={m.url} target="_blank" rel="noopener noreferrer">
+                    {dmTimeFmt.format(new Date(m.at))}
+                  </a>
+                </td>
+              </tr>
             ))}
-          </ol>
-        </div>
-      </section>
+          </DataTable>
+        </details>
+      </Section>
 
-      <section className="block">
-        <div className="wrap">
-          <h2 className="t-2">Je Streamer (VOD)</h2>
-          <p className="muted">Sprache = Client des Streamers. „Feed im Bild“: Feed-Fortschritte, während Bilder dieses VODs gelesen wurden; „gefunden“: Zeile mit Spieler und Titel.</p>
-          <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Streamer</th>
-                  <th>Sprache</th>
-                  <th className="yt-num">Zeilen</th>
-                  <th className="yt-num">Titel</th>
-                  <th className="yt-num">Spieler</th>
-                  <th className="yt-num">beides</th>
-                  <th className="yt-num" title="ohne vollständigen Titel, nach dem Zusammensetzen">abgeschnitten</th>
-                  <th className="yt-num">Feed im Bild</th>
-                  <th className="yt-num">gefunden</th>
-                </tr>
-              </thead>
-              <tbody>
-                {st.map((x: AdvStreamer) => (
-                  <tr key={x.id}>
-                    <td>{x.name}</td>
-                    <td>{x.de > x.en ? "deutsch" : x.en ? "englisch" : "–"}</td>
-                    <td className="yt-num">{num(x.lines)}</td>
-                    <td className="yt-num">{percentText(x.title)}</td>
-                    <td className="yt-num">{percentText(x.player)}</td>
-                    <td className="yt-num">{percentText(x.both)}</td>
-                    <td className="yt-num">{percentText(x.cut)}</td>
-                    <td className="yt-num">{num(x.feedSeen)}</td>
-                    <td className="yt-num">{x.feedSeen ? percentText(share(x.feedFound, x.feedSeen)) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section className="block" data-tone="paper">
-        <div className="wrap">
-          <h2 className="t-2">Nicht zugeordnete Namen</h2>
-          <p className="muted">
-            Häufigste gelesene Namen ohne Spieler, mit Vorschlag (typische Lesefehler zurückgedreht). Zuordnen auf <Link href={`${root}/chat?art=fortschritt`}>Ingame-Chat aufräumen (nur Fortschritte)</Link>.
-          </p>
-          <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Gelesen</th>
-                  <th className="yt-num">Zeilen</th>
-                  <th>Vorschlag</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.names.slice(0, 40).map((n) => (
-                  <tr key={n.name}>
-                    <td>
-                      <code>{n.name}</code>
-                    </td>
-                    <td className="yt-num">{num(n.n)}</td>
-                    <td>{n.sugg ? `${name(n.sugg.player)} (${n.sugg.mc})` : <span className="muted">–</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section className="block">
-        <div className="wrap adv-ex">
-          <h2 className="t-2">Beispiele</h2>
-          <details>
-            <summary>
-              <b>Titel nicht erkannt</b> ({num(s.why["Titel unbekannt"] ?? 0)})
-            </summary>
-            <Examples items={data.examples.titleUnknown} name={name} extra={(e) => <>„{e.title}“ · am nächsten: {adv(e.guess)}</>} />
-          </details>
-          <details>
-            <summary>
-              <b>Abgeschnitten oder mehrdeutig</b> ({num((s.why["abgeschnitten, mehrdeutig"] ?? 0) + (s.why["mehrdeutig"] ?? 0))})
-            </summary>
-            <Examples items={data.examples.ambiguous} name={name} extra={(e) => <>„{e.title}“: {adv(e.guess)} oder {adv(e.rival)}</>} />
-          </details>
-          <details>
-            <summary>
-              <b>Ohne Spieler</b> ({num(noPlayer)})
-            </summary>
-            <Examples items={data.examples.noPlayer} name={name} extra={(e) => adv(e.adv)} />
-          </details>
-          <details>
-            <summary>
-              <b>Art passt nicht zum Titel</b> ({num(data.examples.frameBad.length)} Beispiele)
-            </summary>
-            <Examples items={data.examples.frameBad} name={name} extra={(e) => <>{adv(e.adv)} · gelesen als {FRAME[e.frame ?? ""] ?? e.frame}</>} />
-          </details>
-          <details>
-            <summary>
-              <b>Feed meldet zur selben Zeit jemand anderen</b> ({num(s.otherPlayer)})
-            </summary>
-            <Examples items={data.examples.otherPlayer} name={name} extra={(e) => <>{adv(e.adv)} · Feed: {name(e.feedPlayer)}</>} />
-          </details>
-          <details>
-            <summary>
-              <b>Nur im Chat, nicht im Feed</b> ({num(s.notInFeed)})
-            </summary>
-            <Examples items={data.examples.notInFeed} name={name} extra={(e) => <>{adv(e.adv)} · in {e.vods} VODs</>} />
-          </details>
-          <details>
-            <summary>
-              <b>Im Feed, im Bild, aber keine Chatzeile</b>
-            </summary>
-            <div className="yt-scroll">
-              <table className="yt-table">
-                <thead>
-                  <tr>
-                    <th>Spieler</th>
-                    <th>Fortschritt</th>
-                    <th>VOD von</th>
-                    <th>Zeit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.examples.missed.map((m, i) => (
-                    <tr key={i}>
-                      <td>{name(m.player)}</td>
-                      <td>{adv(m.adv)}</td>
-                      <td>{name(m.source)}</td>
-                      <td>
-                        <a href={m.url} target="_blank" rel="noopener noreferrer">
-                          {dmTimeFmt.format(new Date(m.at))}
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </div>
-      </section>
-
-      <section className="block" data-tone="paper">
-        <div className="wrap">
-          <h2 className="t-2">Je Fortschritt</h2>
-          <p className="muted">Zeilen mit diesem Titel, Ereignisse (zusammengefasst), Einträge im Feed und unsichere Lesungen, die am ehesten dieser Titel wären.</p>
-          <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Fortschritt</th>
-                  <th>englisch</th>
-                  <th>Art</th>
-                  <th className="yt-num">Zeilen</th>
-                  <th className="yt-num">Ereignisse</th>
-                  <th className="yt-num">Feed</th>
-                  <th className="yt-num">unsicher</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...data.perAdv]
-                  .sort((a, b) => b.lines - a.lines)
-                  .map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.de}</td>
-                      <td className="muted">{a.en}</td>
-                      <td>{FRAME[a.frame] ?? a.frame}</td>
-                      <td className="yt-num">{num(a.lines)}</td>
-                      <td className="yt-num">{num(a.events)}</td>
-                      <td className="yt-num">{num(a.feed)}</td>
-                      <td className="yt-num">{a.unsure ? num(a.unsure) : ""}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+      <Section title="Je Fortschritt" tone="paper">
+        <p className="muted">Zeilen mit diesem Titel, Ereignisse (zusammengefasst), Einträge im Feed und unsichere Lesungen, die am ehesten dieser Titel wären.</p>
+        <DataTable
+          head={[
+            "Fortschritt",
+            "englisch",
+            "Art",
+            { label: "Zeilen", num: true },
+            { label: "Ereignisse", num: true },
+            { label: "Feed", num: true },
+            { label: "unsicher", num: true },
+          ]}
+        >
+          {[...data.perAdv]
+            .sort((a, b) => b.lines - a.lines)
+            .map((a) => (
+              <tr key={a.id}>
+                <td>{a.de}</td>
+                <td className="muted">{a.en}</td>
+                <td>{FRAME[a.frame] ?? a.frame}</td>
+                <td className="yt-num">{num(a.lines)}</td>
+                <td className="yt-num">{num(a.events)}</td>
+                <td className="yt-num">{num(a.feed)}</td>
+                <td className="yt-num">{a.unsure ? num(a.unsure) : ""}</td>
+              </tr>
+            ))}
+        </DataTable>
+      </Section>
     </>
   );
 }

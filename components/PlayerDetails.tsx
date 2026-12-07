@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Fold } from "./Fold";
 import type { PlayerDetail } from "@/lib/types";
@@ -107,115 +108,113 @@ export function PlayerDetails({
   if (groups.length === 0 && tops.length === 0) return null;
 
   return (
-    <section className="block" data-tone="paper">
-      <div className="wrap">
-        <Fold
-          id="profil.details"
-          title="Weitere Statistiken"
-          aside={
-            <span className="muted pdetail__stamp" title={dateTime(detail.fetchedAt)}>
-              Stand {ago(detail.fetchedAt, now)}
-              {detail.firstJoin ? ` · erster Join ${dateTime(detail.firstJoin)}` : ""}
-            </span>
-          }
-        >
+    <Section tone="paper">
+      <Fold
+        id="profil.details"
+        title="Weitere Statistiken"
+        aside={
+          <span className="muted pdetail__stamp" title={dateTime(detail.fetchedAt)}>
+            Stand {ago(detail.fetchedAt, now)}
+            {detail.firstJoin ? ` · erster Join ${dateTime(detail.firstJoin)}` : ""}
+          </span>
+        }
+      >
 
-        {groups.length > 0 && (
-          <div className="pdetail__grid">
-            {groups.map((g) => {
-              const IconCmp = Icon[GROUP_ICON[g.key] ?? "bolt"];
+      {groups.length > 0 && (
+        <div className="pdetail__grid">
+          {groups.map((g) => {
+            const IconCmp = Icon[GROUP_ICON[g.key] ?? "bolt"];
+            return (
+              <div key={g.key} className="box pdetail__card" data-tone="white">
+                <p className="pdetail__head" data-tone={GROUP_TONE[g.key] ?? "paper"}>
+                  <IconCmp width={16} height={16} aria-hidden="true" />
+                  <span>{g.label}</span>
+                </p>
+                <dl className="pdetail__rows">
+                  {g.keys.map((k) => {
+                    const meta = EXTRA_STATS[k];
+                    const rank = detail.ranks[k];
+                    return (
+                      <div key={k} className="pdetail__row">
+                        <dt>{meta.label}</dt>
+                        <dd className="num">{FORMATTERS[meta.format](detail.stats[k])}</dd>
+                        <dd className="pdetail__rank">
+                          {rank && (
+                            <Link className="tag" data-tone={rank.rank <= 3 ? "gold" : "ink"} href={boardHref(k)} title={`Platz ${rank.rank} von ${rank.of} – Bestenliste „${LEADERBOARDS[k].title}“ öffnen`}>
+                              #{rank.rank}
+                            </Link>
+                          )}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tops.length > 0 && (
+        <>
+          <h3 className="eyebrow pdetail__subhead">
+            Top-Listen
+            {compare && <span className="muted pdetail__since"> · Zuwachs seit {ago(compare.at, now)}</span>}
+          </h3>
+          <div className="pdetail__tops">
+            {tops.map(([key, list]) => {
+              const max = Math.max(1, ...list.map((e) => e.count));
               return (
-                <div key={g.key} className="box pdetail__card" data-tone="white">
-                  <p className="pdetail__head" data-tone={GROUP_TONE[g.key] ?? "paper"}>
-                    <IconCmp width={16} height={16} aria-hidden="true" />
-                    <span>{g.label}</span>
+                <div key={key} className="box pdetail__card" data-tone="white">
+                  <p className="pdetail__head" data-tone="paper">
+                    <span>{TOP_LABELS[key] ?? key}</span>
                   </p>
-                  <dl className="pdetail__rows">
-                    {g.keys.map((k) => {
-                      const meta = EXTRA_STATS[k];
-                      const rank = detail.ranks[k];
+                  <ol className="ptop">
+                    {list.map((entry) => {
+                      const before = compare?.tops[key]?.[entry.key];
+                      const delta = before === undefined ? null : entry.count - before;
+                      const trend = [...topHistory.map((h) => h.tops[key]?.[entry.key]).filter((v): v is number => typeof v === "number"), entry.count];
                       return (
-                        <div key={k} className="pdetail__row">
-                          <dt>{meta.label}</dt>
-                          <dd className="num">{FORMATTERS[meta.format](detail.stats[k])}</dd>
-                          <dd className="pdetail__rank">
-                            {rank && (
-                              <Link className="tag" data-tone={rank.rank <= 3 ? "gold" : "ink"} href={boardHref(k)} title={`Platz ${rank.rank} von ${rank.of} – Bestenliste „${LEADERBOARDS[k].title}“ öffnen`}>
-                                #{rank.rank}
-                              </Link>
-                            )}
-                          </dd>
-                        </div>
+                      <li key={entry.key} className="ptop__row">
+                        <span className="ptop__name">
+                          {isTopCategory(key) ? (
+                            <Link href={itemHref(key, entry.key)} title={`Bestenliste für ${entry.name}`}>
+                              {entry.name}
+                            </Link>
+                          ) : (
+                            entry.name
+                          )}
+                        </span>
+                        <span className="ptop__count num">
+                          {num(entry.count)}
+                          {isTopCategory(key) && <Place place={places.items[`${key}|${entry.key}`]} href={itemHref(key, entry.key)} list={entry.name} />}
+                        </span>
+                        <span className="ptop__track">
+                          <span className="ptop__bar" aria-hidden="true">
+                            <span style={{ width: `${(entry.count / max) * 100}%` }} />
+                          </span>
+                          {isTopCategory(key) ? (
+                            <Link className="ptop__trend" href={toGraph(itemMetric(key, entry.key))} title={`${entry.name} im Graphen öffnen`}>
+                              <MiniTrend values={trend.slice(-48)} />
+                            </Link>
+                          ) : (
+                            <MiniTrend values={trend.slice(-48)} />
+                          )}
+                          {compare && (delta === null ? <span className="ptop__delta" data-new="true">neu</span> : delta > 0 ? <span className="ptop__delta num">+{num(delta)}</span> : <span className="ptop__delta" data-zero="true">±0</span>)}
+                        </span>
+                      </li>
                       );
                     })}
-                  </dl>
+                    {isTopCategory(key) && <RestRow category={key} list={list} total={totals[key] ?? detail.stats[key]} place={places.rest[key]} />}
+                  </ol>
                 </div>
               );
             })}
           </div>
-        )}
+        </>
+      )}
 
-        {tops.length > 0 && (
-          <>
-            <h3 className="eyebrow pdetail__subhead">
-              Top-Listen
-              {compare && <span className="muted pdetail__since"> · Zuwachs seit {ago(compare.at, now)}</span>}
-            </h3>
-            <div className="pdetail__tops">
-              {tops.map(([key, list]) => {
-                const max = Math.max(1, ...list.map((e) => e.count));
-                return (
-                  <div key={key} className="box pdetail__card" data-tone="white">
-                    <p className="pdetail__head" data-tone="paper">
-                      <span>{TOP_LABELS[key] ?? key}</span>
-                    </p>
-                    <ol className="ptop">
-                      {list.map((entry) => {
-                        const before = compare?.tops[key]?.[entry.key];
-                        const delta = before === undefined ? null : entry.count - before;
-                        const trend = [...topHistory.map((h) => h.tops[key]?.[entry.key]).filter((v): v is number => typeof v === "number"), entry.count];
-                        return (
-                        <li key={entry.key} className="ptop__row">
-                          <span className="ptop__name">
-                            {isTopCategory(key) ? (
-                              <Link href={itemHref(key, entry.key)} title={`Bestenliste für ${entry.name}`}>
-                                {entry.name}
-                              </Link>
-                            ) : (
-                              entry.name
-                            )}
-                          </span>
-                          <span className="ptop__count num">
-                            {num(entry.count)}
-                            {isTopCategory(key) && <Place place={places.items[`${key}|${entry.key}`]} href={itemHref(key, entry.key)} list={entry.name} />}
-                          </span>
-                          <span className="ptop__track">
-                            <span className="ptop__bar" aria-hidden="true">
-                              <span style={{ width: `${(entry.count / max) * 100}%` }} />
-                            </span>
-                            {isTopCategory(key) ? (
-                              <Link className="ptop__trend" href={toGraph(itemMetric(key, entry.key))} title={`${entry.name} im Graphen öffnen`}>
-                                <MiniTrend values={trend.slice(-48)} />
-                              </Link>
-                            ) : (
-                              <MiniTrend values={trend.slice(-48)} />
-                            )}
-                            {compare && (delta === null ? <span className="ptop__delta" data-new="true">neu</span> : delta > 0 ? <span className="ptop__delta num">+{num(delta)}</span> : <span className="ptop__delta" data-zero="true">±0</span>)}
-                          </span>
-                        </li>
-                        );
-                      })}
-                      {isTopCategory(key) && <RestRow category={key} list={list} total={totals[key] ?? detail.stats[key]} place={places.rest[key]} />}
-                    </ol>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        </Fold>
-      </div>
-    </section>
+      </Fold>
+    </Section>
   );
 }

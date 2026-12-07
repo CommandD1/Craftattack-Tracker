@@ -1,3 +1,4 @@
+import { playerHref } from "@/lib/playerHref";
 import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import type { TwitchChatMessage } from "@/lib/store";
@@ -17,7 +18,7 @@ function dayLabel(iso: string, now: number) {
 function Who({ id, name, uuid, role }: { id: string; name: string; uuid: string | undefined; role: "from" | "to" }) {
   const showName = role === "from";
   return (
-    <Link className="chat__who" data-role={role} href={`/spieler/${encodeURIComponent(id)}`}>
+    <Link className="chat__who" data-role={role} href={playerHref(id)}>
       <Head id={id} uuid={uuid} name={name} size={20} src={32} className="chat__head" decorative={showName} />
       {showName && <span className="chat__name">{name}</span>}
     </Link>
@@ -75,7 +76,7 @@ export function ChatFeed({
                     <span className="chat__shared" title={`Geteilter Chat: erschien auch bei ${m.sharedWith.map(nameOf).join(", ")}`}>
                       <span className="chat__shared-label">geteilt</span>
                       {m.sharedWith.slice(0, 4).map((id) => (
-                        <Link key={id} href={`/spieler/${encodeURIComponent(id)}`} aria-label={`auch bei ${nameOf(id)}`}>
+                        <Link key={id} href={playerHref(id)} aria-label={`auch bei ${nameOf(id)}`}>
                           <Head id={id} uuid={uuidOf(id)} name={`auch bei ${nameOf(id)}`} size={16} src={32} className="chat__head chat__head--small" decorative />
                         </Link>
                       ))}
@@ -111,7 +112,7 @@ export function ChatPartners({ partners, label }: { partners: { id: string; name
     <ul className="chat__partners" aria-label={label}>
       {partners.map((p) => (
         <li key={p.id}>
-          <Link className="tag chat__partner" href={`/spieler/${encodeURIComponent(p.id)}`} aria-label={`${p.name}: ${p.count}`}>
+          <Link className="tag chat__partner" href={playerHref(p.id)} aria-label={`${p.name}: ${p.count}`}>
             <Head id={p.id} name={p.name} size={20} src={32} className="chat__head" decorative /> <span className="num">{p.count}</span>
           </Link>
         </li>

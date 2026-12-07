@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/playerHref";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { headUrl } from "@/lib/format";
@@ -54,7 +55,7 @@ export function RadialGraph({
   /** Rechtsklick (Handy: lange drücken) öffnet das Profil */
   const profile = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
-    router.push(`/spieler/${encodeURIComponent(id)}`);
+    router.push(playerHref(id));
   };
 
   const layout = useMemo(() => {

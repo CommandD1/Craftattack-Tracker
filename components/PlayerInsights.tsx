@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import type { PlayerPoint, PlayerState, TrackerEvent } from "@/lib/types";
 import { Fold } from "./Fold";
 import type { StoredSession } from "@/lib/store";
@@ -108,147 +109,145 @@ export function PlayerInsights({
   const withVod = [...liveDeaths].reverse().filter((e) => momentLink(e)).slice(0, 5);
 
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="ins-h">
-      <div className="wrap">
-        <Fold id="profil.auswertung" titleId="ins-h" title="Auswertung">
-        <div className="grid" style={{ "--min": "300px", "--gap": "24px" } as React.CSSProperties}>
-          {/* Raten */}
-          <div className="box" data-tone="white">
-            <p className="eyebrow" style={{ marginBottom: 4 }}>
-              Pro Online-Stunde
-            </p>
-            <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
-              {rates && rates.hours >= 0.5 ? `Pro Stunde in ${duration(rates.hours * 3600)} gemessener Online-Zeit, daneben der Server.` : "Noch zu wenig gemessene Online-Zeit für belastbare Raten."}
-            </p>
-            {rates && rates.hours >= 0.5 && (
-              <ul className="rates">
-                {RATE_KEYS.map((k) => {
-                  const mine = rates.perHour[k];
-                  const srv = server[k];
-                  const IconCmp = Icon[BOARD_ICON[k]];
-                  const ratio = mine !== null && srv ? mine / srv : null;
+    <Section labelledBy="ins-h" tone="paper" tight>
+      <Fold id="profil.auswertung" titleId="ins-h" title="Auswertung">
+      <div className="grid" style={{ "--min": "300px", "--gap": "24px" } as React.CSSProperties}>
+        {/* Raten */}
+        <div className="box" data-tone="white">
+          <p className="eyebrow" style={{ marginBottom: 4 }}>
+            Pro Online-Stunde
+          </p>
+          <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
+            {rates && rates.hours >= 0.5 ? `Pro Stunde in ${duration(rates.hours * 3600)} gemessener Online-Zeit, daneben der Server.` : "Noch zu wenig gemessene Online-Zeit für belastbare Raten."}
+          </p>
+          {rates && rates.hours >= 0.5 && (
+            <ul className="rates">
+              {RATE_KEYS.map((k) => {
+                const mine = rates.perHour[k];
+                const srv = server[k];
+                const IconCmp = Icon[BOARD_ICON[k]];
+                const ratio = mine !== null && srv ? mine / srv : null;
+                return (
+                  <li key={k} className="rates__row" data-tone={TONE[k]}>
+                    <span className="rates__icon">
+                      <IconCmp aria-hidden="true" />
+                    </span>
+                    <span className="rates__label">{LABEL[k]}</span>
+                    <span className="rates__val num">{mine === null ? "–" : fmtRate(k, mine)}</span>
+                    <span className="rates__srv num" title="Serverdurchschnitt pro Online-Stunde">
+                      Ø {srv === null ? "–" : fmtRate(k, srv)}
+                    </span>
+                    <span className={`rates__cmp num${ratio !== null && ratio >= 1.15 ? " rates__cmp--up" : ratio !== null && ratio <= 0.85 ? " rates__cmp--down" : ""}`} title="Verhältnis zum Serverdurchschnitt">
+                      {ratio === null ? "" : `${dec1Fmt.format(ratio)}×`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* Zeitfenster */}
+        <div className="box" data-tone="white">
+          <p className="eyebrow" style={{ marginBottom: 4 }}>
+            Zuwachs
+          </p>
+          <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
+            {firstAt > now - 7 * 86400_000 ? `Tracker läuft seit ${dateTime(new Date(firstAt).toISOString())}, ältere Fenster sind entsprechend kürzer.` : "Nach Kalendertag (Berlin) bzw. den letzten 7 Tagen."}
+          </p>
+          {hasAny ? (
+            <table className="windows">
+              <thead>
+                <tr>
+                  <th scope="col" />
+                  {windows.map((w) => (
+                    <th key={w.label} scope="col">
+                      {w.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <Icon.clock aria-hidden="true" /> Online
+                  </th>
+                  {onlineCells.map((s, i) => (
+                    <td key={i} className="num">
+                      {s > 0 ? duration(s) : "–"}
+                    </td>
+                  ))}
+                </tr>
+                {rows.map((r) => {
+                  const IconCmp = Icon[BOARD_ICON[r.k]];
                   return (
-                    <li key={k} className="rates__row" data-tone={TONE[k]}>
-                      <span className="rates__icon">
-                        <IconCmp aria-hidden="true" />
-                      </span>
-                      <span className="rates__label">{LABEL[k]}</span>
-                      <span className="rates__val num">{mine === null ? "–" : fmtRate(k, mine)}</span>
-                      <span className="rates__srv num" title="Serverdurchschnitt pro Online-Stunde">
-                        Ø {srv === null ? "–" : fmtRate(k, srv)}
-                      </span>
-                      <span className={`rates__cmp num${ratio !== null && ratio >= 1.15 ? " rates__cmp--up" : ratio !== null && ratio <= 0.85 ? " rates__cmp--down" : ""}`} title="Verhältnis zum Serverdurchschnitt">
-                        {ratio === null ? "" : `${dec1Fmt.format(ratio)}×`}
-                      </span>
-                    </li>
+                    <tr key={r.k}>
+                      <th scope="row">
+                        <IconCmp aria-hidden="true" /> {LABEL[r.k]}
+                      </th>
+                      {r.cells.map((c, i) => (
+                        <td key={i} className="num">
+                          {c === null ? "–" : c > 0 ? `+${fmtDelta(r.k, c)}` : "0"}
+                        </td>
+                      ))}
+                    </tr>
                   );
                 })}
-              </ul>
-            )}
-          </div>
-
-          {/* Zeitfenster */}
-          <div className="box" data-tone="white">
-            <p className="eyebrow" style={{ marginBottom: 4 }}>
-              Zuwachs
-            </p>
-            <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
-              {firstAt > now - 7 * 86400_000 ? `Tracker läuft seit ${dateTime(new Date(firstAt).toISOString())}, ältere Fenster sind entsprechend kürzer.` : "Nach Kalendertag (Berlin) bzw. den letzten 7 Tagen."}
-            </p>
-            {hasAny ? (
-              <table className="windows">
-                <thead>
-                  <tr>
-                    <th scope="col" />
-                    {windows.map((w) => (
-                      <th key={w.label} scope="col">
-                        {w.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">
-                      <Icon.clock aria-hidden="true" /> Online
-                    </th>
-                    {onlineCells.map((s, i) => (
-                      <td key={i} className="num">
-                        {s > 0 ? duration(s) : "–"}
-                      </td>
-                    ))}
-                  </tr>
-                  {rows.map((r) => {
-                    const IconCmp = Icon[BOARD_ICON[r.k]];
-                    return (
-                      <tr key={r.k}>
-                        <th scope="row">
-                          <IconCmp aria-hidden="true" /> {LABEL[r.k]}
-                        </th>
-                        {r.cells.map((c, i) => (
-                          <td key={i} className="num">
-                            {c === null ? "–" : c > 0 ? `+${fmtDelta(r.k, c)}` : "0"}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <p className="muted">Noch keine Veränderung gesehen.</p>
-            )}
-          </div>
-
-          {/* Streams */}
-          <div className="box" data-tone="white">
-            <p className="eyebrow" style={{ marginBottom: 4 }}>
-              Streams
-            </p>
-            {streamCount === 0 ? (
-              <p className="muted" style={{ fontSize: ".875rem" }}>
-                Seit Tracker-Start keinen Stream gesehen.
-              </p>
-            ) : (
-              <>
-                <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
-                  Seit Tracker-Start, Zuschauer als Durchschnitt aller Messpunkte.
-                </p>
-                <dl className="player-card__stats" style={{ borderTop: 0, paddingTop: 0 }}>
-                  <dt>Streams</dt>
-                  <dd className="num">{num(streamCount)}</dd>
-                  <dt>Stream-Zeit</dt>
-                  <dd className="num">{duration(secsDone + currentSecs)}</dd>
-                  <dt>Längster Stream</dt>
-                  <dd className="num">{longest > 0 ? duration(longest) : "–"}</dd>
-                  <dt>Davon auf dem Server</dt>
-                  <dd className="num">{duration(p.streamOnServerSeconds ?? 0)}</dd>
-                  <dt>Ø Zuschauer auf dem Server</dt>
-                  <dd className="num">{avgOn === null ? "–" : num(avgOn)}</dd>
-                  <dt>Ø Zuschauer ohne Server</dt>
-                  <dd className="num">{avgOff === null ? "–" : num(avgOff)}</dd>
-                  <dt>Peak</dt>
-                  <dd className="num">{num(p.peakViewers)}</dd>
-                  <dt>Tode im Stream</dt>
-                  <dd className="num">{num(liveDeathCount)}</dd>
-                </dl>
-                {withVod.length > 0 && (
-                  <ul className="vods">
-                    {withVod.map((e) => (
-                      <li key={e.id}>
-                        <a href={momentLink(e)!.href} target="_blank" rel="noopener" title={momentLink(e)!.youtube ? "Diesen Tod im YouTube-Livestream ansehen" : "Diesen Tod im VOD ansehen"}>
-                          {momentLink(e)!.youtube ? <Icon.youtube aria-hidden="true" /> : <Icon.twitch aria-hidden="true" />} Tod {dateTime(e.at)}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </div>
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">Noch keine Veränderung gesehen.</p>
+          )}
         </div>
-        </Fold>
+
+        {/* Streams */}
+        <div className="box" data-tone="white">
+          <p className="eyebrow" style={{ marginBottom: 4 }}>
+            Streams
+          </p>
+          {streamCount === 0 ? (
+            <p className="muted" style={{ fontSize: ".875rem" }}>
+              Seit Tracker-Start keinen Stream gesehen.
+            </p>
+          ) : (
+            <>
+              <p className="muted" style={{ fontSize: ".875rem", marginBottom: 12 }}>
+                Seit Tracker-Start, Zuschauer als Durchschnitt aller Messpunkte.
+              </p>
+              <dl className="player-card__stats" style={{ borderTop: 0, paddingTop: 0 }}>
+                <dt>Streams</dt>
+                <dd className="num">{num(streamCount)}</dd>
+                <dt>Stream-Zeit</dt>
+                <dd className="num">{duration(secsDone + currentSecs)}</dd>
+                <dt>Längster Stream</dt>
+                <dd className="num">{longest > 0 ? duration(longest) : "–"}</dd>
+                <dt>Davon auf dem Server</dt>
+                <dd className="num">{duration(p.streamOnServerSeconds ?? 0)}</dd>
+                <dt>Ø Zuschauer auf dem Server</dt>
+                <dd className="num">{avgOn === null ? "–" : num(avgOn)}</dd>
+                <dt>Ø Zuschauer ohne Server</dt>
+                <dd className="num">{avgOff === null ? "–" : num(avgOff)}</dd>
+                <dt>Peak</dt>
+                <dd className="num">{num(p.peakViewers)}</dd>
+                <dt>Tode im Stream</dt>
+                <dd className="num">{num(liveDeathCount)}</dd>
+              </dl>
+              {withVod.length > 0 && (
+                <ul className="vods">
+                  {withVod.map((e) => (
+                    <li key={e.id}>
+                      <a href={momentLink(e)!.href} target="_blank" rel="noopener" title={momentLink(e)!.youtube ? "Diesen Tod im YouTube-Livestream ansehen" : "Diesen Tod im VOD ansehen"}>
+                        {momentLink(e)!.youtube ? <Icon.youtube aria-hidden="true" /> : <Icon.twitch aria-hidden="true" />} Tod {dateTime(e.at)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
       </div>
-    </section>
+      </Fold>
+    </Section>
   );
 }

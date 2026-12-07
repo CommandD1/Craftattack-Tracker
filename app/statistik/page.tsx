@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { trackedSecondsOf } from "@/lib/playtime";
 import { Fold } from "@/components/Fold";
@@ -87,113 +89,101 @@ async function Stats(props: PageProps<"/statistik">) {
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Alles, was der Tracker je gemessen hat</p>
-          <h1 className="t-1">Statistik</h1>
-          <p>
-            Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu, alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen
-            auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe und Rekorde.
-          </p>
-          {picker}
-        </div>
-      </section>
+      <PageHead eyebrow="Alles, was der Tracker je gemessen hat" title="Statistik">
+        <p>
+          Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu, alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen
+          auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe und Rekorde.
+        </p>
+        {picker}
+      </PageHead>
 
-      <section className="block" data-tone="paper" aria-labelledby="season-h">
-        <div className="wrap">
-          <Fold
-            id="statistik.season-h"
-            titleId="season-h"
-            title={
-              <>
-                Die Staffel in Zahlen <Explain>Gewohnheiten, Gefahren und Treue – über alle Tage, die der Tracker gesehen hat.</Explain>
-              </>
-            }
-          >
-          <StatsExtras d={extras} tag={tagNr} />
-          </Fold>
-        </div>
-      </section>
+      <Section labelledBy="season-h" tone="paper">
+        <Fold
+          id="statistik.season-h"
+          titleId="season-h"
+          title={
+            <>
+              Die Staffel in Zahlen <Explain>Gewohnheiten, Gefahren und Treue – über alle Tage, die der Tracker gesehen hat.</Explain>
+            </>
+          }
+        >
+        <StatsExtras d={extras} tag={tagNr} />
+        </Fold>
+      </Section>
 
 
-      <section className="block block--tight" data-tone="ink" aria-labelledby="rec-h">
-        <div className="wrap">
-          <h2 className="t-2" id="rec-h" style={{ marginBottom: 16 }}>
-            Rekorde
-          </h2>
-          {/* Nach Art der Kennzahl gruppiert: jede Gruppe hat ihre Farbe (lib/statTone.ts) */}
-          <div className="records-groups">
-            <section className="records-group" aria-labelledby="rec-server">
-              <h3 className="eyebrow records-group__h" id="rec-server">
-                Server & Spielzeit
-              </h3>
-              <dl className="grid records-grid">
-                <Record label="Gleichzeitig online" tone={METRIC_TONE.onlineCount} value={state.records.peakOnline ? num(state.records.peakOnline.value) : "–"} when={state.records.peakOnline?.at} />
-                <Record label="Aktivster Tag" tone={METRIC_TONE.tracked} value={busiestDay ? `${num(busiestDay.playerHours)} Spielerstunden` : "–"} whenLabel={busiestDay ? dayLabel(busiestDay.day) : null} />
-                <Record label="Meiste Online-Zeit" tone={METRIC_TONE.tracked} value={mostTracked ? duration(tracked(mostTracked)) : "–"} who={who(mostTracked)} uuid={mostTracked?.uuid} />
-                <Record label="Längste Session" tone={METRIC_TONE.tracked} value={longest ? duration(longest.longestSession) : "–"} who={who(longest)} uuid={longest?.uuid} />
-                <Record label="Meiste Sessions" tone={METRIC_TONE.sessions} value={mostSessions ? num(mostSessions.sessions) : "–"} who={who(mostSessions)} uuid={mostSessions?.uuid} />
-              </dl>
-            </section>
-            <section className="records-group" aria-labelledby="rec-afk">
-              <h3 className="eyebrow records-group__h" id="rec-afk">
-                AFK
-              </h3>
-              <dl className="grid records-grid">
-                <Record label="Meiste AFK-Zeit" tone={METRIC_TONE.afkSeconds} value={mostAfk ? duration(mostAfk.seconds) : "–"} who={mostAfk ? { id: mostAfk.id, name: mostAfk.name } : null} uuid={mostAfk?.uuid} />
-                <Record label="Längste AFK-Phase" tone={METRIC_TONE.afkSeconds} value={extras.afk.longest ? duration(extras.afk.longest.seconds) : "–"} who={extras.afk.longest ? { id: extras.afk.longest.id, name: extras.afk.longest.name } : null} uuid={extras.afk.longest?.uuid} when={extras.afk.longest?.from} />
-              </dl>
-            </section>
-            <section className="records-group" aria-labelledby="rec-stats">
-              <h3 className="eyebrow records-group__h" id="rec-stats">
-                Spielstatistik
-              </h3>
-              <dl className="grid records-grid">
-                <Record label="Größter Diamanten-Fund" tone={BOARD_TONE.diamonds} value={bigDiamonds[0]?.delta ? num(bigDiamonds[0].delta) : "–"} who={bigDiamonds[0]?.player ? { id: bigDiamonds[0].player, name: bigDiamonds[0].playerName ?? bigDiamonds[0].player } : null} uuid={bigDiamonds[0]?.uuid} when={bigDiamonds[0]?.at} />
-                <Record label="Meiste Tode" tone={BOARD_TONE.deaths} value={mostDeaths ? num(mostDeaths.stats.deaths ?? 0) : "–"} who={who(mostDeaths)} uuid={mostDeaths?.uuid} />
-                <Record label="Größter Abriss am Stück" tone={BOARD_TONE.blocksBroken} value={bigBlocks[0]?.delta ? `${num(bigBlocks[0].delta)} Blöcke` : "–"} who={bigBlocks[0]?.player ? { id: bigBlocks[0].player, name: bigBlocks[0].playerName ?? bigBlocks[0].player } : null} uuid={bigBlocks[0]?.uuid} when={bigBlocks[0]?.at} />
-                <Record label="Größte Mob-Schlacht am Stück" tone={BOARD_TONE.mobsKilled} value={bigMobs[0]?.delta ? `${num(bigMobs[0].delta)} Mobs` : "–"} who={bigMobs[0]?.player ? { id: bigMobs[0].player, name: bigMobs[0].playerName ?? bigMobs[0].player } : null} uuid={bigMobs[0]?.uuid} when={bigMobs[0]?.at} />
-                <Record label="Weitester Marsch am Stück" tone={BOARD_TONE.distance} value={bigDistance[0]?.delta ? boardValue("distance", bigDistance[0].delta) : "–"} who={bigDistance[0]?.player ? { id: bigDistance[0].player, name: bigDistance[0].playerName ?? bigDistance[0].player } : null} uuid={bigDistance[0]?.uuid} when={bigDistance[0]?.at} />
-                <Record label="Meiste Totems am Stück" tone={BOARD_TONE.totemsUsed} value={bigTotems[0]?.delta ? `${num(bigTotems[0].delta)} Totems` : "–"} who={bigTotems[0]?.player ? { id: bigTotems[0].player, name: bigTotems[0].playerName ?? bigTotems[0].player } : null} uuid={bigTotems[0]?.uuid} when={bigTotems[0]?.at} />
-                <Record label="Größter Schaden am Stück" tone={BOARD_TONE.damageDealt} value={bigDamage[0]?.delta ? boardValue("damageDealt", bigDamage[0].delta) : "–"} who={bigDamage[0]?.player ? { id: bigDamage[0].player, name: bigDamage[0].playerName ?? bigDamage[0].player } : null} uuid={bigDamage[0]?.uuid} when={bigDamage[0]?.at} />
-                <Record label="Meistes Essen am Stück" tone={BOARD_TONE.foodEaten} value={bigFood[0]?.delta ? `${num(bigFood[0].delta)} Essen` : "–"} who={bigFood[0]?.player ? { id: bigFood[0].player, name: bigFood[0].playerName ?? bigFood[0].player } : null} uuid={bigFood[0]?.uuid} when={bigFood[0]?.at} />
-              </dl>
-            </section>
-          </div>
-          <HowLink section="zeitstrahl">Wie Rekorde entstehen</HowLink>
+      <Section labelledBy="rec-h" tone="ink" tight>
+        <h2 className="t-2" id="rec-h" style={{ marginBottom: 16 }}>
+          Rekorde
+        </h2>
+        {/* Nach Art der Kennzahl gruppiert: jede Gruppe hat ihre Farbe (lib/statTone.ts) */}
+        <div className="records-groups">
+          <section className="records-group" aria-labelledby="rec-server">
+            <h3 className="eyebrow records-group__h" id="rec-server">
+              Server & Spielzeit
+            </h3>
+            <dl className="grid records-grid">
+              <Record label="Gleichzeitig online" tone={METRIC_TONE.onlineCount} value={state.records.peakOnline ? num(state.records.peakOnline.value) : "–"} when={state.records.peakOnline?.at} />
+              <Record label="Aktivster Tag" tone={METRIC_TONE.tracked} value={busiestDay ? `${num(busiestDay.playerHours)} Spielerstunden` : "–"} whenLabel={busiestDay ? dayLabel(busiestDay.day) : null} />
+              <Record label="Meiste Online-Zeit" tone={METRIC_TONE.tracked} value={mostTracked ? duration(tracked(mostTracked)) : "–"} who={who(mostTracked)} uuid={mostTracked?.uuid} />
+              <Record label="Längste Session" tone={METRIC_TONE.tracked} value={longest ? duration(longest.longestSession) : "–"} who={who(longest)} uuid={longest?.uuid} />
+              <Record label="Meiste Sessions" tone={METRIC_TONE.sessions} value={mostSessions ? num(mostSessions.sessions) : "–"} who={who(mostSessions)} uuid={mostSessions?.uuid} />
+            </dl>
+          </section>
+          <section className="records-group" aria-labelledby="rec-afk">
+            <h3 className="eyebrow records-group__h" id="rec-afk">
+              AFK
+            </h3>
+            <dl className="grid records-grid">
+              <Record label="Meiste AFK-Zeit" tone={METRIC_TONE.afkSeconds} value={mostAfk ? duration(mostAfk.seconds) : "–"} who={mostAfk ? { id: mostAfk.id, name: mostAfk.name } : null} uuid={mostAfk?.uuid} />
+              <Record label="Längste AFK-Phase" tone={METRIC_TONE.afkSeconds} value={extras.afk.longest ? duration(extras.afk.longest.seconds) : "–"} who={extras.afk.longest ? { id: extras.afk.longest.id, name: extras.afk.longest.name } : null} uuid={extras.afk.longest?.uuid} when={extras.afk.longest?.from} />
+            </dl>
+          </section>
+          <section className="records-group" aria-labelledby="rec-stats">
+            <h3 className="eyebrow records-group__h" id="rec-stats">
+              Spielstatistik
+            </h3>
+            <dl className="grid records-grid">
+              <Record label="Größter Diamanten-Fund" tone={BOARD_TONE.diamonds} value={bigDiamonds[0]?.delta ? num(bigDiamonds[0].delta) : "–"} who={bigDiamonds[0]?.player ? { id: bigDiamonds[0].player, name: bigDiamonds[0].playerName ?? bigDiamonds[0].player } : null} uuid={bigDiamonds[0]?.uuid} when={bigDiamonds[0]?.at} />
+              <Record label="Meiste Tode" tone={BOARD_TONE.deaths} value={mostDeaths ? num(mostDeaths.stats.deaths ?? 0) : "–"} who={who(mostDeaths)} uuid={mostDeaths?.uuid} />
+              <Record label="Größter Abriss am Stück" tone={BOARD_TONE.blocksBroken} value={bigBlocks[0]?.delta ? `${num(bigBlocks[0].delta)} Blöcke` : "–"} who={bigBlocks[0]?.player ? { id: bigBlocks[0].player, name: bigBlocks[0].playerName ?? bigBlocks[0].player } : null} uuid={bigBlocks[0]?.uuid} when={bigBlocks[0]?.at} />
+              <Record label="Größte Mob-Schlacht am Stück" tone={BOARD_TONE.mobsKilled} value={bigMobs[0]?.delta ? `${num(bigMobs[0].delta)} Mobs` : "–"} who={bigMobs[0]?.player ? { id: bigMobs[0].player, name: bigMobs[0].playerName ?? bigMobs[0].player } : null} uuid={bigMobs[0]?.uuid} when={bigMobs[0]?.at} />
+              <Record label="Weitester Marsch am Stück" tone={BOARD_TONE.distance} value={bigDistance[0]?.delta ? boardValue("distance", bigDistance[0].delta) : "–"} who={bigDistance[0]?.player ? { id: bigDistance[0].player, name: bigDistance[0].playerName ?? bigDistance[0].player } : null} uuid={bigDistance[0]?.uuid} when={bigDistance[0]?.at} />
+              <Record label="Meiste Totems am Stück" tone={BOARD_TONE.totemsUsed} value={bigTotems[0]?.delta ? `${num(bigTotems[0].delta)} Totems` : "–"} who={bigTotems[0]?.player ? { id: bigTotems[0].player, name: bigTotems[0].playerName ?? bigTotems[0].player } : null} uuid={bigTotems[0]?.uuid} when={bigTotems[0]?.at} />
+              <Record label="Größter Schaden am Stück" tone={BOARD_TONE.damageDealt} value={bigDamage[0]?.delta ? boardValue("damageDealt", bigDamage[0].delta) : "–"} who={bigDamage[0]?.player ? { id: bigDamage[0].player, name: bigDamage[0].playerName ?? bigDamage[0].player } : null} uuid={bigDamage[0]?.uuid} when={bigDamage[0]?.at} />
+              <Record label="Meistes Essen am Stück" tone={BOARD_TONE.foodEaten} value={bigFood[0]?.delta ? `${num(bigFood[0].delta)} Essen` : "–"} who={bigFood[0]?.player ? { id: bigFood[0].player, name: bigFood[0].playerName ?? bigFood[0].player } : null} uuid={bigFood[0]?.uuid} when={bigFood[0]?.at} />
+            </dl>
+          </section>
         </div>
-      </section>
+        <HowLink section="zeitstrahl">Wie Rekorde entstehen</HowLink>
+      </Section>
 
-      <section className="block" data-tone="paper" aria-labelledby="server-h">
-        <div className="wrap">
-          <Fold id="statistik.server-h" titleId="server-h" title="Server" aside={<p className="muted num">{num(h.length)} Punkte · {hist.bucketMinutes} Min je Punkt</p>}>
-          <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
-            <Chart label="Spieler online" href={graphHref("onlineCount")} tone={METRIC_TONE.onlineCount} points={series("onlineCount")} />
-            <Chart label="Spielzeit gesamt" href={graphHref("playtimeSeconds")} tone={BOARD_TONE.playtimeSeconds} points={series("playtimeSeconds")} kind="playtimeSeconds" step sub="Top 10 der API" />
-            <Chart label="Spielzeit pro Tag" href={graphHref("playtimeSeconds", [], "alle", DAILY)} tone={METRIC_TONE.tracked} points={playPoints} kind="playtimeSeconds" step sub="alle Spieler, laut Tracker" />
-            <Chart label="AFK pro Tag" href={graphHref("afkSeconds", [], "alle", DAILY)} tone={METRIC_TONE.afkSeconds} points={afkPoints} kind="playtimeSeconds" step sub="Teil der Spielzeit" />
-            <Chart label="Tode gesamt" href={graphHref("deaths")} tone={BOARD_TONE.deaths} points={series("deaths")} step />
-          </div>
-          </Fold>
+      <Section labelledBy="server-h" tone="paper">
+        <Fold id="statistik.server-h" titleId="server-h" title="Server" aside={<p className="muted num">{num(h.length)} Punkte · {hist.bucketMinutes} Min je Punkt</p>}>
+        <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
+          <Chart label="Spieler online" href={graphHref("onlineCount")} tone={METRIC_TONE.onlineCount} points={series("onlineCount")} />
+          <Chart label="Spielzeit gesamt" href={graphHref("playtimeSeconds")} tone={BOARD_TONE.playtimeSeconds} points={series("playtimeSeconds")} kind="playtimeSeconds" step sub="Top 10 der API" />
+          <Chart label="Spielzeit pro Tag" href={graphHref("playtimeSeconds", [], "alle", DAILY)} tone={METRIC_TONE.tracked} points={playPoints} kind="playtimeSeconds" step sub="alle Spieler, laut Tracker" />
+          <Chart label="AFK pro Tag" href={graphHref("afkSeconds", [], "alle", DAILY)} tone={METRIC_TONE.afkSeconds} points={afkPoints} kind="playtimeSeconds" step sub="Teil der Spielzeit" />
+          <Chart label="Tode gesamt" href={graphHref("deaths")} tone={BOARD_TONE.deaths} points={series("deaths")} step />
         </div>
-      </section>
+        </Fold>
+      </Section>
 
-      <section className="block" data-tone="paper" aria-labelledby="counter-h" style={{ paddingTop: 0 }}>
-        <div className="wrap">
-          <Fold id="statistik.counter-h" titleId="counter-h" title="Alle Spieler zusammen" aside={<p className="muted num">{num(t.length)} Punkte · {totals.bucketMinutes} Min je Punkt</p>}>
-          <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
-            <Chart label="Diamanten" href={graphHref("diamonds")} tone={BOARD_TONE.diamonds} points={tseries("diamonds")} step />
-            <Chart label="Abgebaute Blöcke" href={graphHref("blocksBroken")} tone={BOARD_TONE.blocksBroken} points={tseries("blocksBroken")} step />
-            <Chart label="Erledigte Mobs" href={graphHref("mobsKilled")} tone={BOARD_TONE.mobsKilled} points={tseries("mobsKilled")} step />
-            <Chart label="Gelaufene Strecke" href={graphHref("distance")} tone={BOARD_TONE.distance} points={tseries("distance")} kind="distance" step />
-            <Chart label="Schaden" href={graphHref("damageDealt")} tone={BOARD_TONE.damageDealt} points={tseries("damageDealt")} kind="damageDealt" step sub="Ausgeteilter Schaden in Herzen" />
-            <Chart label="Totems benutzt" href={graphHref("totemsUsed")} tone={BOARD_TONE.totemsUsed} points={tseries("totemsUsed")} step />
-            <Chart label="Essen gegessen" href={graphHref("foodEaten")} tone={BOARD_TONE.foodEaten} points={tseries("foodEaten")} step />
-          </div>
-          <HowLink section="zeitstrahl" />
-          </Fold>
+      <Section labelledBy="counter-h" tone="paper" style={{ paddingTop: 0 }}>
+        <Fold id="statistik.counter-h" titleId="counter-h" title="Alle Spieler zusammen" aside={<p className="muted num">{num(t.length)} Punkte · {totals.bucketMinutes} Min je Punkt</p>}>
+        <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
+          <Chart label="Diamanten" href={graphHref("diamonds")} tone={BOARD_TONE.diamonds} points={tseries("diamonds")} step />
+          <Chart label="Abgebaute Blöcke" href={graphHref("blocksBroken")} tone={BOARD_TONE.blocksBroken} points={tseries("blocksBroken")} step />
+          <Chart label="Erledigte Mobs" href={graphHref("mobsKilled")} tone={BOARD_TONE.mobsKilled} points={tseries("mobsKilled")} step />
+          <Chart label="Gelaufene Strecke" href={graphHref("distance")} tone={BOARD_TONE.distance} points={tseries("distance")} kind="distance" step />
+          <Chart label="Schaden" href={graphHref("damageDealt")} tone={BOARD_TONE.damageDealt} points={tseries("damageDealt")} kind="damageDealt" step sub="Ausgeteilter Schaden in Herzen" />
+          <Chart label="Totems benutzt" href={graphHref("totemsUsed")} tone={BOARD_TONE.totemsUsed} points={tseries("totemsUsed")} step />
+          <Chart label="Essen gegessen" href={graphHref("foodEaten")} tone={BOARD_TONE.foodEaten} points={tseries("foodEaten")} step />
         </div>
-      </section>
+        <HowLink section="zeitstrahl" />
+        </Fold>
+      </Section>
     </>
   );
 }
@@ -240,50 +230,37 @@ async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; pi
   const q = encodeURIComponent(p.id);
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            <Link href="/statistik?spieler=">Statistik</Link> · Spieler
-          </p>
-          <h1 className="t-1">{p.name} auf dem Server</h1>
-          <p>
-            Verläufe und Rekorde von {p.name} über die ganze Staffel. Mehr auf dem <Link href={`/spieler/${q}#quelle-server`}>Profil</Link>, in den{" "}
-            <Link href="/bestenlisten">Bestenlisten</Link> und im <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>.
-          </p>
-          {picker}
-        </div>
-      </section>
+      <PageHead eyebrow={<><Link href="/statistik?spieler=">Statistik</Link> · Spieler</>} title={<>{p.name} auf dem Server</>}>
+        <p>
+          Verläufe und Rekorde von {p.name} über die ganze Staffel. Mehr auf dem <Link href={`/spieler/${q}#quelle-server`}>Profil</Link>, in den{" "}
+          <Link href="/bestenlisten">Bestenlisten</Link> und im <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>.
+        </p>
+        {picker}
+      </PageHead>
 
-      <section className="block block--tight" data-tone="ink" aria-labelledby="prec-h">
-        <div className="wrap">
-          <h2 className="t-2" id="prec-h" style={{ marginBottom: 16 }}>
-            Rekorde von {p.name}
-          </h2>
-          <dl className="grid records-grid">
-            <Record label="Online-Zeit" tone={METRIC_TONE.tracked} value={tracked > 0 ? duration(tracked) : "–"} who={me} uuid={p.uuid} />
-            <Record label="Längste Session" tone={METRIC_TONE.tracked} value={p.longestSession > 0 ? duration(p.longestSession) : "–"} who={me} uuid={p.uuid} />
-            <Record label="Sessions" tone={METRIC_TONE.sessions} value={num(p.sessions)} who={me} uuid={p.uuid} />
-            <Record label="Tode" tone={BOARD_TONE.deaths} value={p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"} who={me} uuid={p.uuid} />
-            {BIGGEST.map((b, i) => {
-              const e = bigs[i][0];
-              return <Record key={b.type} label={b.label} tone={b.tone} value={e?.delta ? b.unit(e.delta) : "–"} who={e ? me : null} uuid={p.uuid} when={e?.at} />;
-            })}
-          </dl>
-        </div>
-      </section>
+      <Section labelledBy="prec-h" tone="ink" tight>
+        <h2 className="t-2" id="prec-h" style={{ marginBottom: 16 }}>
+          Rekorde von {p.name}
+        </h2>
+        <dl className="grid records-grid">
+          <Record label="Online-Zeit" tone={METRIC_TONE.tracked} value={tracked > 0 ? duration(tracked) : "–"} who={me} uuid={p.uuid} />
+          <Record label="Längste Session" tone={METRIC_TONE.tracked} value={p.longestSession > 0 ? duration(p.longestSession) : "–"} who={me} uuid={p.uuid} />
+          <Record label="Sessions" tone={METRIC_TONE.sessions} value={num(p.sessions)} who={me} uuid={p.uuid} />
+          <Record label="Tode" tone={BOARD_TONE.deaths} value={p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"} who={me} uuid={p.uuid} />
+          {BIGGEST.map((b, i) => {
+            const e = bigs[i][0];
+            return <Record key={b.type} label={b.label} tone={b.tone} value={e?.delta ? b.unit(e.delta) : "–"} who={e ? me : null} uuid={p.uuid} when={e?.at} />;
+          })}
+        </dl>
+      </Section>
 
-      <section className="block" data-tone="paper" aria-labelledby="pchart-h">
-        <div className="wrap">
-          <h2 className="t-2" id="pchart-h">
-            Verläufe
-          </h2>
-          <div className="grid charts__grid" style={{ "--min": "320px", marginTop: 16 } as React.CSSProperties}>
-            {PLAYER_CHARTS.map((c, i) => (
-              <Chart key={c.k} label={c.label} href={graphHref(c.k, ids)} tone={c.tone} points={lines[i].series[0]?.points ?? []} kind={c.kind} step />
-            ))}
-          </div>
+      <Section id="pchart-h" title="Verläufe" tone="paper">
+        <div className="grid charts__grid" style={{ "--min": "320px", marginTop: 16 } as React.CSSProperties}>
+          {PLAYER_CHARTS.map((c, i) => (
+            <Chart key={c.k} label={c.label} href={graphHref(c.k, ids)} tone={c.tone} points={lines[i].series[0]?.points ?? []} kind={c.kind} step />
+          ))}
         </div>
-      </section>
+      </Section>
     </>
   );
 }

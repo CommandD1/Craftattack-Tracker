@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import { dmTimeFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { duration, num } from "@/lib/format";
@@ -12,7 +14,7 @@ export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string
     id.startsWith("gast-") ? (
       <a href={`?gast=${encodeURIComponent(id.slice(5))}`}>{guests[id.slice(5)] ?? id.slice(5)} (Gast)</a>
     ) : names[id] ? (
-      <Link href={`/spieler/${encodeURIComponent(id)}`}>{names[id]}</Link>
+      <Link href={playerHref(id)}>{names[id]}</Link>
     ) : (
       id
     );
@@ -24,86 +26,83 @@ export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string
       </span>
     ));
   return (
-    <section className="block" id="server">
-      <div className="wrap">
-        <h2 className="t-2">Auf dem Server (aus Stream-Aufnahmen)</h2>
-        <p style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          {s.face && (
-             
-            <img src={`data:image/png;base64,${s.face}`} alt={`Minecraft-Kopf von ${s.mc}`} width={64} height={64} style={{ imageRendering: "pixelated" }} />
-          )}
-          <span>
-            Ingame-Name <b>{s.mc}</b>
-            {s.model && ` · Skin ${s.model === "slim" ? "mit schmalen Armen" : "klassisch"}`}
-          </span>
-        </p>
-        <p className="muted">
-          Gelesen aus den Aufnahmen aller Streamer, stündlich ergänzt (Stand {dmTimeFmt.format(new Date(s.made))}). Nur was dort zu sehen war, also nicht vollständig.{" "}
-          {s.scan.frames ? `Aus dem eigenen Stream: ${num(s.scan.frames)} Bilder gelesen.` : "Eigener Stream bisher nicht gelesen."}
-          {s.scan.open > 0 && ` Noch ${num(s.scan.open)} Abschnitte in der Warteschlange.`}
-        </p>
-
-        <h3>Voicechat: {s.voice.minutes ? duration(s.voice.minutes * 60) : "noch nichts gesehen"}</h3>
-        {s.voice.partners.length > 0 && <p>Mit {list(s.voice.partners.slice(0, 15))}</p>}
-        {s.voice.sessions.length > 0 && (
-          <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Zeit</th>
-                  <th className="num">Gesehen</th>
-                  <th>Mit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.voice.sessions.map((x) => (
-                  <tr key={x.from}>
-                    <td>
-                      <a href={vodAt(x.vod, x.sec)} target="_blank" rel="noopener noreferrer">
-                        {dmTimeFmt.format(new Date(x.from))}–{timeFmt.format(new Date(x.to))}
-                      </a>
-                    </td>
-                    <td className="num">{duration(x.minutes * 60)}</td>
-                    <td>{list(x.with)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+    <Section title="Auf dem Server (aus Stream-Aufnahmen)" anchor="server">
+      <p style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        {s.face && (
+           
+          <img src={`data:image/png;base64,${s.face}`} alt={`Minecraft-Kopf von ${s.mc}`} width={64} height={64} style={{ imageRendering: "pixelated" }} />
         )}
+        <span>
+          Ingame-Name <b>{s.mc}</b>
+          {s.model && ` · Skin ${s.model === "slim" ? "mit schmalen Armen" : "klassisch"}`}
+        </span>
+      </p>
+      <p className="muted">
+        Gelesen aus den Aufnahmen aller Streamer, stündlich ergänzt (Stand {dmTimeFmt.format(new Date(s.made))}). Nur was dort zu sehen war, also nicht vollständig.{" "}
+        {s.scan.frames ? `Aus dem eigenen Stream: ${num(s.scan.frames)} Bilder gelesen.` : "Eigener Stream bisher nicht gelesen."}
+        {s.scan.open > 0 && ` Noch ${num(s.scan.open)} Abschnitte in der Warteschlange.`}
+      </p>
 
-        <h3>Ingame-Chat ({num(s.chat.length)})</h3>
-        {s.chat.length > 0 ? (
-          <div className="yt-scroll">
-            <table className="yt-table">
-              <thead>
-                <tr>
-                  <th>Zeit</th>
-                  <th>Art</th>
-                  <th>Text</th>
-                  <th className="num">Streams</th>
+      <h3>Voicechat: {s.voice.minutes ? duration(s.voice.minutes * 60) : "noch nichts gesehen"}</h3>
+      {s.voice.partners.length > 0 && <p>Mit {list(s.voice.partners.slice(0, 15))}</p>}
+      {s.voice.sessions.length > 0 && (
+        <div className="yt-scroll">
+          <table className="yt-table">
+            <thead>
+              <tr>
+                <th>Zeit</th>
+                <th className="num">Gesehen</th>
+                <th>Mit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.voice.sessions.map((x) => (
+                <tr key={x.from}>
+                  <td>
+                    <a href={vodAt(x.vod, x.sec)} target="_blank" rel="noopener noreferrer">
+                      {dmTimeFmt.format(new Date(x.from))}–{timeFmt.format(new Date(x.to))}
+                    </a>
+                  </td>
+                  <td className="num">{duration(x.minutes * 60)}</td>
+                  <td>{list(x.with)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {s.chat.map((e, i) => (
-                  <tr key={i}>
-                    <td>
-                      <a href={vodAt(e.vod, e.sec)} target="_blank" rel="noopener noreferrer">
-                        {dmTimeFmt.format(new Date(e.at))}
-                      </a>
-                    </td>
-                    <td>{KIND[e.kind] ?? e.kind}</td>
-                    <td>{e.kind === "kill" ? e.victim ? who(e.victim) : e.text : e.kind === "join" || e.kind === "leave" ? "" : e.text}</td>
-                    <td className="num">{num(e.n)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted">Noch nichts gelesen.</p>
-        )}
-      </div>
-    </section>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3>Ingame-Chat ({num(s.chat.length)})</h3>
+      {s.chat.length > 0 ? (
+        <div className="yt-scroll">
+          <table className="yt-table">
+            <thead>
+              <tr>
+                <th>Zeit</th>
+                <th>Art</th>
+                <th>Text</th>
+                <th className="num">Streams</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.chat.map((e, i) => (
+                <tr key={i}>
+                  <td>
+                    <a href={vodAt(e.vod, e.sec)} target="_blank" rel="noopener noreferrer">
+                      {dmTimeFmt.format(new Date(e.at))}
+                    </a>
+                  </td>
+                  <td>{KIND[e.kind] ?? e.kind}</td>
+                  <td>{e.kind === "kill" ? e.victim ? who(e.victim) : e.text : e.kind === "join" || e.kind === "leave" ? "" : e.text}</td>
+                  <td className="num">{num(e.n)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="muted">Noch nichts gelesen.</p>
+      )}
+    </Section>
   );
 }

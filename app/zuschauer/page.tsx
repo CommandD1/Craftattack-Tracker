@@ -1,3 +1,7 @@
+import { SegLinks } from "@/components/Seg";
+import { Fig } from "@/components/Fig";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dayShortFmt, timeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { PlayerMemory } from "@/components/PlayerMemory";
@@ -5,7 +9,6 @@ import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FigValue } from "@/components/FigValue";
 import { Explain } from "@/components/Explain";
 import { DataAge } from "@/components/DataAge";
 import { Fold } from "@/components/Fold";
@@ -71,38 +74,26 @@ async function Viewers({ searchParams }: { searchParams: PageProps<"/zuschauer">
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Twitch</p>
-          <h1 className="t-1">Zuschauer</h1>
-          <p>
-            Wohin Zuschauer gehen, wenn ein Stream endet, einbricht oder raidet, und ob sie bleiben. <MethodNote />{" "}
-            <DataAge at={flows.computedAt} prefix="Auswertung" hint="wird alle 10 Minuten im Hintergrund neu berechnet" />
+      <PageHead eyebrow="Twitch" title="Zuschauer">
+        <p>
+          Wohin Zuschauer gehen, wenn ein Stream endet, einbricht oder raidet, und ob sie bleiben. <MethodNote />{" "}
+          <DataAge at={flows.computedAt} prefix="Auswertung" hint="wird alle 10 Minuten im Hintergrund neu berechnet" />
+        </p>
+        <CaFilter path="/zuschauer" sp={sp} mode={ca} />
+        {ca !== "alle" && (
+          <p className="muted">
+            Mit Filter zeigt der Tagesgraph nur Streamer, die an dem Tag auf CraftAttack online waren, und die Streamer-Ansicht nur Tage, an denen der Streamer
+            auf CraftAttack live war (live und gleichzeitig online). „Einer“ und „Beide“ unterscheiden sich nur bei den Wanderungen.
           </p>
-          <CaFilter path="/zuschauer" sp={sp} mode={ca} />
-          {ca !== "alle" && (
-            <p className="muted">
-              Mit Filter zeigt der Tagesgraph nur Streamer, die an dem Tag auf CraftAttack online waren, und die Streamer-Ansicht nur Tage, an denen der Streamer
-              auf CraftAttack live war (live und gleichzeitig online). „Einer“ und „Beide“ unterscheiden sich nur bei den Wanderungen.
-            </p>
-          )}
-        </div>
-      </section>
+        )}
+      </PageHead>
 
-      <section className="block mig" data-tone="paper">
-        <div className="wrap stack">
-          <div className="gb__seg" role="group" aria-label="Ansicht">
-            {VIEWS.map((v) => (
-              <Link key={v.key} href={href({ ansicht: v.key === "tag" ? undefined : v.key })} aria-current={view === v.key ? "true" : undefined}>
-                {v.label}
-              </Link>
-            ))}
-          </div>
-          {view === "tag" && <DayView flows={flows} names={names} day={str(sp.tag)} all={sp.alle === "1"} />}
-          {view === "staffel" && <SeasonView flows={flows} names={names} streamerHref={streamerHref} />}
-          {view === "streamer" && <StreamerView flows={flows} names={names} id={str(sp.spieler)} day={str(sp.tag)} streamerHref={streamerHref} />}
-        </div>
-      </section>
+      <Section tone="paper" className="mig" wrap="stack">
+        <SegLinks label="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "tag" ? undefined : k })} />
+        {view === "tag" && <DayView flows={flows} names={names} day={str(sp.tag)} all={sp.alle === "1"} />}
+        {view === "staffel" && <SeasonView flows={flows} names={names} streamerHref={streamerHref} />}
+        {view === "streamer" && <StreamerView flows={flows} names={names} id={str(sp.spieler)} day={str(sp.tag)} streamerHref={streamerHref} />}
+      </Section>
     </>
   );
 }
@@ -140,30 +131,12 @@ async function DayView({ flows, names, day: wanted, all }: { flows: FlowAnalysis
     <>
       <DayNav days={days} current={d} mk={mk} />
       <dl className="grid st-figs st-figs--6">
-        <div className="box st-fig" data-tone="white">
-          <dt title="Zuschauer, die durch Stream-Enden und Einbrüche frei wurden (ohne Raids)">Frei geworden</dt>
-          <FigValue>{num(pool)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Davon bei anderen erfassten CraftAttack-Streams wieder aufgetaucht">Wiedergefunden</dt>
-          <FigValue>{pool ? pct(found / pool) : "–"}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt>Raids</dt>
-          <FigValue>{num(raids.length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Laut Zuschauerzahl beim Ziel angekommen">Per Raid angekommen</dt>
-          <FigValue>{num(raidArrived)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt>Starts</dt>
-          <FigValue>{num(starts.length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Anteil des Anlaufs (Zuschauer nach 30 Min), der laufenden CraftAttack-Streams über das Übliche hinaus fehlte">Start-Zuschauer von CA</dt>
-          <FigValue>{startIn ? pct(startFrom / startIn) : "–"}</FigValue>
-        </div>
+        <Fig tone="white" label="Frei geworden" hint="Zuschauer, die durch Stream-Enden und Einbrüche frei wurden (ohne Raids)">{num(pool)}</Fig>
+        <Fig tone="white" label="Wiedergefunden" hint="Davon bei anderen erfassten CraftAttack-Streams wieder aufgetaucht">{pool ? pct(found / pool) : "–"}</Fig>
+        <Fig tone="white" label="Raids">{num(raids.length)}</Fig>
+        <Fig tone="white" label="Per Raid angekommen" hint="Laut Zuschauerzahl beim Ziel angekommen">{num(raidArrived)}</Fig>
+        <Fig tone="white" label="Starts">{num(starts.length)}</Fig>
+        <Fig tone="white" label="Start-Zuschauer von CA" hint="Anteil des Anlaufs (Zuschauer nach 30 Min), der laufenden CraftAttack-Streams über das Übliche hinaus fehlte">{startIn ? pct(startFrom / startIn) : "–"}</Fig>
       </dl>
       <div className="box" data-tone="white">
         <DayStackChart times={stack.times} covered={stack.covered} series={series} />
@@ -208,34 +181,13 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
   return (
     <>
       <dl className="grid st-figs st-figs--6">
-        <div className="box st-fig" data-tone="white">
-          <dt>Stream-Enden</dt>
-          <FigValue>{num(flows.events.filter((e) => e.kind === "ende").length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Deutlich mehr verloren als üblich, ohne gleich wieder zurückzukommen">Einbrüche</dt>
-          <FigValue>{num(flows.events.filter((e) => e.kind === "einbruch").length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt>Raids</dt>
-          <FigValue>{num(flows.events.filter((e) => e.kind === "raid").length)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Anteil der frei gewordenen Zuschauer (ohne Raids), der bei anderen erfassten Streams auftaucht">Wiedergefunden</dt>
-          <FigValue>{pool ? pct(found / pool) : "–"}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Median der Raids: nach 30 Min noch beim Ziel">Raid bleibt 30 Min</dt>
-          <FigValue>{pct(at(30))}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Anteil des Anlaufs neuer Streams, der laufenden CraftAttack-Streams fehlte">Start von CA</dt>
-          <FigValue>{pct(startShare)}</FigValue>
-        </div>
-        <div className="box st-fig" data-tone="white">
-          <dt title="Wechsel von Chat-Schreibern zwischen erfassten Kanälen (live seit 3. Nov., davor aus den VOD-Chats nachgetragen, soweit VODs vorhanden)">Chat-Wechsel</dt>
-          <FigValue>{num(flows.chatMovesTotal)}</FigValue>
-        </div>
+        <Fig tone="white" label="Stream-Enden">{num(flows.events.filter((e) => e.kind === "ende").length)}</Fig>
+        <Fig tone="white" label="Einbrüche" hint="Deutlich mehr verloren als üblich, ohne gleich wieder zurückzukommen">{num(flows.events.filter((e) => e.kind === "einbruch").length)}</Fig>
+        <Fig tone="white" label="Raids">{num(flows.events.filter((e) => e.kind === "raid").length)}</Fig>
+        <Fig tone="white" label="Wiedergefunden" hint="Anteil der frei gewordenen Zuschauer (ohne Raids), der bei anderen erfassten Streams auftaucht">{pool ? pct(found / pool) : "–"}</Fig>
+        <Fig tone="white" label="Raid bleibt 30 Min" hint="Median der Raids: nach 30 Min noch beim Ziel">{pct(at(30))}</Fig>
+        <Fig tone="white" label="Start von CA" hint="Anteil des Anlaufs neuer Streams, der laufenden CraftAttack-Streams fehlte">{pct(startShare)}</Fig>
+        <Fig tone="white" label="Chat-Wechsel" hint="Wechsel von Chat-Schreibern zwischen erfassten Kanälen (live seit 3. Nov., davor aus den VOD-Chats nachgetragen, soweit VODs vorhanden)">{num(flows.chatMovesTotal)}</Fig>
       </dl>
 
       <div className="vf__two">
@@ -468,33 +420,15 @@ async function StreamerView({
 
       {src && (
         <dl className="grid st-figs st-figs--6">
-          <div className="box st-fig" data-tone="white">
-            <dt>Enden · Einbrüche · Raids</dt>
-            <FigValue>{`${src.ends} · ${src.drops} · ${src.raids}`}</FigValue>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt>Frei geworden</dt>
-            <FigValue>{num(src.pool)}</FigValue>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt title="Bei anderen erfassten Streams wieder aufgetaucht">Wiedergefunden</dt>
-            <FigValue>{pct(src.found / Math.max(1, src.pool))}</FigValue>
-          </div>
-          <div className="box st-fig" data-tone="white">
-            <dt title="Anteil des Zuwachses beim Ziel, der nach 60 Min noch da ist">Bleiben dort</dt>
-            <FigValue>{src.stay === null ? "–" : pct(src.stay)}</FigValue>
-          </div>
+          <Fig tone="white" label="Enden · Einbrüche · Raids">{`${src.ends} · ${src.drops} · ${src.raids}`}</Fig>
+          <Fig tone="white" label="Frei geworden">{num(src.pool)}</Fig>
+          <Fig tone="white" label="Wiedergefunden" hint="Bei anderen erfassten Streams wieder aufgetaucht">{pct(src.found / Math.max(1, src.pool))}</Fig>
+          <Fig tone="white" label="Bleiben dort" hint="Anteil des Zuwachses beim Ziel, der nach 60 Min noch da ist">{src.stay === null ? "–" : pct(src.stay)}</Fig>
           {st && (
-            <div className="box st-fig" data-tone="white">
-              <dt title="Zuschauer 30 Min nach dem Start, Durchschnitt">Ø nach Start</dt>
-              <FigValue>{num(st.avg)}</FigValue>
-            </div>
+            <Fig tone="white" label="Ø nach Start" hint="Zuschauer 30 Min nach dem Start, Durchschnitt">{num(st.avg)}</Fig>
           )}
           {st && (
-            <div className="box st-fig" data-tone="white">
-              <dt title="Anteil des Anlaufs, der laufenden CraftAttack-Streams fehlte">Start von CA</dt>
-              <FigValue>{pct(st.pulled / Math.max(1, st.inflow))}</FigValue>
-            </div>
+            <Fig tone="white" label="Start von CA" hint="Anteil des Anlaufs, der laufenden CraftAttack-Streams fehlte">{pct(st.pulled / Math.max(1, st.inflow))}</Fig>
           )}
         </dl>
       )}

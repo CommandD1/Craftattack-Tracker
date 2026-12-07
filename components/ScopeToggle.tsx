@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SegLinks } from "@/components/Seg";
 import { SCOPE_HINT, SCOPE_LABEL, type Scope } from "@/lib/craftScope";
 
 /**
@@ -14,12 +14,6 @@ export function ScopeToggle({ path, scope, hash, keep }: { path: string; scope: 
     return `${path}${s ? `?${s}` : ""}${hash ? `#${hash}` : ""}`;
   };
   return (
-    <span className="gb__seg scope-toggle" role="group" aria-label="Daten">
-      {(["ca", "alles"] as const).map((sc) => (
-        <Link key={sc} href={href(sc)} aria-current={sc === scope ? "true" : undefined} title={SCOPE_HINT[sc]} scroll={false} replace>
-          {SCOPE_LABEL[sc]}
-        </Link>
-      ))}
-    </span>
+    <SegLinks label="Daten" className="scope-toggle" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={href} scroll={false} replace />
   );
 }

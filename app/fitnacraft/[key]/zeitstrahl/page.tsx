@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import { dayLongFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -119,115 +120,113 @@ async function Timeline(props: PageProps<"/fitnacraft/[key]/zeitstrahl">) {
       <FcHead k={key} d={d} tab="/zeitstrahl" title="Zeitstrahl">
         <p>Wer an einem Tag wann auf FitnaCraft war – im Zeitraffer, als Balken und als Zuschauerkurve.</p>
       </FcHead>
-      <section className="block block--tight mig" data-tone="paper">
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <h2 className="t-2">{dayLongFmt.format(from + 12 * 3600_000)}</h2>
-              <p className="muted num" style={{ marginTop: 8 }}>
-                {num(rows.length)} Spieler · {duration(total)} auf FitnaCraft zusammen · Spitze {num(Math.max(0, ...frames.map((f) => f.online.length)))} gleichzeitig
-              </p>
-            </div>
-            <DayPicker hrefs={hrefs} day={day} today={fcDays[fcDays.length - 1]} />
+      <Section tone="paper" tight className="mig">
+        <div className="section-head">
+          <div>
+            <h2 className="t-2">{dayLongFmt.format(from + 12 * 3600_000)}</h2>
+            <p className="muted num" style={{ marginTop: 8 }}>
+              {num(rows.length)} Spieler · {duration(total)} auf FitnaCraft zusammen · Spitze {num(Math.max(0, ...frames.map((f) => f.online.length)))} gleichzeitig
+            </p>
           </div>
+          <DayPicker hrefs={hrefs} day={day} today={fcDays[fcDays.length - 1]} />
+        </div>
 
-          <div className="box" data-tone="white" style={{ marginBottom: 24 }}>
-            <div className="stat-card__head">
-              <h3 className="t-3">Zeitraffer</h3>
-              <p className="muted">Alle fünf Minuten ein Bild. Hell = auf FitnaCraft, lila Ring = live auf Twitch (blasser Kopf: gerade woanders).</p>
-            </div>
-            <Timelapse data={lapse} />
+        <div className="box" data-tone="white" style={{ marginBottom: 24 }}>
+          <div className="stat-card__head">
+            <h3 className="t-3">Zeitraffer</h3>
+            <p className="muted">Alle fünf Minuten ein Bild. Hell = auf FitnaCraft, lila Ring = live auf Twitch (blasser Kopf: gerade woanders).</p>
           </div>
+          <Timelapse data={lapse} />
+        </div>
 
-          <div className="box" data-tone="white" id="balken" style={{ marginBottom: 24 }}>
-            <div className="stat-card__head">
-              <h3 className="t-3">Wer war wann da</h3>
-              <p className="muted">Ein Klick auf den lila Balken öffnet das VOD an dieser Stelle (solange es noch existiert).</p>
-            </div>
-            <ul className="legend" style={{ marginBottom: 12 }}>
-              <li>
-                <i style={{ background: "var(--presence)" }} /> auf FitnaCraft
-              </li>
-              <li>
-                <i style={{ background: "var(--mig-c2)" }} /> auf CraftAttack
-              </li>
-              <li>
-                <i style={{ background: "var(--twitch)" }} /> live auf Twitch
-              </li>
-            </ul>
-            <div className="gantt" role="table" aria-label="FitnaCraft-Zeiten pro Spieler">
-              <div className="gantt__row gantt__head" role="row">
-                <span />
-                <div className="gantt__axis num" aria-hidden="true">
-                  {HOURS.map((h) => (
-                    <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                      {String(h).padStart(2, "0")}
-                    </span>
-                  ))}
-                </div>
-                <span className="gantt__sum muted">FitnaCraft</span>
+        <div className="box" data-tone="white" id="balken" style={{ marginBottom: 24 }}>
+          <div className="stat-card__head">
+            <h3 className="t-3">Wer war wann da</h3>
+            <p className="muted">Ein Klick auf den lila Balken öffnet das VOD an dieser Stelle (solange es noch existiert).</p>
+          </div>
+          <ul className="legend" style={{ marginBottom: 12 }}>
+            <li>
+              <i style={{ background: "var(--presence)" }} /> auf FitnaCraft
+            </li>
+            <li>
+              <i style={{ background: "var(--mig-c2)" }} /> auf CraftAttack
+            </li>
+            <li>
+              <i style={{ background: "var(--twitch)" }} /> live auf Twitch
+            </li>
+          </ul>
+          <div className="gantt" role="table" aria-label="FitnaCraft-Zeiten pro Spieler">
+            <div className="gantt__row gantt__head" role="row">
+              <span />
+              <div className="gantt__axis num" aria-hidden="true">
+                {HOURS.map((h) => (
+                  <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
+                    {String(h).padStart(2, "0")}
+                  </span>
+                ))}
               </div>
-              {rows.map(({ p, r, fcSec }) => {
-                const liveRuns: { a: number; b: number }[] = [];
-                for (const x of r) {
-                  const last = liveRuns[liveRuns.length - 1];
-                  if (last && last.b >= x.a) last.b = x.b;
-                  else liveRuns.push({ a: x.a, b: x.b });
-                }
-                return (
-                  <div className="gantt__row" role="row" key={p.id}>
-                    <Link className="gantt__name" href={fcPlayerHref(key, p.id)} role="rowheader">
-                      <Head id={p.id} uuid={p.uuid} name={p.name} size={24} decorative />
-                      <span>{p.name}</span>
-                    </Link>
-                    <div className="gantt__track" role="cell">
-                      {r
-                        .filter((x) => x.s === "1" || x.s === "2")
-                        .map((x, k) => (
-                          <span
-                            key={`o${k}`}
-                            className={`gantt__on tip${x.s === "2" ? " fc-ca" : ""}`}
-                            style={{ left: `${pct(x.a)}%`, width: `${Math.max(0.3, pct(x.b) - pct(x.a))}%` }}
-                            data-edge={edge(x.a, x.b)}
-                            data-tip={`${p.name} · ${STATE_LABEL[x.s]} ${fmtSpan(x.a, x.b)} · ${duration((x.b - x.a) / 1000)}`}
-                            tabIndex={0}
-                          />
-                        ))}
-                      {liveRuns.map((x, k) => {
-                        const s = d.sessions.find((s) => s.p === p.id && s.vodId && s.a <= x.b && x.a <= s.b);
-                        const offset = s && s.vodOffset !== null ? s.vodOffset + Math.round((x.a - s.a) / 1000) : null;
-                        return (
-                          <GanttLiveSegment
-                            key={`l${k}`}
-                            vod={s?.vodId && offset !== null && offset >= 0 ? { kind: "twitch", id: s.vodId } : null}
-                            startOffset={offset !== null && offset >= 0 ? offset : null}
-                            start={x.a}
-                            end={x.b}
-                            style={{ left: `${pct(x.a)}%`, width: `${Math.max(0.3, pct(x.b) - pct(x.a))}%` }}
-                            edge={edge(x.a, x.b)}
-                            tip={`${p.name} · live ${fmtSpan(x.a, x.b)} · ${duration((x.b - x.a) / 1000)}`}
-                          />
-                        );
-                      })}
-                    </div>
-                    <span className="gantt__sum num" role="cell">
-                      {duration(fcSec)}
-                    </span>
+              <span className="gantt__sum muted">FitnaCraft</span>
+            </div>
+            {rows.map(({ p, r, fcSec }) => {
+              const liveRuns: { a: number; b: number }[] = [];
+              for (const x of r) {
+                const last = liveRuns[liveRuns.length - 1];
+                if (last && last.b >= x.a) last.b = x.b;
+                else liveRuns.push({ a: x.a, b: x.b });
+              }
+              return (
+                <div className="gantt__row" role="row" key={p.id}>
+                  <Link className="gantt__name" href={fcPlayerHref(key, p.id)} role="rowheader">
+                    <Head id={p.id} uuid={p.uuid} name={p.name} size={24} decorative />
+                    <span>{p.name}</span>
+                  </Link>
+                  <div className="gantt__track" role="cell">
+                    {r
+                      .filter((x) => x.s === "1" || x.s === "2")
+                      .map((x, k) => (
+                        <span
+                          key={`o${k}`}
+                          className={`gantt__on tip${x.s === "2" ? " fc-ca" : ""}`}
+                          style={{ left: `${pct(x.a)}%`, width: `${Math.max(0.3, pct(x.b) - pct(x.a))}%` }}
+                          data-edge={edge(x.a, x.b)}
+                          data-tip={`${p.name} · ${STATE_LABEL[x.s]} ${fmtSpan(x.a, x.b)} · ${duration((x.b - x.a) / 1000)}`}
+                          tabIndex={0}
+                        />
+                      ))}
+                    {liveRuns.map((x, k) => {
+                      const s = d.sessions.find((s) => s.p === p.id && s.vodId && s.a <= x.b && x.a <= s.b);
+                      const offset = s && s.vodOffset !== null ? s.vodOffset + Math.round((x.a - s.a) / 1000) : null;
+                      return (
+                        <GanttLiveSegment
+                          key={`l${k}`}
+                          vod={s?.vodId && offset !== null && offset >= 0 ? { kind: "twitch", id: s.vodId } : null}
+                          startOffset={offset !== null && offset >= 0 ? offset : null}
+                          start={x.a}
+                          end={x.b}
+                          style={{ left: `${pct(x.a)}%`, width: `${Math.max(0.3, pct(x.b) - pct(x.a))}%` }}
+                          edge={edge(x.a, x.b)}
+                          tip={`${p.name} · live ${fmtSpan(x.a, x.b)} · ${duration((x.b - x.a) / 1000)}`}
+                        />
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="box" data-tone="white">
-            <div className="stat-card__head">
-              <h3 className="t-3">Zuschauer auf FitnaCraft</h3>
-              <p className="muted">Höchste Zuschauerzahl je 5 Minuten, gestapelt nach Streamer.</p>
-            </div>
-            <DayStackChart times={times} covered={times.map(() => true)} series={stack} />
+                  <span className="gantt__sum num" role="cell">
+                    {duration(fcSec)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </section>
+
+        <div className="box" data-tone="white">
+          <div className="stat-card__head">
+            <h3 className="t-3">Zuschauer auf FitnaCraft</h3>
+            <p className="muted">Höchste Zuschauerzahl je 5 Minuten, gestapelt nach Streamer.</p>
+          </div>
+          <DayStackChart times={times} covered={times.map(() => true)} series={stack} />
+        </div>
+      </Section>
     </>
   );
 }

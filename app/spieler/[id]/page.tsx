@@ -1,3 +1,5 @@
+import { playerHref } from "@/lib/playerHref";
+import { Section } from "@/components/Section";
 import { compareHref } from "@/lib/compareHref";
 import Link from "next/link";
 import { Fold } from "@/components/Fold";
@@ -311,7 +313,7 @@ async function HeadSection({ params }: { params: Params }) {
               <span className="tag" data-tone="white">
                 Erfasst seit {dateTime(p.firstSeen)}
               </span>
-              <Link className="tag" data-tone="gold" href={`/spieler/${encodeURIComponent(p.id)}/rueckblick`} title="Die Staffel dieses Spielers in Zahlen">
+              <Link className="tag" data-tone="gold" href={`${playerHref(p.id)}/rueckblick`} title="Die Staffel dieses Spielers in Zahlen">
                 ★ Staffel-Rückblick
               </Link>
               <Link className="tag" data-tone="white" href={compareHref(p.id)} title={`${p.name} mit einem anderen Spieler vergleichen`}>
@@ -375,193 +377,191 @@ async function StatsSection({ params, part }: { params: Params; part: "server" |
   const profileStatKeys = tw ? (["followers", "twitchSubs", "twitchBits", "twitchEarnings"] as const) : BOARD_KEYS;
   return (
     <EstimatePlayer id={id}>
-    <section className="block block--tight" data-tone="ink">
-      <div className="wrap">
-        <h2 className="sr-only">{tw ? "Twitch-Kennzahlen" : "Server-Kennzahlen"}</h2>
-        {!tw && <PlayerEstimateSummary />}
-        <dl className="grid st-figs st-figs--auto">
-          {profileStatKeys.map((k) => {
-            if (k === "followers") {
-              return (
-                <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.followers}>
-                  <dt className="pstat">
-                    <span className="pstat__label" title={`Follower von ${p.name}`}>
-                      <Icon.users width={18} height={18} aria-hidden="true" />
-                      <span>Follower</span>
-                    </span>
-                    {followerRankIndex >= 0 && (
-                      <span className="pstat__meta">
-                        <Link className="tag" data-tone="ink" href={boardHref("followers")} title={`Platz ${followerRankIndex + 1} von ${followerBoard!.length} in der Bestenliste „Fanmagnet“ (Follower-Zuwachs auf dem Server)`}>
-                          Platz {followerRankIndex + 1}
-                          <span className="muted"> / {followerBoard!.length}</span>
-                        </Link>
-                      </span>
-                    )}
-                  </dt>
-                  <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{p.followersAt ? num(p.followersOnServer) : "–"}</FigValue>
-                  </Link>
-                  <StatSpark data={sparkSeries(sparkHistory, "followersOnServer")} k="followersOnServer" label="Follower" href={graphHref(k)} />
-                  {p.live && followerGain !== null && (
-                    <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }} title="Follower jetzt minus Follower beim Streamstart">
-                      Dieser Stream: {followerGain > 0 ? "+" : ""}
-                      {num(followerGain)}
-                    </p>
-                  )}
-                </div>
-              );
-            }
-            if (k === "twitchBits") {
-              return (
-                <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchBits}>
-                  <dt className="pstat">
-                    <span className="pstat__label" title="Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war">
-                      <Icon.bits width={18} height={18} aria-hidden="true" />
-                      <span>Twitch Bits</span>
-                    </span>
-                    {cheerRankIndex >= 0 && (
-                      <span className="pstat__meta">
-                        <Link
-                          className="tag"
-                          data-tone="ink"
-                          href={boardHref("twitchBits")}
-                          title={`Platz ${cheerRankIndex + 1} von ${cheerBoard!.length} in der Bestenliste „Bit-Regen“`}
-                        >
-                          Platz {cheerRankIndex + 1}
-                          <span className="muted"> / {cheerBoard!.length}</span>
-                        </Link>
-                      </span>
-                    )}
-                  </dt>
-                  <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{num(cheers!.onServer)}</FigValue>
-                  </Link>
-                  <StatSpark data={sparkRows(cheers!.history)} k="twitchBits" label="Twitch Bits" href={graphHref(k)} />
-                  <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
-                    {cheers!.count === 0
-                      ? "Noch kein Cheer erfasst"
-                      : cheers!.biggest
-                        ? `Größter Cheer: ${num(cheers!.biggest.bits)} von ${cheers!.biggest.fromName}`
-                        : `${num(cheers!.total)} Bits, nicht auf dem Server`}
-                    {p.live && cheers!.currentStream > 0 ? ` · Dieser Stream: ${num(cheers!.currentStream)}` : ""}
-                  </p>
-                </div>
-              );
-            }
-            if (k === "twitchSubs") {
-              return (
-                <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchSubs}>
-                  <dt className="pstat">
-                    <span className="pstat__label" title={`Twitch-Subs von ${p.name}`}>
-                      <Icon.gift width={18} height={18} aria-hidden="true" />
-                      <span>Twitch Subs</span>
-                    </span>
-                    {subscriptionRankIndex >= 0 && (
-                      <span className="pstat__meta">
-                        <Link
-                          className="tag"
-                          data-tone="ink"
-                          href={boardHref("twitchSubs")}
-                          title={`Platz ${subscriptionRankIndex + 1} von ${subscriptionBoard!.length} in der Twitch-Subs-Bestenliste`}
-                        >
-                          Platz {subscriptionRankIndex + 1}
-                          <span className="muted"> / {subscriptionBoard!.length}</span>
-                        </Link>
-                      </span>
-                    )}
-                  </dt>
-                  <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{num(subscriptions!.total)}</FigValue>
-                  </Link>
-                  <StatSpark data={sparkRows(subscriptions!.history)} k="twitchSubs" label="Twitch Subs" href={graphHref(k)} />
-                  {p.live && thisStream && (
-                    <p
-                      className="muted"
-                      style={{ fontSize: ".75rem", marginTop: 4 }}
-                      title={thisStream.precise ? "Seit Streamstart, Community-Geschenke einmal gezählt" : "Stream begann vor der genauen Erfassung: nur Abos auf dem Server"}
-                    >
-                      Dieser Stream: {num(thisStream.subs)}
-                      {thisStream.precise && thisStream.subsOnServer !== thisStream.subs ? ` (auf dem Server ${num(thisStream.subsOnServer)})` : ""}
-                    </p>
-                  )}
-                </div>
-              );
-            }
-            if (k === "twitchEarnings") {
-              return (
-                <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchEarnings}>
-                  <dt className="pstat">
-                    <span
-                      className="pstat__label"
-                      title="Geschätzt aus Abos und Bits, während der Streamer auf dem Server war; ohne Werbung"
-                    >
-                      <Icon.coin width={18} height={18} aria-hidden="true" />
-                      <span>Twitch-Einnahmen</span>
-                    </span>
-                    <span className="pstat__meta">
-                      <span
-                        className="tag"
-                        data-tone="ink"
-                        title={`Anteil des Streamers an bezahlten Abos, geschätzt aus ca. ${num(earnings!.points)} Plus Points im Monat (Untergrenze). Prime zählt immer 50 %.`}
-                      >
-                        {earnings!.share} %
-                      </span>
-                    </span>
-                  </dt>
-                  <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                    <FigValue>{eur(earnings!.total)}</FigValue>
-                  </Link>
-                  <StatSpark data={sparkRows(earnings!.history)} k="twitchEarnings" label="Twitch-Einnahmen" href={graphHref(k)} />
-                  <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
-                    {earnings!.perHour !== null ? `ca. ${eur(earnings!.perHour)} je Stunde auf dem Server` : "Geschätzt, ohne Werbung"}
-                    {p.live && thisStream ? ` · Dieser Stream: ${eur(thisStream.eur)}` : ""}
-                  </p>
-                </div>
-              );
-            }
-            const IconCmp = Icon[BOARD_ICON[k]];
-            // Spielzeit: letzter API-Wert, zwischen zwei Abfragen hochgerechnet, sonst die vom Tracker gemessene Online-Zeit
-            const isPlaytime = k === "playtimeSeconds";
-            const v = isPlaytime ? (playtime.seconds > 0 ? playtime.seconds : undefined) : p.stats[k];
-            const fromTracker = isPlaytime && playtime.source !== "api" && v !== undefined;
-            const trackerTitle =
-              playtime.source === "estimate"
-                ? "Letzter API-Wert plus die seitdem vom Tracker gemessene Online-Zeit. Die API wird je Spieler höchstens alle 15 Minuten abgefragt."
-                : "Die API hat für diesen Spieler noch keine Spielzeit geliefert. Das hier ist die vom Tracker seit seinem Start gemessene Online-Zeit.";
+    <Section tone="ink" tight>
+      <h2 className="sr-only">{tw ? "Twitch-Kennzahlen" : "Server-Kennzahlen"}</h2>
+      {!tw && <PlayerEstimateSummary />}
+      <dl className="grid st-figs st-figs--auto">
+        {profileStatKeys.map((k) => {
+          if (k === "followers") {
             return (
-              <div key={k} className="box st-fig st-fig--spark" data-tone={TONE[k]}>
+              <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.followers}>
                 <dt className="pstat">
-                  <span className="pstat__label" title={`${LABEL[k]} von ${p.name}`}>
-                    <IconCmp width={18} height={18} aria-hidden="true" />
-                    <span>{LABEL[k]}</span>
+                  <span className="pstat__label" title={`Follower von ${p.name}`}>
+                    <Icon.users width={18} height={18} aria-hidden="true" />
+                    <span>Follower</span>
                   </span>
-                  {(ranks[k] || fromTracker) && (
+                  {followerRankIndex >= 0 && (
                     <span className="pstat__meta">
-                      {ranks[k] && (
-                        <Link className="tag" data-tone="ink" href={boardHref(k)} title={ranks[k].of ? `Platz ${ranks[k].rank} von ${ranks[k].of} – Bestenliste öffnen` : `Platz ${ranks[k].rank} in der Top 10 – Bestenliste öffnen`}>
-                          Platz {ranks[k].rank}
-                          {ranks[k].of ? <span className="muted"> / {ranks[k].of}</span> : null}
-                        </Link>
-                      )}
-                      {fromTracker && (
-                        <span className="tag" data-tone="ink" title={trackerTitle}>
-                          {playtime.source === "estimate" ? "geschätzt" : "Tracker"}
-                        </span>
-                      )}
+                      <Link className="tag" data-tone="ink" href={boardHref("followers")} title={`Platz ${followerRankIndex + 1} von ${followerBoard!.length} in der Bestenliste „Fanmagnet“ (Follower-Zuwachs auf dem Server)`}>
+                        Platz {followerRankIndex + 1}
+                        <span className="muted"> / {followerBoard!.length}</span>
+                      </Link>
                     </span>
                   )}
                 </dt>
                 <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
-                  {v !== undefined ? <FigValue unit={boardParts(k, v).unit}>{boardParts(k, v).value}</FigValue> : <FigValue>–</FigValue>}
+                  <FigValue>{p.followersAt ? num(p.followersOnServer) : "–"}</FigValue>
                 </Link>
-                <StatSpark data={sparkSeries(sparkHistory, k)} k={k} label={LABEL[k]} href={graphHref(k)} />
+                <StatSpark data={sparkSeries(sparkHistory, "followersOnServer")} k="followersOnServer" label="Follower" href={graphHref(k)} />
+                {p.live && followerGain !== null && (
+                  <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }} title="Follower jetzt minus Follower beim Streamstart">
+                    Dieser Stream: {followerGain > 0 ? "+" : ""}
+                    {num(followerGain)}
+                  </p>
+                )}
               </div>
             );
-          })}
-        </dl>
-        {!tw && <HowLink section="profil" />}
-      </div>
-    </section>
+          }
+          if (k === "twitchBits") {
+            return (
+              <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchBits}>
+                <dt className="pstat">
+                  <span className="pstat__label" title="Bits aus Cheers im eigenen Kanal, während der Streamer auf dem Server war">
+                    <Icon.bits width={18} height={18} aria-hidden="true" />
+                    <span>Twitch Bits</span>
+                  </span>
+                  {cheerRankIndex >= 0 && (
+                    <span className="pstat__meta">
+                      <Link
+                        className="tag"
+                        data-tone="ink"
+                        href={boardHref("twitchBits")}
+                        title={`Platz ${cheerRankIndex + 1} von ${cheerBoard!.length} in der Bestenliste „Bit-Regen“`}
+                      >
+                        Platz {cheerRankIndex + 1}
+                        <span className="muted"> / {cheerBoard!.length}</span>
+                      </Link>
+                    </span>
+                  )}
+                </dt>
+                <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
+                  <FigValue>{num(cheers!.onServer)}</FigValue>
+                </Link>
+                <StatSpark data={sparkRows(cheers!.history)} k="twitchBits" label="Twitch Bits" href={graphHref(k)} />
+                <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
+                  {cheers!.count === 0
+                    ? "Noch kein Cheer erfasst"
+                    : cheers!.biggest
+                      ? `Größter Cheer: ${num(cheers!.biggest.bits)} von ${cheers!.biggest.fromName}`
+                      : `${num(cheers!.total)} Bits, nicht auf dem Server`}
+                  {p.live && cheers!.currentStream > 0 ? ` · Dieser Stream: ${num(cheers!.currentStream)}` : ""}
+                </p>
+              </div>
+            );
+          }
+          if (k === "twitchSubs") {
+            return (
+              <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchSubs}>
+                <dt className="pstat">
+                  <span className="pstat__label" title={`Twitch-Subs von ${p.name}`}>
+                    <Icon.gift width={18} height={18} aria-hidden="true" />
+                    <span>Twitch Subs</span>
+                  </span>
+                  {subscriptionRankIndex >= 0 && (
+                    <span className="pstat__meta">
+                      <Link
+                        className="tag"
+                        data-tone="ink"
+                        href={boardHref("twitchSubs")}
+                        title={`Platz ${subscriptionRankIndex + 1} von ${subscriptionBoard!.length} in der Twitch-Subs-Bestenliste`}
+                      >
+                        Platz {subscriptionRankIndex + 1}
+                        <span className="muted"> / {subscriptionBoard!.length}</span>
+                      </Link>
+                    </span>
+                  )}
+                </dt>
+                <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
+                  <FigValue>{num(subscriptions!.total)}</FigValue>
+                </Link>
+                <StatSpark data={sparkRows(subscriptions!.history)} k="twitchSubs" label="Twitch Subs" href={graphHref(k)} />
+                {p.live && thisStream && (
+                  <p
+                    className="muted"
+                    style={{ fontSize: ".75rem", marginTop: 4 }}
+                    title={thisStream.precise ? "Seit Streamstart, Community-Geschenke einmal gezählt" : "Stream begann vor der genauen Erfassung: nur Abos auf dem Server"}
+                  >
+                    Dieser Stream: {num(thisStream.subs)}
+                    {thisStream.precise && thisStream.subsOnServer !== thisStream.subs ? ` (auf dem Server ${num(thisStream.subsOnServer)})` : ""}
+                  </p>
+                )}
+              </div>
+            );
+          }
+          if (k === "twitchEarnings") {
+            return (
+              <div key={k} className="box st-fig st-fig--spark" data-tone={METRIC_TONE.twitchEarnings}>
+                <dt className="pstat">
+                  <span
+                    className="pstat__label"
+                    title="Geschätzt aus Abos und Bits, während der Streamer auf dem Server war; ohne Werbung"
+                  >
+                    <Icon.coin width={18} height={18} aria-hidden="true" />
+                    <span>Twitch-Einnahmen</span>
+                  </span>
+                  <span className="pstat__meta">
+                    <span
+                      className="tag"
+                      data-tone="ink"
+                      title={`Anteil des Streamers an bezahlten Abos, geschätzt aus ca. ${num(earnings!.points)} Plus Points im Monat (Untergrenze). Prime zählt immer 50 %.`}
+                    >
+                      {earnings!.share} %
+                    </span>
+                  </span>
+                </dt>
+                <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
+                  <FigValue>{eur(earnings!.total)}</FigValue>
+                </Link>
+                <StatSpark data={sparkRows(earnings!.history)} k="twitchEarnings" label="Twitch-Einnahmen" href={graphHref(k)} />
+                <p className="muted" style={{ fontSize: ".75rem", marginTop: 4 }}>
+                  {earnings!.perHour !== null ? `ca. ${eur(earnings!.perHour)} je Stunde auf dem Server` : "Geschätzt, ohne Werbung"}
+                  {p.live && thisStream ? ` · Dieser Stream: ${eur(thisStream.eur)}` : ""}
+                </p>
+              </div>
+            );
+          }
+          const IconCmp = Icon[BOARD_ICON[k]];
+          // Spielzeit: letzter API-Wert, zwischen zwei Abfragen hochgerechnet, sonst die vom Tracker gemessene Online-Zeit
+          const isPlaytime = k === "playtimeSeconds";
+          const v = isPlaytime ? (playtime.seconds > 0 ? playtime.seconds : undefined) : p.stats[k];
+          const fromTracker = isPlaytime && playtime.source !== "api" && v !== undefined;
+          const trackerTitle =
+            playtime.source === "estimate"
+              ? "Letzter API-Wert plus die seitdem vom Tracker gemessene Online-Zeit. Die API wird je Spieler höchstens alle 15 Minuten abgefragt."
+              : "Die API hat für diesen Spieler noch keine Spielzeit geliefert. Das hier ist die vom Tracker seit seinem Start gemessene Online-Zeit.";
+          return (
+            <div key={k} className="box st-fig st-fig--spark" data-tone={TONE[k]}>
+              <dt className="pstat">
+                <span className="pstat__label" title={`${LABEL[k]} von ${p.name}`}>
+                  <IconCmp width={18} height={18} aria-hidden="true" />
+                  <span>{LABEL[k]}</span>
+                </span>
+                {(ranks[k] || fromTracker) && (
+                  <span className="pstat__meta">
+                    {ranks[k] && (
+                      <Link className="tag" data-tone="ink" href={boardHref(k)} title={ranks[k].of ? `Platz ${ranks[k].rank} von ${ranks[k].of} – Bestenliste öffnen` : `Platz ${ranks[k].rank} in der Top 10 – Bestenliste öffnen`}>
+                        Platz {ranks[k].rank}
+                        {ranks[k].of ? <span className="muted"> / {ranks[k].of}</span> : null}
+                      </Link>
+                    )}
+                    {fromTracker && (
+                      <span className="tag" data-tone="ink" title={trackerTitle}>
+                        {playtime.source === "estimate" ? "geschätzt" : "Tracker"}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </dt>
+              <Link className="pstat__val" href={graphHref(k)} tabIndex={-1} aria-hidden="true">
+                {v !== undefined ? <FigValue unit={boardParts(k, v).unit}>{boardParts(k, v).value}</FigValue> : <FigValue>–</FigValue>}
+              </Link>
+              <StatSpark data={sparkSeries(sparkHistory, k)} k={k} label={LABEL[k]} href={graphHref(k)} />
+            </div>
+          );
+        })}
+      </dl>
+      {!tw && <HowLink section="profil" />}
+    </Section>
     </EstimatePlayer>
   );
 }
@@ -797,18 +797,16 @@ async function TimelineSection({ params, searchParams }: { params: Params; searc
   const { id } = v;
   return (
     <EstimatePlayer id={id}>
-    <section className="block" data-tone="paper">
-      <div className="wrap">
-        <div className="tl-grid">
-          <VerlaufSpalte v={v} />
-          <aside className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
-            <GemesseneZeit v={v} />
-            <Gesellschaft v={v} />
-            <SessionListe v={v} />
-          </aside>
-        </div>
+    <Section tone="paper">
+      <div className="tl-grid">
+        <VerlaufSpalte v={v} />
+        <aside className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
+          <GemesseneZeit v={v} />
+          <Gesellschaft v={v} />
+          <SessionListe v={v} />
+        </aside>
       </div>
-    </section>
+    </Section>
     </EstimatePlayer>
   );
 }
@@ -824,7 +822,7 @@ function VerlaufSpalte({ v }: { v: TimelineView }) {
         title="Verlauf"
         aside={
           <>
-            <ScopeToggle path={`/spieler/${encodeURIComponent(id)}`} scope={scope} keep={keep} hash="verlauf-h" />
+            <ScopeToggle path={playerHref(id)} scope={scope} keep={keep} hash="verlauf-h" />
             <Link className="btn btn--small" data-tone="white" href={`/ereignisse?spieler=${encodeURIComponent(id)}${scope === "alles" ? "&wo=alles" : ""}`}>
               Alle {num(shown.length)}
             </Link>
@@ -914,7 +912,7 @@ function Gesellschaft({ v }: { v: TimelineView }) {
             <li key={o.player}>
               <Link
                 className="st-board__row"
-                href={`/spieler/${encodeURIComponent(o.player)}`}
+                href={playerHref(o.player)}
                 title={`${nameOf(o.player)}: ${duration(o.seconds)} gemeinsam online in ${num(o.sessions)} Sessions`}
               >
                 <span className="st-board__rank num">{i + 1}</span>
@@ -1008,75 +1006,73 @@ async function ChatSection({ params, searchParams }: { params: Params; searchPar
   return (
     <>
     {(chat.sentTotal > 0 || chat.receivedTotal > 0 || sharedSessions.length > 0) && (
-      <section className="block block--tight" data-tone="paper" aria-labelledby="chat-h">
-        <div className="wrap">
-          <Fold
-            id="profil.chat"
-            titleId="chat-h"
-            aside={<ScopeToggle path={`/spieler/${encodeURIComponent(id)}`} scope={scope} keep={keep} hash="chat-h" />}
-            title={
-              <>
-                Chat <Explain>Nachrichten zwischen {p.name} und anderen Spielern in Twitch-Chats.</Explain>
-              </>
-            }
-          >
-          {sharedSessions.length > 0 && (
-            <div className="box chatbox sharedbox" data-tone="white">
+      <Section labelledBy="chat-h" tone="paper" tight>
+        <Fold
+          id="profil.chat"
+          titleId="chat-h"
+          aside={<ScopeToggle path={playerHref(id)} scope={scope} keep={keep} hash="chat-h" />}
+          title={
+            <>
+              Chat <Explain>Nachrichten zwischen {p.name} und anderen Spielern in Twitch-Chats.</Explain>
+            </>
+          }
+        >
+        {sharedSessions.length > 0 && (
+          <div className="box chatbox sharedbox" data-tone="white">
+            <div className="chatbox__head">
+              <p className="eyebrow">
+                Geteilter Chat · Stream Together <span className="num">({num(sharedSessions.length)})</span>
+              </p>
+            </div>
+            <ShowMore height={260} label="Sessions">
+              <SharedChatList sessions={sharedSessions} self={id} players={state.players} now={now} />
+            </ShowMore>
+          </div>
+        )}
+        {(chat.sentTotal > 0 || chat.receivedTotal > 0) && (
+          <div className="chatpair">
+            <div className="box chatbox" data-tone="white">
               <div className="chatbox__head">
                 <p className="eyebrow">
-                  Geteilter Chat · Stream Together <span className="num">({num(sharedSessions.length)})</span>
+                  Schreibt bei anderen <span className="num">({num(chat.sentTotal)})</span>
                 </p>
+                <ChatPartners partners={chat.writesIn} label={`In wessen Chat ${p.name} schreibt`} />
               </div>
-              <ShowMore height={260} label="Sessions">
-                <SharedChatList sessions={sharedSessions} self={id} players={state.players} now={now} />
-              </ShowMore>
-            </div>
-          )}
-          {(chat.sentTotal > 0 || chat.receivedTotal > 0) && (
-            <div className="chatpair">
-              <div className="box chatbox" data-tone="white">
-                <div className="chatbox__head">
-                  <p className="eyebrow">
-                    Schreibt bei anderen <span className="num">({num(chat.sentTotal)})</span>
-                  </p>
-                  <ChatPartners partners={chat.writesIn} label={`In wessen Chat ${p.name} schreibt`} />
-                </div>
-                <div className="chatbox__scroll">
-                  <ChatFeed
-                    messages={chat.sent}
-                    uuidOf={(pid) => state.players[pid]?.uuid}
-                    nameOf={(pid) => state.players[pid]?.name ?? pid}
-                    now={now}
-                    empty={`${p.name} hat noch in keinem Spieler-Chat geschrieben.`}
-                    vodOf={(mid) => chatVods.get(mid)}
-                    label={`Nachrichten von ${p.name}`}
-                  />
-                </div>
-              </div>
-              <div className="box chatbox" data-tone="white">
-                <div className="chatbox__head">
-                  <p className="eyebrow">
-                    Im eigenen Chat <span className="num">({num(chat.receivedTotal)})</span>
-                  </p>
-                  <ChatPartners partners={chat.visitors} label={`Wer im Chat von ${p.name} schreibt`} />
-                </div>
-                <div className="chatbox__scroll">
-                  <ChatFeed
-                    messages={chat.received}
-                    uuidOf={(pid) => state.players[pid]?.uuid}
-                    nameOf={(pid) => state.players[pid]?.name ?? pid}
-                    now={now}
-                    empty={`Im Chat von ${p.name} hat noch kein Spieler geschrieben.`}
-                    vodOf={(mid) => chatVods.get(mid)}
-                    label={`Nachrichten im Chat von ${p.name}`}
-                  />
-                </div>
+              <div className="chatbox__scroll">
+                <ChatFeed
+                  messages={chat.sent}
+                  uuidOf={(pid) => state.players[pid]?.uuid}
+                  nameOf={(pid) => state.players[pid]?.name ?? pid}
+                  now={now}
+                  empty={`${p.name} hat noch in keinem Spieler-Chat geschrieben.`}
+                  vodOf={(mid) => chatVods.get(mid)}
+                  label={`Nachrichten von ${p.name}`}
+                />
               </div>
             </div>
-          )}
-          </Fold>
-        </div>
-      </section>
+            <div className="box chatbox" data-tone="white">
+              <div className="chatbox__head">
+                <p className="eyebrow">
+                  Im eigenen Chat <span className="num">({num(chat.receivedTotal)})</span>
+                </p>
+                <ChatPartners partners={chat.visitors} label={`Wer im Chat von ${p.name} schreibt`} />
+              </div>
+              <div className="chatbox__scroll">
+                <ChatFeed
+                  messages={chat.received}
+                  uuidOf={(pid) => state.players[pid]?.uuid}
+                  nameOf={(pid) => state.players[pid]?.name ?? pid}
+                  now={now}
+                  empty={`Im Chat von ${p.name} hat noch kein Spieler geschrieben.`}
+                  vodOf={(mid) => chatVods.get(mid)}
+                  label={`Nachrichten im Chat von ${p.name}`}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        </Fold>
+      </Section>
     )}
     </>
   );
@@ -1103,66 +1099,64 @@ async function NetworkSection({ params, searchParams }: { params: Params; search
   const me = g?.members.find((m) => m.id === id);
   const members = g ? [...g.members].sort((a, b) => b.rank - a.rank) : [];
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="net-h">
-      <div className="wrap">
-        <Fold
-          id="profil.netz"
-          titleId="net-h"
-          title="Verbindungen"
-          aside={
-            <>
-            <ScopeToggle path={`/spieler/${encodeURIComponent(id)}`} scope={scope} keep={keep} hash="net-h" />
-            <Link className="btn btn--small" data-tone="white" href={`/verbindungen?ansicht=distanz&spieler=${encodeURIComponent(id)}${scope === "alles" ? "&ca=alle" : ""}`}>
-              Ringe ansehen
-            </Link>
-            </>
-          }
-        >
-          <div className="pnet">
-            <div className="box" data-tone="white">
-              <h3 className="eyebrow">
-                Am nächsten{" "}
-                <Explain>Über den kürzesten Weg im Netz aus Raids, geteiltem Chat, Voicechat, Namen im Titel und Chat-Nachrichten, in Richtung der anderen.</Explain>
-              </h3>
-              <ol className="pnet__near">
-                {near.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/spieler/${encodeURIComponent(r.id)}`}>
-                      <Head id={r.id} uuid={byId.get(r.id)?.uuid} name={name(r.id)} size={22} src={32} decorative /> <span>{name(r.id)}</span>
-                    </Link>
-                    <span className="muted num">{Math.round(closeness(r.dist) * 100)} %</span>
-                    <Link className="pnet__cmp" href={compareHref(id, r.id)} title={`Mit ${name(r.id)} vergleichen`} aria-label={`Mit ${name(r.id)} vergleichen`}>
-                      ⇄
+    <Section labelledBy="net-h" tone="paper" tight>
+      <Fold
+        id="profil.netz"
+        titleId="net-h"
+        title="Verbindungen"
+        aside={
+          <>
+          <ScopeToggle path={playerHref(id)} scope={scope} keep={keep} hash="net-h" />
+          <Link className="btn btn--small" data-tone="white" href={`/verbindungen?ansicht=distanz&spieler=${encodeURIComponent(id)}${scope === "alles" ? "&ca=alle" : ""}`}>
+            Ringe ansehen
+          </Link>
+          </>
+        }
+      >
+        <div className="pnet">
+          <div className="box" data-tone="white">
+            <h3 className="eyebrow">
+              Am nächsten{" "}
+              <Explain>Über den kürzesten Weg im Netz aus Raids, geteiltem Chat, Voicechat, Namen im Titel und Chat-Nachrichten, in Richtung der anderen.</Explain>
+            </h3>
+            <ol className="pnet__near">
+              {near.map((r) => (
+                <li key={r.id}>
+                  <Link href={playerHref(r.id)}>
+                    <Head id={r.id} uuid={byId.get(r.id)?.uuid} name={name(r.id)} size={22} src={32} decorative /> <span>{name(r.id)}</span>
+                  </Link>
+                  <span className="muted num">{Math.round(closeness(r.dist) * 100)} %</span>
+                  <Link className="pnet__cmp" href={compareHref(id, r.id)} title={`Mit ${name(r.id)} vergleichen`} aria-label={`Mit ${name(r.id)} vergleichen`}>
+                    ⇄
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {g && me && (
+            <div className="box pnet__group" data-tone="white" style={{ "--grp": `var(${g.color})` } as React.CSSProperties}>
+              <h3 className="eyebrow">Gruppe</h3>
+              <p className="t-3">
+                <Link href={`/verbindungen?gruppen=1&spieler=${encodeURIComponent(id)}`}>Gruppe um {name(g.leader)}</Link>
+              </p>
+              <p className="muted">
+                {ROLE_LABEL[me.role]} · {num(g.members.length)} Mitglieder · {Math.round(me.belonging * 100)} % der Verbindungen in der Gruppe
+              </p>
+              <ul className="pnet__heads">
+                {members.slice(0, 24).map((m) => (
+                  <li key={m.id}>
+                    <Link href={playerHref(m.id)} title={`${name(m.id)} · ${ROLE_LABEL[m.role]}`} data-role={m.role}>
+                      <Head id={m.id} uuid={byId.get(m.id)?.uuid} name={name(m.id)} size={28} src={32} decorative />
                     </Link>
                   </li>
                 ))}
-              </ol>
+                {members.length > 24 && <li className="muted">+{num(members.length - 24)}</li>}
+              </ul>
             </div>
-            {g && me && (
-              <div className="box pnet__group" data-tone="white" style={{ "--grp": `var(${g.color})` } as React.CSSProperties}>
-                <h3 className="eyebrow">Gruppe</h3>
-                <p className="t-3">
-                  <Link href={`/verbindungen?gruppen=1&spieler=${encodeURIComponent(id)}`}>Gruppe um {name(g.leader)}</Link>
-                </p>
-                <p className="muted">
-                  {ROLE_LABEL[me.role]} · {num(g.members.length)} Mitglieder · {Math.round(me.belonging * 100)} % der Verbindungen in der Gruppe
-                </p>
-                <ul className="pnet__heads">
-                  {members.slice(0, 24).map((m) => (
-                    <li key={m.id}>
-                      <Link href={`/spieler/${encodeURIComponent(m.id)}`} title={`${name(m.id)} · ${ROLE_LABEL[m.role]}`} data-role={m.role}>
-                        <Head id={m.id} uuid={byId.get(m.id)?.uuid} name={name(m.id)} size={28} src={32} decorative />
-                      </Link>
-                    </li>
-                  ))}
-                  {members.length > 24 && <li className="muted">+{num(members.length - 24)}</li>}
-                </ul>
-              </div>
-            )}
-          </div>
-        </Fold>
-      </div>
-    </section>
+          )}
+        </div>
+      </Fold>
+    </Section>
   );
 }
 
@@ -1170,24 +1164,20 @@ async function NetworkSection({ params, searchParams }: { params: Params; search
 /** Hinweis unter einer Quellen-Kopfzeile, wenn es für die Quelle nichts gibt */
 function BandNote({ text }: { text: string }) {
   return (
-    <section className="block block--tight" data-tone="paper">
-      <div className="wrap">
-        <p className="muted">{text}</p>
-      </div>
-    </section>
+    <Section tone="paper" tight>
+      <p className="muted">{text}</p>
+    </Section>
   );
 }
 
 function EmptySection({ title, text }: { title: string; text: string }) {
   return (
-    <section className="block block--tight" data-tone="paper">
-      <div className="wrap">
-        <div className="section-head">
-          <h2 className="t-2">{title}</h2>
-          <p className="muted">{text}</p>
-        </div>
+    <Section tone="paper" tight>
+      <div className="section-head">
+        <h2 className="t-2">{title}</h2>
+        <p className="muted">{text}</p>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -1197,26 +1187,24 @@ async function AdvancementsSection({ params }: { params: Params }) {
   const board = await getAdvancementBoard(id, state.players);
   if (!Object.keys(board.mine).length) return <EmptySection title="Fortschritte" text="Noch keine Fortschritte gemeldet." />;
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="fortschritte-h">
-      <div className="wrap">
-        <Fold
-          id="profil.fortschritte"
-          titleId="fortschritte-h"
-          title={
-            <>
-              Fortschritte <Explain label="Woher die Fortschritte kommen">
-              Gemeldet: Der Feed von craftattack.one hat den Fortschritt angezeigt (seit dem 10. Oktober, und nur, was der Tracker mitbekam; vieles davor
-              fehlt). Aus Streams gelesen (lila „C“): fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen, meist vom 10. bis 18.
-              Oktober. Vermutet (gestrichelt): Ein späterer Fortschritt setzt ihn voraus, oder die Statistik zeigt es (z. B. Diamanten abgebaut,
-              Netherrack abgebaut, Totem benutzt). Prozent: Anteil aller Spieler mit diesem Fortschritt, gemeldet, gelesen oder vermutet.
-            </Explain>
-            </>
-          }
-        >
-          <AdvancementBoard mine={board.mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
-        </Fold>
-      </div>
-    </section>
+    <Section labelledBy="fortschritte-h" tone="paper" tight>
+      <Fold
+        id="profil.fortschritte"
+        titleId="fortschritte-h"
+        title={
+          <>
+            Fortschritte <Explain label="Woher die Fortschritte kommen">
+            Gemeldet: Der Feed von craftattack.one hat den Fortschritt angezeigt (seit dem 10. Oktober, und nur, was der Tracker mitbekam; vieles davor
+            fehlt). Aus Streams gelesen (lila „C“): fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen, meist vom 10. bis 18.
+            Oktober. Vermutet (gestrichelt): Ein späterer Fortschritt setzt ihn voraus, oder die Statistik zeigt es (z. B. Diamanten abgebaut,
+            Netherrack abgebaut, Totem benutzt). Prozent: Anteil aller Spieler mit diesem Fortschritt, gemeldet, gelesen oder vermutet.
+          </Explain>
+          </>
+        }
+      >
+        <AdvancementBoard mine={board.mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
+      </Fold>
+    </Section>
   );
 }
 
@@ -1234,76 +1222,74 @@ async function VoiceSection({ params }: { params: Params }) {
     { label: "Spricht", value: v.talk == null ? "–" : `${v.talk} %`, sub: v.deaf ? `der Zeit in Gruppen · hört ${v.deaf} % nicht zu` : "der Zeit in Gruppen" },
   ];
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="voice-h">
-      <div className="wrap">
-        <Fold
-          id="profil.voicechat"
-          titleId="voice-h"
-          title="Voicechat"
-          aside={
-            <>
-              <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=voice&spieler=${encodeURIComponent(id)}`}>
-                Alle Sitzungen
-              </Link>{" "}
-              <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(id)}`}>
-                Zeitstrahl
-              </Link>{" "}
-              <Link className="btn btn--small" data-tone="white" href="/voicechat">
-                Voicechat-Übersicht
-              </Link>
-            </>
-          }
-        >
-          <p className="muted" style={{ marginBottom: 16 }}>
-            Wer mit {p.name} in einer Gruppe von Simple Voice Chat war, gelesen aus der Gruppenliste in Stream-Aufnahmen. Zu sehen ist nur, was ein gescannter
-            Streamer im Bild hatte – die echte Zeit ist eher länger.
-          </p>
-          <dl className="grid st-figs st-figs--auto">
-            {tiles.map((t) => (
-              <div key={t.label} className="box st-fig" data-tone={t.label === "Zeit im Voicechat" ? "amethyst" : "white"}>
-                <dt>
-                  {t.label}
-                  {t.sub && (
-                    <span className="muted" style={{ display: "block", fontFamily: "var(--font-body)", textTransform: "none", letterSpacing: 0, fontWeight: 400, fontSize: ".8rem", marginTop: 4 }}>
-                      {t.sub}
-                    </span>
-                  )}
-                </dt>
-                <dd>
-                  <FigValue>{t.value}</FigValue>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {v.partners.length > 0 && (
-            <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="voice-with" style={{ marginTop: 24 }}>
-              <header className="pbox__head">
-                <h3 className="eyebrow" id="voice-with">
-                  Meist im Voicechat mit
-                </h3>
-                <p className="muted">⇄ vergleicht beide</p>
-              </header>
-              <ol className="st-board__list">
-                {v.partners.slice(0, 10).map(([o, s], i) => (
-                  <li key={o} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <Link className="st-board__row" style={{ flex: 1 }} href={`/spieler/${encodeURIComponent(o)}`} title={`${nameOf(o)}: ${duration(s)} in derselben Gruppe`}>
-                      <span className="st-board__rank num">{i + 1}</span>
-                      <Head id={o} uuid={state.players[o]?.uuid} name={nameOf(o)} decorative />
-                      <span className="st-board__name">{nameOf(o)}</span>
-                      <span className="st-board__val num">{duration(s)}</span>
-                    </Link>
-                    <Link href={compareHref(id, o)} title={`${p.name} und ${nameOf(o)} vergleichen`} aria-label={`${p.name} und ${nameOf(o)} vergleichen`}>
-                      ⇄
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-          <HowLink section="voicechat" />
-        </Fold>
-      </div>
-    </section>
+    <Section labelledBy="voice-h" tone="paper" tight>
+      <Fold
+        id="profil.voicechat"
+        titleId="voice-h"
+        title="Voicechat"
+        aside={
+          <>
+            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=voice&spieler=${encodeURIComponent(id)}`}>
+              Alle Sitzungen
+            </Link>{" "}
+            <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(id)}`}>
+              Zeitstrahl
+            </Link>{" "}
+            <Link className="btn btn--small" data-tone="white" href="/voicechat">
+              Voicechat-Übersicht
+            </Link>
+          </>
+        }
+      >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          Wer mit {p.name} in einer Gruppe von Simple Voice Chat war, gelesen aus der Gruppenliste in Stream-Aufnahmen. Zu sehen ist nur, was ein gescannter
+          Streamer im Bild hatte – die echte Zeit ist eher länger.
+        </p>
+        <dl className="grid st-figs st-figs--auto">
+          {tiles.map((t) => (
+            <div key={t.label} className="box st-fig" data-tone={t.label === "Zeit im Voicechat" ? "amethyst" : "white"}>
+              <dt>
+                {t.label}
+                {t.sub && (
+                  <span className="muted" style={{ display: "block", fontFamily: "var(--font-body)", textTransform: "none", letterSpacing: 0, fontWeight: 400, fontSize: ".8rem", marginTop: 4 }}>
+                    {t.sub}
+                  </span>
+                )}
+              </dt>
+              <dd>
+                <FigValue>{t.value}</FigValue>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {v.partners.length > 0 && (
+          <section className="box st-board st-board--plain" data-tone="white" aria-labelledby="voice-with" style={{ marginTop: 24 }}>
+            <header className="pbox__head">
+              <h3 className="eyebrow" id="voice-with">
+                Meist im Voicechat mit
+              </h3>
+              <p className="muted">⇄ vergleicht beide</p>
+            </header>
+            <ol className="st-board__list">
+              {v.partners.slice(0, 10).map(([o, s], i) => (
+                <li key={o} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Link className="st-board__row" style={{ flex: 1 }} href={playerHref(o)} title={`${nameOf(o)}: ${duration(s)} in derselben Gruppe`}>
+                    <span className="st-board__rank num">{i + 1}</span>
+                    <Head id={o} uuid={state.players[o]?.uuid} name={nameOf(o)} decorative />
+                    <span className="st-board__name">{nameOf(o)}</span>
+                    <span className="st-board__val num">{duration(s)}</span>
+                  </Link>
+                  <Link href={compareHref(id, o)} title={`${p.name} und ${nameOf(o)} vergleichen`} aria-label={`${p.name} und ${nameOf(o)} vergleichen`}>
+                    ⇄
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <HowLink section="voicechat" />
+      </Fold>
+    </Section>
   );
 }
 
@@ -1330,73 +1316,71 @@ async function YoutubeSection({ params }: { params: Params }) {
     { label: "Aufrufe", value: yt.views, sub: `${num(yt.likes)} Likes · ${num(yt.comments)} Kommentare` },
   ];
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="youtube-h">
-      <div className="wrap">
-        <Fold
-          id="profil.youtube"
-          titleId="youtube-h"
-          title="CraftAttack-Uploads"
-          aside={
-            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=youtube&spieler=${encodeURIComponent(id)}`}>
-              Alle Uploads
-            </Link>
-          }
-        >
-          <p className="muted" style={{ marginBottom: 16 }}>
-            {num(yt.uploads)} Uploads zu CraftAttack 14 auf{" "}
-            {yt.channels.map((c, i) => (
-              <span key={c.id}>
-                {i > 0 ? (i === yt.channels.length - 1 ? " und " : ", ") : ""}
-                <a href={`https://www.youtube.com/channel/${c.id}`} target="_blank" rel="noopener">
-                  {c.title}
-                </a>
-                {c.subs !== null ? ` (${num(c.subs)} Abos)` : ""}
-              </span>
-            ))}
-            {yt.first && yt.last ? ` · erster am ${shortDate(yt.first)}, letzter am ${shortDate(yt.last)}` : ""}
-            {share !== null ? ` · ${share} % aller Uploads seit Staffelbeginn drehen sich um CraftAttack` : ""}
-          </p>
-          <dl className="grid st-figs st-figs--auto">
-            {tiles.map((t) => (
-              <div key={t.label} className="box st-fig" data-tone={t.label === "Aufrufe" ? "youtube" : "white"}>
-                <dt>
-                  {t.label}
-                  {t.sub && (
-                    <span className="muted" style={{ display: "block", fontFamily: "var(--font-body)", textTransform: "none", letterSpacing: 0, fontWeight: 400, fontSize: ".8rem", marginTop: 4 }}>
-                      {t.sub}
-                    </span>
-                  )}
-                </dt>
-                <dd>
-                  <FigValue>{num(t.value)}</FigValue>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {yt.top.length > 0 && (
-            <>
-              <h3 className="t-3" style={{ marginTop: 24 }}>
-                Meistgesehen
-              </h3>
-              <ol className="yt-top">
-                {yt.top.map((v) => (
-                  <li key={v.id}>
-                    <a href={v.format === "short" ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
-                      {v.title}
-                    </a>
-                    <span className="muted">
-                      {" "}
-                      · {YT_FORMAT[v.format]} · {num(v.views)} Aufrufe · {shortDate(v.at)}
-                      {yt.channels.length > 1 ? ` · ${v.channel}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </Fold>
-      </div>
-    </section>
+    <Section labelledBy="youtube-h" tone="paper" tight>
+      <Fold
+        id="profil.youtube"
+        titleId="youtube-h"
+        title="CraftAttack-Uploads"
+        aside={
+          <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=youtube&spieler=${encodeURIComponent(id)}`}>
+            Alle Uploads
+          </Link>
+        }
+      >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          {num(yt.uploads)} Uploads zu CraftAttack 14 auf{" "}
+          {yt.channels.map((c, i) => (
+            <span key={c.id}>
+              {i > 0 ? (i === yt.channels.length - 1 ? " und " : ", ") : ""}
+              <a href={`https://www.youtube.com/channel/${c.id}`} target="_blank" rel="noopener">
+                {c.title}
+              </a>
+              {c.subs !== null ? ` (${num(c.subs)} Abos)` : ""}
+            </span>
+          ))}
+          {yt.first && yt.last ? ` · erster am ${shortDate(yt.first)}, letzter am ${shortDate(yt.last)}` : ""}
+          {share !== null ? ` · ${share} % aller Uploads seit Staffelbeginn drehen sich um CraftAttack` : ""}
+        </p>
+        <dl className="grid st-figs st-figs--auto">
+          {tiles.map((t) => (
+            <div key={t.label} className="box st-fig" data-tone={t.label === "Aufrufe" ? "youtube" : "white"}>
+              <dt>
+                {t.label}
+                {t.sub && (
+                  <span className="muted" style={{ display: "block", fontFamily: "var(--font-body)", textTransform: "none", letterSpacing: 0, fontWeight: 400, fontSize: ".8rem", marginTop: 4 }}>
+                    {t.sub}
+                  </span>
+                )}
+              </dt>
+              <dd>
+                <FigValue>{num(t.value)}</FigValue>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {yt.top.length > 0 && (
+          <>
+            <h3 className="t-3" style={{ marginTop: 24 }}>
+              Meistgesehen
+            </h3>
+            <ol className="yt-top">
+              {yt.top.map((v) => (
+                <li key={v.id}>
+                  <a href={v.format === "short" ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
+                    {v.title}
+                  </a>
+                  <span className="muted">
+                    {" "}
+                    · {YT_FORMAT[v.format]} · {num(v.views)} Aufrufe · {shortDate(v.at)}
+                    {yt.channels.length > 1 ? ` · ${v.channel}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </Fold>
+    </Section>
   );
 }
 
@@ -1407,29 +1391,27 @@ async function ClipsSection({ params }: { params: Params }) {
   if (!season.length) return null;
   const fresh = recent.filter((c) => !season.some((s) => s.id === c.id));
   return (
-    <section className="block block--tight" data-tone="paper" aria-labelledby="clips-h">
-      <div className="wrap">
-        <Fold
-          id="profil.clips"
-          titleId="clips-h"
-          title="Beliebteste Clips"
-          aside={
-            <Link className="btn btn--small" data-tone="white" href={`/ereignisse?t=clip&spieler=${encodeURIComponent(id)}`}>
-              Alle Clips
-            </Link>
-          }
-        >
-        <ClipGrid clips={season} showPlayer={false} />
-        {fresh.length > 0 && (
-          <>
-            <h3 className="t-3" style={{ marginTop: 24 }}>
-              Neu in den letzten 24 Stunden
-            </h3>
-            <ClipGrid clips={fresh} showPlayer={false} />
-          </>
-        )}
-        </Fold>
-      </div>
-    </section>
+    <Section labelledBy="clips-h" tone="paper" tight>
+      <Fold
+        id="profil.clips"
+        titleId="clips-h"
+        title="Beliebteste Clips"
+        aside={
+          <Link className="btn btn--small" data-tone="white" href={`/ereignisse?t=clip&spieler=${encodeURIComponent(id)}`}>
+            Alle Clips
+          </Link>
+        }
+      >
+      <ClipGrid clips={season} showPlayer={false} />
+      {fresh.length > 0 && (
+        <>
+          <h3 className="t-3" style={{ marginTop: 24 }}>
+            Neu in den letzten 24 Stunden
+          </h3>
+          <ClipGrid clips={fresh} showPlayer={false} />
+        </>
+      )}
+      </Fold>
+    </Section>
   );
 }

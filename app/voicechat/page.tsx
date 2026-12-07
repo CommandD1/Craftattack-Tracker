@@ -1,9 +1,12 @@
+import { playerHref } from "@/lib/playerHref";
+import { Fig } from "@/components/Fig";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dmTimeFmt, utcDayDmFmt, utcDmFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
@@ -27,17 +30,15 @@ async function Voicechat() {
   const [v, { state }] = await Promise.all([loadVoiceSummary(), loadTracker()]);
   if (!v)
     return (
-      <section className="block">
-        <div className="wrap">
-          <h1 className="t-1">Voicechat</h1>
-          <p>Noch keine Auswertung vorhanden.</p>
-        </div>
-      </section>
+      <Section>
+        <h1 className="t-1">Voicechat</h1>
+        <p>Noch keine Auswertung vorhanden.</p>
+      </Section>
     );
   const name = (id: string) => state.players[id]?.name ?? id;
   const head = (id: string, size = 24) => <Head id={id} uuid={state.players[id]?.uuid ?? null} name={name(id)} size={size} />;
   const who = (id: string) => (
-    <Link className="vc-who" href={`/spieler/${encodeURIComponent(id)}`}>
+    <Link className="vc-who" href={playerHref(id)}>
       {head(id)} <span>{name(id)}</span>
     </Link>
   );
@@ -51,163 +52,140 @@ async function Voicechat() {
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Community</p>
-          <h1 className="t-1">Voicechat</h1>
-          <p className="lead">
-            Wer war mit wem in einer Gruppe von Simple Voice Chat? Gelesen aus der Gruppenliste am Bildschirmrand in den Stream-Aufnahmen
-            {first && last ? ` (${utcDmFmt.format(new Date(`${first}T12:00:00Z`))} bis ${utcDmFmt.format(new Date(`${last}T12:00:00Z`))})` : ""}. Zu sehen ist nur, was ein
-            Streamer im Bild hatte, während er auf dem Server war – die echten Zeiten sind eher länger.
-          </p>
-          <p className="muted">
-            Stand {dmTimeFmt.format(new Date(v.made))} Uhr ·{" "}
-            <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link> ·{" "}
-            <Link href="/zeitstrahl?ansicht=voicechat">Gruppen je Tag im Zeitstrahl</Link>
-          </p>
-        </div>
-      </section>
+      <PageHead eyebrow="Community" title="Voicechat">
+        <p className="lead">
+          Wer war mit wem in einer Gruppe von Simple Voice Chat? Gelesen aus der Gruppenliste am Bildschirmrand in den Stream-Aufnahmen
+          {first && last ? ` (${utcDmFmt.format(new Date(`${first}T12:00:00Z`))} bis ${utcDmFmt.format(new Date(`${last}T12:00:00Z`))})` : ""}. Zu sehen ist nur, was ein
+          Streamer im Bild hatte, während er auf dem Server war – die echten Zeiten sind eher länger.
+        </p>
+        <p className="muted">
+          Stand {dmTimeFmt.format(new Date(v.made))} Uhr ·{" "}
+          <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link> ·{" "}
+          <Link href="/zeitstrahl?ansicht=voicechat">Gruppen je Tag im Zeitstrahl</Link>
+        </p>
+      </PageHead>
 
-      <section className="block block--tight" data-tone="ink">
-        <div className="wrap">
-          <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="white">
-              <dt title="Summe der Zeit aller Gruppen mit mindestens 2 erkannten Spielern; jede Gruppe zählt einmal, auch wenn sie mehrere Streamer zeigen">Gruppenzeit</dt>
-              <FigValue>{hoursText(v.totals.groupHours)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt>Spieler in Gruppen</dt>
-              <FigValue>{num(players.length)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr: ${v.largest.ids.map(name).join(", ")}` : undefined}>Größte Gruppe</dt>
-              <FigValue unit="Spieler">{num(v.largest?.ids.length ?? 0)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined}>Am meisten im Voicechat</dt>
-              <FigValue unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</FigValue>
-            </div>
-          </dl>
-        </div>
-      </section>
+      <Section tone="ink" tight>
+        <dl className="grid st-figs">
+          <Fig tone="white" label="Gruppenzeit" hint="Summe der Zeit aller Gruppen mit mindestens 2 erkannten Spielern; jede Gruppe zählt einmal, auch wenn sie mehrere Streamer zeigen">{hoursText(v.totals.groupHours)}</Fig>
+          <Fig tone="white" label="Spieler in Gruppen">{num(players.length)}</Fig>
+          <Fig tone="white" label="Größte Gruppe" hint={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr: ${v.largest.ids.map(name).join(", ")}` : undefined} unit="Spieler">{num(v.largest?.ids.length ?? 0)}</Fig>
+          <Fig tone="white" label="Am meisten im Voicechat" hint={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined} unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</Fig>
+        </dl>
+      </Section>
 
-      <section className="block" data-tone="paper">
-        <div className="wrap vc-cols">
-          <div className="box" data-tone="white">
-            <h2 className="t-3">Am längsten zusammen</h2>
-            <p className="vc-note">Zeit in derselben Gruppe · ⇄ vergleicht beide</p>
-            <ShowMore height={720} label="Paare">
-              <ol className="vc-bars">
-                {pairs.slice(0, 60).map(([a, b, hours]) => (
-                  <li key={`${a}|${b}`}>
-                    <span className="vc-pair">
-                      {who(a)}
-                      <span aria-hidden="true">+</span>
-                      {who(b)}
-                      <Link className="vc-cmp" href={compareHref(a, b)} title={`${name(a)} und ${name(b)} vergleichen`} aria-label={`${name(a)} und ${name(b)} vergleichen`}>
-                        ⇄
-                      </Link>
-                    </span>
-                    <span className="vc-bar" style={{ "--w": `${(hours / maxPair) * 100}%` } as React.CSSProperties} />
-                    <span className="vc-num">{hoursText(hours)}</span>
-                  </li>
-                ))}
-              </ol>
-            </ShowMore>
-          </div>
-          <div className="box" data-tone="white">
-            <h2 className="t-3">Häufigste Gruppen</h2>
-            <p className="vc-note">Genau diese Spieler zusammen in einer Gruppe.</p>
-            <ShowMore height={720} label="Gruppen">
-              <ol className="vc-groups">
-                {v.groups
-                  .filter((g) => g.ids.every((id) => state.players[id]))
-                  .slice(0, 30)
-                  .map((g) => (
-                    <li key={g.ids.join(",")}>
-                      <span className="vc-heads" title={g.ids.map(name).join(", ")}>
-                        {g.ids.map((id) => (
-                          <Link key={id} href={`/spieler/${encodeURIComponent(id)}`}>
-                            {head(id, 28)}
-                          </Link>
-                        ))}
-                      </span>
-                      <span className="vc-num">{hoursText(g.hours)}</span>
-                      <span className="vc-when">
-                        {g.ids.map(name).join(", ")} · zwischen {dmTimeFmt.format(new Date(g.first))} und {dmTimeFmt.format(new Date(g.last))}
-                      </span>
-                    </li>
-                  ))}
-              </ol>
-            </ShowMore>
-            {v.largest && (
-              <p className="vc-note">
-                Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="block" data-tone="white">
-        <div className="wrap stack">
-          <h2 className="t-2">Spieler</h2>
-          <p className="vc-note">
-            Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler. „Spricht“ = Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv), „hört
-            nicht zu“ = durchgestrichener Lautsprecher am Kopf.
-          </p>
-          <ShowMore height={900} label="Spieler">
-            <div className="vc-scroll">
-              <table className="vc-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Spieler</th>
-                    <th scope="col" className="vc-num">
-                      Zeit
-                    </th>
-                    <th scope="col" className="vc-num">
-                      Spricht
-                    </th>
-                    <th scope="col" className="vc-num">
-                      Hört nicht zu
-                    </th>
-                    <th scope="col">Meist mit</th>
-                    <th scope="col">
-                      <span className="sr-only">Zeitstrahl</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {players.map((p) => (
-                    <tr key={p.id}>
-                      <th scope="row">{who(p.id)}</th>
-                      <td className="vc-num">{hoursText(p.hours)}</td>
-                      <td className="vc-num">{p.talk == null ? "–" : `${p.talk} %`}</td>
-                      <td className="vc-num">{p.deaf == null ? "–" : `${p.deaf} %`}</td>
-                      <td>
-                        <span className="vc-heads">
-                          {p.partners
-                            .filter(([q]) => state.players[q])
-                            .map(([q, hrs]) => (
-                              <Link key={q} href={compareHref(p.id, q)} title={`${name(p.id)} und ${name(q)}: ${hoursText(hrs)} – vergleichen`}>
-                                {head(q)}
-                              </Link>
-                            ))}
-                        </span>
-                      </td>
-                      <td>
-                        <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
-                          Zeitstrahl
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      <Section tone="paper" wrap="vc-cols">
+        <div className="box" data-tone="white">
+          <h2 className="t-3">Am längsten zusammen</h2>
+          <p className="vc-note">Zeit in derselben Gruppe · ⇄ vergleicht beide</p>
+          <ShowMore height={720} label="Paare">
+            <ol className="vc-bars">
+              {pairs.slice(0, 60).map(([a, b, hours]) => (
+                <li key={`${a}|${b}`}>
+                  <span className="vc-pair">
+                    {who(a)}
+                    <span aria-hidden="true">+</span>
+                    {who(b)}
+                    <Link className="vc-cmp" href={compareHref(a, b)} title={`${name(a)} und ${name(b)} vergleichen`} aria-label={`${name(a)} und ${name(b)} vergleichen`}>
+                      ⇄
+                    </Link>
+                  </span>
+                  <span className="vc-bar" style={{ "--w": `${(hours / maxPair) * 100}%` } as React.CSSProperties} />
+                  <span className="vc-num">{hoursText(hours)}</span>
+                </li>
+              ))}
+            </ol>
           </ShowMore>
         </div>
-      </section>
+        <div className="box" data-tone="white">
+          <h2 className="t-3">Häufigste Gruppen</h2>
+          <p className="vc-note">Genau diese Spieler zusammen in einer Gruppe.</p>
+          <ShowMore height={720} label="Gruppen">
+            <ol className="vc-groups">
+              {v.groups
+                .filter((g) => g.ids.every((id) => state.players[id]))
+                .slice(0, 30)
+                .map((g) => (
+                  <li key={g.ids.join(",")}>
+                    <span className="vc-heads" title={g.ids.map(name).join(", ")}>
+                      {g.ids.map((id) => (
+                        <Link key={id} href={playerHref(id)}>
+                          {head(id, 28)}
+                        </Link>
+                      ))}
+                    </span>
+                    <span className="vc-num">{hoursText(g.hours)}</span>
+                    <span className="vc-when">
+                      {g.ids.map(name).join(", ")} · zwischen {dmTimeFmt.format(new Date(g.first))} und {dmTimeFmt.format(new Date(g.last))}
+                    </span>
+                  </li>
+                ))}
+            </ol>
+          </ShowMore>
+          {v.largest && (
+            <p className="vc-note">
+              Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
+            </p>
+          )}
+        </div>
+      </Section>
+
+      <Section title="Spieler" tone="white" wrap="stack">
+        <p className="vc-note">
+          Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler. „Spricht“ = Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv), „hört
+          nicht zu“ = durchgestrichener Lautsprecher am Kopf.
+        </p>
+        <ShowMore height={900} label="Spieler">
+          <div className="vc-scroll">
+            <table className="vc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Spieler</th>
+                  <th scope="col" className="vc-num">
+                    Zeit
+                  </th>
+                  <th scope="col" className="vc-num">
+                    Spricht
+                  </th>
+                  <th scope="col" className="vc-num">
+                    Hört nicht zu
+                  </th>
+                  <th scope="col">Meist mit</th>
+                  <th scope="col">
+                    <span className="sr-only">Zeitstrahl</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {players.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row">{who(p.id)}</th>
+                    <td className="vc-num">{hoursText(p.hours)}</td>
+                    <td className="vc-num">{p.talk == null ? "–" : `${p.talk} %`}</td>
+                    <td className="vc-num">{p.deaf == null ? "–" : `${p.deaf} %`}</td>
+                    <td>
+                      <span className="vc-heads">
+                        {p.partners
+                          .filter(([q]) => state.players[q])
+                          .map(([q, hrs]) => (
+                            <Link key={q} href={compareHref(p.id, q)} title={`${name(p.id)} und ${name(q)}: ${hoursText(hrs)} – vergleichen`}>
+                              {head(q)}
+                            </Link>
+                          ))}
+                      </span>
+                    </td>
+                    <td>
+                      <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
+                        Zeitstrahl
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ShowMore>
+      </Section>
 
       <section className="block" data-tone="paper">
         <div className="wrap vc-cols">

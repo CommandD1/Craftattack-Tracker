@@ -1,3 +1,6 @@
+import { playerHref } from "@/lib/playerHref";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -138,30 +141,26 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Offizielle Termine</p>
-          <h1 className="t-1">Events</h1>
+      <PageHead eyebrow="Offizielle Termine" title="Events">
+        <p>
+          Was auf dem Server geplant ist und wann. Die Termine kommen von der{" "}
+          <a href="https://craftattack.one/events/" target="_blank" rel="noopener">
+            offiziellen Events-Seite
+          </a>{" "}
+          und werden stündlich abgeglichen.
+          {fetchedAt && <span className="muted"> Stand: {ago(fetchedAt)}.</span>}
+        </p>
+        {mark && (
           <p>
-            Was auf dem Server geplant ist und wann. Die Termine kommen von der{" "}
-            <a href="https://craftattack.one/events/" target="_blank" rel="noopener">
-              offiziellen Events-Seite
-            </a>{" "}
-            und werden stündlich abgeglichen.
-            {fetchedAt && <span className="muted"> Stand: {ago(fetchedAt)}.</span>}
+            <Link href={playerHref(mark)}>{players[mark].name}</Link> war bei <strong>{current.length}</strong> von {ca14.length} Events von CraftAttack 14 mit
+            Teilnehmerliste dabei{older.length > 0 ? ` und bei ${older.length} aus früheren Staffeln` : ""}.
           </p>
-          {mark && (
-            <p>
-              <Link href={`/spieler/${encodeURIComponent(mark)}`}>{players[mark].name}</Link> war bei <strong>{current.length}</strong> von {ca14.length} Events von CraftAttack 14 mit
-              Teilnehmerliste dabei{older.length > 0 ? ` und bei ${older.length} aus früheren Staffeln` : ""}.
-            </p>
-          )}
-          <div className="page-pick">
-            <PlayerPickNav players={pick} value={mark} base="/events" label="Teilnehmer" />
-          </div>
-          <PlayerMemory value={mark} known={known} />
+        )}
+        <div className="page-pick">
+          <PlayerPickNav players={pick} value={mark} base="/events" label="Teilnehmer" />
         </div>
-      </section>
+        <PlayerMemory value={mark} known={known} />
+      </PageHead>
 
       <section className="block" data-tone="ender-2">
         <div className="wrap stack" style={{ "--stack": "32px" } as React.CSSProperties}>
@@ -216,20 +215,18 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
         </section>
       )}
 
-      <section className="block" data-tone="paper" style={older.length > 0 ? { paddingTop: 0 } : undefined}>
-        <div className="wrap">
-          <div className="section-head">
-            <div className="stack" style={{ "--stack": "8px" } as React.CSSProperties}>
-              <h2 className="t-2">Server-Chronik</h2>
-              <p className="lead">Was der Tracker selbst gesehen hat: Server an, Server aus, Start der Aufzeichnung.</p>
-            </div>
-            <Link className="btn btn--small" data-tone="white" href="/ereignisse?g=server">
-              Alle Server-Ereignisse
-            </Link>
+      <Section tone="paper" style={older.length > 0 ? { paddingTop: 0 } : undefined}>
+        <div className="section-head">
+          <div className="stack" style={{ "--stack": "8px" } as React.CSSProperties}>
+            <h2 className="t-2">Server-Chronik</h2>
+            <p className="lead">Was der Tracker selbst gesehen hat: Server an, Server aus, Start der Aufzeichnung.</p>
           </div>
-          <EventFeed events={serverEvents} empty="Seit Start des Trackers war der Server durchgehend online." />
+          <Link className="btn btn--small" data-tone="white" href="/ereignisse?g=server">
+            Alle Server-Ereignisse
+          </Link>
         </div>
-      </section>
+        <EventFeed events={serverEvents} empty="Seit Start des Trackers war der Server durchgehend online." />
+      </Section>
     </>
   );
 }

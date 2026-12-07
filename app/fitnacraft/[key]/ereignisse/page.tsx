@@ -1,3 +1,4 @@
+import { Section } from "@/components/Section";
 import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -92,64 +93,62 @@ async function Feed(props: PageProps<"/fitnacraft/[key]/ereignisse">) {
       <FcHead k={key} d={d} tab="/ereignisse" title="Ereignisse">
         <p>Alles, was auf Twitch rund um FitnaCraft passiert ist: Starts, Titel, Raids, große Abo-Geschenke und Cheers, geteilte Chats und die meistgesehenen Clips.</p>
       </FcHead>
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap stack">
-          <ul className="filters" aria-label="Art">
-            {TYPES.map((t) => (
-              <li key={t.key}>
-                <Link className="tag" href={href(t.key, spieler)} aria-current={t.key === filter.key ? "true" : undefined}>
-                  {t.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <ul className="filters" aria-label="Spieler">
-            <li>
-              <Link className="tag" href={href(filter.key, null)} aria-current={!spieler ? "true" : undefined}>
-                Alle Spieler
+      <Section tone="paper" tight wrap="stack">
+        <ul className="filters" aria-label="Art">
+          {TYPES.map((t) => (
+            <li key={t.key}>
+              <Link className="tag" href={href(t.key, spieler)} aria-current={t.key === filter.key ? "true" : undefined}>
+                {t.label}
               </Link>
             </li>
-            {d.players.map((p) => (
-              <li key={p.id}>
-                <Link className="tag" href={href(filter.key, p.id)} aria-current={spieler === p.id ? "true" : undefined}>
-                  {p.name}
-                </Link>
-              </li>
+          ))}
+        </ul>
+        <ul className="filters" aria-label="Spieler">
+          <li>
+            <Link className="tag" href={href(filter.key, null)} aria-current={!spieler ? "true" : undefined}>
+              Alle Spieler
+            </Link>
+          </li>
+          {d.players.map((p) => (
+            <li key={p.id}>
+              <Link className="tag" href={href(filter.key, p.id)} aria-current={spieler === p.id ? "true" : undefined}>
+                {p.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="box" data-tone="white">
+          <p className="muted">
+            {num(items.length)} Ereignisse{items.length > LIMIT ? ` – die neuesten ${LIMIT} stehen hier, ältere über die Filter` : ""}. Geschenke ab 10 Abos, Cheers ab 1.000 Bits.
+          </p>
+          <ShowMore height={1400} label="Ereignisse">
+            {[...byDay].map(([day, list]) => (
+              <div key={day}>
+                <h3 className="t-3 fc-feed__day">{dayLongFmt.format(Date.parse(`${day}T12:00:00Z`))}</h3>
+                <ul className="fc-feed">
+                  {list.map((f, i) => {
+                    const w = who(d, f.p);
+                    return (
+                      <li key={`${f.at}-${f.t}-${i}`}>
+                        <span className="num muted">{time(new Date(f.at).toISOString())}</span>
+                        <span>
+                          <span aria-hidden="true">{ICON[f.t]}</span>{" "}
+                          {w && (
+                            <Link className="fc-who" href={fcPlayerHref(key, w.id)}>
+                              <Head id={w.id} uuid={w.uuid} name={w.name} size={18} decorative /> <b>{w.name}</b>
+                            </Link>
+                          )}{" "}
+                          {text(d, f)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ))}
-          </ul>
-          <div className="box" data-tone="white">
-            <p className="muted">
-              {num(items.length)} Ereignisse{items.length > LIMIT ? ` – die neuesten ${LIMIT} stehen hier, ältere über die Filter` : ""}. Geschenke ab 10 Abos, Cheers ab 1.000 Bits.
-            </p>
-            <ShowMore height={1400} label="Ereignisse">
-              {[...byDay].map(([day, list]) => (
-                <div key={day}>
-                  <h3 className="t-3 fc-feed__day">{dayLongFmt.format(Date.parse(`${day}T12:00:00Z`))}</h3>
-                  <ul className="fc-feed">
-                    {list.map((f, i) => {
-                      const w = who(d, f.p);
-                      return (
-                        <li key={`${f.at}-${f.t}-${i}`}>
-                          <span className="num muted">{time(new Date(f.at).toISOString())}</span>
-                          <span>
-                            <span aria-hidden="true">{ICON[f.t]}</span>{" "}
-                            {w && (
-                              <Link className="fc-who" href={fcPlayerHref(key, w.id)}>
-                                <Head id={w.id} uuid={w.uuid} name={w.name} size={18} decorative /> <b>{w.name}</b>
-                              </Link>
-                            )}{" "}
-                            {text(d, f)}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </ShowMore>
-          </div>
+          </ShowMore>
         </div>
-      </section>
+      </Section>
     </>
   );
 }

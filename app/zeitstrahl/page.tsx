@@ -1,3 +1,7 @@
+import { SegLinks } from "@/components/Seg";
+import { playerHref } from "@/lib/playerHref";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -124,177 +128,165 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
 
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">Ein Tag auf dem Server</p>
-          <h1 className="t-1">Zeitstrahl</h1>
-          <p>
-            Wer an diesem Tag wann auf dem Server, live und im Voicechat war – im Zeitraffer und als Balken.
-            {nav.dataFrom && <> Daten an diesem Tag ab {time(new Date(nav.dataFrom).toISOString())} Uhr.</>}
-          </p>
+      <PageHead eyebrow="Ein Tag auf dem Server" title="Zeitstrahl">
+        <p>
+          Wer an diesem Tag wann auf dem Server, live und im Voicechat war – im Zeitraffer und als Balken.
+          {nav.dataFrom && <> Daten an diesem Tag ab {time(new Date(nav.dataFrom).toISOString())} Uhr.</>}
+        </p>
+      </PageHead>
+
+      <Section tone="paper" tight>
+        <div className="section-head">
+          <div>
+            <h2 className="t-2">{dayLong.format(nav.from + 12 * 3600_000)}</h2>
+            <p className="muted num" style={{ marginTop: 8 }}>
+              {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream
+              {peak !== null && <> · Spitze {num(peak)} gleichzeitig</>}
+            </p>
+          </div>
+          <DayPicker hrefs={dayHrefs} day={nav.day} today={nav.today} />
         </div>
-      </section>
 
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <h2 className="t-2">{dayLong.format(nav.from + 12 * 3600_000)}</h2>
-              <p className="muted num" style={{ marginTop: 8 }}>
-                {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream
-                {peak !== null && <> · Spitze {num(peak)} gleichzeitig</>}
-              </p>
-            </div>
-            <DayPicker hrefs={dayHrefs} day={nav.day} today={nav.today} />
+        <div className="zs-bar">
+          <SegLinks label="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "online" ? null : k })} scroll={false} />
+          <div className="zs-bar__pick">
+            <PlayerPickNav players={pick} value={player} base={href({ spieler: null })} label={view === "voicechat" ? "Spieler (mit seinen Gruppen)" : "Spieler hervorheben"} />
           </div>
+        </div>
+        <PlayerMemory value={player} known={pick.map((p) => p.id)} />
 
-          <div className="zs-bar">
-            <div className="gb__seg" role="group" aria-label="Ansicht">
-              {VIEWS.map((v) => (
-                <Link key={v.key} href={href({ ansicht: v.key === "online" ? null : v.key })} aria-current={view === v.key ? "true" : undefined} title={v.hint} scroll={false}>
-                  {v.label}
+        {view === "voicechat" ? (
+          <VoiceView nav={nav} now={now} online={unsorted} names={names} player={player} all={sp.alle === "1"} allHref={`${href({ alle: "1" })}#voicechat`} />
+        ) : (
+        <>
+        <div className="box" data-tone="white" id="zeitraffer" style={{ marginBottom: 24 }}>
+          <div className="stat-card__head">
+            <h3 className="t-3">Zeitraffer</h3>
+            <p className="muted">Alle fünf Minuten ein Bild. Abspielen oder mit dem Regler durch den Tag ziehen.</p>
+          </div>
+          {lapse && <Timelapse data={lapse} />}
+        </div>
+
+        <div className="box" data-tone="white" id="balken">
+          <div className="stat-card__head">
+            <h3 className="t-3">Wer war wann da</h3>
+            <p className="muted">Sortiert nach {SORTS.find((s) => s.key === sort)!.label.toLowerCase()}, die Summenspalte zeigt den Wert.</p>
+          </div>
+          <ul className="filters" aria-label="Sortieren nach" style={{ marginBottom: 12 }}>
+            {SORTS.map((s) => (
+              <li key={s.key}>
+                <Link className="tag" aria-current={sort === s.key ? "true" : undefined} href={sortHref(s.key)} title={s.hint}>
+                  {s.label}
                 </Link>
-              ))}
-            </div>
-            <div className="zs-bar__pick">
-              <PlayerPickNav players={pick} value={player} base={href({ spieler: null })} label={view === "voicechat" ? "Spieler (mit seinen Gruppen)" : "Spieler hervorheben"} />
-            </div>
-          </div>
-          <PlayerMemory value={player} known={pick.map((p) => p.id)} />
-
-          {view === "voicechat" ? (
-            <VoiceView nav={nav} now={now} online={unsorted} names={names} player={player} all={sp.alle === "1"} allHref={`${href({ alle: "1" })}#voicechat`} />
-          ) : (
-          <>
-          <div className="box" data-tone="white" id="zeitraffer" style={{ marginBottom: 24 }}>
-            <div className="stat-card__head">
-              <h3 className="t-3">Zeitraffer</h3>
-              <p className="muted">Alle fünf Minuten ein Bild. Abspielen oder mit dem Regler durch den Tag ziehen.</p>
-            </div>
-            {lapse && <Timelapse data={lapse} />}
-          </div>
-
-          <div className="box" data-tone="white" id="balken">
-            <div className="stat-card__head">
-              <h3 className="t-3">Wer war wann da</h3>
-              <p className="muted">Sortiert nach {SORTS.find((s) => s.key === sort)!.label.toLowerCase()}, die Summenspalte zeigt den Wert.</p>
-            </div>
-            <ul className="filters" aria-label="Sortieren nach" style={{ marginBottom: 12 }}>
-              {SORTS.map((s) => (
-                <li key={s.key}>
-                  <Link className="tag" aria-current={sort === s.key ? "true" : undefined} href={sortHref(s.key)} title={s.hint}>
-                    {s.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <ul className="legend" style={{ marginBottom: 12 }}>
-              <li>
-                <i style={{ background: "var(--presence)" }} /> auf dem Server
               </li>
+            ))}
+          </ul>
+          <ul className="legend" style={{ marginBottom: 12 }}>
+            <li>
+              <i style={{ background: "var(--presence)" }} /> auf dem Server
+            </li>
+            <li>
+              <i className="legend__afk" /> AFK (laut Server, ≥ 5 Min keine Bewegung)
+            </li>
+            <li>
+              <i className="legend__afk legend__afk--mobs" /> AFK, farmt Mobs (≥ 10 Mobs/Min)
+            </li>
+            <li>
+              <i className="legend__afk legend__afk--blocks" /> AFK, baut Blöcke ab (≥ 10 Blöcke/Min)
+            </li>
+            <li>
+              <i style={{ background: "var(--twitch)" }} /> live auf Twitch
+            </li>
+            <li>
+              <i style={{ background: "var(--youtube)" }} /> live nur auf YouTube
+            </li>
+            {nowPct !== null && (
               <li>
-                <i className="legend__afk" /> AFK (laut Server, ≥ 5 Min keine Bewegung)
+                <i style={{ background: "var(--ink)" }} /> jetzt
               </li>
-              <li>
-                <i className="legend__afk legend__afk--mobs" /> AFK, farmt Mobs (≥ 10 Mobs/Min)
-              </li>
-              <li>
-                <i className="legend__afk legend__afk--blocks" /> AFK, baut Blöcke ab (≥ 10 Blöcke/Min)
-              </li>
-              <li>
-                <i style={{ background: "var(--twitch)" }} /> live auf Twitch
-              </li>
-              <li>
-                <i style={{ background: "var(--youtube)" }} /> live nur auf YouTube
-              </li>
-              {nowPct !== null && (
-                <li>
-                  <i style={{ background: "var(--ink)" }} /> jetzt
-                </li>
-              )}
-            </ul>
-            {rows.length === 0 ? (
-              <p className="st-online__empty">An diesem Tag war niemand online{nav.dataFrom ? " – zumindest seit der Tracker läuft" : ""}.</p>
-            ) : (
-              <div className="gantt" role="table" aria-label="Online-Zeiten pro Spieler">
-                <div className="gantt__row gantt__head" role="row">
-                  <span />
-                  <div className="gantt__axis num" aria-hidden="true">
-                    {HOURS.map((h) => (
-                      <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                        {String(h).padStart(2, "0")}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="gantt__sum muted">{sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label}</span>
-                </div>
-                {rows.map((r, rowIndex) => (
-                  <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
-                    <Link className="gantt__name" href={`/spieler/${encodeURIComponent(r.id)}`} role="rowheader">
-                      <Head id={r.id} uuid={r.uuid} name={r.name} size={24} decorative />
-                      <span>{r.name}</span>
-                    </Link>
-                    <div className="gantt__track" role="cell">
-                      {r.online.map(([a, b], k) => (
-                        <span key={`o${k}`} className="gantt__on tip" style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} data-edge={edge(a, b)} data-tip={`${r.name} · ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`} tabIndex={0} />
-                      ))}
-                      {r.afk.map(([a, b, kind], k) => (
-                        <span key={`a${k}`} className="gantt__afk tip" data-kind={kind} style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} data-edge={edge(a, b)} data-tip={`${r.name} · ${kind ? AFK_TIP[kind] : "AFK"} ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`} tabIndex={0} />
-                      ))}
-                      {ytOnly[rowIndex].map((y, k) => (
-                        <GanttLiveSegment
-                          key={`y${k}`}
-                          youtube
-                          vod={y.vod}
-                          startOffset={y.offset}
-                          start={y.a}
-                          end={y.b}
-                          style={{ left: `${pct(y.a)}%`, width: `${Math.max(0.3, pct(y.b) - pct(y.a))}%` }}
-                          edge={edge(y.a, y.b)}
-                          tip={`${r.name} · live auf YouTube ${fmtSpan(y.a, y.b)} · ${duration((y.b - y.a) / 1000)} · „${y.title}“`}
-                        />
-                      ))}
-                      {r.live.map(([a, b], k) => (
-                        <GanttLiveSegment
-                          key={`l${k}`}
-                          vod={vodOffsets[rowIndex]?.[k]?.vod ?? null}
-                          startOffset={vodOffsets[rowIndex]?.[k]?.offset ?? null}
-                          start={a}
-                          end={b}
-                          style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }}
-                          edge={edge(a, b)}
-                          tip={`${r.name} · live ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`}
-                        />
-                      ))}
-                      {nowPct !== null && <span className="gantt__now" style={{ left: `${nowPct}%` }} />}
-                    </div>
-                    <span
-                      className="gantt__sum num"
-                      role="cell"
-                      title={`${duration(r.seconds)} online${r.afkSeconds > 0 ? ` · davon ${duration(r.afkSeconds)} AFK` : ""}${r.afkMobsSeconds > 0 ? ` · ${duration(r.afkMobsSeconds)} Mobs farmen` : ""}${r.afkBlocksSeconds > 0 ? ` · ${duration(r.afkBlocksSeconds)} Blöcke farmen` : ""}${r.liveSeconds > 0 ? ` · ${duration(r.liveSeconds)} live` : ""}`}
-                    >
-                      {sort === "spielzeit" ? (
-                        <>
-                          {duration(r.seconds)}
-                          {r.afkSeconds > 0 && <small className="gantt__afk-sum">{duration(r.afkSeconds)} AFK</small>}
-                        </>
-                      ) : (
-                        <>
-                          {sortValue(r, sort) > 0 ? duration(sortValue(r, sort)) : "–"}
-                          <small className="gantt__afk-sum">{duration(r.seconds)} online</small>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
             )}
-          </div>
-          <HowLink section="afk">Wie Sessions und AFK erkannt werden</HowLink>
-          </>
+          </ul>
+          {rows.length === 0 ? (
+            <p className="st-online__empty">An diesem Tag war niemand online{nav.dataFrom ? " – zumindest seit der Tracker läuft" : ""}.</p>
+          ) : (
+            <div className="gantt" role="table" aria-label="Online-Zeiten pro Spieler">
+              <div className="gantt__row gantt__head" role="row">
+                <span />
+                <div className="gantt__axis num" aria-hidden="true">
+                  {HOURS.map((h) => (
+                    <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
+                      {String(h).padStart(2, "0")}
+                    </span>
+                  ))}
+                </div>
+                <span className="gantt__sum muted">{sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label}</span>
+              </div>
+              {rows.map((r, rowIndex) => (
+                <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
+                  <Link className="gantt__name" href={playerHref(r.id)} role="rowheader">
+                    <Head id={r.id} uuid={r.uuid} name={r.name} size={24} decorative />
+                    <span>{r.name}</span>
+                  </Link>
+                  <div className="gantt__track" role="cell">
+                    {r.online.map(([a, b], k) => (
+                      <span key={`o${k}`} className="gantt__on tip" style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} data-edge={edge(a, b)} data-tip={`${r.name} · ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`} tabIndex={0} />
+                    ))}
+                    {r.afk.map(([a, b, kind], k) => (
+                      <span key={`a${k}`} className="gantt__afk tip" data-kind={kind} style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }} data-edge={edge(a, b)} data-tip={`${r.name} · ${kind ? AFK_TIP[kind] : "AFK"} ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`} tabIndex={0} />
+                    ))}
+                    {ytOnly[rowIndex].map((y, k) => (
+                      <GanttLiveSegment
+                        key={`y${k}`}
+                        youtube
+                        vod={y.vod}
+                        startOffset={y.offset}
+                        start={y.a}
+                        end={y.b}
+                        style={{ left: `${pct(y.a)}%`, width: `${Math.max(0.3, pct(y.b) - pct(y.a))}%` }}
+                        edge={edge(y.a, y.b)}
+                        tip={`${r.name} · live auf YouTube ${fmtSpan(y.a, y.b)} · ${duration((y.b - y.a) / 1000)} · „${y.title}“`}
+                      />
+                    ))}
+                    {r.live.map(([a, b], k) => (
+                      <GanttLiveSegment
+                        key={`l${k}`}
+                        vod={vodOffsets[rowIndex]?.[k]?.vod ?? null}
+                        startOffset={vodOffsets[rowIndex]?.[k]?.offset ?? null}
+                        start={a}
+                        end={b}
+                        style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }}
+                        edge={edge(a, b)}
+                        tip={`${r.name} · live ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`}
+                      />
+                    ))}
+                    {nowPct !== null && <span className="gantt__now" style={{ left: `${nowPct}%` }} />}
+                  </div>
+                  <span
+                    className="gantt__sum num"
+                    role="cell"
+                    title={`${duration(r.seconds)} online${r.afkSeconds > 0 ? ` · davon ${duration(r.afkSeconds)} AFK` : ""}${r.afkMobsSeconds > 0 ? ` · ${duration(r.afkMobsSeconds)} Mobs farmen` : ""}${r.afkBlocksSeconds > 0 ? ` · ${duration(r.afkBlocksSeconds)} Blöcke farmen` : ""}${r.liveSeconds > 0 ? ` · ${duration(r.liveSeconds)} live` : ""}`}
+                  >
+                    {sort === "spielzeit" ? (
+                      <>
+                        {duration(r.seconds)}
+                        {r.afkSeconds > 0 && <small className="gantt__afk-sum">{duration(r.afkSeconds)} AFK</small>}
+                      </>
+                    ) : (
+                      <>
+                        {sortValue(r, sort) > 0 ? duration(sortValue(r, sort)) : "–"}
+                        <small className="gantt__afk-sum">{duration(r.seconds)} online</small>
+                      </>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
-      </section>
+        <HowLink section="afk">Wie Sessions und AFK erkannt werden</HowLink>
+        </>
+        )}
+      </Section>
     </>
   );
 }

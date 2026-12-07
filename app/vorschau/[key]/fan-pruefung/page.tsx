@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
 import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -16,25 +18,17 @@ async function Inner(props: PageProps<"/vorschau/[key]/fan-pruefung">) {
   const data = await getFanOverview();
   return (
     <>
-      <section className="block page-head" data-tone="ender">
-        <div className="wrap">
-          <p className="eyebrow">
-            Vorschau · <Link href={`${root}/youtube-pruefung`}>YouTube prüfen</Link>
-          </p>
-          <h1>Fan-Kanäle prüfen</h1>
-          <p className="lead">
-            Kanäle, die laut YouTube-Suche seit Staffelbeginn CraftAttack-Uploads veröffentlicht haben, aber nicht zu den Teilnehmern gehören. Die Suche läuft einmal am
-            Tag und findet mit jedem Lauf mehr. „Fan“ nimmt den Kanal in die Auswertung auf, „Kein Fan“ blendet ihn aus (News, Reuploads, Zufallstreffer),
-            „Teilnehmer“ merkt ihn als fehlenden Kanal eines Spielers vor.
-            {data.searchedAt ? ` Letzte Suche ${dmTimeFmt.format(new Date(data.searchedAt))} Uhr, ${num(data.videos)} Uploads von ${num(data.channels.length)} Kanälen.` : " Noch keine Suche gelaufen."}
-          </p>
-        </div>
-      </section>
-      <section className="block">
-        <div className="wrap">
-          <FanReviewList items={data.channels} endpoint={`${root}/fan-pruefung/daten`} />
-        </div>
-      </section>
+      <PageHead eyebrow={<>Vorschau · <Link href={`${root}/youtube-pruefung`}>YouTube prüfen</Link></>} title="Fan-Kanäle prüfen">
+        <p className="lead">
+          Kanäle, die laut YouTube-Suche seit Staffelbeginn CraftAttack-Uploads veröffentlicht haben, aber nicht zu den Teilnehmern gehören. Die Suche läuft einmal am
+          Tag und findet mit jedem Lauf mehr. „Fan“ nimmt den Kanal in die Auswertung auf, „Kein Fan“ blendet ihn aus (News, Reuploads, Zufallstreffer),
+          „Teilnehmer“ merkt ihn als fehlenden Kanal eines Spielers vor.
+          {data.searchedAt ? ` Letzte Suche ${dmTimeFmt.format(new Date(data.searchedAt))} Uhr, ${num(data.videos)} Uploads von ${num(data.channels.length)} Kanälen.` : " Noch keine Suche gelaufen."}
+        </p>
+      </PageHead>
+      <Section>
+        <FanReviewList items={data.channels} endpoint={`${root}/fan-pruefung/daten`} />
+      </Section>
     </>
   );
 }

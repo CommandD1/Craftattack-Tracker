@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/Section";
 import { numberFmt } from "@/lib/format";
 import { dmShortFmt, dayLongFmt } from "@/lib/dateFormats";
 import Link from "next/link";
@@ -166,124 +167,117 @@ export function ProjectExplorer({ x, prs, milestones, root }: { x: ProjectNumber
 
   return (
     <>
-      <section className="block" data-tone="paper" aria-labelledby="pj-karte">
-        <div className="wrap">
-          <div className="pj-head">
-            <h2 className="t-2" id="pj-karte">
-              Wie alles zusammenhängt
-            </h2>
-            <div className="pj-filters" role="group" aria-label="Teilsystem hervorheben">
-              {FILTERS.map((f) => (
-                <button key={f.label} type="button" className="tag" data-tone={filter === f.key ? "ink" : "white"} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="pj-layout">
-            <div className="pj-scroll">
-              <svg className="pj-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Systemkarte: Quellen, Verarbeitung, Speicher und Ausgabe des Projekts">
-                {COLS.map((c, i) => (
-                  <text key={c} className="pj-col" x={colX(i) + NW / 2} y={26} textAnchor="middle">
-                    {c}
-                  </text>
-                ))}
-                {EDGES.map(([a, b, w]) => {
-                  const p = pos[a];
-                  const q = pos[b];
-                  const back = q.x < p.x; // Rückweg (Analysen → DB)
-                  const x1 = back ? p.x : p.x + NW;
-                  const x2 = back ? q.x + NW : q.x;
-                  const y1 = p.y + NH / 2 + (back ? 10 : a === "db" && b === "jobs" ? -10 : 0);
-                  const y2 = q.y + NH / 2 + (back ? 10 : a === "db" && b === "jobs" ? -10 : 0);
-                  const mx = (x1 + x2) / 2;
-                  const d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
-                  const lit = on(a) && on(b);
-                  return (
-                    <g key={`${a}-${b}`} className="pj-edge" data-lit={lit ? "" : undefined}>
-                      <path d={d} className="pj-edge__line" />
-                      <path d={d} className="pj-edge__flow" style={{ animationDuration: `${4.5 - w}s`, strokeWidth: 1.5 + w }} />
-                    </g>
-                  );
-                })}
-                {list.map((d) => {
-                  const p = pos[d.id];
-                  return (
-                    <g
-                      key={d.id}
-                      className="pj-node"
-                      data-dim={on(d.id) ? undefined : ""}
-                      data-sel={selected === d.id ? "" : undefined}
-                      transform={`translate(${p.x},${p.y})`}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`${d.label}: ${d.kicker}`}
-                      onMouseEnter={() => setHover(d.id)}
-                      onMouseLeave={() => setHover(null)}
-                      onFocus={() => setHover(d.id)}
-                      onBlur={() => setHover(null)}
-                      onClick={() => setSelected(d.id)}
-                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(d.id))}
-                    >
-                      <rect className="pj-node__shadow" x={5} y={5} width={NW} height={NH} />
-                      <rect className="pj-node__box" width={NW} height={NH} />
-                      <rect width={8} height={NH} style={{ fill: d.tone }} />
-                      <text className="pj-node__label" x={20} y={27}>
-                        {d.label}
-                      </text>
-                      <text className="pj-node__kicker" x={20} y={47}>
-                        {d.kicker}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-            <aside className="box pj-panel" data-tone="white" aria-live="polite">
-              <p className="eyebrow" style={{ color: "inherit" }}>
-                <i style={{ background: sel.tone }} /> {COLS[sel.col]} · {sel.kicker}
-              </p>
-              <h3 className="t-3">{sel.label}</h3>
-              <p>{sel.desc}</p>
-              {sel.facts(x).length > 0 && (
-                <ul className="pj-facts">
-                  {sel.facts(x).map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-              )}
-              {sel.links && (
-                <p className="pj-links">
-                  {sel.links.map((l) => (
-                    <Link key={l.href} className="tag" data-tone="white" href={l.href}>
-                      {l.label} →
-                    </Link>
-                  ))}
-                </p>
-              )}
-              <p className="pj-hint">Fahr über einen Baustein, um seinen Weg zu sehen; klick ihn an für Details.</p>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      <section className="block" data-tone="ink" aria-labelledby="pj-zahlen">
-        <div className="wrap">
-          <h2 className="t-2" id="pj-zahlen">
-            Was zusammengekommen ist
+      <Section labelledBy="pj-karte" tone="paper">
+        <div className="pj-head">
+          <h2 className="t-2" id="pj-karte">
+            Wie alles zusammenhängt
           </h2>
-          <div className="pj-counts" ref={countRef}>
-            <Counter run={run} value={x.polls} label="Abfragen von craftattack.one" sub="eine pro Minute" tone="var(--gold)" />
-            <Counter run={run} value={x.events} label="Ereignisse" sub={`${n(x.eventsBy.server ?? 0)} auf dem Server, ${n(x.eventsBy.twitch ?? 0)} auf Twitch`} tone="var(--presence)" />
-            <Counter run={run} value={x.playerHistory} label="Messpunkte je Spieler" sub="Minutenverlauf" tone="var(--sky)" />
-            <Counter run={run} value={x.clips} label="Twitch-Clips" tone="var(--twitch)" />
-            <Counter run={run} value={x.scan?.frames ?? 0} label="Videobilder gelesen" sub={x.scan ? `${pct(x.scan.done, x.scan.total)} des Scans` : undefined} tone="var(--twitch)" />
-            <Counter run={run} value={x.scan?.heads ?? 0} label="Köpfe im Voicechat" sub={x.scan ? `${pct(x.scan.known, x.scan.heads)} zugeordnet` : undefined} tone="var(--amethyst)" />
-            <Counter run={run} value={x.chat?.lines ?? 0} label="Ingame-Chatzeilen" sub="per Texterkennung" tone="var(--sky)" />
-            <Counter run={run} value={x.ytViews} label="YouTube-Aufrufe" sub={`${n(x.ytCa14)} CraftAttack-Uploads`} tone="var(--youtube)" />
+          <div className="pj-filters" role="group" aria-label="Teilsystem hervorheben">
+            {FILTERS.map((f) => (
+              <button key={f.label} type="button" className="tag" data-tone={filter === f.key ? "ink" : "white"} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                {f.label}
+              </button>
+            ))}
           </div>
         </div>
-      </section>
+        <div className="pj-layout">
+          <div className="pj-scroll">
+            <svg className="pj-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Systemkarte: Quellen, Verarbeitung, Speicher und Ausgabe des Projekts">
+              {COLS.map((c, i) => (
+                <text key={c} className="pj-col" x={colX(i) + NW / 2} y={26} textAnchor="middle">
+                  {c}
+                </text>
+              ))}
+              {EDGES.map(([a, b, w]) => {
+                const p = pos[a];
+                const q = pos[b];
+                const back = q.x < p.x; // Rückweg (Analysen → DB)
+                const x1 = back ? p.x : p.x + NW;
+                const x2 = back ? q.x + NW : q.x;
+                const y1 = p.y + NH / 2 + (back ? 10 : a === "db" && b === "jobs" ? -10 : 0);
+                const y2 = q.y + NH / 2 + (back ? 10 : a === "db" && b === "jobs" ? -10 : 0);
+                const mx = (x1 + x2) / 2;
+                const d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+                const lit = on(a) && on(b);
+                return (
+                  <g key={`${a}-${b}`} className="pj-edge" data-lit={lit ? "" : undefined}>
+                    <path d={d} className="pj-edge__line" />
+                    <path d={d} className="pj-edge__flow" style={{ animationDuration: `${4.5 - w}s`, strokeWidth: 1.5 + w }} />
+                  </g>
+                );
+              })}
+              {list.map((d) => {
+                const p = pos[d.id];
+                return (
+                  <g
+                    key={d.id}
+                    className="pj-node"
+                    data-dim={on(d.id) ? undefined : ""}
+                    data-sel={selected === d.id ? "" : undefined}
+                    transform={`translate(${p.x},${p.y})`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${d.label}: ${d.kicker}`}
+                    onMouseEnter={() => setHover(d.id)}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => setHover(d.id)}
+                    onBlur={() => setHover(null)}
+                    onClick={() => setSelected(d.id)}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(d.id))}
+                  >
+                    <rect className="pj-node__shadow" x={5} y={5} width={NW} height={NH} />
+                    <rect className="pj-node__box" width={NW} height={NH} />
+                    <rect width={8} height={NH} style={{ fill: d.tone }} />
+                    <text className="pj-node__label" x={20} y={27}>
+                      {d.label}
+                    </text>
+                    <text className="pj-node__kicker" x={20} y={47}>
+                      {d.kicker}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          <aside className="box pj-panel" data-tone="white" aria-live="polite">
+            <p className="eyebrow" style={{ color: "inherit" }}>
+              <i style={{ background: sel.tone }} /> {COLS[sel.col]} · {sel.kicker}
+            </p>
+            <h3 className="t-3">{sel.label}</h3>
+            <p>{sel.desc}</p>
+            {sel.facts(x).length > 0 && (
+              <ul className="pj-facts">
+                {sel.facts(x).map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            )}
+            {sel.links && (
+              <p className="pj-links">
+                {sel.links.map((l) => (
+                  <Link key={l.href} className="tag" data-tone="white" href={l.href}>
+                    {l.label} →
+                  </Link>
+                ))}
+              </p>
+            )}
+            <p className="pj-hint">Fahr über einen Baustein, um seinen Weg zu sehen; klick ihn an für Details.</p>
+          </aside>
+        </div>
+      </Section>
+
+      <Section id="pj-zahlen" title="Was zusammengekommen ist" tone="ink">
+        <div className="pj-counts" ref={countRef}>
+          <Counter run={run} value={x.polls} label="Abfragen von craftattack.one" sub="eine pro Minute" tone="var(--gold)" />
+          <Counter run={run} value={x.events} label="Ereignisse" sub={`${n(x.eventsBy.server ?? 0)} auf dem Server, ${n(x.eventsBy.twitch ?? 0)} auf Twitch`} tone="var(--presence)" />
+          <Counter run={run} value={x.playerHistory} label="Messpunkte je Spieler" sub="Minutenverlauf" tone="var(--sky)" />
+          <Counter run={run} value={x.clips} label="Twitch-Clips" tone="var(--twitch)" />
+          <Counter run={run} value={x.scan?.frames ?? 0} label="Videobilder gelesen" sub={x.scan ? `${pct(x.scan.done, x.scan.total)} des Scans` : undefined} tone="var(--twitch)" />
+          <Counter run={run} value={x.scan?.heads ?? 0} label="Köpfe im Voicechat" sub={x.scan ? `${pct(x.scan.known, x.scan.heads)} zugeordnet` : undefined} tone="var(--amethyst)" />
+          <Counter run={run} value={x.chat?.lines ?? 0} label="Ingame-Chatzeilen" sub="per Texterkennung" tone="var(--sky)" />
+          <Counter run={run} value={x.ytViews} label="YouTube-Aufrufe" sub={`${n(x.ytCa14)} CraftAttack-Uploads`} tone="var(--youtube)" />
+        </div>
+      </Section>
 
       <Timeline prs={prs} milestones={milestones} />
     </>
@@ -314,81 +308,76 @@ function Timeline({ prs, milestones }: { prs: ProjectPr[]; milestones: ProjectMi
   const areaTone: Record<string, string> = { tracker: "var(--presence)", video: "var(--gold)", youtube: "var(--youtube)" };
 
   return (
-    <section className="block" data-tone="paper" aria-labelledby="pj-verlauf">
-      <div className="wrap">
-        <h2 className="t-2" id="pj-verlauf">
-          Wie das Projekt gewachsen ist
-        </h2>
-        <p className="pj-lead">
-          Jedes Kästchen ist eine Änderung an der Website ({n(prs.length)} seit dem 13.10.), die Fahnen sind Meilensteine. Am meisten passierte am{" "}
-          {busiest ? dayLongFmt.format(new Date(`${busiest[0]}T12:00:00Z`)) : "–"} ({busiest?.[1].length} Änderungen). Klick auf einen Tag.
-        </p>
-        <div className="pj-scroll" onMouseLeave={() => setTip(null)}>
-          <svg className="pj-time" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label="Änderungen und Meilensteine pro Tag">
-            {days.map((d, i) => {
-              const list = byDay.get(d) ?? [];
-              const ms = msDay.get(d) ?? [];
-              const x = i * step;
-              return (
-                <g key={d} className="pj-day" data-sel={day === d ? "" : undefined} onClick={() => setDay(d)}>
-                  <rect className="pj-day__hit" x={x} y={0} width={step} height={TH} />
-                  {list.map((p, k) => (
-                    <rect
-                      key={p.pr}
-                      className="pj-pr"
-                      x={x + (step - cell) / 2}
-                      y={base - (k + 1) * (cell + 2)}
-                      width={cell}
-                      height={cell}
-                      onMouseEnter={() => setTip({ x: x + step / 2, y: base - (k + 1) * (cell + 2), text: `#${p.pr} · ${p.title}` })}
-                    />
-                  ))}
-                  {ms.map((m, k) => (
-                    <g key={m.title} onMouseEnter={() => setTip({ x: x + step / 2, y: 30, text: `${m.title}: ${m.text}` })}>
-                      <line x1={x + step / 2} x2={x + step / 2} y1={base} y2={22 + k * 30} className="pj-flagpole" />
-                      <rect x={x + step / 2} y={14 + k * 30} width={12} height={10} style={{ fill: areaTone[m.area] }} />
-                    </g>
-                  ))}
-                  {(i % 7 === 0 || d === last) && (
-                    <text className="pj-axis" x={x + step / 2} y={TH - 8} textAnchor="middle">
-                      {dmShortFmt.format(new Date(`${d}T12:00:00Z`))}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            {tip && (
-              <foreignObject x={Math.min(Math.max(0, tip.x - 160), TW - 320)} y={Math.max(0, tip.y - 64)} width={320} height={60} pointerEvents="none">
-                <div className="pj-tip">{tip.text}</div>
-              </foreignObject>
-            )}
-          </svg>
-        </div>
-        <p className="pj-legend">
-          <span><i style={{ background: "var(--presence)" }} /> Tracker</span>
-          <span><i style={{ background: "var(--gold)" }} /> Rückblick-Video</span>
-          <span><i style={{ background: "var(--youtube)" }} /> YouTube</span>
-        </p>
-        <div className="box pj-dayinfo" data-tone="white">
-          <h3 className="t-3">{dayLongFmt.format(new Date(`${day}T12:00:00Z`))}</h3>
-          {(msDay.get(day) ?? []).map((m) => (
-            <p key={m.title}>
-              <strong>{m.title}:</strong> {m.text}
-            </p>
-          ))}
-          {(byDay.get(day) ?? []).length ? (
-            <ul>
-              {(byDay.get(day) ?? []).map((p) => (
-                <li key={p.pr}>
-                  <span className="muted">#{p.pr}</span> {p.title}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">An diesem Tag keine Änderung an der Website.</p>
+    <Section id="pj-verlauf" title="Wie das Projekt gewachsen ist" tone="paper">
+      <p className="pj-lead">
+        Jedes Kästchen ist eine Änderung an der Website ({n(prs.length)} seit dem 13.10.), die Fahnen sind Meilensteine. Am meisten passierte am{" "}
+        {busiest ? dayLongFmt.format(new Date(`${busiest[0]}T12:00:00Z`)) : "–"} ({busiest?.[1].length} Änderungen). Klick auf einen Tag.
+      </p>
+      <div className="pj-scroll" onMouseLeave={() => setTip(null)}>
+        <svg className="pj-time" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label="Änderungen und Meilensteine pro Tag">
+          {days.map((d, i) => {
+            const list = byDay.get(d) ?? [];
+            const ms = msDay.get(d) ?? [];
+            const x = i * step;
+            return (
+              <g key={d} className="pj-day" data-sel={day === d ? "" : undefined} onClick={() => setDay(d)}>
+                <rect className="pj-day__hit" x={x} y={0} width={step} height={TH} />
+                {list.map((p, k) => (
+                  <rect
+                    key={p.pr}
+                    className="pj-pr"
+                    x={x + (step - cell) / 2}
+                    y={base - (k + 1) * (cell + 2)}
+                    width={cell}
+                    height={cell}
+                    onMouseEnter={() => setTip({ x: x + step / 2, y: base - (k + 1) * (cell + 2), text: `#${p.pr} · ${p.title}` })}
+                  />
+                ))}
+                {ms.map((m, k) => (
+                  <g key={m.title} onMouseEnter={() => setTip({ x: x + step / 2, y: 30, text: `${m.title}: ${m.text}` })}>
+                    <line x1={x + step / 2} x2={x + step / 2} y1={base} y2={22 + k * 30} className="pj-flagpole" />
+                    <rect x={x + step / 2} y={14 + k * 30} width={12} height={10} style={{ fill: areaTone[m.area] }} />
+                  </g>
+                ))}
+                {(i % 7 === 0 || d === last) && (
+                  <text className="pj-axis" x={x + step / 2} y={TH - 8} textAnchor="middle">
+                    {dmShortFmt.format(new Date(`${d}T12:00:00Z`))}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {tip && (
+            <foreignObject x={Math.min(Math.max(0, tip.x - 160), TW - 320)} y={Math.max(0, tip.y - 64)} width={320} height={60} pointerEvents="none">
+              <div className="pj-tip">{tip.text}</div>
+            </foreignObject>
           )}
-        </div>
+        </svg>
       </div>
-    </section>
+      <p className="pj-legend">
+        <span><i style={{ background: "var(--presence)" }} /> Tracker</span>
+        <span><i style={{ background: "var(--gold)" }} /> Rückblick-Video</span>
+        <span><i style={{ background: "var(--youtube)" }} /> YouTube</span>
+      </p>
+      <div className="box pj-dayinfo" data-tone="white">
+        <h3 className="t-3">{dayLongFmt.format(new Date(`${day}T12:00:00Z`))}</h3>
+        {(msDay.get(day) ?? []).map((m) => (
+          <p key={m.title}>
+            <strong>{m.title}:</strong> {m.text}
+          </p>
+        ))}
+        {(byDay.get(day) ?? []).length ? (
+          <ul>
+            {(byDay.get(day) ?? []).map((p) => (
+              <li key={p.pr}>
+                <span className="muted">#{p.pr}</span> {p.title}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">An diesem Tag keine Änderung an der Website.</p>
+        )}
+      </div>
+    </Section>
   );
 }

@@ -1,7 +1,8 @@
+import { Fig } from "@/components/Fig";
+import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FigValue } from "@/components/FigValue";
 import { Head } from "@/components/Head";
 import { fcBase, fcData, fcGate, type FcPlayer } from "@/lib/fitnacraft";
 import { dateTime, duration, num } from "@/lib/format";
@@ -89,218 +90,184 @@ async function Overview(props: PageProps<"/fitnacraft/[key]">) {
         </p>
       </FcHead>
 
-      <section className="block block--tight" data-tone="ink">
-        <div className="wrap">
-          <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="white">
-              <dt title="CraftAttack-Mitglieder mit mindestens einer FitnaCraft-Session">Spieler</dt>
-              <FigValue>{num(d.players.length)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="Stream-Zeit aller Spieler auf FitnaCraft zusammen">Stream-Zeit</dt>
-              <FigValue>{hours(totalSec)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="Zuschauer × Stunden, über alle FitnaCraft-Streams">Zuschauer-Stunden</dt>
-              <FigValue>{num(viewerHours)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={`Höchste Summe der Zuschauer aller FitnaCraft-Streams, ${dateTime(new Date(peakVAt).toISOString())}`}>Spitze Zuschauer</dt>
-              <FigValue>{num(peakV)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={`Meiste Spieler gleichzeitig live auf FitnaCraft, ${dateTime(new Date(peakNAt).toISOString())}`}>Gleichzeitig live</dt>
-              <FigValue>{num(peakN)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title="Summe der Follower-Zuwächse während der FitnaCraft-Streams">Neue Follower</dt>
-              <FigValue>{`+${num(followers)}`}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={`${num(paid)} neue oder verlängerte, ${num(gift)} verschenkte`}>Abos</dt>
-              <FigValue>{num(paid + gift)}</FigValue>
-            </div>
-            <div className="box st-fig" data-tone="white">
-              <dt title={`Clips aus FitnaCraft-Streams · dazu ${num(bits)} Bits aus Cheers`}>Clips</dt>
-              <FigValue>{num(clips)}</FigValue>
-            </div>
-          </dl>
-        </div>
-      </section>
+      <Section tone="ink" tight>
+        <dl className="grid st-figs">
+          <Fig tone="white" label="Spieler" hint="CraftAttack-Mitglieder mit mindestens einer FitnaCraft-Session">{num(d.players.length)}</Fig>
+          <Fig tone="white" label="Stream-Zeit" hint="Stream-Zeit aller Spieler auf FitnaCraft zusammen">{hours(totalSec)}</Fig>
+          <Fig tone="white" label="Zuschauer-Stunden" hint="Zuschauer × Stunden, über alle FitnaCraft-Streams">{num(viewerHours)}</Fig>
+          <Fig tone="white" label="Spitze Zuschauer" hint={`Höchste Summe der Zuschauer aller FitnaCraft-Streams, ${dateTime(new Date(peakVAt).toISOString())}`}>{num(peakV)}</Fig>
+          <Fig tone="white" label="Gleichzeitig live" hint={`Meiste Spieler gleichzeitig live auf FitnaCraft, ${dateTime(new Date(peakNAt).toISOString())}`}>{num(peakN)}</Fig>
+          <Fig tone="white" label="Neue Follower" hint="Summe der Follower-Zuwächse während der FitnaCraft-Streams">{`+${num(followers)}`}</Fig>
+          <Fig tone="white" label="Abos" hint={`${num(paid)} neue oder verlängerte, ${num(gift)} verschenkte`}>{num(paid + gift)}</Fig>
+          <Fig tone="white" label="Clips" hint={`Clips aus FitnaCraft-Streams · dazu ${num(bits)} Bits aus Cheers`}>{num(clips)}</Fig>
+        </dl>
+      </Section>
 
-      <section className="block block--tight mig" data-tone="paper">
-        <div className="wrap stack">
-          <div className="section-head">
-            <div>
-              <h2 className="t-2">Wohin die Zuschauer gingen</h2>
-              <p className="muted">
-                Zuschauer aller erfassten CraftAttack-Mitglieder, je Stunde gemittelt: auf FitnaCraft, auf CraftAttack oder bei anderen Inhalten.
-              </p>
-            </div>
-          </div>
-          <div className="box" data-tone="white">
-            <FcStackChart
-              times={times}
-              label="Zuschauer der CraftAttack-Mitglieder je Stunde nach Ort"
-              series={[
-                { name: "FitnaCraft", cls: "mig__c1", values: agg.fc },
-                { name: "CraftAttack", cls: "mig__c2", values: agg.ca },
-                { name: "Andere Inhalte", cls: "mig__c0", values: agg.other },
-              ]}
-              marker={{ at: d.from, label: "erster FitnaCraft-Stream" }}
-            />
-          </div>
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Tag für Tag</h3>
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Tag</th>
-                    <th className="num" title="Spieler live auf FitnaCraft">FitnaCraft</th>
-                    <th className="num" title="Spieler auf CraftAttack und live">CraftAttack</th>
-                    <th className="num" title="Zuschauer-Stunden auf FitnaCraft">Zuschauer-Std FC</th>
-                    <th className="num" title="Zuschauer-Stunden auf CraftAttack">Zuschauer-Std CA</th>
-                    <th className="num" title="Anteil FitnaCraft an FC + CA">Anteil FC</th>
-                    <th className="num" title="Höchste Zuschauersumme auf FitnaCraft">Spitze FC</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {days.map((x) => (
-                    <tr key={x.day}>
-                      <td>
-                        {x.fcPlayers ? (
-                          <Link href={`${base}/zeitstrahl?tag=${x.day}`}>{new Date(`${x.day}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}</Link>
-                        ) : (
-                          new Date(`${x.day}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })
-                        )}
-                      </td>
-                      <td className="num">{x.fcPlayers || "–"}</td>
-                      <td className="num">{x.caPlayers || "–"}</td>
-                      <td className="num">{x.fcVh ? num(x.fcVh) : "–"}</td>
-                      <td className="num">{x.caVh ? num(x.caVh) : "–"}</td>
-                      <td className="num">{x.fcVh + x.caVh ? `${Math.round((x.fcVh / (x.fcVh + x.caVh)) * 100)} %` : "–"}</td>
-                      <td className="num">{x.fcPeakV ? num(x.fcPeakV) : "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="block block--tight" data-tone="paper" id="bestenliste">
-        <div className="wrap stack">
-          <div className="section-head">
-            <div>
-              <h2 className="t-2">Bestenliste</h2>
-              <p className="muted">
-                Sortiert nach „{sort.label}“ ({sort.hint}), Spaltenkopf anklicken zum Umsortieren. {winners} von {d.players.filter((p) => p.caAvgViewers).length} hatten auf FitnaCraft im Schnitt mehr Zuschauer als auf CraftAttack.
-              </p>
-            </div>
-          </div>
-          <div className="box" data-tone="white">
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th className="num">#</th>
-                    <th>Spieler</th>
-                    {SORTS.map((s) => (
-                      <th key={s.key} className="num" title={s.hint}>
-                        <Link href={`${base}${s.key === "zeit" ? "" : `?sortieren=${s.key}`}#bestenliste`} aria-current={s.key === sort.key ? "true" : undefined} scroll={false}>
-                          {s.label}
-                        </Link>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {players.map((p, i) => (
-                    <tr key={p.id}>
-                      <td className="num">{i + 1}</td>
-                      <td>
-                        <Link className="fc-who" href={fcPlayerHref(key, p.id)}>
-                          <Head id={p.id} uuid={p.uuid} name={p.name} size={22} decorative /> {p.name}
-                        </Link>
-                      </td>
-                      <td className="num">{hours(p.seconds)}</td>
-                      <td className="num">{num(p.avgViewers)}</td>
-                      <td className="num" title={p.caAvgViewers ? `CraftAttack ⌀ ${num(p.caAvgViewers)}` : "Nie auf CraftAttack gestreamt"}>
-                        {change(p.avgViewers, p.caAvgViewers)}
-                      </td>
-                      <td className="num">{num(p.peakViewers)}</td>
-                      <td className="num">{num(p.viewerHours)}</td>
-                      <td className="num">+{num(p.followerGain)}</td>
-                      <td className="num" title={`${num(p.paidSubs)} neu/verlängert · ${num(p.giftSubs)} verschenkt`}>
-                        {num(p.paidSubs + p.giftSubs)}
-                      </td>
-                      <td className="num">{num(p.bits)}</td>
-                      <td className="num">{num(p.clips)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap fc-two">
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Rekorde</h3>
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <tbody>
-                  {records.map((r) => (
-                    <tr key={r.label}>
-                      <td>{r.label}</td>
-                      <td>
-                        <Link className="fc-who" href={fcPlayerHref(key, r.id)}>
-                          <Head id={r.id} uuid={d.names[r.id]?.[1]} name={name(r.id)} size={20} decorative /> {name(r.id)}
-                        </Link>
-                      </td>
-                      <td className="num" title={r.sub ?? undefined}>
-                        {r.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Tagesrhythmus</h3>
-            <p className="muted" style={{ marginBottom: 12 }}>
-              Wie viele Spieler im Schnitt zu jeder Uhrzeit live auf FitnaCraft waren.
+      <Section tone="paper" tight className="mig" wrap="stack">
+        <div className="section-head">
+          <div>
+            <h2 className="t-2">Wohin die Zuschauer gingen</h2>
+            <p className="muted">
+              Zuschauer aller erfassten CraftAttack-Mitglieder, je Stunde gemittelt: auf FitnaCraft, auf CraftAttack oder bei anderen Inhalten.
             </p>
-            <FcBars
-              values={hoursAll}
-              labels={hoursAll.map((_, h) => hourLabel(h))}
-              tips={hoursAll.map((v, h) => `${hourLabel(h)}–${hourLabel((h + 1) % 24)} Uhr · ⌀ ${(v / 3600 / dayCount).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Spieler live`)}
-              label="Durchschnittlich live auf FitnaCraft je Uhrzeit"
-              tickEvery={3}
-            />
           </div>
         </div>
-      </section>
-
-      <section className="block block--tight" data-tone="paper">
-        <div className="wrap">
-          <details className="box" data-tone="white">
-            <summary className="t-3">Wie FitnaCraft erkannt wird</summary>
-            <ul style={{ marginTop: 12 }}>
-              <li>Eine Minute zählt als FitnaCraft, wenn der Spieler live war, in der Kategorie Minecraft streamte, gerade nicht auf CraftAttack online war und der Titel „FitnaCraft“ nannte (auch „Fitna Craft“).</li>
-              <li>Nicht gezählt: VOD-Wiederholungen („💥 VOD 💥“), Titel mit „vorbei“ und alles nach dem Finale am 10. November.</li>
-              <li>Unterbrechungen bis 10 Minuten gehören zur selben Session; Schnipsel unter 3 Minuten fallen weg.</li>
-              <li>Abos, Bits, Clips und Follower zählen nur, wenn sie während einer FitnaCraft-Session passierten. Der FitnaCraft-Server selbst wurde nie abgefragt, deshalb gibt es keine Spielwerte wie Tode oder Blöcke.</li>
-              <li>24/7-Streams mit FitnaCraft im Titel zählen auch dann, wenn der Streamer gerade schlief – Twitch verrät das nicht.</li>
-            </ul>
-          </details>
+        <div className="box" data-tone="white">
+          <FcStackChart
+            times={times}
+            label="Zuschauer der CraftAttack-Mitglieder je Stunde nach Ort"
+            series={[
+              { name: "FitnaCraft", cls: "mig__c1", values: agg.fc },
+              { name: "CraftAttack", cls: "mig__c2", values: agg.ca },
+              { name: "Andere Inhalte", cls: "mig__c0", values: agg.other },
+            ]}
+            marker={{ at: d.from, label: "erster FitnaCraft-Stream" }}
+          />
         </div>
-      </section>
+        <div className="box" data-tone="white">
+          <h3 className="t-3">Tag für Tag</h3>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Tag</th>
+                  <th className="num" title="Spieler live auf FitnaCraft">FitnaCraft</th>
+                  <th className="num" title="Spieler auf CraftAttack und live">CraftAttack</th>
+                  <th className="num" title="Zuschauer-Stunden auf FitnaCraft">Zuschauer-Std FC</th>
+                  <th className="num" title="Zuschauer-Stunden auf CraftAttack">Zuschauer-Std CA</th>
+                  <th className="num" title="Anteil FitnaCraft an FC + CA">Anteil FC</th>
+                  <th className="num" title="Höchste Zuschauersumme auf FitnaCraft">Spitze FC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((x) => (
+                  <tr key={x.day}>
+                    <td>
+                      {x.fcPlayers ? (
+                        <Link href={`${base}/zeitstrahl?tag=${x.day}`}>{new Date(`${x.day}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}</Link>
+                      ) : (
+                        new Date(`${x.day}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })
+                      )}
+                    </td>
+                    <td className="num">{x.fcPlayers || "–"}</td>
+                    <td className="num">{x.caPlayers || "–"}</td>
+                    <td className="num">{x.fcVh ? num(x.fcVh) : "–"}</td>
+                    <td className="num">{x.caVh ? num(x.caVh) : "–"}</td>
+                    <td className="num">{x.fcVh + x.caVh ? `${Math.round((x.fcVh / (x.fcVh + x.caVh)) * 100)} %` : "–"}</td>
+                    <td className="num">{x.fcPeakV ? num(x.fcPeakV) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Section>
+
+      <Section anchor="bestenliste" tone="paper" tight wrap="stack">
+        <div className="section-head">
+          <div>
+            <h2 className="t-2">Bestenliste</h2>
+            <p className="muted">
+              Sortiert nach „{sort.label}“ ({sort.hint}), Spaltenkopf anklicken zum Umsortieren. {winners} von {d.players.filter((p) => p.caAvgViewers).length} hatten auf FitnaCraft im Schnitt mehr Zuschauer als auf CraftAttack.
+            </p>
+          </div>
+        </div>
+        <div className="box" data-tone="white">
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th className="num">#</th>
+                  <th>Spieler</th>
+                  {SORTS.map((s) => (
+                    <th key={s.key} className="num" title={s.hint}>
+                      <Link href={`${base}${s.key === "zeit" ? "" : `?sortieren=${s.key}`}#bestenliste`} aria-current={s.key === sort.key ? "true" : undefined} scroll={false}>
+                        {s.label}
+                      </Link>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {players.map((p, i) => (
+                  <tr key={p.id}>
+                    <td className="num">{i + 1}</td>
+                    <td>
+                      <Link className="fc-who" href={fcPlayerHref(key, p.id)}>
+                        <Head id={p.id} uuid={p.uuid} name={p.name} size={22} decorative /> {p.name}
+                      </Link>
+                    </td>
+                    <td className="num">{hours(p.seconds)}</td>
+                    <td className="num">{num(p.avgViewers)}</td>
+                    <td className="num" title={p.caAvgViewers ? `CraftAttack ⌀ ${num(p.caAvgViewers)}` : "Nie auf CraftAttack gestreamt"}>
+                      {change(p.avgViewers, p.caAvgViewers)}
+                    </td>
+                    <td className="num">{num(p.peakViewers)}</td>
+                    <td className="num">{num(p.viewerHours)}</td>
+                    <td className="num">+{num(p.followerGain)}</td>
+                    <td className="num" title={`${num(p.paidSubs)} neu/verlängert · ${num(p.giftSubs)} verschenkt`}>
+                      {num(p.paidSubs + p.giftSubs)}
+                    </td>
+                    <td className="num">{num(p.bits)}</td>
+                    <td className="num">{num(p.clips)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Section>
+
+      <Section tone="paper" tight wrap="fc-two">
+        <div className="box" data-tone="white">
+          <h3 className="t-3">Rekorde</h3>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <tbody>
+                {records.map((r) => (
+                  <tr key={r.label}>
+                    <td>{r.label}</td>
+                    <td>
+                      <Link className="fc-who" href={fcPlayerHref(key, r.id)}>
+                        <Head id={r.id} uuid={d.names[r.id]?.[1]} name={name(r.id)} size={20} decorative /> {name(r.id)}
+                      </Link>
+                    </td>
+                    <td className="num" title={r.sub ?? undefined}>
+                      {r.value}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="box" data-tone="white">
+          <h3 className="t-3">Tagesrhythmus</h3>
+          <p className="muted" style={{ marginBottom: 12 }}>
+            Wie viele Spieler im Schnitt zu jeder Uhrzeit live auf FitnaCraft waren.
+          </p>
+          <FcBars
+            values={hoursAll}
+            labels={hoursAll.map((_, h) => hourLabel(h))}
+            tips={hoursAll.map((v, h) => `${hourLabel(h)}–${hourLabel((h + 1) % 24)} Uhr · ⌀ ${(v / 3600 / dayCount).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Spieler live`)}
+            label="Durchschnittlich live auf FitnaCraft je Uhrzeit"
+            tickEvery={3}
+          />
+        </div>
+      </Section>
+
+      <Section tone="paper" tight>
+        <details className="box" data-tone="white">
+          <summary className="t-3">Wie FitnaCraft erkannt wird</summary>
+          <ul style={{ marginTop: 12 }}>
+            <li>Eine Minute zählt als FitnaCraft, wenn der Spieler live war, in der Kategorie Minecraft streamte, gerade nicht auf CraftAttack online war und der Titel „FitnaCraft“ nannte (auch „Fitna Craft“).</li>
+            <li>Nicht gezählt: VOD-Wiederholungen („💥 VOD 💥“), Titel mit „vorbei“ und alles nach dem Finale am 10. November.</li>
+            <li>Unterbrechungen bis 10 Minuten gehören zur selben Session; Schnipsel unter 3 Minuten fallen weg.</li>
+            <li>Abos, Bits, Clips und Follower zählen nur, wenn sie während einer FitnaCraft-Session passierten. Der FitnaCraft-Server selbst wurde nie abgefragt, deshalb gibt es keine Spielwerte wie Tode oder Blöcke.</li>
+            <li>24/7-Streams mit FitnaCraft im Titel zählen auch dann, wenn der Streamer gerade schlief – Twitch verrät das nicht.</li>
+          </ul>
+        </details>
+      </Section>
     </>
   );
 }
