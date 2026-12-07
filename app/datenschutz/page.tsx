@@ -357,7 +357,7 @@ export default function Datenschutz() {
               </li>
               <li>
                 Von <strong>YouTube</strong> (offizielle Schnittstelle) zu den Kanälen, die die Teilnehmer selbst verlinken:
-                Uploads mit Titel, Datum, Länge und Aufrufen, Livestreams und Abozahlen; dazu Abo-Schätzungen von Mixerno
+                Uploads mit Titel, Datum, Länge und Aufrufen, Livestreams und Abozahlen; daraus geschätzte Werbeeinnahmen; dazu Abo-Schätzungen von Mixerno
                 (mixerno.space) und ältere Abo-Verläufe von den öffentlichen Statistikseiten von vidIQ
               </li>
               <li>

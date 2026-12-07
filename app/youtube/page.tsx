@@ -16,7 +16,8 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/core/data";
-import { num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { num, bigNum, bigParts, dec, eur } from "@/lib/ui/format";
+import { sumEarnings, uploadEarnings, YT_MIN_SUBS, type YtEarnings } from "@/lib/youtube/youtubeEarnings";
 import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtube/youtubePage";
 import { getYoutubeSubs } from "@/lib/youtube/youtubeSubsView";
 import { SubsSection } from "./SubsSection";
@@ -39,6 +40,9 @@ const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
 
 const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
 const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
+/** Geschätzte Euro auf zwei Stellen gerundet, damit sie nicht genauer wirken als sie sind */
+const eurRough = (n: number) => eur(n < 10 ? n : Number(n.toPrecision(2)));
+const eurRange = (e: YtEarnings) => `${eurRough(e.low)} bis ${eurRough(e.high)}`;
 const h = (s: number) => `${dec(s / 3600)} h`;
 const factor = (f: number) => `×${f.toLocaleString("de-DE", { maximumFractionDigits: f >= 10 ? 0 : 1, minimumFractionDigits: f >= 10 ? 0 : 1 })}`;
 const len = (s: number | null) => (s === null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} h` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
@@ -175,6 +179,10 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   const all = data.videos.filter((v) => state.players[v.player]);
   const mine = player ? all.filter((v) => v.player === player) : all;
 
+  const channelSubs = new Map(data.channels.map((c) => [c.id, c.subs]));
+  const earnOf = new Map(all.map((v) => [v.id, uploadEarnings(v, channelSubs.get(v.channel), data.made)]));
+  const earnSum = (vs: YtVideo[]) => sumEarnings(vs.map((v) => earnOf.get(v.id)!));
+
   // Je Creator
   const per = creators
     .map((p) => {
@@ -194,6 +202,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
         likes,
         comments,
         subs,
+        earn: earnSum(vs),
         avg: views / Math.max(1, vs.length),
         likeRate: views ? (likes / views) * 1000 : 0,
         share: data.seasonUploads[p] ? vs.filter((v) => v.at >= Date.parse(`${SEASON_DAY}T10:00:00Z`)).length / data.seasonUploads[p] : null,
@@ -212,6 +221,8 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   const liveS = sum((v) => v.liveS ?? 0);
   const myChannels = data.channels.filter((c) => (player ? c.player === player : creators.includes(c.player)) && all.some((v) => v.channel === c.id));
   const subs = myChannels.reduce((s, c) => s + (c.subs ?? 0), 0);
+
+  const earn = earnSum(mine);
 
   // Tagesverlauf
   const lastDay = dayOf(data.made);
@@ -250,7 +261,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   // Formate
   const formats = FORMATS.map((f) => {
     const vs = mine.filter((v) => v.format === f.key);
-    return { ...f, n: vs.length, views: vs.reduce((s, v) => s + v.views, 0), med: median(vs.map((v) => v.views)) };
+    return { ...f, n: vs.length, views: vs.reduce((s, v) => s + v.views, 0), earn: earnSum(vs), med: median(vs.map((v) => v.views)) };
   });
   const maxFmtViews = Math.max(1, ...formats.map((f) => f.views));
 
@@ -286,7 +297,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
 
   const base = "/youtube";
 
-  return { player, name, pick, base, creators, mine, views, likes, comments, liveS, subs, me, per, rank, data, all, perDay, peak, chartDays, span, twitchKnown, insightDay, viewDays, top, who, maxCreatorViews, formats, maxFmtViews, named, maxNamed, namedBy, maxNamedBy, medianBonus, bonusUp, bonus, bonusSkipped, liveRows, maxLive, subsHist };
+  return { player, name, pick, base, creators, mine, views, likes, comments, liveS, subs, earn, me, per, rank, data, all, perDay, peak, chartDays, span, twitchKnown, insightDay, viewDays, top, who, maxCreatorViews, formats, maxFmtViews, named, maxNamed, namedBy, maxNamedBy, medianBonus, bonusUp, bonus, bonusSkipped, liveRows, maxLive, subsHist };
 }
 type YoutubeView = Awaited<ReturnType<typeof loadYoutube>>;
 
@@ -308,6 +319,8 @@ async function Youtube(props: PageProps<"/youtube">) {
       <TopVideos v={v} />
 
       <CreatorTabelle v={v} />
+
+      <Einnahmen v={v} />
 
       <Formate v={v} />
 
@@ -347,12 +360,13 @@ function Kopf({ v }: { v: YoutubeView }) {
 
 /** Kacheln mit den Summen */
 function Kennzahlen({ v }: { v: YoutubeView }) {
-  const { mine, views, likes, comments, liveS, subs, player, me, per, rank, creators } = v;
+  const { mine, views, likes, comments, liveS, subs, earn, player, me, per, rank, creators } = v;
   return (
     <Section tone="ink" tight>
-      <dl className="grid st-figs st-figs--7">
+      <dl className="grid st-figs">
         <Fig href={boardHref("youtubeUploads")} tone="youtube" label="Uploads">{num(mine.length)}</Fig>
         <Fig href={boardHref("youtubeViews")} tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller CraftAttack-Uploads" unit={bigParts(views)[1]}>{bigParts(views)[0]}</Fig>
+        <Fig href={"#yt-einnahmen"} tone="white" label="Einnahmen (geschätzt)" hint={`Werbeeinnahmen, geschätzt: ${eurRange(earn)}`}>{eurRough(earn.mid)}</Fig>
         <Fig tone="white" label="Likes" unit={bigParts(likes)[1]}>{bigParts(likes)[0]}</Fig>
         <Fig tone="white" label="Kommentare" unit={bigParts(comments)[1]}>{bigParts(comments)[0]}</Fig>
         <Fig href={"#yt-live"} tone="white" label="Live auf YouTube" hint="Live-Zeit der CraftAttack-Livestreams auf YouTube" unit="h">{dec(liveS / 3600, 0)}</Fig>
@@ -507,6 +521,7 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
               { label: "V / S / L", num: true, hint: "Videos / Shorts / Livestreams" },
               { label: "Aufrufe", num: true },
               "",
+              { label: "Einnahmen", num: true, hint: "Werbeeinnahmen, geschätzt aus Aufrufen, Länge und Jahreszeit" },
               { label: "Ø je Upload", num: true },
               { label: "Likes ‰", num: true, hint: "Likes je 1.000 Aufrufe" },
               { label: "Anteil CA", num: true },
@@ -529,6 +544,7 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
                 <td className="yt-barcell">
                   <Bar v={r.views} max={maxCreatorViews} />
                 </td>
+                <td className="yt-num" title={eurRange(r.earn)}>{r.earn.mid ? `≈ ${eurRough(r.earn.mid)}` : "–"}</td>
                 <td className="yt-num">{bigNum(r.avg)}</td>
                 <td className="yt-num">{dec(r.likeRate)}</td>
                 <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
@@ -539,6 +555,51 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
         </ShowMore>
       </Section>
     )
+  );
+}
+
+/** Geschätzte Werbeeinnahmen je Format mit Spanne und Rechenweg */
+function Einnahmen({ v }: { v: YoutubeView }) {
+  const { player, name, earn, formats } = v;
+  return (
+    <Section id="yt-einnahmen" title="Geschätzte Einnahmen" tone="paper">
+      <p className="yt-lead">
+        Die CraftAttack-Uploads{player ? ` von ${name(player)}` : ""} haben geschätzt <strong>{eurRange(earn)}</strong> Werbeeinnahmen gebracht, am ehesten etwa{" "}
+        <strong>{eurRough(earn.mid)}</strong>. Das ist der Anteil der Creator nach Abzug von YouTube, vor Steuern.
+      </p>
+      <DataTable
+        head={[
+          "Art",
+          { label: "Aufrufe", num: true },
+          { label: "Je 1.000 Aufrufe", num: true, hint: "Mittlerer Wert geteilt durch die Aufrufe" },
+          { label: "Spanne", num: true },
+          { label: "Mittlerer Wert", num: true },
+        ]}
+      >
+        {formats.map((f) => (
+          <tr key={f.key}>
+            <td>
+              <i className={`yt-key yt-key--${f.key}`} /> {f.plural}
+            </td>
+            <td className="yt-num">{bigNum(f.views)}</td>
+            <td className="yt-num">{f.earn.mid ? `${((f.earn.mid / f.views) * 1000).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : "–"}</td>
+            <td className="yt-num">{f.earn.high ? eurRange(f.earn) : "–"}</td>
+            <td className="yt-num">
+              <strong>{f.earn.mid ? `≈ ${eurRough(f.earn.mid)}` : "–"}</strong>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      <p className="yt-lead muted">
+        Grundlage sind die echten Zahlen, die Trymacs in{" "}
+        <a href={watch("x7rSVUSdzCo")} target="_blank" rel="noopener noreferrer">
+          „Ich LEAKE alle YT EINNAHMEN“
+        </a>{" "}
+        für drei seiner Kanäle zeigt: rund 20 bis 23 € je 1.000 Stunden Wiedergabezeit. Wie lange zugeschaut wird, ist aus der Länge der Uploads geschätzt, dazu kommt ein
+        Aufschlag für die höheren Werbepreise vor Weihnachten. Andere Creator können deutlich abweichen. Shorts sind mit allgemeinen Richtwerten gerechnet. Kanäle unter{" "}
+        {num(YT_MIN_SUBS)} Abos zählen nicht, sie bekommen keine Werbeeinnahmen. Nicht enthalten: Sponsoren, Kanalmitglieder, Super Chats und Merchandise.
+      </p>
+    </Section>
   );
 }
 
