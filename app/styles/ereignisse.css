@@ -1,0 +1,414 @@
+/* Ereignis-Feed, Filter, Event-Karten */
+
+/* ---------- Ereignis-Feed ---------- */
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feed__day {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  margin: 28px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.feed__day::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  background: var(--ink);
+  opacity: 0.25;
+}
+.feed__day:first-child {
+  margin-top: 0;
+}
+/* Eine Minute: links die Uhrzeit, rechts alle Ereignisse dieser Minute als Kacheln */
+.feed__min {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 6px 0;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.feed__day + .feed__min {
+  border-top: 0;
+}
+.feed__time {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 36px;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.feed__time[data-presence="server"],
+.feed__time[data-presence="live"],
+.feed__time[data-presence="both"] {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--ink);
+  opacity: 1;
+  text-decoration: none;
+}
+.feed__time[data-presence="server"] {
+  background: var(--presence);
+}
+.feed__time[data-presence="live"] {
+  background: var(--twitch);
+  color: #fff;
+}
+.feed__time[data-presence="both"] {
+  background: linear-gradient(90deg, var(--presence) 50%, var(--twitch) 50%);
+}
+.feed__time[href]:hover {
+  box-shadow: var(--outline);
+}
+.feed__time[href]:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px 0 0;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--outline);
+  border-left: 5px solid var(--bg, var(--gold));
+  max-width: 100%;
+}
+.tile:has(.tile__head) {
+  padding-left: 0;
+}
+.tile__head {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin: 2px 0 2px 2px;
+}
+.tile__head img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.tile__head:hover img {
+  outline: 2px solid var(--line);
+}
+.tile__icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin-left: 6px;
+  background: var(--bg, var(--gold));
+  color: var(--fg, var(--ink));
+  box-shadow: 0 0 0 2px var(--line);
+  text-decoration: none;
+}
+.tile:not(:has(.tile__head)) .tile__icon {
+  margin-left: 8px;
+}
+.tile__icon svg {
+  width: 14px;
+  height: 14px;
+}
+/* Symbol = Art des Ereignisses: Klick zeigt alle dieser Art vom Spieler (Kachel selbst → Detailseite) */
+.tile__icon:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 0 0 2px var(--line), 0 0 0 4px var(--ink);
+}
+.tile__icon:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.tile__val {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.tile__info {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.tile__flag {
+  font-size: 0.875rem;
+  opacity: 0.6;
+  line-height: 1;
+}
+.tile__link {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--twitch);
+  text-decoration: none;
+}
+.tile__link svg {
+  width: 14px;
+  height: 14px;
+}
+.tile__link:hover {
+  background: var(--twitch);
+  color: var(--white);
+}
+.tile__link--youtube {
+  color: var(--youtube);
+}
+.tile__link--youtube:hover {
+  background: var(--youtube);
+}
+.tile__link:hover .dot--live {
+  box-shadow: 0 0 0 2px var(--white);
+}
+@media (width <= 560px) {
+  .feed__min {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    gap: 8px;
+  }
+  .feed__time {
+    font-size: 0.8125rem;
+  }
+  .tile__info {
+    max-width: 120px;
+  }
+}
+
+/* ---------- Event-Karten (wie craftattack.one/events) ---------- */
+.event-card {
+  height: calc(100% - var(--px) * 3);
+  flex-direction: column;
+  gap: 12px;
+  display: flex;
+}
+.event-card__tags {
+  margin: calc(var(--px) * -1);
+  flex-wrap: wrap;
+  gap: 2px;
+  display: flex;
+}
+.event-card__tags .tag {
+  white-space: normal;
+}
+.event-card .t-3 {
+  overflow-wrap: anywhere;
+}
+.event-card__foot {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+}
+.event-card__go {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  white-space: nowrap;
+  margin-left: auto;
+  font-weight: 700;
+}
+.event-card__heads {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+.event-card__heads .head {
+  display: block;
+}
+.event-card__more {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* ---------- Ereignisse: Filter & Zusammenfassung ---------- */
+.ev-filters {
+  display: grid;
+  gap: 10px 24px;
+  margin-bottom: 20px;
+}
+.ev-filters .filters {
+  margin: 0;
+}
+.ev-filters__row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: start;
+}
+.ev-filters__row > .eyebrow {
+  padding-top: 6px;
+}
+@media (width <= 560px) {
+  .ev-filters__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+.ev-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ev-form select {
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 10px;
+  background: var(--white);
+  color: var(--ink);
+  border: 0;
+  box-shadow: 0 0 0 3px var(--line);
+  max-width: 100%;
+}
+.ev-summary {
+  --min: 120px;
+  --gap: 10px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.ev-summary a {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  text-decoration: none;
+  background: var(--bg, var(--white));
+  color: var(--fg, var(--ink));
+  box-shadow: var(--outline);
+  margin: var(--px);
+}
+.ev-summary a[aria-current="true"] {
+  box-shadow: var(--outline), var(--drop);
+}
+.ev-summary .num {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.ev-summary .eyebrow {
+  font-size: 0.6875rem;
+}
+/* Hover-Text der Ereignis-Kacheln (EventFeed): Art, was passiert ist, Einzelheiten; mehrzeilig, sofort sichtbar */
+.tile[data-full]:hover::after,
+.tile[data-full]:focus-within::after {
+  content: attr(data-full);
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body, inherit);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: var(--outline);
+  pointer-events: none;
+}
+/* Rang/Meilenstein: Icon der Bestenliste statt Name */
+.tile__board {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  opacity: 0.8;
+}
+.tile__board svg {
+  width: 16px;
+  height: 16px;
+}
+/* Raid-Kachel: Raider → Ziel */
+.tile__raid-arrow {
+  display: inline-grid;
+  place-items: center;
+  opacity: 0.7;
+}
+/* Geteilter Chat: Köpfe aller Beteiligten dicht nebeneinander */
+.tile__heads {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+/* Ereignis-Kachel: ganze Kachel klickbar (alle Ereignisse dieser Art vom Spieler), Köpfe/Twitch-Link darüber */
+.tile {
+  position: relative;
+}
+.tile__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.tile > :not(.tile__hit) {
+  position: relative;
+  z-index: 1;
+}
+.tile > :not(a) {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .tile:has(> .tile__hit:hover) {
+    box-shadow: var(--outline), 0 0 0 2px var(--ink);
+  }
+}
+.tile__hit:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+/* Nach einem Klick: das gewählte Ereignis hervorheben */
+.tile[data-highlight] {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+  animation: tile-pulse 1.2s ease 2;
+  scroll-margin-block: 40vh;
+}
+@keyframes tile-pulse {
+  50% {
+    outline-offset: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-highlight] {
+    animation: none;
+  }
+}
+.tile__est {
+  font-weight: 700;
+  color: var(--lava);
+  margin-inline-start: 4px;
+}
+.event-card__heads li[data-mark] { outline: 3px solid var(--gold); outline-offset: 1px; }

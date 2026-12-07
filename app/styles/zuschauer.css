@@ -1,0 +1,520 @@
+/* Zuschauer-Diagramme und Wanderung */
+/* Zuschauerwanderung (intern): geprüfte Diagramm-Palette, hell und dunkel getrennt abgestimmt */
+.mig {
+  --mig-s1: #2a78d6;
+  --mig-s2: #eb6834;
+  --mig-s3: #1baf7a;
+  --mig-loss: #e34948;
+  --mig-gain: #2a78d6;
+  --mig-mid: #f0efec;
+  --mig-none: transparent;
+  --mig-h0: #cde2fb;
+  --mig-h1: #9ec5f4;
+  --mig-h2: #6da7ec;
+  --mig-h3: #3987e5;
+  --mig-h4: #256abf;
+  --mig-h5: #104281;
+  --mig-grid: color-mix(in srgb, var(--ink) 10%, transparent);
+  --mig-axis: color-mix(in srgb, var(--ink) 65%, transparent);
+}
+html[data-theme="dark"] .mig {
+  --mig-s1: #3987e5;
+  --mig-s2: #d95926;
+  --mig-s3: #199e70;
+  --mig-loss: #e66767;
+  --mig-gain: #3987e5;
+  --mig-mid: #383835;
+  --mig-h0: #184f95;
+  --mig-h1: #1c5cab;
+  --mig-h2: #256abf;
+  --mig-h3: #3987e5;
+  --mig-h4: #6da7ec;
+  --mig-h5: #9ec5f4;
+}
+.mig__tbl td {
+  vertical-align: middle;
+}
+.mig__ref {
+  stroke: var(--mig-axis);
+  stroke-width: 1;
+}
+.mig__grid {
+  stroke: var(--mig-grid);
+  stroke-width: 1;
+}
+.mig__tick {
+  fill: var(--ink);
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+.mig__tick {
+  fill: var(--mig-axis);
+}
+.mig__cell-none {
+  fill: transparent;
+  stroke: var(--mig-grid) !important;
+  stroke-width: 1 !important;
+}
+.mig__cell-mid {
+  fill: var(--mig-mid);
+}
+.mig__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mig__l1 { stroke: var(--mig-s1); fill: var(--mig-s1); background: var(--mig-s1); }
+.mig__line.mig__l1 {
+  fill: none;
+}
+.mig__dot {
+  stroke: var(--white);
+  stroke-width: 2;
+}
+.mig__key {
+  width: 12px;
+  height: 3px;
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 2px;
+}
+/* Zuschauerwanderung: Tagesverteilung (8 Plätze, geprüfte Reihenfolge) und Spielerverlauf */
+.mig {
+  --mig-c1: #2a78d6;
+  --mig-c2: #eb6834;
+  --mig-c3: #1baf7a;
+  --mig-c4: #eda100;
+  --mig-c5: #e87ba4;
+  --mig-c6: #008300;
+  --mig-c7: #6250d6;
+  --mig-c0: #b5b3ad;
+  --mig-mk-own: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+html[data-theme="dark"] .mig {
+  --mig-c1: #3987e5;
+  --mig-c2: #d95926;
+  --mig-c3: #199e70;
+  --mig-c4: #c98500;
+  --mig-c5: #d55181;
+  --mig-c6: #008300;
+  --mig-c7: #9085e9;
+  --mig-c0: #6b6a66;
+}
+.mig__c0 { fill: var(--mig-c0); background: var(--mig-c0); }
+.mig__c1 { fill: var(--mig-c1); background: var(--mig-c1); }
+.mig__c2 { fill: var(--mig-c2); background: var(--mig-c2); }
+.mig__c3 { fill: var(--mig-c3); background: var(--mig-c3); }
+.mig__c4 { fill: var(--mig-c4); background: var(--mig-c4); }
+.mig__c5 { fill: var(--mig-c5); background: var(--mig-c5); }
+.mig__c6 { fill: var(--mig-c6); background: var(--mig-c6); }
+.mig__c7 { fill: var(--mig-c7); background: var(--mig-c7); }
+.mig__band {
+  /* 1 px Fläche als Trennung zwischen den Stapeln statt einer Umrandung */
+  stroke: var(--white);
+  stroke-width: 1;
+}
+.mig__chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mig__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.mig__keys li,
+.mig__tip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mig__keys i,
+.mig__tip i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  display: inline-block;
+  flex: none;
+}
+.mig__plot {
+  position: relative;
+}
+.mig__plot svg {
+  display: block;
+  touch-action: pan-y;
+}
+.mig__cross {
+  stroke: var(--ink);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.mig__tip {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  min-width: 180px;
+  max-width: min(320px, 90vw);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.mig__tip .muted {
+  color: inherit;
+  opacity: 0.75;
+}
+.mig__mk line {
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+.mig__mk circle {
+  stroke: var(--white);
+  stroke-width: 2;
+}
+.mig__mk-loss line { stroke: var(--mig-loss); }
+.mig__mk-gain line { stroke: var(--mig-gain); }
+.mig__mk-own line { stroke: var(--mig-mk-own); }
+.mig__bd-dip { fill: color-mix(in srgb, var(--mig-loss) 16%, transparent); background: color-mix(in srgb, var(--mig-loss) 30%, transparent); }
+.mig__bd-hype { fill: color-mix(in srgb, var(--mig-gain) 16%, transparent); background: color-mix(in srgb, var(--mig-gain) 30%, transparent); }
+.mig__clickable {
+  cursor: pointer;
+}
+.mig__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+/* Zuschauerwanderung: Raid-Bindung und überlagerte Tage */
+.mig__iqr {
+  fill: color-mix(in srgb, var(--mig-c1) 18%, transparent);
+}
+.mig__band-key {
+  background: color-mix(in srgb, var(--mig-c1) 30%, transparent);
+}
+
+/* ---------- Zuschauerwanderung (Fluss) ---------- */
+.vf__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0;
+}
+.vf__row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.vf__time {
+  font-weight: 700;
+  padding-top: 2px;
+}
+.vf__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+}
+.vf__ovl {
+  font-size: 0.75rem;
+  padding: 1px 6px;
+}
+.vf__bar {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 8px 0 6px;
+  background: color-mix(in srgb, var(--mig-c0) 35%, transparent);
+}
+.vf__dest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.vf__dest li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vf__dest i,
+.mig__keys i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.vf__leave {
+  color: var(--mig-loss);
+  font-weight: 600;
+}
+.vf__two {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+}
+.vf__two .t-3 {
+  margin: 0 0 10px;
+}
+.vf__heads {
+  display: inline-flex;
+  gap: 4px;
+}
+.vf__heads a {
+  line-height: 0;
+}
+.vf__pairs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.vf__pairs li {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(60px, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.vf__cmp {
+  text-decoration: none;
+  opacity: 0.6;
+}
+.vf__cmp:hover {
+  opacity: 1;
+}
+.vf__pairs li > .muted {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  margin-top: -4px;
+}
+.vf__pbar {
+  display: flex;
+  height: 10px;
+  background: color-mix(in srgb, var(--mig-c0) 25%, transparent);
+}
+.vf__pbar i {
+  display: block;
+  height: 100%;
+}
+.mig__c0line {
+  stroke: var(--mig-c0);
+}
+/* Streamer-Tag: Trend, Ausschläge, Ereignisse mit Köpfen, Konkurrenz */
+.vf__layers {
+  margin: 0 0 10px;
+}
+.vf__layers button {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 0.8125rem;
+}
+.vf__raw {
+  opacity: 0.45;
+  stroke-width: 1.5;
+}
+.vf__trend {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.vf__bump-up {
+  fill: color-mix(in srgb, var(--mig-gain) 45%, transparent);
+}
+.vf__bump-down {
+  fill: color-mix(in srgb, var(--mig-loss) 45%, transparent);
+}
+.vf__comp {
+  fill: var(--mig-c0);
+}
+.vf__headbox {
+  fill: var(--white);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.vf__icon {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.vf__iconbg {
+  fill: var(--white);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.mig__mk a {
+  cursor: pointer;
+}
+.mig__mk a:hover .vf__headbox {
+  stroke-width: 3;
+}
+.vf__bandlabel {
+  font-size: 11px;
+  font-weight: 700;
+}
+.vf__bandlabel--hype {
+  fill: var(--mig-gain);
+}
+.vf__bandlabel--dip {
+  fill: var(--mig-loss);
+}
+.vf__dot-hype {
+  fill: var(--mig-gain);
+  stroke: var(--white);
+  stroke-width: 1.5;
+}
+.vf__dot-dip {
+  fill: var(--mig-loss);
+  stroke: var(--white);
+  stroke-width: 1.5;
+}
+.vf__outliers {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9375rem;
+}
+.vf__up {
+  color: var(--mig-gain);
+  font-weight: 700;
+}
+.vf__down {
+  color: var(--mig-loss);
+  font-weight: 700;
+}
+/* Symbole (▶ ■ ↘ ★ …) gibt es in der Pixelschrift nicht */
+.vf__icon,
+.vf__glyph,
+.vf__bandlabel,
+.vf__up,
+.vf__down,
+.mig__tip {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.vf__glyph {
+  display: inline-block;
+  min-width: 1.1em;
+  text-align: center;
+  font-weight: 700;
+}
+.mig__mk circle.vf__iconbg {
+  fill: var(--white);
+  stroke: currentColor;
+}
+.mig__mk-loss {
+  color: var(--mig-loss);
+}
+.mig__mk-gain {
+  color: var(--mig-gain);
+}
+.mig__mk-own {
+  color: var(--mig-mk-own);
+}
+/* Streamer-Tag: Ebenen-Schalter und Regler für Ereignisse nebeneinander */
+.vf__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-bottom: 10px;
+}
+.vf__controls .vf__layers {
+  margin: 0;
+}
+.vf__evslider {
+  display: grid;
+  gap: 2px;
+  min-width: min(100%, 320px);
+  font-size: 0.8125rem;
+}
+.vf__evlabel b {
+  font-weight: 700;
+}
+.vf__evrange {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vf__evrange input {
+  flex: 1;
+  min-width: 120px;
+}
+.vf__evrange .muted {
+  font-size: 0.75rem;
+}
+/* Statistik, Treue: Gruppen nach „zuletzt gesehen“ – dieselbe Farbe in Balken, Legende und Kopfrahmen (--loy) */
+.loy__bar {
+  display: flex;
+  height: 14px;
+  box-shadow: inset 0 0 0 2px var(--line);
+  overflow: hidden;
+}
+.loy__bar span + span {
+  border-left: 2px solid var(--line);
+}
+.loy__groups {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.loy__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.loy__label i,
+.loy__legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: var(--loy);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.loy__heads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.loy__heads a {
+  display: block;
+  padding: 2px;
+  background: var(--loy);
+}
+.loy__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}

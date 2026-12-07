@@ -9,7 +9,7 @@ import { headUrl, numberFmt, dec0Fmt } from "@/lib/ui/format";
 /**
  * Interaktive Diagramme der Zuschauer-Seite: Tagesverteilung als gestapelte Fläche und der
  * Zuschauerverlauf eines Spielers mit Ereignissen. Fadenkreuz mit Tooltip; im Spielerverlauf öffnet ein Klick das
- * VOD an dieser Stelle. Farben kommen aus `.mig` in globals.css (geprüfte Palette, hell/dunkel).
+ * VOD an dieser Stelle. Farben kommen aus `.mig` in app/styles/zuschauer.css (geprüfte Palette, hell/dunkel).
  */
 
 /** Stunde in Berlin als Zahl („de-DE“ formatiert eine reine Stunde als „17 Uhr“) */
