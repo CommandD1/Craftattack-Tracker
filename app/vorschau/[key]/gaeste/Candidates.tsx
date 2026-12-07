@@ -1,5 +1,6 @@
 "use client";
 
+import { notSaved, postJson } from "@/lib/postJson";
 import { dmTimeFmt } from "@/lib/dateFormats";
 import { useState } from "react";
 import type { GuestCandidate } from "@/lib/guestsView";
@@ -16,8 +17,7 @@ export function Candidates({ items, endpoint }: { items: GuestCandidate[]; endpo
     setError(null);
     try {
       const note = action === "gast" ? `Über die Suche gefunden, zuerst ${dmTimeFmt.format(new Date(c.firstSeen))}: „${c.title}“` : undefined;
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: c.login, action, name: c.display, note }) });
-      if (!r.ok) throw new Error(`Fehler ${r.status}`);
+      await postJson(endpoint, { login: c.login, action, name: c.display, note });
       setDone((d) => {
         const n = { ...d };
         if (action) n[c.login] = action;
@@ -25,7 +25,7 @@ export function Candidates({ items, endpoint }: { items: GuestCandidate[]; endpo
         return n;
       });
     } catch (e) {
-      setError(`Nicht gespeichert: ${e instanceof Error ? e.message : String(e)}`);
+      setError(notSaved(e));
     } finally {
       setBusy(null);
     }

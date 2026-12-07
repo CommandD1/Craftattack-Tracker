@@ -1,5 +1,6 @@
 "use client";
 
+import { postJson } from "@/lib/postJson";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -79,11 +80,8 @@ export function VoiceTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day]);
 
-  async function post(body: unknown): Promise<{ fixes: VoiceFix[] }> {
-    const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
-    return j;
+  function post(body: unknown) {
+    return postJson<{ fixes: VoiceFix[] }>(endpoint, body);
   }
 
   // Gesichter erst laden, wenn das Korrektur-Fenster offen ist

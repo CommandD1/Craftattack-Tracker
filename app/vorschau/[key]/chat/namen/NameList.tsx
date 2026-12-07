@@ -1,5 +1,6 @@
 "use client";
 
+import { notSaved, postJson } from "@/lib/postJson";
 import { percent } from "@/lib/format";
 import { useMemo, useState } from "react";
 import type { ChatNames, ReadName } from "@/lib/chatNames";
@@ -43,12 +44,11 @@ export function NameList({ data, players, endpoint }: { data: ChatNames; players
     setRules((r) => ({ ...r, [nk]: choice }));
     setMsg(null);
     try {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nk, choice }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `Fehler ${r.status}`);
+      await postJson(endpoint, { nk, choice });
       setMsg("Gespeichert. Wirkt nach der nächsten Chat-Auswertung (chat-review.mjs --apply).");
     } catch (e) {
       setRules((r) => ({ ...r, [nk]: before }));
-      setMsg(`Nicht gespeichert: ${e instanceof Error ? e.message : String(e)}`);
+      setMsg(notSaved(e));
     }
   }
 

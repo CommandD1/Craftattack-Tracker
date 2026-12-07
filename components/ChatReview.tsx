@@ -1,5 +1,6 @@
 "use client";
 
+import { postJson } from "@/lib/postJson";
 import { numberFmt } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatBundleHead, ChatEvent, ChatKind, ChatLabel, ChatLabels, ChatReviewData } from "@/lib/chatReview";
@@ -32,19 +33,11 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
     return m;
   }, [players]);
   const pname = useCallback((id: string) => players[id]?.name ?? id, [players]);
-  const post = useCallback(
-    async (body: object) => {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? String(r.status));
-      return j;
-    },
-    [endpoint],
-  );
+  const post = useCallback(<T,>(body: object) => postJson<T>(endpoint, body), [endpoint]);
 
   useEffect(() => {
-    post({ op: "get" })
-      .then((j: { labels: ChatLabels }) => setLabels(j.labels))
+    post<{ labels: ChatLabels }>({ op: "get" })
+      .then((j) => setLabels(j.labels))
       .catch(() => setNote("Gespeicherte Auswahl konnte nicht geladen werden. Seite neu laden."))
       .finally(() => setLoaded(true));
   }, [post]);
@@ -58,7 +51,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
       return n;
     });
     try {
-      const j = await post({ op: "set", scope, id, choice: label?.choice ?? null, name: label?.name, text: label?.text });
+      const j = await post<{ labels: ChatLabels }>({ op: "set", scope, id, choice: label?.choice ?? null, name: label?.name, text: label?.text });
       setLabels(j.labels);
       setNote("");
     } catch (e) {
@@ -71,7 +64,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
     if (events[key]) return;
     setEvents((e) => ({ ...e, [key]: "loading" }));
     try {
-      const j = (await post({ op: "bundle", key })) as { events: ChatEvent[]; hidden: number };
+      const j = await post<{ events: ChatEvent[]; hidden: number }>({ op: "bundle", key });
       setEvents((e) => ({ ...e, [key]: j }));
     } catch (err) {
       setEvents((e) => {
@@ -83,7 +76,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
     }
   }
   useEffect(() => {
-    if (tab === "sample" && !sample) post({ op: "sample" }).then((j: { events: ChatEvent[] }) => setSample(j.events)).catch(() => setNote("Stichprobe nicht geladen."));
+    if (tab === "sample" && !sample) post<{ events: ChatEvent[] }>({ op: "sample" }).then((j) => setSample(j.events)).catch(() => setNote("Stichprobe nicht geladen."));
   }, [tab, sample, post]);
 
   const ruleOf = (b: ChatBundleHead) => labels.names[b.key]?.choice ?? null;

@@ -25,7 +25,7 @@ function previewKey(): string {
 }
 
 /** true = Schlüssel passt (Vergleich ohne frühen Abbruch) */
-export function previewKeyOk(given: string): boolean {
+function previewKeyOk(given: string): boolean {
   const key = previewKey();
   if (key.length < 16 || given.length !== key.length) return false;
   let diff = 0;
@@ -33,12 +33,17 @@ export function previewKeyOk(given: string): boolean {
   return diff === 0;
 }
 
+/** Schlüssel so, wie er in der Adresse steht */
+export function previewParamOk(raw: string): boolean {
+  try {
+    return previewKeyOk(decodeURIComponent(raw));
+  } catch {
+    return false;
+  }
+}
+
 /** true = Pfad gehört zur Vorschau, aber der Schlüssel fehlt oder passt nicht */
 export function previewDenied(path: string): boolean {
   if (path !== "/vorschau" && !path.startsWith("/vorschau/")) return false;
-  try {
-    return !previewKeyOk(decodeURIComponent(path.split("/")[2] ?? ""));
-  } catch {
-    return true;
-  }
+  return !previewParamOk(path.split("/")[2] ?? "");
 }

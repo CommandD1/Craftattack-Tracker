@@ -1,5 +1,6 @@
 "use client";
 
+import { postJson } from "@/lib/postJson";
 import { numberFmt } from "@/lib/format";
 import { dmTimeFmt, dmFmt } from "@/lib/dateFormats";
 import { useEffect, useMemo, useState } from "react";
@@ -32,9 +33,8 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
   const pname = (id: string) => data.players[id]?.name ?? id;
 
   useEffect(() => {
-    fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "get" }) })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: { labels: Record<string, FaceLabel> }) => setLabels(j.labels))
+    postJson<{ labels: Record<string, FaceLabel> }>(endpoint, { op: "get" })
+      .then((j) => setLabels(j.labels))
       .catch(() => setNote("Gespeicherte Auswahl konnte nicht geladen werden. Seite neu laden."))
       .finally(() => setLoaded(true));
   }, [endpoint]);
@@ -55,9 +55,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
       return n;
     });
     try {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "set", id: g.id, choice }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? String(r.status));
+      const j = await postJson<{ labels: Record<string, FaceLabel> }>(endpoint, { op: "set", id: g.id, choice });
       setLabels(j.labels);
       setNote("");
     } catch (e) {
