@@ -151,11 +151,13 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
   const reach = useCallback(
     (from: number, m: Mode) => {
       const d = new Map([[from, 0]]);
+      // migrate() legt beim Start alle Tabellen an und hängt an getDb: darüber hinge jede Funktion an jeder Tabelle
+      const setup = m === "nah" ? -1 : (g?.nodes.findIndex((x) => x.n === "migrate" && x.f === "lib/db.ts") ?? -1);
       let cur = [from];
       for (let s = 1; cur.length && (m !== "nah" || s === 1); s++) {
         const next: number[] = [];
         for (const i of cur) {
-          const ids = [...(m !== "vor" ? outs[i].map((e) => e[1]) : []), ...(m !== "hinter" ? ins[i].filter((e) => s === 1 || e[2] !== "l").map((e) => e[0]) : [])];
+          const ids = [...(m !== "vor" ? outs[i].filter((e) => e[1] !== setup).map((e) => e[1]) : []), ...(m !== "hinter" ? ins[i].filter((e) => e[0] !== setup && (s === 1 || e[2] !== "l")).map((e) => e[0]) : [])];
           for (const id of ids) {
             if (d.has(id)) continue;
             d.set(id, s);
