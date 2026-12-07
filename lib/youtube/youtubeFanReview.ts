@@ -1,5 +1,6 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
+import { YOUTUBE_CHANNELS } from "./youtubeChannels";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getDb } from "../core/db";
@@ -73,7 +74,9 @@ export async function getFanOverview(): Promise<FanOverview> {
     loadFanReview(),
     db.query<{ id: string; title: string; handle: string | null; subs: number | null }>(`SELECT id, title, handle, subs FROM youtube_fan_channels`),
     db.query<{ id: string; channel_id: string; title: string; published_at: Date; format: string; views: string; players: string[]; ca_title: boolean | null }>(
-      `SELECT id, channel_id, title, published_at, format, views, players, ca_title FROM youtube_fan_videos ORDER BY views DESC`,
+      `SELECT id, channel_id, title, published_at, format, views, players, ca_title FROM youtube_fan_videos WHERE channel_id <> ALL($1) ORDER BY views DESC`,
+      // Kanäle, die inzwischen einem Teilnehmer gehören (z. B. früherer Gast)
+      [YOUTUBE_CHANNELS.map((c) => c.id)],
     ),
     db.query<{ id: string; name: string }>(`SELECT id, name FROM players`),
     db.query<{ youtube_fans_at: Date | null }>(`SELECT youtube_fans_at FROM tracker_meta WHERE id = 1`),

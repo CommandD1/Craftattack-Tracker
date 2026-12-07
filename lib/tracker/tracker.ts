@@ -481,6 +481,11 @@ export const KNOWN_LOGINS: Record<string, string> = {
   benx: "benx",
   toobad: "toobadyoutube",
   einfachgustaf: "einfachgustaf",
+  // Als Gäste gestartet (5.12.), seit 7.12. in der offiziellen Liste; Logins aus guests.json
+  "champ-creations": "champ_creations",
+  clayten: "clayten",
+  jjcrash: "jjcrash",
+  mialilia: "mialiliaa",
 };
 
 const newPlayers = new Set<string>();
@@ -546,8 +551,18 @@ function ensurePlayer(
   }
   ps.name = p.name || ps.name;
   ps.uuid = p.uuid || ps.uuid;
-  if (!ps.twitchLogin && KNOWN_LOGINS[ps.id]) ps.twitchLogin = KNOWN_LOGINS[ps.id];
+  applyKnownLogin(ps);
   return ps;
+}
+
+/** Fester Twitch-Login, falls noch keiner bekannt ist. Follower vom Kanal mit dem Namen der Spieler-ID zählen dann nicht */
+function applyKnownLogin(ps: PlayerState) {
+  const login = KNOWN_LOGINS[ps.id];
+  if (ps.twitchLogin || !login) return;
+  ps.twitchLogin = login;
+  if (login === ps.id) return;
+  ps.followers = null;
+  ps.followersAt = null;
 }
 
 /** Gemeinsamer Stand eines Polls, den alle Abschnitte von `diffSnapshot` lesen */
@@ -1274,6 +1289,9 @@ export async function pollOnce(): Promise<{ ok: boolean; events: number; error?:
       const stats = await fetchStats();
       const feed = await fetchFeed();
       // Einzelstatistiken für alle bekannten Spieler – Fehler hier sind nicht fatal, dann gibt es eben nur die Top 10
+      // Auch wer gerade weder online noch in einer Top 10 ist; benx und toobad bleiben ohne,
+      // daran erkennt backfill.ts Spieler, die /api/player früher nicht kannte
+      for (const ps of Object.values(state.players)) if (ps.id !== "benx" && ps.id !== "toobad") applyKnownLogin(ps);
       const ids = knownPlayerIds(state, stats);
       const logins = extLogins(state, stats, ids);
       // Einzelwerte nur für Spieler auf dem Server: jetzt oder beim vorigen Poll online (fängt die letzte Minute

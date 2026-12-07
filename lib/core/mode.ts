@@ -6,13 +6,16 @@
  * - `tracker`: nur der Tracker. Seiten antworten mit 503; erreichbar bleiben
  *   `/api/tracker` (Status) sowie `/api/tracker/poll` und `/api/cron/poll`.
  *
+ * Auf Render (`RENDER` gesetzt) gilt statt `all` immer `web`: Die alte Instanz dort startet nach jedem Merge von selbst und
+ * schrieb sonst rund 15 Minuten lang als zweiter Tracker doppelte Ereignisse in dieselbe Datenbank.
+ *
  * Kein `server-only`, damit `proxy.ts` den Modus lesen kann.
  */
 type TrackerMode = "all" | "web" | "tracker";
 
 function parseMode(raw: string | undefined): TrackerMode {
   const value = (raw ?? "").trim().toLowerCase();
-  if (value === "" || value === "all") return "all";
+  if (value === "" || value === "all") return process.env.RENDER ? "web" : "all";
   if (value === "web" || value === "tracker") return value;
   console.warn(`[tracker] Unbekannter TRACKER_MODE "${raw}", verwende "all".`);
   return "all";

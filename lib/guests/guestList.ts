@@ -23,6 +23,8 @@ export interface Guest {
   mc?: string;
   seen?: [string, string | null][];
   vods?: string[];
+  /** Spieler-ID, sobald craftattack.one den Gast offiziell führt: dann erfasst ihn der normale Tracker */
+  player?: string;
 }
 
 interface GuestFile {
@@ -40,7 +42,7 @@ export async function loadGuestFile(): Promise<GuestFile> {
   try {
     const j = JSON.parse(await readFile(FILE, "utf8")) as Partial<GuestFile>;
     const guests = (j.guests ?? [])
-      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined, mc: g.mc, seen: g.seen, vods: g.vods }))
+      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined, mc: g.mc, seen: g.seen, vods: g.vods, player: g.player }))
       .filter((g) => LOGIN.test(g.login))
       .slice(0, 50);
     const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);

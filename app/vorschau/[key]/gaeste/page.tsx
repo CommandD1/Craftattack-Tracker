@@ -288,13 +288,13 @@ async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
         <p className="lead">
           Streamer, die auf CraftAttack spielen, aber nicht in der offiziellen Spielerliste von craftattack.one stehen. Erfasst wird, was Twitch liefert: jede Minute
           Live-Status, Zuschauer und Titel, stündlich Follower, VODs und Clips seit Staffelbeginn, dazu Raids, Abos und Bits aus dem Chat; außerdem Voicechat und Ingame-Chat aus den Stream-Aufnahmen. Sie zählen in keiner
-          Teilnehmer-Statistik mit. Neue Gäste kommen über die Vorschläge unten oder von Hand in <code>guests.json</code>.
+          Teilnehmer-Statistik mit. Wer inzwischen offiziell in der Liste steht (unten markiert), läuft ab da als normaler Teilnehmer, hier bleibt der Stand davor. Neue Gäste kommen über die Vorschläge unten oder von Hand in <code>guests.json</code>.
         </p>
         <ul className="adv-chips">
           {list.map((g) => (
             <li key={g.guest.login}>
               <a href={`${root}/gaeste?gast=${encodeURIComponent(g.guest.login)}`} aria-current={g.guest.login === pick ? "true" : undefined}>
-                {g.name} {g.liveViewers != null && <b>live {num(g.liveViewers)}</b>}
+                {g.name} {g.guest.player && "(Teilnehmer)"} {g.liveViewers != null && <b>live {num(g.liveViewers)}</b>}
               </a>
             </li>
           ))}
