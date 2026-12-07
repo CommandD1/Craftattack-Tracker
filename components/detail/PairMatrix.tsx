@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { headUrl, num } from "@/lib/format";
+import { headUrl, num } from "@/lib/ui/format";
 
 /**
  * „Wer → wen“ bei Ereignissen mit zwei Spielern: Zeilen = Gebende (schreiben, raiden, schenken, töten), Spalten =

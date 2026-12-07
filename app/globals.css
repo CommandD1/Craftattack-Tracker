@@ -3607,7 +3607,7 @@ a.spark-card--link:hover .eyebrow {
 }
 
 /* ---------- Kennzahl-Farbe als Akzent ----------
-   Kacheln, Bestenlisten, Verlaufs- und Rekordkarten bleiben weiß. Der Ton der Kennzahl (lib/statTone.ts)
+   Kacheln, Bestenlisten, Verlaufs- und Rekordkarten bleiben weiß. Der Ton der Kennzahl (lib/ui/statTone.ts)
    erscheint nur als Balken oben, im Icon-Feld und unter der Kurve – so heißt Farbe überall "welche Kennzahl".
    Neutrale Töne (white, paper, ink) haben keinen Balken. */
 :is(.st-fig, .st-board, .spark-card, .record, .chart)[data-tone] {
@@ -3653,7 +3653,7 @@ a.spark-card--link:hover .eyebrow {
   background: var(--ender-2);
 }
 
-/* Name zum Spielerkopf (components/HeadTip.tsx): wie der GitHub-Tooltip der Heatmaps */
+/* Name zum Spielerkopf (components/layout/HeadTip.tsx): wie der GitHub-Tooltip der Heatmaps */
 .headtip {
   position: fixed;
   z-index: 50;
@@ -5976,7 +5976,7 @@ a.st-board__mvlink:focus-visible {
   font-size: 0.8125rem;
 }
 
-/* „CraftAttack / Alles“ in Abschnittsköpfen (components/ScopeToggle.tsx): klein wie die Knöpfe daneben, nie umbrechen */
+/* „CraftAttack / Alles“ in Abschnittsköpfen (app/spieler/[id]/ScopeToggle.tsx): klein wie die Knöpfe daneben, nie umbrechen */
 .scope-toggle {
   flex-wrap: nowrap;
   margin: 0;
@@ -8143,7 +8143,7 @@ a.box.news-card {
   font-weight: 600;
 }
 
-/* ---------- Datenquellen (lib/sources.ts): eine Farbe je Quelle, überall gleich ---------- */
+/* ---------- Datenquellen (lib/ui/sources.ts): eine Farbe je Quelle, überall gleich ---------- */
 [data-src="server"] { --src: var(--grass); }
 [data-src="twitch"] { --src: var(--twitch); }
 [data-src="youtube"] { --src: var(--youtube); }

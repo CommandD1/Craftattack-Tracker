@@ -1,17 +1,17 @@
 import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt } from "@/lib/dateFormats";
+import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { loadTracker } from "@/lib/data";
-import { num, hoursText } from "@/lib/format";
-import { previewGate } from "@/lib/preview";
-import { loadOverlays, loadVoiceSummary } from "@/lib/voiceSummary";
+import { loadTracker } from "@/lib/core/data";
+import { num, hoursText } from "@/lib/ui/format";
+import { previewGate } from "@/lib/preview/preview";
+import { loadOverlays, loadVoiceSummary } from "@/lib/voice/voiceSummary";
 import "@/app/voicechat/voicechat.css";
 import "./voicechat.css";
 

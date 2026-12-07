@@ -1,12 +1,12 @@
 "use client";
 
 import { Section } from "@/components/Section";
-import { numberFmt } from "@/lib/format";
-import { dmShortFmt, dayLongFmt } from "@/lib/dateFormats";
+import { numberFmt } from "@/lib/ui/format";
+import { dmShortFmt, dayLongFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ProjectNumbers } from "@/lib/projectMap";
-import type { ProjectMilestone, ProjectPr } from "@/lib/projectTimeline";
+import type { ProjectNumbers } from "@/lib/preview/projectMap";
+import type { ProjectMilestone, ProjectPr } from "@/lib/preview/projectTimeline";
 
 const n = (v: number) => numberFmt.format(Math.round(v));
 const gb = (b: number) => `${(b / 1024 ** 3).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB`;

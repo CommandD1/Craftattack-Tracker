@@ -1,9 +1,9 @@
 "use client";
 
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
-import { numberFmt } from "@/lib/format";
-import { dayTimeFmt, dmShortFmt, hourFmt } from "@/lib/dateFormats";
-import { niceTicks } from "@/lib/chartScale";
+import { numberFmt } from "@/lib/ui/format";
+import { dayTimeFmt, dmShortFmt, hourFmt } from "@/lib/ui/dateFormats";
+import { niceTicks } from "@/lib/ui/chartScale";
 import { useRef, useState } from "react";
 
 /**

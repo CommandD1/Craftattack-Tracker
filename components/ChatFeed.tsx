@@ -1,8 +1,8 @@
-import { playerHref } from "@/lib/playerHref";
-import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
+import { playerHref } from "@/lib/ui/playerHref";
+import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import type { TwitchChatMessage } from "@/lib/store";
-import { ago, dateTime } from "@/lib/format";
+import type { TwitchChatMessage } from "@/lib/core/store";
+import { ago, dateTime } from "@/lib/ui/format";
 import { Head } from "./Head";
 import { Icon } from "./Icons";
 

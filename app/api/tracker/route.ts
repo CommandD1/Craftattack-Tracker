@@ -1,6 +1,6 @@
 import { NextResponse, connection } from "next/server";
-import { getEvents, getState } from "@/lib/store";
-import { servesWeb } from "@/lib/mode";
+import { getEvents, getState } from "@/lib/core/store";
+import { servesWeb } from "@/lib/core/mode";
 
 export async function GET(req: Request) {
   await connection();

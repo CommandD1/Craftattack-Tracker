@@ -1,7 +1,7 @@
 import { connection } from "next/server";
-import { signatureDirectory } from "@/lib/webBotAuth";
+import { signatureDirectory } from "@/lib/tracker/webBotAuth";
 
-/** Schlüsselverzeichnis für Web Bot Auth (Cloudflare Verified Bots), siehe lib/webBotAuth.ts */
+/** Schlüsselverzeichnis für Web Bot Auth (Cloudflare Verified Bots), siehe lib/tracker/webBotAuth.ts */
 export async function GET(req: Request) {
   await connection();
   const host = req.headers.get("host") ?? new URL(req.url).host;

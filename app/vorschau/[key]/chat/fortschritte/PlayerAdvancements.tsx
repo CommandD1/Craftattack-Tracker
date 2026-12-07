@@ -1,14 +1,14 @@
 import { DataTable } from "@/components/DataTable";
 import { Section } from "@/components/Section";
-import { dmTimeFmt } from "@/lib/dateFormats";
+import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
-import { ADVANCEMENTS, ADV_BY_ID } from "@/lib/advancements";
-import type { AdvPlayerEvent, ChatAdvancements } from "@/lib/chatAdvancements";
-import { EVENT_DETAIL_BASE } from "@/lib/events";
-import { num } from "@/lib/format";
-import { getAdvancementBoard, type AdvStatus } from "@/lib/playerAdvancements";
-import type { PlayerState } from "@/lib/types";
+import { ADVANCEMENTS, ADV_BY_ID } from "@/lib/players/advancements";
+import type { AdvPlayerEvent, ChatAdvancements } from "@/lib/preview/chatAdvancements";
+import { EVENT_DETAIL_BASE } from "@/lib/events/events";
+import { num } from "@/lib/ui/format";
+import { getAdvancementBoard, type AdvStatus } from "@/lib/players/playerAdvancements";
+import type { PlayerState } from "@/lib/core/types";
 
 const advTitle = new Map(ADVANCEMENTS.map((a) => [a.id, a.title]));
 const title = (id: string) => advTitle.get(id) ?? id.replace(/^minecraft:/, "");

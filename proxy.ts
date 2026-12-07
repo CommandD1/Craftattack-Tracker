@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { servesWeb } from "@/lib/mode";
-import { previewDenied } from "@/lib/previewKey";
-import { fitnacraftKeyOk } from "@/lib/fitnacraftKey";
+import { servesWeb } from "@/lib/core/mode";
+import { previewDenied } from "@/lib/preview/previewKey";
+import { fitnacraftKeyOk } from "@/lib/fitnacraft/fitnacraftKey";
 
 /** Im Modus `tracker` bleiben nur Status- und Poll-Endpunkte erreichbar. */
 const TRACKER_ONLY_PATHS = new Set(["/api/tracker", "/api/tracker/poll", "/api/cron/poll"]);
@@ -17,7 +17,7 @@ function fitnacraftDenied(path: string) {
 }
 
 export function proxy(request: NextRequest) {
-  // Versteckte Vorschau-Seiten (lib/previewKey.ts): falscher Schlüssel → 404 ohne Rendern
+  // Versteckte Vorschau-Seiten (lib/preview/previewKey.ts): falscher Schlüssel → 404 ohne Rendern
   if (previewDenied(request.nextUrl.pathname))
     return new NextResponse("Seite nicht gefunden", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 

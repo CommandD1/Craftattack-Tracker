@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { num } from "@/lib/format";
-import { previewGate } from "@/lib/preview";
-import { getNamesPage } from "@/lib/playerNamesPage";
+import { num } from "@/lib/ui/format";
+import { previewGate } from "@/lib/preview/preview";
+import { getNamesPage } from "@/lib/players/playerNamesPage";
 import { NamesTable } from "./NamesTable";
 
 export const metadata: Metadata = { title: "Namen und Spitznamen" };

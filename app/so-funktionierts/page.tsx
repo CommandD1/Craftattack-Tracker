@@ -3,7 +3,7 @@ import { Section } from "@/components/Section";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { EstimateExplainer } from "@/components/Estimates";
-import { ESTIMATE } from "@/lib/estimateMode";
+import { ESTIMATE } from "@/lib/core/estimateMode";
 
 export const metadata: Metadata = { title: "So funktioniert’s" };
 

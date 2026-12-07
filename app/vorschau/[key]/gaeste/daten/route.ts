@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { saveGuestDecision } from "@/lib/guestList";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { saveGuestDecision } from "@/lib/guests/guestList";
 
 /**
  * Entscheidung zu einem Vorschlag der Gast-Suche speichern (nur POST):

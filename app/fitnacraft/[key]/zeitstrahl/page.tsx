@@ -1,6 +1,6 @@
 import { GanttHead } from "@/components/GanttHead";
 import { Section } from "@/components/Section";
-import { dayLongFmt } from "@/lib/dateFormats";
+import { dayLongFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -10,10 +10,10 @@ import { Timelapse } from "@/components/Timelapse";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { DayStackChart } from "@/components/ViewerCharts";
 import { Head } from "@/components/Head";
-import { nextBerlinMidnight } from "@/lib/berlin";
-import type { Timelapse as TimelapseData, TimelapseFrame } from "@/lib/analytics";
-import { fcBase, fcData, fcGate, who, type FcData } from "@/lib/fitnacraft";
-import { duration, num, time } from "@/lib/format";
+import { nextBerlinMidnight } from "@/lib/core/berlin";
+import type { Timelapse as TimelapseData, TimelapseFrame } from "@/lib/stats/analytics";
+import { fcBase, fcData, fcGate, who, type FcData } from "@/lib/fitnacraft/fitnacraft";
+import { duration, num, time } from "@/lib/ui/format";
 import { FcHead, fcPlayerHref } from "../../_components/FcNav";
 
 export const metadata: Metadata = { title: "Zeitstrahl" };

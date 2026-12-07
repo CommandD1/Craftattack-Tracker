@@ -1,4 +1,4 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { Section } from "@/components/Section";
 import Link from "next/link";
@@ -9,9 +9,9 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
 import { Sparkline } from "@/components/Sparkline";
 import { ClipGrid } from "@/components/ClipGrid";
-import type { Clip } from "@/lib/clips";
-import { fcData, fcGate, fcThumb, who } from "@/lib/fitnacraft";
-import { dateTime, duration, num, time } from "@/lib/format";
+import type { Clip } from "@/lib/twitch/clips";
+import { fcData, fcGate, fcThumb, who } from "@/lib/fitnacraft/fitnacraft";
+import { dateTime, duration, num, time } from "@/lib/ui/format";
 import { FcHead, change, fcPlayerHref, hours } from "../../../_components/FcNav";
 import { FcBars } from "../../../_components/FcBars";
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { playerHref } from "@/lib/playerHref";
-import { timeFmt } from "@/lib/dateFormats";
+import { playerHref } from "@/lib/ui/playerHref";
+import { timeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/analytics";
-import { num } from "@/lib/format";
-import { BOARD_TONE, METRIC_TONE } from "@/lib/statTone";
+import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/stats/analytics";
+import { num } from "@/lib/ui/format";
+import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "./Head";
 
 const SPEEDS = [

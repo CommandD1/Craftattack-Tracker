@@ -1,10 +1,10 @@
 import { connection } from "next/server";
-import { getClipThumbnailUrl } from "@/lib/clips";
-import { serveImage, webImage } from "@/lib/imageCache";
+import { getClipThumbnailUrl } from "@/lib/twitch/clips";
+import { serveImage, webImage } from "@/lib/tracker/imageCache";
 
 /**
  * Vorschaubild eines Twitch-Clips. Der Server holt es von Twitchs CDN und legt es im Bild-Zwischenspeicher ab
- * (lib/imageCache.ts); der Browser des Besuchers verbindet sich dadurch nicht selbst mit Twitch. Abgerufen wird nur
+ * (lib/tracker/imageCache.ts); der Browser des Besuchers verbindet sich dadurch nicht selbst mit Twitch. Abgerufen wird nur
  * die in twitch_clips gespeicherte Adresse des Clips, keine beliebige URL.
  */
 export async function GET(_req: Request, ctx: RouteContext<"/api/clip-thumb/[id]">) {

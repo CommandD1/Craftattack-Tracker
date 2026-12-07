@@ -1,11 +1,11 @@
 "use client";
 
-import { dmTimeFmt } from "@/lib/dateFormats";
-import { youtubeUrl } from "@/lib/format";
+import { dmTimeFmt } from "@/lib/ui/dateFormats";
+import { youtubeUrl } from "@/lib/ui/format";
 import { Decide, ReviewList, useDecisions } from "../ReviewList";
 import { useState } from "react";
-import type { ShortClipOpen } from "@/lib/shortClips";
-import type { ShortReview, ShortReviewStatus } from "@/lib/shortClipReview";
+import type { ShortClipOpen } from "@/lib/preview/shortClips";
+import type { ShortReview, ShortReviewStatus } from "@/lib/preview/shortClipReview";
 
 const n = (v: number) => v.toLocaleString("de-DE");
 const dur = (s: number | null) => (s == null ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`);

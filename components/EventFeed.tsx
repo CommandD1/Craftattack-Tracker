@@ -1,12 +1,12 @@
-import { playerHref } from "@/lib/playerHref";
-import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
+import { playerHref } from "@/lib/ui/playerHref";
+import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/types";
-import { EVENT_META, eventBadge, eventDetailHref, eventHref, isShownEvent, momentLink, sharedChatPlayers } from "@/lib/events";
-import { time } from "@/lib/format";
+import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/core/types";
+import { EVENT_META, eventBadge, eventDetailHref, eventHref, isShownEvent, momentLink, sharedChatPlayers } from "@/lib/events/events";
+import { time } from "@/lib/ui/format";
 import { Head } from "./Head";
 import { BOARD_ICON, EVENT_ICON, Icon } from "./Icons";
-import { EXTRA_STATS } from "@/lib/playerStats";
+import { EXTRA_STATS } from "@/lib/players/playerStats";
 
 
 function combineGiftSubscriptions(events: TrackerEvent[]): TrackerEvent[] {
@@ -336,9 +336,9 @@ export function EventFeed({
   highlight?: string;
   empty?: string;
   getTimeState?: (at: string) => { server: boolean; live: boolean; href?: string };
-  /** Was im Feed erscheint (Standard: feste Schwellen; Seiten übergeben die Tages-Schwellen, lib/feedThresholds.ts) */
+  /** Was im Feed erscheint (Standard: feste Schwellen; Seiten übergeben die Tages-Schwellen, lib/events/feedThresholds.ts) */
   isShown?: (e: TrackerEvent) => boolean;
-  /** Ziel beim Klick auf eine Kachel (Standard: Detailseite des Ereignisses, lib/events.ts eventDetailHref) */
+  /** Ziel beim Klick auf eine Kachel (Standard: Detailseite des Ereignisses, lib/events/events.ts eventDetailHref) */
   hrefFor?: (e: TrackerEvent) => string;
 }) {
   const shown = events.filter(isShown);

@@ -1,6 +1,6 @@
-import { percent } from "@/lib/format";
+import { percent } from "@/lib/ui/format";
 import Link from "next/link";
-import { TRAITS, type TraitHit, type TraitKey } from "@/lib/rhythmCore";
+import { TRAITS, type TraitHit, type TraitKey } from "@/lib/players/rhythmCore";
 
 
 /** Abzeichen eines Spielertyps; Erklärung und Deutlichkeit im Tooltip */

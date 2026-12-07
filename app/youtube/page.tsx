@@ -1,13 +1,13 @@
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dayRange } from "@/lib/dayRange";
-import { isoDayFmt, utcDayFmt, dmTimeFmt } from "@/lib/dateFormats";
+import { dayRange } from "@/lib/core/dayRange";
+import { isoDayFmt, utcDayFmt, dmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import { boardHref } from "@/lib/leaderboards";
+import { boardHref } from "@/lib/stats/leaderboards";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -15,10 +15,10 @@ import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
-import { loadTracker } from "@/lib/data";
-import { num, bigNum, bigParts, dec } from "@/lib/format";
-import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtubePage";
-import { getYoutubeSubs } from "@/lib/youtubeSubsView";
+import { loadTracker } from "@/lib/core/data";
+import { num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtube/youtubePage";
+import { getYoutubeSubs } from "@/lib/youtube/youtubeSubsView";
 import { SubsSection } from "./SubsSection";
 import "./youtube.css";
 
@@ -276,7 +276,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   const top = [...mine].sort((a, b) => b.views - a.views);
   const maxCreatorViews = Math.max(1, ...per.map((r) => r.views));
 
-  // Bonus und Live-Zeit (lib/youtubeInsights.ts)
+  // Bonus und Live-Zeit (lib/youtube/youtubeInsights.ts)
   const bonus = data.insights.bonus.filter((r) => !player || r.player === player);
   const medianBonus = data.insights.bonus.length ? median(data.insights.bonus.map((r) => r.factor)) : null;
   const bonusSkipped = data.insights.bonusSkipped.filter((r) => (!player || r.player === player) && state.players[r.player]);

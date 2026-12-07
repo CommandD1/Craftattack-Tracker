@@ -1,10 +1,10 @@
 "use client";
 
-import { dmFmt } from "@/lib/dateFormats";
-import { youtubeUrl } from "@/lib/format";
+import { dmFmt } from "@/lib/ui/dateFormats";
+import { youtubeUrl } from "@/lib/ui/format";
 import { Decide, ReviewList, useDecisions } from "../ReviewList";
 import { useState } from "react";
-import type { FanChannel, FanStatus } from "@/lib/youtubeFanReview";
+import type { FanChannel, FanStatus } from "@/lib/youtube/youtubeFanReview";
 
 const n = (v: number) => v.toLocaleString("de-DE");
 const channelUrl = (c: FanChannel) => (c.handle ? `https://www.youtube.com/${c.handle}` : `https://www.youtube.com/channel/${c.id}`);

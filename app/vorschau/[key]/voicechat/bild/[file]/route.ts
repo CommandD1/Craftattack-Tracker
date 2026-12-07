@@ -1,5 +1,5 @@
-import { previewParamOk } from "@/lib/previewKey";
-import { readOverlayImage } from "@/lib/voiceSummary";
+import { previewParamOk } from "@/lib/preview/previewKey";
+import { readOverlayImage } from "@/lib/voice/voiceSummary";
 
 /** Overlay-Karte eines Streamers (Mittelbild + feste Bereiche) für die Voicechat-Vorschau */
 export async function GET(_req: Request, ctx: RouteContext<"/vorschau/[key]/voicechat/bild/[file]">) {

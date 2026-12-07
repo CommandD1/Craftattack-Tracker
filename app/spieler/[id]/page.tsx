@@ -1,6 +1,6 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
-import { compareHref } from "@/lib/compareHref";
+import { compareHref } from "@/lib/ui/compareHref";
 import Link from "next/link";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
@@ -8,55 +8,55 @@ import { ShowMore } from "@/components/ShowMore";
 import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
 import type { Metadata } from "next";
-import { BOARD_TONE } from "@/lib/statTone";
-import { craftFilter, loadTracker } from "@/lib/data";
-import { EVENT_DETAIL_BASE, chatVodLinks, eventPlayers, sharedChatPlayers } from "@/lib/events";
-import { getFeedFilter } from "@/lib/feedThresholds";
-import { thinHistory } from "@/lib/thinHistory";
-import { BOARD_KEYS, type BoardKey, type TrackerEvent } from "@/lib/types";
-import { ago, boardParts, dateTime, duration, eur, num, skinUrl } from "@/lib/format";
-import { getPlayerEarnings, getStreamTotals, getSubsTotals } from "@/lib/earnings";
-import { SourceBand, SourceTile } from "@/components/SourceBand";
-import { getStreamFollowerGains } from "@/lib/streamFollowers";
+import { BOARD_TONE } from "@/lib/ui/statTone";
+import { craftFilter, loadTracker } from "@/lib/core/data";
+import { EVENT_DETAIL_BASE, chatVodLinks, eventPlayers, sharedChatPlayers } from "@/lib/events/events";
+import { getFeedFilter } from "@/lib/events/feedThresholds";
+import { thinHistory } from "@/lib/players/thinHistory";
+import { BOARD_KEYS, type BoardKey, type TrackerEvent } from "@/lib/core/types";
+import { ago, boardParts, dateTime, duration, eur, num, skinUrl } from "@/lib/ui/format";
+import { getPlayerEarnings, getStreamTotals, getSubsTotals } from "@/lib/twitch/earnings";
+import { SourceBand, SourceTile } from "@/app/spieler/[id]/SourceBand";
+import { getStreamFollowerGains } from "@/lib/twitch/streamFollowers";
 import { EventFeed } from "@/components/EventFeed";
 import { BOARD_ICON, Icon } from "@/components/Icons";
 import { FigValue } from "@/components/FigValue";
-import { StatSpark } from "@/components/StatSpark";
-import { sparkRows, sparkSeries } from "@/lib/sparkSeries";
+import { StatSpark } from "@/app/spieler/[id]/StatSpark";
+import { sparkRows, sparkSeries } from "@/lib/players/sparkSeries";
 import { ClipGrid } from "@/components/ClipGrid";
-import { getTopClips } from "@/lib/clips";
-import { getYoutubeStats, type YoutubeFormat } from "@/lib/youtubeStats";
-import { getYoutubeLives } from "@/lib/youtubeLive";
-import { getVoiceProfile } from "@/lib/voiceChat";
+import { getTopClips } from "@/lib/twitch/clips";
+import { getYoutubeStats, type YoutubeFormat } from "@/lib/youtube/youtubeStats";
+import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
+import { getVoiceProfile } from "@/lib/voice/voiceChat";
 import { EstimatePlayer, PlayerEstimateSummary } from "@/components/Estimates";
-import { getAllSessions, getFullBoard, getPlayerHistory, getPlayerSharedChatSessions, getPlayerTopHistory, getPlayerTwitchChat, getTwitchCheerBoard, getTwitchCheerProfile, getTwitchSubscriptionBoard, getTwitchSubscriptionProfile } from "@/lib/store";
-import { SharedChatList } from "@/components/SharedChatList";
+import { getAllSessions, getFullBoard, getPlayerHistory, getPlayerSharedChatSessions, getPlayerTopHistory, getPlayerTwitchChat, getTwitchCheerBoard, getTwitchCheerProfile, getTwitchSubscriptionBoard, getTwitchSubscriptionProfile } from "@/lib/core/store";
+import { SharedChatList } from "@/app/spieler/[id]/SharedChatList";
 import { ChatFeed, ChatPartners } from "@/components/ChatFeed";
-import { companionsOf, overlapsFor } from "@/lib/overlap";
-import { TwitchEmbed } from "@/components/TwitchEmbed";
-import { PlayerInsights } from "@/components/PlayerInsights";
-import { getPlayerAfkSpans, getPlayerRates, getRankHistory, spanSeconds } from "@/lib/analytics";
-import { PlayerActivity } from "@/components/PlayerActivity";
-import { getRhythms } from "@/lib/rhythm";
-import { PlayerDetails } from "@/components/PlayerDetails";
-import { playtimeOf, trackedSecondsOf } from "@/lib/playtime";
-import { getPlayerEventTimeState } from "@/lib/playerEventStatus";
-import { ChatSkeleton, DetailsSkeleton, HeadSkeleton, InsightsSkeleton, RanksSkeleton, SectionSkeleton, TilesSkeleton, TimelineSkeleton } from "@/components/PlayerSkeletons";
-import { METRIC_TONE } from "@/lib/statTone";
+import { companionsOf, overlapsFor } from "@/lib/community/overlap";
+import { TwitchEmbed } from "@/app/spieler/[id]/TwitchEmbed";
+import { PlayerInsights } from "@/app/spieler/[id]/PlayerInsights";
+import { getPlayerAfkSpans, getPlayerRates, getRankHistory, spanSeconds } from "@/lib/stats/analytics";
+import { PlayerActivity } from "@/app/spieler/[id]/PlayerActivity";
+import { getRhythms } from "@/lib/players/rhythm";
+import { PlayerDetails } from "@/app/spieler/[id]/PlayerDetails";
+import { playtimeOf, trackedSecondsOf } from "@/lib/players/playtime";
+import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
+import { ChatSkeleton, DetailsSkeleton, HeadSkeleton, InsightsSkeleton, RanksSkeleton, SectionSkeleton, TilesSkeleton, TimelineSkeleton } from "@/app/spieler/[id]/PlayerSkeletons";
+import { METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
-import { TOP_CATEGORIES, boardHref, itemRanking, restRanking } from "@/lib/leaderboards";
-import type { TopPlaces } from "@/components/PlayerDetails";
-import { activeDays, dailyHighlights } from "@/lib/highlights";
-import { DayHighlights } from "@/components/DayHighlights";
+import { TOP_CATEGORIES, boardHref, itemRanking, restRanking } from "@/lib/stats/leaderboards";
+import type { TopPlaces } from "@/app/spieler/[id]/PlayerDetails";
+import { activeDays, dailyHighlights } from "@/lib/events/highlights";
+import { DayHighlights } from "@/app/spieler/[id]/DayHighlights";
 import { HowLink, PresenceLegend } from "@/components/HowLink";
-import { graphHref, type Metric } from "@/lib/graphQuery";
-import { getNetworkSummary } from "@/lib/networkSummary";
-import { scopeOf, type Scope } from "@/lib/craftScope";
-import { ScopeToggle } from "@/components/ScopeToggle";
-import { getAdvancementBoard } from "@/lib/playerAdvancements";
+import { graphHref, type Metric } from "@/lib/stats/graphQuery";
+import { getNetworkSummary } from "@/lib/community/networkSummary";
+import { scopeOf, type Scope } from "@/lib/players/craftScope";
+import { ScopeToggle } from "@/app/spieler/[id]/ScopeToggle";
+import { getAdvancementBoard } from "@/lib/players/playerAdvancements";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
-import { closeness, distancesFrom } from "@/lib/network";
-import { ROLE_LABEL } from "@/lib/groups";
+import { closeness, distancesFrom } from "@/lib/community/network";
+import { ROLE_LABEL } from "@/lib/community/groups";
 
 
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
@@ -102,7 +102,7 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
         <HighlightsSection params={params} searchParams={searchParams} />
       </Suspense>
 
-      {/* Je Quelle ein Abschnitt in fester Reihenfolge und Farbe (lib/sources.ts), oben verlinkt aus SourcesSection */}
+      {/* Je Quelle ein Abschnitt in fester Reihenfolge und Farbe (lib/ui/sources.ts), oben verlinkt aus SourcesSection */}
       <Suspense fallback={null}>
         <BandFor src="server" params={params} />
       </Suspense>
@@ -255,7 +255,7 @@ const graphHrefFor = (id: string) => (metric: string) => graphHref(metric as Met
 
 /* ---------- Abschnitte ---------- */
 
-/** „CraftAttack / Alles“ aus `?wo=alles` (lib/craftScope.ts); `tag` (Highlights) bleibt beim Umschalten erhalten */
+/** „CraftAttack / Alles“ aus `?wo=alles` (lib/players/craftScope.ts); `tag` (Highlights) bleibt beim Umschalten erhalten */
 async function scopeFrom(searchParams: PageProps<"/spieler/[id]">["searchParams"]): Promise<{ scope: Scope; keep: Record<string, string | undefined> }> {
   const sp = await searchParams;
   return { scope: scopeOf(sp.wo), keep: { tag: typeof sp.tag === "string" ? sp.tag : undefined } };
@@ -993,7 +993,7 @@ function SessionListe({ v }: { v: TimelineView }) {
 async function ChatSection({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
   const [{ id, state, events, now, p }, { scope, keep }] = await Promise.all([ctxFor(params), scopeFrom(searchParams)]);
   if (!p) return null;
-  // CraftAttack: Nachrichten und geteilte Chats nur aus Streams, in denen der Streamer auf dem Server war (lib/craftScope.ts)
+  // CraftAttack: Nachrichten und geteilte Chats nur aus Streams, in denen der Streamer auf dem Server war (lib/players/craftScope.ts)
   const inCa = scope === "ca" ? await craftFilter(events, state, now) : null;
   const [chat, allShared] = await Promise.all([
     getPlayerTwitchChat(id, 20, inCa ? (m) => inCa({ id: "", at: m.at, type: "chat", where: "twitch", player: m.senderId, meta: { channelId: m.channelId } }) : undefined),
@@ -1208,7 +1208,7 @@ async function AdvancementsSection({ params }: { params: Params }) {
   );
 }
 
-/** Voicechat (Simple Voice Chat) aus dem VOD-Scan: Zeit in Gruppen, Sitzungen, mit wem (lib/voiceChat.ts) */
+/** Voicechat (Simple Voice Chat) aus dem VOD-Scan: Zeit in Gruppen, Sitzungen, mit wem (lib/voice/voiceChat.ts) */
 async function VoiceSection({ params }: { params: Params }) {
   const { id, p, state } = await ctxFor(params);
   if (!p) return null;
@@ -1296,7 +1296,7 @@ async function VoiceSection({ params }: { params: Params }) {
 const YT_FORMAT: Record<YoutubeFormat, string> = { video: "Video", short: "Short", livestream: "Livestream" };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" });
 
-/** YouTube-Uploads zu CraftAttack 14 (lib/youtube.ts, offizielle YouTube Data API), nach Format getrennt */
+/** YouTube-Uploads zu CraftAttack 14 (lib/youtube/youtube.ts, offizielle YouTube Data API), nach Format getrennt */
 async function YoutubeSection({ params }: { params: Params }) {
   const { id, p } = await ctxFor(params);
   const yt = await getYoutubeStats(id);

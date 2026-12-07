@@ -1,13 +1,13 @@
 import { Section } from "@/components/Section";
-import { dayLongFmt, isoDayFmt } from "@/lib/dateFormats";
+import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { ShowMore } from "@/components/ShowMore";
 import { Head } from "@/components/Head";
-import { fcBase, fcData, fcGate, who, type FcData, type FcFeedItem } from "@/lib/fitnacraft";
-import { duration, num, time } from "@/lib/format";
+import { fcBase, fcData, fcGate, who, type FcData, type FcFeedItem } from "@/lib/fitnacraft/fitnacraft";
+import { duration, num, time } from "@/lib/ui/format";
 import { FcHead, fcPlayerHref } from "../../_components/FcNav";
 
 export const metadata: Metadata = { title: "Ereignisse" };

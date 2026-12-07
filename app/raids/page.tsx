@@ -1,4 +1,4 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -8,14 +8,14 @@ import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
-import { loadTracker } from "@/lib/data";
-import { num, percent } from "@/lib/format";
+import { loadTracker } from "@/lib/core/data";
+import { num, percent } from "@/lib/ui/format";
 import "@/components/detail/detail.css";
-import { getRaidAnalysis, type RaidPlayer } from "@/lib/raidAnalysis";
-import { caModeOf, caParam } from "@/lib/onlineSpans";
+import { getRaidAnalysis, type RaidPlayer } from "@/lib/community/raidAnalysis";
+import { caModeOf, caParam } from "@/lib/players/onlineSpans";
 import { CaFilter } from "@/components/CaFilter";
-import { RaidScatter } from "@/components/detail/RaidScatter";
-import { RaidHours } from "@/components/detail/RaidHours";
+import { RaidScatter } from "@/app/raids/RaidScatter";
+import { RaidHours } from "@/app/raids/RaidHours";
 import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = { title: "Raids" };

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { WEEKDAYS, utcDmFmt, weekdayHourFmt } from "@/lib/dateFormats";
+import { WEEKDAYS, utcDmFmt, weekdayHourFmt } from "@/lib/ui/dateFormats";
 
 /** Diagramme der Seiten Twitch, Clips und YouTube (SVG ohne Bibliothek, Aussehen in app/youtube/youtube.css) */
 

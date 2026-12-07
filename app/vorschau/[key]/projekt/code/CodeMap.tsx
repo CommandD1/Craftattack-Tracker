@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { numberFmt } from "@/lib/format";
+import { numberFmt } from "@/lib/ui/format";
 import { AREAS, COLUMNS, type Graph } from "./areas";
 
 interface Box {
@@ -139,7 +139,7 @@ export function FlowMap({ g, area, root, sel, onPick }: { g: Graph; area: string
   const { boxes, lines, heads } = useMemo(() => {
     const N = g.nodes;
     const out = new Map<number, number[]>();
-    for (const [a, b, k] of g.edges) if (k !== "l" && N[b].t !== "obj" && N[b].t !== "url" && !(N[b].n === "migrate" && N[b].f === "lib/db.ts")) (out.get(a) ?? out.set(a, []).get(a)!).push(b);
+    for (const [a, b, k] of g.edges) if (k !== "l" && N[b].t !== "obj" && N[b].t !== "url" && !(N[b].n === "migrate" && N[b].f === "lib/core/db.ts")) (out.get(a) ?? out.set(a, []).get(a)!).push(b);
     const next = (i: number) => out.get(i) ?? [];
     const isCode = (i: number) => N[i].t === "code" && area[i] !== "helfer";
     const isData = (i: number) => N[i].t === "data" || N[i].t === "ext";

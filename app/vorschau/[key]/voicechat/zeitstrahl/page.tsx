@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { VoiceTimeline } from "@/components/VoiceTimeline";
-import { previewGate } from "@/lib/preview";
-import { isDay, loadVoiceIndex } from "@/lib/voiceDays";
+import { VoiceTimeline } from "@/app/vorschau/[key]/voicechat/zeitstrahl/VoiceTimeline";
+import { previewGate } from "@/lib/preview/preview";
+import { isDay, loadVoiceIndex } from "@/lib/voice/voiceDays";
 import "../voicechat.css";
 import "./zeitstrahl.css";
 

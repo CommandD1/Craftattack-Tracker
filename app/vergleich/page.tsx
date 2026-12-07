@@ -1,4 +1,4 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,14 +9,14 @@ import { Icon } from "@/components/Icons";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { EventFeed } from "@/components/EventFeed";
 import { TraitBadges, clock } from "@/components/Rhythm";
-import { loadTracker } from "@/lib/data";
-import { compareHref } from "@/lib/compareHref";
-import { EVENT_META } from "@/lib/events";
-import { ROLE_LABEL } from "@/lib/groups";
-import { duration, num, skinUrl, percent } from "@/lib/format";
-import { STRENGTH_MIN_HOURS, getComparison, leadOf, startData, type CompareData, type CompareRow, type Friend, type Strength, type ViewerSide } from "@/lib/playerCompare";
-import type { Rhythm } from "@/lib/rhythm";
-import { getThirdParties, type AudienceKind, type CircleKey, type CircleList } from "@/lib/thirdParties";
+import { loadTracker } from "@/lib/core/data";
+import { compareHref } from "@/lib/ui/compareHref";
+import { EVENT_META } from "@/lib/events/events";
+import { ROLE_LABEL } from "@/lib/community/groups";
+import { duration, num, skinUrl, percent } from "@/lib/ui/format";
+import { STRENGTH_MIN_HOURS, getComparison, leadOf, startData, type CompareData, type CompareRow, type Friend, type Strength, type ViewerSide } from "@/lib/players/playerCompare";
+import type { Rhythm } from "@/lib/players/rhythm";
+import { getThirdParties, type AudienceKind, type CircleKey, type CircleList } from "@/lib/community/thirdParties";
 import "./vergleich.css";
 
 export const metadata: Metadata = {

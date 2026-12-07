@@ -1,9 +1,9 @@
 import { SegLinks } from "@/components/Seg";
-import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/onlineSpans";
+import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
 
 /**
  * Auswahl „CraftAttack / Alles“ für Zuschauer und Raids (Verbindungen hat dieselbe Auswahl in der Seitenleiste). Steht
- * als `?ca=alle|beide` in der Adresse (ohne = CraftAttack); die Reiter der Community behalten sie beim Wechsel (components/NavLinks.tsx).
+ * als `?ca=alle|beide` in der Adresse (ohne = CraftAttack); die Reiter der Community behalten sie beim Wechsel (components/layout/NavLinks.tsx).
  */
 export function CaFilter({ path, sp, mode }: { path: string; sp: Record<string, string | string[] | undefined>; mode: CaMode }) {
   const href = (m: CaMode) => {

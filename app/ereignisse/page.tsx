@@ -4,19 +4,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
-import { craftFilter, loadTracker } from "@/lib/data";
-import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events";
-import { getFeedFilter } from "@/lib/feedThresholds";
-import type { EventType } from "@/lib/types";
-import { num } from "@/lib/format";
+import { craftFilter, loadTracker } from "@/lib/core/data";
+import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events/events";
+import { getFeedFilter } from "@/lib/events/feedThresholds";
+import type { EventType } from "@/lib/core/types";
+import { num } from "@/lib/ui/format";
 import { EventFeed } from "@/components/EventFeed";
 import { EVENT_ICON, Icon } from "@/components/Icons";
-import { getAllSessions } from "@/lib/store";
-import { getPlayerEventTimeState } from "@/lib/playerEventStatus";
-import { PlayerFilter } from "@/components/PlayerFilter";
-import { ScrollToHighlight } from "@/components/ScrollToHighlight";
+import { getAllSessions } from "@/lib/core/store";
+import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
+import { PlayerFilter } from "@/app/ereignisse/PlayerFilter";
+import { ScrollToHighlight } from "@/app/ereignisse/ScrollToHighlight";
 import { PresenceLegend } from "@/components/HowLink";
-import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/craftScope";
+import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/players/craftScope";
 
 
 export const metadata: Metadata = { title: "Ereignisse" };
@@ -49,7 +49,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   // Einzeltyp gewinnt über die Gruppe; Gruppe des Typs wird mit angezeigt
   // Früher `wo=twitch` (nur Twitch) – heute die Kategorie Twitch
   const g = t ? EVENT_GROUPS.find((grp) => grp.types.includes(t))?.key : str(sp.g) ?? (str(sp.wo) === "twitch" ? "twitch" : undefined);
-  // Standard CraftAttack: Twitch-Ereignisse nur aus Streams auf dem Server (lib/craftScope.ts)
+  // Standard CraftAttack: Twitch-Ereignisse nur aus Streams auf dem Server (lib/players/craftScope.ts)
   const scope: Scope = scopeOf(str(sp.wo));
   const where = scope === "alles" ? "alles" : undefined;
   const zeit = TIME_RANGES.some((r) => r.key === str(sp.zeit)) ? str(sp.zeit) : undefined;

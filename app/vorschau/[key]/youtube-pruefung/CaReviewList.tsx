@@ -1,10 +1,10 @@
 "use client";
 
-import { dmFmt } from "@/lib/dateFormats";
-import { youtubeUrl } from "@/lib/format";
+import { dmFmt } from "@/lib/ui/dateFormats";
+import { youtubeUrl } from "@/lib/ui/format";
 import { Decide, ReviewList, useDecisions } from "../ReviewList";
 import { useMemo, useState } from "react";
-import type { CaCandidate } from "@/lib/youtubeCaReview";
+import type { CaCandidate } from "@/lib/youtube/youtubeCaReview";
 
 const FORMAT: Record<string, string> = { video: "Video", short: "Short", livestream: "Livestream" };
 const url = (c: CaCandidate) => youtubeUrl(c.id, c.format);

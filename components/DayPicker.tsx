@@ -1,6 +1,6 @@
 "use client";
 
-import { utcDayLongFmt, utcDayFmt, WEEKDAYS } from "@/lib/dateFormats";
+import { utcDayLongFmt, utcDayFmt, WEEKDAYS } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 

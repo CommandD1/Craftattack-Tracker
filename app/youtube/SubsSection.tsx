@@ -2,9 +2,9 @@ import { DataTable } from "@/components/DataTable";
 import { Section } from "@/components/Section";
 import type { ReactNode } from "react";
 import { ShowMore } from "@/components/ShowMore";
-import { num, dec } from "@/lib/format";
-import type { YtChannel } from "@/lib/youtubePage";
-import type { YoutubeSubsData } from "@/lib/youtubeSubsView";
+import { num, dec } from "@/lib/ui/format";
+import type { YtChannel } from "@/lib/youtube/youtubePage";
+import type { YoutubeSubsData } from "@/lib/youtube/youtubeSubsView";
 
 /** Vergleichszeitraum vor CraftAttack 14 (Durchschnitt je Monat) und die CraftAttack-Monate */
 const BASE_MONTHS = ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"];

@@ -3,9 +3,9 @@ import { Section } from "@/components/Section";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { FaceReview } from "@/components/FaceReview";
-import { loadFaceReview } from "@/lib/faceReview";
-import { previewGate } from "@/lib/preview";
+import { FaceReview } from "@/app/vorschau/[key]/gesichter/FaceReview";
+import { loadFaceReview } from "@/lib/preview/faceReview";
+import { previewGate } from "@/lib/preview/preview";
 
 export const metadata: Metadata = { title: "Gesichter zuordnen" };
 

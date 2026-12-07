@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { AutoRefresh } from "@/components/AutoRefresh";
-import { HeadTip } from "@/components/HeadTip";
-import { ThemeScript } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { AutoRefresh } from "@/components/layout/AutoRefresh";
+import { HeadTip } from "@/components/layout/HeadTip";
+import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
 import { EstimateBanner, EstimateProvider } from "@/components/Estimates";
-import { ESTIMATE } from "@/lib/estimateMode";
+import { ESTIMATE } from "@/lib/core/estimateMode";
 
 const monocraft = localFont({
   src: "../public/fonts/monocraft-bold.woff2",

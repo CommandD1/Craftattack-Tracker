@@ -1,6 +1,6 @@
 "use client";
 
-import { timeFmt } from "@/lib/dateFormats";
+import { timeFmt } from "@/lib/ui/dateFormats";
 import { useEffect, useState } from "react";
 
 

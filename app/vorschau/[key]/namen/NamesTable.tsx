@@ -1,9 +1,9 @@
 "use client";
 
-import { notSaved, postJson } from "@/lib/postJson";
+import { notSaved, postJson } from "@/lib/ui/postJson";
 import { useMemo, useRef, useState } from "react";
-import { buildNameTable, cleanMc, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/playerNames";
-import type { NamesPageData } from "@/lib/playerNamesPage";
+import { buildNameTable, cleanMc, countHits, matcherFrom, normName, type PlayerNameEntry, type PlayerNames } from "@/lib/players/playerNames";
+import type { NamesPageData } from "@/lib/players/playerNamesPage";
 
 const EMPTY: PlayerNameEntry = { nick: [], abbr: [], off: [], mc: [] };
 const chUrl = (c: { id: string; handle: string | null }) => (c.handle ? `https://www.youtube.com/${c.handle}` : `https://www.youtube.com/channel/${c.id}`);

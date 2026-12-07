@@ -1,5 +1,5 @@
-import { previewPost } from "@/lib/previewRoute";
-import { clipSlug, saveShortReview, type ShortReviewStatus } from "@/lib/shortClipReview";
+import { previewPost } from "@/lib/preview/previewRoute";
+import { clipSlug, saveShortReview, type ShortReviewStatus } from "@/lib/preview/shortClipReview";
 
 /**
  * Entscheidung der Handprüfung „Clip → Short“ speichern (nur POST):

@@ -7,7 +7,7 @@
  * - Quellen in zeitlicher Reihenfolge angeben, die älteste zuerst. Eine Quelle ist eine Postgres-URL oder
  *   `pglite:/pfad/zu/data/pglite` (dafür vorher `npm i --no-save @electric-sql/pglite@0.5` ausführen).
  * - Das Ziel muss mit dem aktuellen Schema angelegt sein (die App einmal mit dieser DATABASE_URL starten, `migrate()`
- *   in lib/db.ts legt alles an) und leer sein. So ist jeder Lauf reproduzierbar: bei Bedarf Ziel neu anlegen, erneut laufen.
+ *   in lib/core/db.ts legt alles an) und leer sein. So ist jeder Lauf reproduzierbar: bei Bedarf Ziel neu anlegen, erneut laufen.
  * - `--dry-run` macht alles in einer Transaktion und rollt sie am Ende zurück: gleiche Zahlen, nichts geschrieben.
  *
  * Regeln (siehe Plan): Verlaufstabellen und Chat werden vereinigt, Ereignisse mit kollidierender ID bekommen ein
@@ -18,13 +18,13 @@ import pg from "pg";
 import { readFileSync } from "node:fs";
 
 /**
- * Reihenfolge der Zusatzwerte in player_history.extra_stats, direkt aus lib/playerStats.ts gelesen,
+ * Reihenfolge der Zusatzwerte in player_history.extra_stats, direkt aus lib/players/playerStats.ts gelesen,
  * damit sie immer zum Code passt. Gebraucht, um die alte jsonb-Spalte `extra` (20./21.10.) umzuwandeln.
  */
 const EXTRA_HISTORY_KEYS = (() => {
-  const src = readFileSync(new URL("../lib/playerStats.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../lib/players/playerStats.ts", import.meta.url), "utf8");
   const block = src.match(/EXTRA_HISTORY_KEYS[^=]*=\s*\[([\s\S]*?)\]/);
-  if (!block) throw new Error("EXTRA_HISTORY_KEYS in lib/playerStats.ts nicht gefunden");
+  if (!block) throw new Error("EXTRA_HISTORY_KEYS in lib/players/playerStats.ts nicht gefunden");
   return [...block[1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
 })();
 
@@ -263,7 +263,7 @@ try {
       if (!match) continue;
       match.left -= 1;
       // Vorhandene Angaben des Zähler-Tods haben Vorrang. `beforeTracking` nicht übernehmen: der Zähler-Tod wurde live
-      // erfasst; mit der Markierung fiele er aus den Statistiken (lib/analytics.ts zählt solche Tode nicht).
+      // erfasst; mit der Markierung fiele er aus den Statistiken (lib/stats/analytics.ts zählt solche Tode nicht).
       const { beforeTracking: _ignored, ...feedMeta } = f.meta ?? {};
       void _ignored;
       await dst.query(`UPDATE events SET meta = $2::jsonb || COALESCE(meta, '{}'::jsonb) WHERE id = $1`, [match.id, JSON.stringify(feedMeta)]);

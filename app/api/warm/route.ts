@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { getAllSessions, getBoardTotalsOverTime, getFullBoard, getHistoryAll, getTwitchSubscriptionBoard } from "@/lib/store";
-import { getPlayerRates, getRankHistory, getStatsExtras } from "@/lib/analytics";
+import { getAllSessions, getBoardTotalsOverTime, getFullBoard, getHistoryAll, getTwitchSubscriptionBoard } from "@/lib/core/store";
+import { getPlayerRates, getRankHistory, getStatsExtras } from "@/lib/stats/analytics";
 
 /**
  * Füllt die teuren Zwischenspeicher der Spieler- und Statistikseiten (Rang-Verlauf, Raten, Sessions,

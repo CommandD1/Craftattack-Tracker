@@ -1,7 +1,7 @@
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import Link from "next/link";
-import type { Clip } from "@/lib/clips";
-import { ago, num } from "@/lib/format";
+import type { Clip } from "@/lib/twitch/clips";
+import { ago, num } from "@/lib/ui/format";
 import { Head } from "./Head";
 
 /** Clips als Kacheln mit Vorschaubild; Klick öffnet den Clip auf Twitch */

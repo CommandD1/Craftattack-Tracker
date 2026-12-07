@@ -1,12 +1,12 @@
 import { GanttHead } from "@/components/GanttHead";
-import { playerHref } from "@/lib/playerHref";
+import { playerHref } from "@/lib/ui/playerHref";
 import Link from "next/link";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
-import { duration, num, time } from "@/lib/format";
-import type { DayNav, TimelineRow } from "@/lib/analytics";
-import { getVoiceGantt } from "@/lib/voiceGantt";
-import { getTrackerGaps } from "@/lib/store";
+import { duration, num, time } from "@/lib/ui/format";
+import type { DayNav, TimelineRow } from "@/lib/stats/analytics";
+import { getVoiceGantt } from "@/lib/voice/voiceGantt";
+import { getTrackerGaps } from "@/lib/core/store";
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 /** Mitspieler mit weniger gemeinsamer Zeit erst auf Wunsch (Spielerfilter) */
@@ -18,7 +18,7 @@ type Names = Record<string, { name: string; uuid: string }>;
 
 /**
  * Voicechat-Ansicht des Zeitstrahls: je Spieler die Gruppen des Tages (Farbe = Gruppe), dahinter blass die
- * Online-Zeit. Tooltip = Gruppe, Klick = VOD an dieser Stelle (wie die Live-Balken). Daten: lib/voiceGantt.ts.
+ * Online-Zeit. Tooltip = Gruppe, Klick = VOD an dieser Stelle (wie die Live-Balken). Daten: lib/voice/voiceGantt.ts.
  */
 export async function VoiceView({
   nav,

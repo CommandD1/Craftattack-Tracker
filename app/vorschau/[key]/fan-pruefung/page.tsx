@@ -1,13 +1,13 @@
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt } from "@/lib/dateFormats";
+import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { num } from "@/lib/format";
-import { previewGate } from "@/lib/preview";
-import { getFanOverview } from "@/lib/youtubeFanReview";
+import { num } from "@/lib/ui/format";
+import { previewGate } from "@/lib/preview/preview";
+import { getFanOverview } from "@/lib/youtube/youtubeFanReview";
 import { FanReviewList } from "./FanReviewList";
 
 export const metadata: Metadata = { title: "Fan-Kanäle prüfen" };

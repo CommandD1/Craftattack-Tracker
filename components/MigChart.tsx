@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { numberFmt } from "@/lib/format";
+import { numberFmt } from "@/lib/ui/format";
 
 /** Bausteine der Zuschauer-Diagramme (Aussehen: `.mig` in globals.css) */
 

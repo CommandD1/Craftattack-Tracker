@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { fuzzyFilter } from "@/lib/fuzzy";
+import { fuzzyFilter } from "@/lib/ui/fuzzy";
 import { useState } from "react";
-import { TOP_CATEGORIES, topCategoryLabel, type ItemOptions, type TopCategory } from "@/lib/leaderboards";
+import { TOP_CATEGORIES, topCategoryLabel, type ItemOptions, type TopCategory } from "@/lib/stats/leaderboards";
 
 /** So viele Items zeigt die Auswahl ohne Suche (die häufigsten zuerst) */
 const SHOWN = 24;

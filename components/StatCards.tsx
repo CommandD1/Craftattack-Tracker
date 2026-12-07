@@ -1,10 +1,11 @@
 /** Verlaufs-Karte (Sparkline mit Achse, Link in den Graphen) und Rekord-Kachel; genutzt von /statistik und /twitch */
-import { playerHref } from "@/lib/playerHref";
-import { dMonTimeFmt } from "@/lib/dateFormats";
+import { playerHref } from "@/lib/ui/playerHref";
+import { dMonTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Head } from "@/components/Head";
-import { Sparkline, type SparkPoint } from "@/components/Sparkline";
-import { boardValue, dateTime, eur, num } from "@/lib/format";
+import { Sparkline } from "@/components/Sparkline";
+import type { SparkPoint } from "@/lib/players/sparkSeries";
+import { boardValue, dateTime, eur, num } from "@/lib/ui/format";
 
 
 type Kind = "num" | "eur" | "playtimeSeconds" | "distance" | "damageDealt";

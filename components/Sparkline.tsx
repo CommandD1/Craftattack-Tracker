@@ -1,15 +1,10 @@
 "use client";
 
-import { timeFmt, dayTimeFmt } from "@/lib/dateFormats";
+import { timeFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { useRef, useState } from "react";
-import { boardValue, eur, num } from "@/lib/format";
+import { boardValue, eur, num } from "@/lib/ui/format";
+import type { SparkPoint } from "@/lib/players/sparkSeries";
 import { EstimateRects, EstimateTip, useEstimateGaps, type EstimateZone } from "./Estimates";
-
-export interface SparkPoint {
-  at: string;
-  v: number;
-}
-
 
 /**
  * Kleine Verlaufskurve mit Hover: Zeigt beim Überfahren Zeitpunkt und Wert.

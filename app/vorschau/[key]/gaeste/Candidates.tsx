@@ -1,9 +1,9 @@
 "use client";
 
-import { notSaved, postJson } from "@/lib/postJson";
-import { dmTimeFmt } from "@/lib/dateFormats";
+import { notSaved, postJson } from "@/lib/ui/postJson";
+import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import { useState } from "react";
-import type { GuestCandidate } from "@/lib/guestsView";
+import type { GuestCandidate } from "@/lib/guests/guestsView";
 
 
 /** Vorschläge der stündlichen Suche: „Gast“ übernimmt in guests.json, „Kein Gast“ blendet dauerhaft aus */

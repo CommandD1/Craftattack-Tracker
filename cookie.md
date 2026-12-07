@@ -39,7 +39,7 @@ Besuchs wird nicht mitgeschickt.
 
 ## 2. Twitch (nur nach Einwilligung)
 
-Auf Spieler-Seiten können Stream und Chat eingebettet werden (`components/TwitchGate.tsx`, `TwitchEmbed.tsx`).
+Auf Spieler-Seiten können Stream und Chat eingebettet werden (`app/spieler/[id]/TwitchGate.tsx`, `TwitchEmbed.tsx`).
 Bis zum Klick auf „Stream und Chat laden“ wird **nichts** von Twitch geladen, auch kein Vorschaubild. Danach laden Iframes von
 `player.twitch.tv` und `www.twitch.tv/embed/…/chat`; Twitch Interactive, Inc. (USA, Amazon) erhält dabei die
 IP-Adresse und kann eigene Cookies und Speicher setzen (z. B. Geräte- und Sitzungskennungen, Spracheinstellungen,

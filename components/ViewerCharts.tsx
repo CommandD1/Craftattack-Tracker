@@ -1,10 +1,10 @@
 "use client";
 
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
-import { timeFmt, hourFmt } from "@/lib/dateFormats";
-import { niceTicks } from "@/lib/chartScale";
+import { timeFmt, hourFmt } from "@/lib/ui/dateFormats";
+import { niceTicks } from "@/lib/ui/chartScale";
 import { useRef, useState } from "react";
-import { headUrl, numberFmt, dec0Fmt } from "@/lib/format";
+import { headUrl, numberFmt, dec0Fmt } from "@/lib/ui/format";
 
 /**
  * Interaktive Diagramme der Zuschauer-Seite: Tagesverteilung als gestapelte Fläche und der
