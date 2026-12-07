@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "07.12.",
+    title: "YouTube: geschätzte Einnahmen",
+    text: "Die YouTube-Seite schätzt jetzt die Werbeeinnahmen der CraftAttack-Uploads aus Aufrufen, Länge und Jahreszeit, geeicht an den Zahlen, die Trymacs für seine Kanäle veröffentlicht hat – für alle oder einen Creator.",
+    href: "/youtube#yt-einnahmen",
+  },
+  {
     date: "02.12.",
     title: "Twitch-Clips",
     text: "Neuer Reiter unter Twitch: die meistgeclippten Momente (nach Zahl der verschiedenen Clipper), Momente, die auf mehreren Streams gleichzeitig geclippt wurden, Streamer nach Clippern und die fleißigsten Clipper – für alle oder einen Streamer.",
