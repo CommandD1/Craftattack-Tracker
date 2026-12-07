@@ -5,6 +5,7 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { FigValue } from "@/components/FigValue";
 import { getGuestView, listCandidates, listGuests, type GuestView } from "@/lib/guestsView";
 import { Candidates } from "./Candidates";
+import { ServerScan } from "./ServerScan";
 import { duration, num } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import "../../../youtube/youtube.css";
@@ -20,7 +21,7 @@ function CaTag({ ca }: { ca: boolean }) {
   return ca ? <b title="Titel nennt CraftAttack">CA</b> : <span className="muted">–</span>;
 }
 
-function Detail({ v }: { v: GuestView }) {
+function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> }) {
   const caVods = v.vods.filter((x) => x.ca);
   const caSec = caVods.reduce((a, x) => a + x.seconds, 0);
   const allSec = v.vods.reduce((a, x) => a + x.seconds, 0);
@@ -85,12 +86,14 @@ function Detail({ v }: { v: GuestView }) {
             </div>
           </dl>
           <p className="muted">
-            Keine Server-Werte: craftattack.one führt {v.name} nicht in der Spielerliste. Ob er auf dem Server ist, verrät nur der Stream-Titel (CA = Titel nennt CraftAttack).
+            Keine Server-Werte: craftattack.one führt {v.name} nicht in der Spielerliste. CA = Stream-Titel nennt CraftAttack.
             Live-Minuten, Chat, Abos und Raids werden erst seit dem 5.12. erfasst; VODs und Clips reichen bis Staffelbeginn zurück, soweit Twitch sie noch hat. Davon {hours(caMin * 60)}{" "}
             live erfasst mit CA im Titel.
           </p>
         </div>
       </section>
+
+      {v.scan && <ServerScan s={v.scan} names={v.names} guests={guests} />}
 
       {(v.feed.length > 0 || v.raids.length > 0 || v.costream.length > 0) && (
         <section className="block">
@@ -328,8 +331,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
           <p className="eyebrow">Vorschau</p>
           <h1>Gast-Streamer{view ? `: ${view.name}` : ""}</h1>
           <p className="lead">
-            Streamer, die auf CraftAttack spielen, aber nicht in der offiziellen Spielerliste von craftattack.one stehen. Erfasst wird nur, was Twitch liefert: jede Minute
-            Live-Status, Zuschauer und Titel, stündlich Follower, VODs und Clips seit Staffelbeginn, dazu Raids, Abos und Bits aus dem Chat. Sie zählen in keiner
+            Streamer, die auf CraftAttack spielen, aber nicht in der offiziellen Spielerliste von craftattack.one stehen. Erfasst wird, was Twitch liefert: jede Minute
+            Live-Status, Zuschauer und Titel, stündlich Follower, VODs und Clips seit Staffelbeginn, dazu Raids, Abos und Bits aus dem Chat; außerdem Voicechat und Ingame-Chat aus den Stream-Aufnahmen. Sie zählen in keiner
             Teilnehmer-Statistik mit. Neue Gäste kommen über die Vorschläge unten oder von Hand in <code>guests.json</code>.
           </p>
           <ul className="adv-chips">
@@ -355,7 +358,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/gaeste">) {
         </div>
       </section>
       {view ? (
-        <Detail v={view} />
+        <Detail v={view} guests={Object.fromEntries(list.map((g) => [g.guest.login, g.name]))} />
       ) : (
         <section className="block">
           <div className="wrap">
