@@ -21,6 +21,10 @@ export const youtubeUrl = (id: string, format: string) => (format === "short" ? 
 
 
 export const num = (n: number) => numberFmt.format(Math.round(n));
+/** Große Zahl in Wert und Einheit getrennt (für Kacheln): „1,2“ „Mio.“, „34“ „Tsd.“, darunter ausgeschrieben */
+export const bigParts = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(n), undefined]);
+/** Große Zahl am Stück: „1,2 Mio.“ */
+export const bigNum = (n: number) => bigParts(n).filter(Boolean).join(" ");
 const ef = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Euro ohne Cent, z. B. „1.234 €“ */
 export const eur = (n: number) => ef.format(n);

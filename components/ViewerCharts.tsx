@@ -1,5 +1,6 @@
 "use client";
 
+import { MigTicks, MigTip, svgX } from "@/components/MigChart";
 import { timeFmt, hourFmt } from "@/lib/dateFormats";
 import { niceTicks } from "@/lib/chartScale";
 import { useRef, useState } from "react";
@@ -16,13 +17,6 @@ const hourOf = (t: number) => Number(hourFmt.formatToParts(t).find((p) => p.type
 
 
 const dayShortFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
-const short = (v: number) => (v >= 10_000 ? `${numberFmt.format(Math.round(v / 1000))} Tsd.` : numberFmt.format(Math.round(v)));
-
-/** Zeigerposition im SVG-Koordinatensystem (viewBox) */
-function svgX(svg: SVGSVGElement, clientX: number, width: number) {
-  const r = svg.getBoundingClientRect();
-  return ((clientX - r.left) / r.width) * width;
-}
 
 /* ------------------------------------------------------------------ Tagesverteilung */
 
@@ -101,14 +95,7 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="mig__grid" />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {short(v)}
-              </text>
-            </g>
-          ))}
+          <MigTicks ticks={ticks} y={y} left={L} right={W - R} />
           {hourTicks.map(({ t, i }) => (
             <text key={t} x={x(i)} y={H - 8} textAnchor="middle" className="mig__tick">
               {hourOf(t)} Uhr
@@ -120,16 +107,13 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="mig__cross" />}
         </svg>
         {hover !== null && (
-          <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
-            <b>
-              {timeFmt.format(times[hover])} · {covered[hover] ? `${numberFmt.format(totals[hover])} Zuschauer` : "keine Daten (Tracker lief nicht)"}
-            </b>
+          <MigTip at={x(hover) / W} title={<>{timeFmt.format(times[hover])} · {covered[hover] ? `${numberFmt.format(totals[hover])} Zuschauer` : "keine Daten (Tracker lief nicht)"}</>}>
             {tip.slice(0, 8).map((r) => (
               <span key={r.name}>
                 <i className={r.k === series.length - 1 && !series[r.k].id ? "mig__c0" : `mig__c${r.k + 1}`} aria-hidden="true" /> {r.name}: {numberFmt.format(r.v)}
               </span>
             ))}
-          </div>
+          </MigTip>
         )}
       </div>
     </div>
@@ -373,14 +357,7 @@ export function StreamerDayChart({
                 </text>
               </g>
             ))}
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="mig__grid" />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {short(v)}
-              </text>
-            </g>
-          ))}
+          <MigTicks ticks={ticks} y={y} left={L} right={W - R} />
           {hourTicks.map((t) => (
             <text key={t} x={x(t)} y={H - 8} textAnchor="middle" className="mig__tick">
               {hourOf(t)} Uhr
@@ -429,11 +406,8 @@ export function StreamerDayChart({
           {hi >= 0 && <circle cx={x(points[hi][0])} cy={y(points[hi][1])} r={4.5} className="mig__dot mig__l1" />}
         </svg>
         {ht !== null && ht >= from && ht <= to && (
-          <div className="mig__tip" style={{ left: `${(x(ht) / W) * 100}%` }} role="status">
-            <b>
-              {timeFmt.format(ht)}
-              {hi >= 0 ? ` · ${numberFmt.format(points[hi][1])} Zuschauer` : " · offline"}
-            </b>
+          <MigTip at={x(ht) / W} title={<>{timeFmt.format(ht)}
+              {hi >= 0 ? ` · ${numberFmt.format(points[hi][1])} Zuschauer` : " · offline"}</>}>
             {hi >= 0 && on.trend && trend[hi] !== null && <span className="muted">Trend {numberFmt.format(trend[hi]!)}</span>}
             {hm.map((m, i) => (
               <span key={i}>
@@ -448,7 +422,7 @@ export function StreamerDayChart({
             )}
             {hc && <span className="muted">{hc.n} andere CraftAttack-Streams live ({numberFmt.format(hc.viewers)} Zuschauer)</span>}
             {hv && <span className="muted">Klick: VOD ab {timeFmt.format(Math.max(hv.vodStart, ht - VOD_LEAD_S * 1000))}</span>}
-          </div>
+          </MigTip>
         )}
       </div>
     </div>
@@ -510,14 +484,7 @@ export function SeasonChart({
       </ul>
       <div className="mig__plot">
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Zuschauer je Tag im Vergleich zum ganzen CraftAttack" onPointerLeave={() => setHover(null)}>
-          {[0, 0.5, 1, 1.5, 2].filter((v) => v <= yMax).map((v) => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 1 ? "mig__ref" : "mig__grid"} />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {dec0Fmt.format(v * 100)} %
-              </text>
-            </g>
-          ))}
+          <MigTicks ticks={[0, 0.5, 1, 1.5, 2].filter((v) => v <= yMax)} y={y} left={L} right={W - R} text={(v) => `${dec0Fmt.format(v * 100)} %`} strong={(v) => v === 1} />
           {days.map((d, i) =>
             i % Math.ceil(days.length / 8) === 0 ? (
               <text key={d.day} x={x(i)} y={H - 6} textAnchor="middle" className="mig__tick">
@@ -535,16 +502,13 @@ export function SeasonChart({
           ))}
         </svg>
         {hd && hover !== null && (
-          <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
-            <b>
-              {dayLbl(hd.day)}: Ø {numberFmt.format(hd.avg)} Zuschauer
-            </b>
+          <MigTip at={x(hover) / W} title={<>{dayLbl(hd.day)}: Ø {numberFmt.format(hd.avg)} Zuschauer</>}>
             <span>
               {dec0Fmt.format(hd.share * 100)} % des CraftAttack-Publikums · {hd.others.toLocaleString("de-DE")} andere live
             </span>
             {hd.outlier && <span>{hd.outlier === "hype" ? "Besser als an den Tagen davor und danach" : "Schwächer als an den Tagen davor und danach"}{hd.reasons.length ? `: ${hd.reasons.join(" · ")}` : ""}</span>}
             <span className="muted">Klick: diesen Tag ansehen</span>
-          </div>
+          </MigTip>
         )}
       </div>
     </div>
@@ -600,14 +564,7 @@ export function RetentionChart({ curve }: { curve: { m: number; median: number; 
           }}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 0 || v === 1 ? "mig__ref" : "mig__grid"} />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {dec0Fmt.format(v * 100)} %
-              </text>
-            </g>
-          ))}
+          <MigTicks ticks={ticks} y={y} left={L} right={W - R} text={(v) => `${dec0Fmt.format(v * 100)} %`} strong={(v) => v === 0 || v === 1} />
           {[0, 10, 20, 30, 40, 50, 60]
             .filter((m) => m <= maxM)
             .map((m) => (
@@ -625,15 +582,12 @@ export function RetentionChart({ curve }: { curve: { m: number; median: number; 
           )}
         </svg>
         {hc && (
-          <div className="mig__tip" style={{ left: `${(x(hc.m) / W) * 100}%` }} role="status">
-            <b>
-              {hc.m === 0 ? "Beim Raid" : `${hc.m} Min nach dem Raid`}: {dec0Fmt.format(hc.median * 100)} % noch da
-            </b>
+          <MigTip at={x(hc.m) / W} title={<>{hc.m === 0 ? "Beim Raid" : `${hc.m} Min nach dem Raid`}: {dec0Fmt.format(hc.median * 100)} % noch da</>}>
             <span>
               mittlere Hälfte: {dec0Fmt.format(hc.p25 * 100)}–{dec0Fmt.format(hc.p75 * 100)} %
             </span>
             <span className="muted">{hc.n} Raids</span>
-          </div>
+          </MigTip>
         )}
       </div>
     </div>

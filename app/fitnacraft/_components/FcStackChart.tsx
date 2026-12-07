@@ -1,5 +1,6 @@
 "use client";
 
+import { MigTicks, MigTip, svgX } from "@/components/MigChart";
 import { numberFmt } from "@/lib/format";
 import { dayTimeFmt, dmShortFmt, hourFmt } from "@/lib/dateFormats";
 import { niceTicks } from "@/lib/chartScale";
@@ -10,7 +11,6 @@ import { useRef, useState } from "react";
  * Farben aus `.mig` (geprüfte Palette, hell/dunkel); Fadenkreuz mit Tooltip, je Tag eine Beschriftung.
  */
 
-const short = (v: number) => (v >= 10_000 ? `${numberFmt.format(Math.round(v / 1000))} Tsd.` : numberFmt.format(Math.round(v)));
 
 
 export function FcStackChart({
@@ -57,8 +57,7 @@ export function FcStackChart({
   const every = midnights.length > 12 ? 2 : 1;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * W;
+    const px = svgX(ref.current, e.clientX, W);
     setHover(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1)))));
   };
   return (
@@ -72,14 +71,7 @@ export function FcStackChart({
       </ul>
       <div className="mig__plot">
         <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="mig__grid" />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="mig__tick">
-                {short(v)}
-              </text>
-            </g>
-          ))}
+          <MigTicks ticks={ticks} y={y} left={L} right={W - R} />
           {midnights
             .filter((_, k) => k % every === 0)
             .map(({ t, i }) => (
@@ -104,16 +96,13 @@ export function FcStackChart({
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="mig__cross" />}
         </svg>
         {hover !== null && (
-          <div className="mig__tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
-            <b>
-              {dayTimeFmt.format(times[hover])} · {numberFmt.format(Math.round(totals[hover]))} {unit}
-            </b>
+          <MigTip at={x(hover) / W} title={<>{dayTimeFmt.format(times[hover])} · {numberFmt.format(Math.round(totals[hover]))} {unit}</>}>
             {[...series].reverse().map((s) => (
               <span key={s.name}>
                 <i className={s.cls} aria-hidden="true" /> {s.name}: {numberFmt.format(Math.round(s.values[hover]))}
               </span>
             ))}
-          </div>
+          </MigTip>
         )}
       </div>
     </div>

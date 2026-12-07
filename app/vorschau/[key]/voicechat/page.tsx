@@ -1,17 +1,18 @@
+import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
 import { playerHref } from "@/lib/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
-import { dmTimeFmt, utcDayDmFmt } from "@/lib/dateFormats";
+import { dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
-import { Head } from "@/components/Head";
 import { loadTracker } from "@/lib/data";
 import { num, hoursText } from "@/lib/format";
 import { previewGate } from "@/lib/preview";
 import { loadOverlays, loadVoiceSummary } from "@/lib/voiceSummary";
+import "@/app/voicechat/voicechat.css";
 import "./voicechat.css";
 
 export const metadata: Metadata = { title: "Voicechat" };
@@ -22,17 +23,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
   const root = await previewGate(props.params);
   const [v, { state }, ov] = await Promise.all([loadVoiceSummary(), loadTracker(), loadOverlays()]);
   if (!v) return <p className="wrap">Noch keine Auswertung vom Scan.</p>;
-  const name = (id: string) => state.players[id]?.name ?? id;
-  const uuid = (id: string) => state.players[id]?.uuid ?? null;
-  const head = (id: string, size = 24) => <Head id={id} uuid={uuid(id)} name={name(id)} size={size} />;
-  const who = (id: string) => (
-    <Link className="vc-who" href={playerHref(id)}>
-      {head(id)} <span>{name(id)}</span>
-    </Link>
-  );
-  const maxPair = v.pairs[0]?.[2] ?? 1;
-  const maxDay = Math.max(1, ...v.days.map((d) => d.groupHours));
-  const maxHour = Math.max(1, ...v.hours);
+  const people = voicePeople(state.players);
+  const { name, head, who } = people;
   const players = v.players.filter((p) => p.hours > 0);
   const t = v.totals;
 
@@ -62,41 +54,17 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
       <Section tone="paper" wrap="vc-cols">
         <div className="box" data-tone="white">
           <h2 className="t-3">Am längsten zusammen</h2>
-          <ol className="vc-bars">
-            {v.pairs.slice(0, 25).map(([a, b, hours]) => (
-              <li key={`${a}|${b}`}>
-                <span className="vc-pair">
-                  {who(a)}
-                  <span aria-hidden="true">+</span>
-                  {who(b)}
-                </span>
-                <span className="vc-bar" style={{ "--w": `${(hours / maxPair) * 100}%` } as React.CSSProperties} />
-                <span className="vc-num">{hoursText(hours)}</span>
-              </li>
-            ))}
-          </ol>
+          <VoicePairs pairs={v.pairs.slice(0, 25)} people={people} />
         </div>
         <div className="box" data-tone="white">
           <h2 className="t-3">Häufigste Gruppen</h2>
           <p className="vc-note">Gleiche bekannte Spieler zusammen; „+3?“ = so viele Köpfe dieser Liste sind noch unbekannt.</p>
-          <ol className="vc-groups">
-            {v.groups.slice(0, 20).map((g) => (
-              <li key={g.ids.join(",")}>
-                <span className="vc-heads" title={g.ids.map(name).join(", ")}>
-                  {g.ids.map((id) => (
-                    <Link key={id} href={playerHref(id)}>
-                      {head(id, 28)}
-                    </Link>
-                  ))}
-                  {g.open > 0 && <span className="vc-open" title="Unbekannte Köpfe in der Liste">+{g.open}?</span>}
-                </span>
-                <span className="vc-num">{hoursText(g.hours)}</span>
-                <span className="vc-when">
-                  gesehen {dmTimeFmt.format(new Date(g.first))} bis {dmTimeFmt.format(new Date(g.last))}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <VoiceGroups
+            groups={v.groups.slice(0, 20)}
+            people={people}
+            note={(g) => `gesehen ${dmTimeFmt.format(new Date(g.first))} bis ${dmTimeFmt.format(new Date(g.last))}`}
+            extra={(g) => g.open > 0 && <span className="vc-open" title="Unbekannte Köpfe in der Liste">+{g.open}?</span>}
+          />
           {v.largest && (
             <p className="vc-note">
               Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
@@ -151,33 +119,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/voicechat">) {
       <Section tone="paper" wrap="vc-cols">
         <div className="box" data-tone="white">
           <h2 className="t-3">Je Tag</h2>
-          <ol className="vc-bars">
-            {v.days.map((d) => (
-              <li key={d.day}>
-                <span>{utcDayDmFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
-                <span className="vc-bar" style={{ "--w": `${(d.groupHours / maxDay) * 100}%` } as React.CSSProperties} />
-                <span className="vc-num" title={`Ø ${d.avgSize} Spieler je Gruppe, ${d.players} Spieler`}>
-                  {hoursText(d.groupHours)}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <VoiceDays days={v.days} />
         </div>
-        <div className="box" data-tone="white">
-          <h2 className="t-3">Je Uhrzeit</h2>
-          <div className="vc-hours" role="img" aria-label="Gruppenzeit je Stunde des Tages">
-            {v.hours.map((x, i) => (
-              <span key={i} title={`${i}–${i + 1} Uhr: ${hoursText(x)}`} style={{ "--h": `${(x / maxHour) * 100}%` } as React.CSSProperties} />
-            ))}
-          </div>
-          <div className="vc-hours-axis" aria-hidden="true">
-            <span>0</span>
-            <span>6</span>
-            <span>12</span>
-            <span>18</span>
-            <span>24 Uhr</span>
-          </div>
-        </div>
+        <VoiceHours hours={v.hours} />
       </Section>
 
       <Section title="Datenqualität je Streamer" tone="white" wrap="stack">

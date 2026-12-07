@@ -1,3 +1,4 @@
+import { Bar } from "@/components/HubCharts";
 import { Fig } from "@/components/Fig";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
@@ -13,7 +14,7 @@ import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/data";
 import { getClipStats, type ClipMoment, type Clipper } from "@/lib/clipStats";
-import { num, dec } from "@/lib/format";
+import { num, bigParts } from "@/lib/format";
 import "../../youtube/youtube.css";
 import "../twitch.css";
 
@@ -22,15 +23,6 @@ export const metadata: Metadata = {
   description: "Wer CraftAttack 14 auf Twitch clippt, welche Momente die Zuschauer am meisten geclippt haben und was auf mehreren Streams gleichzeitig passierte.",
 };
 
-const fig = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(Math.round(n)), undefined]);
-
-function Bar({ v, max }: { v: number; max: number }) {
-  return (
-    <span className="yt-bar">
-      <i style={{ width: `${max > 0 ? Math.max(0.5, (v / max) * 100) : 0}%` }} />
-    </span>
-  );
-}
 
 async function Clips(props: PageProps<"/twitch/clips">) {
   const sp = await props.searchParams;
@@ -136,7 +128,7 @@ async function Clips(props: PageProps<"/twitch/clips">) {
         <dl className="grid st-figs">
           <Fig tone="twitch" label="Clips">{num(data.clips)}</Fig>
           <Fig href="#cl-clipper" tone="twitch" label="Clipper">{num(data.clippers)}</Fig>
-          <Fig tone="twitch" label="Aufrufe der Clips" unit={fig(data.views)[1]}>{fig(data.views)[0]}</Fig>
+          <Fig tone="twitch" label="Aufrufe der Clips" unit={bigParts(data.views)[1]}>{bigParts(data.views)[0]}</Fig>
           <Fig href="#cl-momente" tone="twitch" label="Große Momente" hint="Momente, die mindestens 5 verschiedene Leute geclippt haben" unit={`von ${num(data.moments)}`}>{num(data.bigMoments)}</Fig>
           {!player && (
             <Fig href="#cl-gemeinsam" tone="twitch" label="Gemeinsame Momente" hint="Momente, die auf mindestens 3 Streams gleichzeitig geclippt wurden">{num(data.shared.length)}</Fig>

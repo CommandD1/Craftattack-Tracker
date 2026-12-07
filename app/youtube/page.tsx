@@ -1,10 +1,11 @@
+import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { playerHref } from "@/lib/playerHref";
 import { Fig } from "@/components/Fig";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/dayRange";
-import { WEEKDAYS, isoDayFmt, weekdayHourFmt, utcDmFmt, utcDayFmt, dmTimeFmt } from "@/lib/dateFormats";
+import { isoDayFmt, utcDayFmt, dmTimeFmt } from "@/lib/dateFormats";
 import Link from "next/link";
 import { boardHref } from "@/lib/leaderboards";
 import { Suspense } from "react";
@@ -15,7 +16,7 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/data";
-import { num, dec } from "@/lib/format";
+import { num, bigNum, bigParts, dec } from "@/lib/format";
 import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtubePage";
 import { getYoutubeSubs } from "@/lib/youtubeSubsView";
 import { SubsSection } from "./SubsSection";
@@ -36,27 +37,17 @@ const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
   { key: "livestream", label: "Livestream", plural: "Livestreams" },
 ];
 
-const short = (d: string) => utcDmFmt.format(new Date(`${d}T12:00:00Z`));
 const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
 const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
 const h = (s: number) => `${dec(s / 3600)} h`;
 const factor = (f: number) => `×${f.toLocaleString("de-DE", { maximumFractionDigits: f >= 10 ? 0 : 1, minimumFractionDigits: f >= 10 ? 0 : 1 })}`;
-const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 0)} Tsd.` : num(n));
 const len = (s: number | null) => (s === null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} h` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
-/** Für Kacheln: Zahl und Einheit getrennt (lange Zahlen schrumpfen sonst) */
-const fig = (n: number): [string, string | undefined] => (n >= 1e6 ? [dec(n / 1e6), "Mio."] : n >= 10_000 ? [dec(n / 1000, 0), "Tsd."] : [num(n), undefined]);
 const watch = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 const median = (a: number[]) => {
   if (!a.length) return 0;
   const s = [...a].sort((x, y) => x - y);
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
-function weekdayHour(ms: number) {
-  const p = weekdayHourFmt.formatToParts(new Date(ms));
-  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.find((x) => x.type === "weekday")!.value);
-  return { wd, hour: Number(p.find((x) => x.type === "hour")!.value) };
-}
-
 /* ---------- Diagramme (SVG, ohne Bibliothek) ---------- */
 
 interface ChartDay {
@@ -73,129 +64,34 @@ interface ChartLine {
   unit: (v: number) => string;
 }
 
-/** Je Tag gestapelte Balken (Formate) und bis zu zwei Linien mit eigener Skala; Todestag markiert */
-function DayChart({ data, lines, barUnit, label }: { data: ChartDay[]; lines: ChartLine[]; barUnit: (v: number) => string; label: string }) {
-  const W = 1000, H = 300, top = 16, bottom = 28;
-  const ch = H - top - bottom;
-  const n = Math.max(1, data.length);
-  const bw = W / n;
-  const maxBar = Math.max(1, ...data.map((d) => d.video + d.short + d.livestream));
-  const y = (v: number, max: number) => top + ch - (v / (max * 1.05)) * ch;
-  const death = data.findIndex((d) => d.day === DEATH_DAY);
-  const season = data.findIndex((d) => d.day === SEASON_DAY);
+/** Je Tag gestapelte Balken der Formate und bis zu zwei Linien */
+function FormatDays({ data, lines = [], barUnit, label }: { data: ChartDay[]; lines?: ChartLine[]; barUnit: (v: number) => string; label: string }) {
+  const days = data.map((d) => ({
+    day: d.day,
+    tip: d.tip,
+    segs: [
+      [d.video, "yt-chart__video"],
+      [d.short, "yt-chart__short"],
+      [d.livestream, "yt-chart__live"],
+    ] as Segment[],
+  }));
   return (
-    <figure className="yt-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} className="yt-chart__grid" x1={0} x2={W} y1={y(maxBar * f, maxBar)} y2={y(maxBar * f, maxBar)} />
-        ))}
-        {data.map((d, i) => {
-          const x = i * bw + bw * 0.15;
-          const w = bw * 0.7;
-          let acc = 0;
-          const seg = (v: number, cls: string) => {
-            if (!v) return null;
-            const y0 = y(acc + v, maxBar);
-            const y1 = y(acc, maxBar);
-            acc += v;
-            return <rect key={cls} className={cls} x={x} y={y0} width={w} height={Math.max(0, y1 - y0)} />;
-          };
-          return (
-            <g key={d.day}>
-              <title>{d.tip}</title>
-              {seg(d.video, "yt-chart__video")}
-              {seg(d.short, "yt-chart__short")}
-              {seg(d.livestream, "yt-chart__live")}
-              <rect x={i * bw} y={top} width={bw} height={ch} fill="transparent" />
-            </g>
-          );
-        })}
-        {lines.map((l) => {
-          const max = Math.max(1, ...l.values.map((v) => v ?? 0));
-          const d = l.values
-            .map((v, i) => ({ v, x: i * bw + bw / 2 }))
-            .filter((p) => p.v !== null)
-            .map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${y(p.v!, max).toFixed(1)}`)
-            .join("");
-          return <path key={l.cls} className={l.cls} d={d} />;
-        })}
-        {[
-          [season, "Start 10.10."],
-          [death, "Todestag 1.11."],
-        ].map(([i, t]) =>
-          (i as number) >= 0 ? (
-            <g key={t as string}>
-              <line className="yt-chart__death" x1={(i as number) * bw} x2={(i as number) * bw} y1={top} y2={top + ch} />
-              <text className="yt-chart__label" x={(i as number) * bw + 6} y={top + 12}>
-                {t}
-              </text>
-            </g>
-          ) : null,
-        )}
-        {data.map((d, i) =>
-          i % 7 === 0 ? (
-            <text key={d.day} className="yt-chart__axis" x={i * bw + bw / 2} y={H - 8} textAnchor="middle">
-              {short(d.day)}
-            </text>
-          ) : null,
-        )}
-        <text className="yt-chart__axis" x={4} y={y(maxBar, maxBar) - 4}>
-          {barUnit(maxBar)}
-        </text>
-      </svg>
-      <figcaption className="yt-legend">
-        <span>
-          <i className="yt-chart__video" /> Videos
+    <DayChart days={days} lines={lines} label={label} barUnit={barUnit}>
+      <span>
+        <i className="yt-chart__video" /> Videos
+      </span>
+      <span>
+        <i className="yt-chart__short" /> Shorts
+      </span>
+      <span>
+        <i className="yt-chart__live" /> YouTube-Livestreams
+      </span>
+      {lines.map((l) => (
+        <span key={l.cls}>
+          <i className={`yt-legend__line ${l.cls.replace("yt-chart__", "yt-legend__line--")}`} /> {l.label} (eigene Skala, max. {l.unit(Math.max(0, ...l.values.map((v) => v ?? 0)))})
         </span>
-        <span>
-          <i className="yt-chart__short" /> Shorts
-        </span>
-        <span>
-          <i className="yt-chart__live" /> YouTube-Livestreams
-        </span>
-        {lines.map((l) => (
-          <span key={l.cls}>
-            <i className={`yt-legend__line ${l.cls.replace("yt-chart__", "yt-legend__line--")}`} /> {l.label} (eigene Skala, max. {l.unit(Math.max(0, ...l.values.map((v) => v ?? 0)))})
-          </span>
-        ))}
-      </figcaption>
-    </figure>
-  );
-}
-
-/** Wochentag × Uhrzeit (Berlin): wann hochgeladen wird */
-function Heatmap({ videos }: { videos: YtVideo[] }) {
-  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
-  for (const v of videos) {
-    const { wd, hour } = weekdayHour(v.at);
-    if (wd >= 0) grid[wd][hour]++;
-  }
-  const max = Math.max(1, ...grid.flat());
-  const best = grid.flatMap((r, wd) => r.map((n, hour) => ({ n, wd, hour }))).sort((a, b) => b.n - a.n)[0];
-  return (
-    <figure className="yt-heat">
-      <div className="yt-heat__grid" role="img" aria-label="Uploads nach Wochentag und Uhrzeit">
-        <span />
-        {Array.from({ length: 24 }, (_, i) => (
-          <span key={i} className="yt-heat__hour">
-            {i % 3 === 0 ? i : ""}
-          </span>
-        ))}
-        {grid.map((row, wd) => (
-          <div key={wd} className="yt-heat__row">
-            <span className="yt-heat__wd">{WEEKDAYS[wd]}</span>
-            {row.map((n, hour) => (
-              <span key={hour} className="yt-heat__cell" style={{ "--a": n / max } as React.CSSProperties} title={`${WEEKDAYS[wd]} ${hour}–${hour + 1} Uhr: ${num(n)} Uploads`} />
-            ))}
-          </div>
-        ))}
-      </div>
-      {best && best.n > 0 && (
-        <figcaption className="yt-legend">
-          Am häufigsten: {WEEKDAYS[best.wd]} {best.hour}–{best.hour + 1} Uhr ({num(best.n)} Uploads). Uhrzeit in deutscher Zeit, Veröffentlichung laut YouTube.
-        </figcaption>
-      )}
-    </figure>
+      ))}
+    </DayChart>
   );
 }
 
@@ -227,7 +123,7 @@ function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: string | nul
           <g key={v}>
             <line className="yt-chart__grid" x1={l} x2={W - r} y1={Y(v)} y2={Y(v)} />
             <text className="yt-chart__axis" x={l - 6} y={Y(v) + 4} textAnchor="end">
-              {compact(v)}
+              {bigNum(v)}
             </text>
           </g>
         ))}
@@ -258,15 +154,6 @@ function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: string | nul
         <span>Beide Achsen logarithmisch. Punkt anklicken öffnet das Video.</span>
       </figcaption>
     </figure>
-  );
-}
-
-/** Waagerechter Balken mit Wert */
-function Bar({ v, max, cls = "" }: { v: number; max: number; cls?: string }) {
-  return (
-    <span className={`yt-bar ${cls}`}>
-      <i style={{ width: `${max > 0 ? Math.max(0.5, (v / max) * 100) : 0}%` }} />
-    </span>
   );
 }
 
@@ -465,11 +352,11 @@ function Kennzahlen({ v }: { v: YoutubeView }) {
     <Section tone="ink" tight>
       <dl className="grid st-figs st-figs--7">
         <Fig href={boardHref("youtubeUploads")} tone="youtube" label="Uploads">{num(mine.length)}</Fig>
-        <Fig href={boardHref("youtubeViews")} tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller CraftAttack-Uploads" unit={fig(views)[1]}>{fig(views)[0]}</Fig>
-        <Fig tone="white" label="Likes" unit={fig(likes)[1]}>{fig(likes)[0]}</Fig>
-        <Fig tone="white" label="Kommentare" unit={fig(comments)[1]}>{fig(comments)[0]}</Fig>
+        <Fig href={boardHref("youtubeViews")} tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller CraftAttack-Uploads" unit={bigParts(views)[1]}>{bigParts(views)[0]}</Fig>
+        <Fig tone="white" label="Likes" unit={bigParts(likes)[1]}>{bigParts(likes)[0]}</Fig>
+        <Fig tone="white" label="Kommentare" unit={bigParts(comments)[1]}>{bigParts(comments)[0]}</Fig>
         <Fig href={"#yt-live"} tone="white" label="Live auf YouTube" hint="Live-Zeit der CraftAttack-Livestreams auf YouTube" unit="h">{dec(liveS / 3600, 0)}</Fig>
-        <Fig href={"#yt-abos"} tone="white" label="Abos" hint="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)" unit={fig(subs)[1]}>{fig(subs)[0]}</Fig>
+        <Fig href={"#yt-abos"} tone="white" label="Abos" hint="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)" unit={bigParts(subs)[1]}>{bigParts(subs)[0]}</Fig>
         {player && me ? (
           <Fig href={boardHref("youtubeViews")} tone="white" label="Platz" hint="Platz nach Aufrufen unter allen Creators mit CraftAttack-Uploads" unit={`von ${per.length}`}>{num(rank)}</Fig>
         ) : (
@@ -498,7 +385,7 @@ function Kanaele({ v }: { v: YoutubeView }) {
                     <b>{c.title}</b>
                   </a>
                   <small className="muted">
-                    {c.handle ?? ""} · {c.subs !== null ? `${compact(c.subs)} Abos` : "Abos verborgen"} · {num(n)} CraftAttack-Uploads
+                    {c.handle ?? ""} · {c.subs !== null ? `${bigNum(c.subs)} Abos` : "Abos verborgen"} · {num(n)} CraftAttack-Uploads
                   </small>
                 </li>
               );
@@ -531,7 +418,7 @@ function Verlauf({ v }: { v: YoutubeView }) {
         {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
         {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
       </p>
-      <DayChart
+      <FormatDays
         data={chartDays}
         label="CraftAttack-Uploads auf YouTube pro Tag neben Twitch-Stream-Zeit"
         barUnit={(v) => `${num(v)} Uploads`}
@@ -550,7 +437,7 @@ function AufrufeJeTag({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-aufrufe" title="Aufrufe nach Veröffentlichungstag" tone="paper">
       <p className="yt-lead">Heutige Aufrufe aller Uploads, nach dem Tag, an dem sie erschienen sind. Ältere Videos hatten mehr Zeit, Aufrufe zu sammeln.</p>
-      <DayChart data={viewDays} label="Aufrufe der CraftAttack-Uploads nach Veröffentlichungstag" barUnit={(v) => `${compact(v)} Aufrufe`} lines={[]} />
+      <FormatDays data={viewDays} label="Aufrufe der CraftAttack-Uploads nach Veröffentlichungstag" barUnit={(v) => `${bigNum(v)} Aufrufe`} />
     </Section>
   );
 }
@@ -637,15 +524,15 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
                   </small>
                 </td>
                 <td className="yt-num">
-                  <strong>{compact(r.views)}</strong>
+                  <strong>{bigNum(r.views)}</strong>
                 </td>
                 <td className="yt-barcell">
                   <Bar v={r.views} max={maxCreatorViews} />
                 </td>
-                <td className="yt-num">{compact(r.avg)}</td>
+                <td className="yt-num">{bigNum(r.avg)}</td>
                 <td className="yt-num">{dec(r.likeRate)}</td>
                 <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
-                <td className="yt-num">{r.subs ? compact(r.subs) : "–"}</td>
+                <td className="yt-num">{r.subs ? bigNum(r.subs) : "–"}</td>
               </tr>
             ))}
           </DataTable>
@@ -679,18 +566,24 @@ function Formate({ v }: { v: YoutubeView }) {
               <i className={`yt-key yt-key--${f.key}`} /> {f.plural}
             </td>
             <td className="yt-num">{num(f.n)}</td>
-            <td className="yt-num">{compact(f.views)}</td>
+            <td className="yt-num">{bigNum(f.views)}</td>
             <td className="yt-barcell">
               <Bar v={f.views} max={maxFmtViews} cls={`yt-bar--${f.key}`} />
             </td>
-            <td className="yt-num">{f.n ? compact(f.med) : "–"}</td>
+            <td className="yt-num">{f.n ? bigNum(f.med) : "–"}</td>
           </tr>
         ))}
       </DataTable>
       </div>
       <div>
         <h2 className="t-2">Wann hochgeladen wird</h2>
-        <Heatmap videos={mine} />
+        <WeekHeatmap
+          points={mine.map((v) => [v.at, 1])}
+          label="Uploads nach Wochentag und Uhrzeit"
+          unit={(v) => `${num(v)} Uploads`}
+          min={1}
+          note={(when, value) => `Am häufigsten: ${when} (${value}). Uhrzeit in deutscher Zeit, Veröffentlichung laut YouTube.`}
+        />
       </div>
     </Section>
   );
