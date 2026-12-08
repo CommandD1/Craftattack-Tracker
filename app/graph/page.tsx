@@ -7,7 +7,10 @@ import { loadTracker } from "@/lib/core/data";
 import { parseGraphQuery, toSearch } from "@/lib/stats/graphQuery";
 import { itemOptions } from "@/lib/stats/leaderboards";
 
-export const metadata: Metadata = { title: "Graph" };
+export const metadata: Metadata = {
+  title: "Graph",
+  description: "Craft Attack 14 im Verlauf: Spielzeit, Tode, Blöcke, Zuschauer und mehr als Kurven je Spieler.",
+};
 
 /**
  * Der eine Graph der Seite: jede Kurve (Profil, Statistik, Live, Bestenlisten) verlinkt hierher und lässt sich

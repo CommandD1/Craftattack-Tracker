@@ -23,7 +23,10 @@ import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { VoiceView } from "./VoiceView";
 
-export const metadata: Metadata = { title: "Zeitstrahl" };
+export const metadata: Metadata = {
+  title: "Zeitstrahl",
+  description: "Wer bei Craft Attack 14 wann auf dem Server war und gestreamt hat, Tag für Tag als Zeitstrahl.",
+};
 
 const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];

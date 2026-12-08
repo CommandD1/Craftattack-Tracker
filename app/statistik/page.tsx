@@ -26,7 +26,10 @@ import { HowLink } from "@/components/HowLink";
 import { graphHref } from "@/lib/stats/graphQuery";
 
 
-export const metadata: Metadata = { title: "Statistik" };
+export const metadata: Metadata = {
+  title: "Statistik",
+  description: "Craft Attack 14 in Zahlen: Spielzeit, Tode, Blöcke und Streams des ganzen Servers.",
+};
 
 /** Graph-Einstellung der „pro Tag“-Charts: Zuwachs je Tag */
 const DAILY = { modus: "zuwachs", raster: "1440" } as const;

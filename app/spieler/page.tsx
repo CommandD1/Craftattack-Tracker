@@ -17,7 +17,10 @@ import { Head } from "@/components/Head";
 import { chatVodLinks } from "@/lib/events/events";
 
 
-export const metadata: Metadata = { title: "Spieler" };
+export const metadata: Metadata = {
+  title: "Spieler",
+  description: "Alle Teilnehmer von Craft Attack 14 mit Spielzeit, Toden, Streams und eigenem Profil.",
+};
 
 /** Öffnet sofort mit Überschrift und Platzhaltern; die Daten werden nachgestreamt. */
 export default function Page(props: PageProps<"/spieler">) {

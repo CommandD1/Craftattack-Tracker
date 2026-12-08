@@ -15,7 +15,10 @@ import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { Head } from "@/components/Head";
 
-export const metadata: Metadata = { title: "Events" };
+export const metadata: Metadata = {
+  title: "Events",
+  description: "Geplante und vergangene Events auf dem Craft-Attack-14-Server mit Datum und Uhrzeit.",
+};
 
 const dateFmt = new Intl.DateTimeFormat("de-DE", {
   weekday: "short",

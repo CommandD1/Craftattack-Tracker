@@ -18,7 +18,10 @@ import { RaidScatter } from "@/app/raids/RaidScatter";
 import { RaidHours } from "@/app/raids/RaidHours";
 import { PairMatrix } from "@/components/detail/PairMatrix";
 
-export const metadata: Metadata = { title: "Raids" };
+export const metadata: Metadata = {
+  title: "Raids",
+  description: "Wer bei Craft Attack 14 wen auf Twitch raidet, mit wie vielen Zuschauern und wann.",
+};
 
 const fac = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v);
 

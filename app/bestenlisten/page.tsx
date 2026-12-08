@@ -33,7 +33,10 @@ import {
   type LeaderboardMeta,
 } from "@/lib/stats/leaderboards";
 
-export const metadata: Metadata = { title: "Bestenlisten" };
+export const metadata: Metadata = {
+  title: "Bestenlisten",
+  description: "Bestenlisten von Craft Attack 14: meiste Spielzeit, meiste Tode, abgebaute Blöcke, getötete Mobs und viele mehr.",
+};
 
 /** Vergleichszeitraum für die ▲/▼-Anzeige */
 const SPANS = {
