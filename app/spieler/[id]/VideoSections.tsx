@@ -1,3 +1,4 @@
+import { videoHref } from "@/lib/youtube/youtubeFormat";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Fold } from "@/components/Fold";
@@ -83,9 +84,9 @@ export async function YoutubeSection({ params }: { params: Params }) {
             <ol className="yt-top">
               {yt.top.map((v) => (
                 <li key={v.id}>
-                  <a href={v.format === "short" ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
+                  <Link href={videoHref(v.id)} prefetch={false}>
                     {v.title}
-                  </a>
+                  </Link>
                   <span className="muted">
                     {" "}
                     · {YT_FORMAT[v.format]} · {num(v.views)} Aufrufe · {shortDate(v.at)}

@@ -16,6 +16,22 @@ export interface Clip {
   creator: string | null;
 }
 
+type ClipRow = { id: string; player: string; name: string; uuid: string; created_at: Date; title: string; view_count: number; duration: number; url: string; thumbnail: string | null; creator_name: string | null };
+const toClip = (r: ClipRow): Clip => ({
+  id: r.id,
+  player: r.player,
+  name: r.name,
+  uuid: r.uuid,
+  at: r.created_at.toISOString(),
+  title: r.title,
+  views: r.view_count,
+  seconds: Math.round(r.duration),
+  url: r.url,
+  // Über den eigenen Server (app/api/clip-thumb): der Browser verbindet sich so nicht ohne Einwilligung mit Twitch
+  thumbnail: r.thumbnail ? `/api/clip-thumb/${encodeURIComponent(r.id)}` : null,
+  creator: r.creator_name,
+});
+
 /**
  * Meistgesehene Clips aus der Zeit auf dem Server (CraftAttack, nicht andere Inhalte): eines Spielers (`player`) oder aller, optional nur der letzten `hours` Stunden. Je Kanal
  * höchstens `perPlayer`, damit ein großer Streamer nicht die ganze Liste füllt.
@@ -23,7 +39,7 @@ export interface Clip {
 export async function getTopClips({ player, hours, limit = 8, perPlayer = 2 }: { player?: string; hours?: number; limit?: number; perPlayer?: number }): Promise<Clip[]> {
   const db = await getDb();
   const rows = (
-    await db.query<{ id: string; player: string; name: string; uuid: string; created_at: Date; title: string; view_count: number; duration: number; url: string; thumbnail: string | null; creator_name: string | null }>(
+    await db.query<ClipRow>(
       `SELECT * FROM (
          SELECT c.*, p.name, p.uuid, row_number() OVER (PARTITION BY c.player ORDER BY c.view_count DESC) AS n
            FROM twitch_clips c JOIN players p ON p.id = c.player
@@ -35,20 +51,15 @@ export async function getTopClips({ player, hours, limit = 8, perPlayer = 2 }: {
       [player ?? null, hours ?? null, perPlayer, limit],
     )
   ).rows;
-  return rows.map((r) => ({
-    id: r.id,
-    player: r.player,
-    name: r.name,
-    uuid: r.uuid,
-    at: r.created_at.toISOString(),
-    title: r.title,
-    views: r.view_count,
-    seconds: Math.round(r.duration),
-    url: r.url,
-    // Über den eigenen Server (app/api/clip-thumb): der Browser verbindet sich so nicht ohne Einwilligung mit Twitch
-    thumbnail: r.thumbnail ? `/api/clip-thumb/${encodeURIComponent(r.id)}` : null,
-    creator: r.creator_name,
-  }));
+  return rows.map(toClip);
+}
+
+/** Meistgesehene Clips aus bestimmten Twitch-VODs */
+export async function getClipsOfVods(vods: string[], limit: number): Promise<Clip[]> {
+  const db = await getDb();
+  return (
+    await db.query<ClipRow>(`SELECT c.*, p.name, p.uuid FROM twitch_clips c JOIN players p ON p.id = c.player WHERE c.on_server AND c.vod_id = ANY($1) ORDER BY view_count DESC LIMIT $2`, [vods, limit])
+  ).rows.map(toClip);
 }
 
 /** Nur diese Twitch-Adressen werden für Vorschaubilder abgerufen (kein offener Bild-Proxy) */

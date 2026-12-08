@@ -25,6 +25,7 @@ import { EventWindowChart } from "@/app/ereignis/[id]/EventWindowChart";
 import { EventSteps } from "@/app/ereignis/[id]/EventSteps";
 import { EventOccurrences } from "@/app/ereignis/[id]/EventOccurrences";
 import { EventMatrix } from "@/app/ereignis/[id]/EventMatrix";
+import { videoHref } from "@/lib/youtube/youtubeFormat";
 import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = { title: "Ereignis" };
@@ -277,6 +278,13 @@ function Fakten({ v }: { v: DetailView }) {
         <li>
           <Link className="tag" data-tone="white" href={compareHref(pair.giver, pair.receiver)} title="Beide im Spielervergleich öffnen">
             ⇄ {pname(pair.giver)} und {pname(pair.receiver)} vergleichen
+          </Link>
+        </li>
+      )}
+      {e.type.startsWith("youtube_") && typeof e.meta?.videoId === "string" && (
+        <li>
+          <Link className="tag" href={videoHref(e.meta.videoId)} prefetch={false}>
+            Alle Daten zum Video
           </Link>
         </li>
       )}

@@ -76,3 +76,14 @@
 .yt-subs__bars { width: 18%; min-width: 100px }
 .yt-subs__bars .yt-bar { display: block; height: 6px; margin: 2px 0 }
 .yt-subs__b i { background: color-mix(in srgb, var(--ink) 35%, transparent) }
+
+/* Einzelseite /youtube/<Video> */
+.ytv-title { font-size: clamp(1.3rem, 3.2vw, 2.2rem); line-height: 1.25; overflow-wrap: anywhere }
+.ytv-head { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 18px; align-items: flex-start }
+.ytv-thumb img { display: block; width: 320px; max-width: 100%; height: auto; border: 3px solid var(--ink) }
+.ytv-info { flex: 1 1 280px; display: grid; gap: 10px; justify-items: start }
+.ytv-info p { margin: 0 }
+.ytv-tags { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0 }
+.ytv-stream + .ytv-stream { margin-top: 28px }
+.ytv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px }
+.ytv-nav a { max-width: 46ch; overflow-wrap: anywhere }
