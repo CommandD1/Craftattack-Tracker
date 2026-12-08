@@ -8,6 +8,7 @@ import { dayRange } from "@/lib/core/dayRange";
 import { isoDayFmt, utcDayFmt, dmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { boardHref } from "@/lib/stats/leaderboards";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -160,6 +161,8 @@ function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: string | nul
 
 /** Alle Zahlen der Seite; die Abschnitte darunter zeigen sie nur an */
 async function loadYoutube(props: PageProps<"/youtube">) {
+  // Zuerst: getYoutubePage liest Date.now(), das meldet Next.js sonst als Fehler
+  await connection();
   const sp = await props.searchParams;
   const [data, { state }, subsHist] = await Promise.all([getYoutubePage(), loadTracker(), getYoutubeSubs()]);
   const name = (id: string) => state.players[id]?.name ?? id;

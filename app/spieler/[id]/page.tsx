@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ChatSkeleton, DetailsSkeleton, HeadSkeleton, InsightsSkeleton, RanksSkeleton, SectionSkeleton, TilesSkeleton, TimelineSkeleton } from "@/app/spieler/[id]/PlayerSkeletons";
@@ -10,6 +11,8 @@ import { TimelineSection } from "./TimelineSection";
 import { getState } from "@/lib/core/store";
 
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
+  // Zuerst: getState liest Date.now(), das meldet Next.js sonst als Fehler
+  await connection();
   const { id } = await params;
   const name = (await getState()).players[decodeURIComponent(id).toLowerCase()]?.name;
   // Unbekannte Spieler nicht in Suchmaschinen

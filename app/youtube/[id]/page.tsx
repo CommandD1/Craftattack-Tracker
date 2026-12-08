@@ -88,7 +88,9 @@ async function Video(props: PageProps<"/youtube/[id]">) {
           </a>
           <div className="ytv-info">
             <p>
-              <Head id={v.player} uuid={creator?.uuid ?? ""} name={name} size={28} src={32} decorative /> <Link href={playerHref(v.player)}>{name}</Link>
+              <Link className="yt-who" href={playerHref(v.player)}>
+                <Head id={v.player} uuid={creator?.uuid ?? ""} name={name} size={28} src={32} decorative /> <span>{name}</span>
+              </Link>
               {channel && (
                 <>
                   {" "}
@@ -208,7 +210,7 @@ function Verlauf({ days: list }: { days: VideoDetail["days"] }) {
   return (
     <Section id="ytv-verlauf" title="Aufrufe je Tag">
       <p className="yt-lead">
-        Tagesstände gibt es seit {long(list[0].day)}. Zuletzt kamen an einem Tag {num(bars.at(-1)!.segs[0][0])} Aufrufe dazu.
+        Tagesstände gibt es seit {long(list[0].day)} Am letzten vollen Tag kamen {num(bars.at(-1)!.segs[0][0])} Aufrufe dazu.
       </p>
       {bars.length >= 5 && (
         <DayChart days={bars} lines={[]} label="Neue Aufrufe je Tag" barUnit={(n) => num(Math.round(n))}>
