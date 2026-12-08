@@ -134,6 +134,8 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "letshugo", id: "UCsUJLEHuV6JyW0O5FEUAKlA", title: "LetsHugo Reactions" },
   { player: "logo", id: "UCi7U0Sfvhb9t2Xv3Td5Y8Uw", title: "LOGO" },
   { player: "logo", id: "UCimVOD-HukaABet8cpwAYlQ", title: "LOGO GAMEZ" },
+  // Nur einseitig belegt (lädt Twitch-VODs hoch, nennt den Hauptkanal); auf Wunsch aufgenommen
+  { player: "lukasderrapper", id: "UCuvm9AaWFHSygiGDjFS8QRw", title: "LukasDerRapper - Live" },
   { player: "lukasderrapper", id: "UCHRPYCKH9IZ3kGMbfzMzkwg", title: "LukasMusicRecords [Lukas, der Rapper]" },
   { player: "lukeucraft", id: "UCPvQkvS9-3TfHJ8c4Sl5pdQ", title: "LukeUCraft" },
   { player: "mahluna", id: "UC44X9EapFGwQOo5OCN0BpJg", title: "Mahluna" },

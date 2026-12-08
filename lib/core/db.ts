@@ -431,6 +431,9 @@ async function migrate(db: Db) {
   await db.query(`ALTER TABLE youtube_videos ADD COLUMN IF NOT EXISTS desc_ca text`);
   // Seitenverhältnis Breite/Höhe des Players (hochkant < 1 = Short bis 3 Min.); NULL = noch nicht abgerufen
   await db.query(`ALTER TABLE youtube_videos ADD COLUMN IF NOT EXISTS aspect real`);
+  // Stream-Aufzeichnungen (lib/youtube/youtubeVods.ts): Hinweis aus der Beschreibung (NULL = noch nicht geprüft), zugehörige
+  // Twitch-VODs, woran erkannt, echter Zeitpunkt von Sekunde 0 (nur bei exakter Zuordnung)
+  await db.query(`ALTER TABLE youtube_videos ADD COLUMN IF NOT EXISTS vod_hint text, ADD COLUMN IF NOT EXISTS twitch_vods text[], ADD COLUMN IF NOT EXISTS vod_how text, ADD COLUMN IF NOT EXISTS vod_start timestamptz`);
   // Abo-Verlauf je Kanal (lib/youtube/youtubeSubs.ts): offiziell stündlich (subs gerundet), Mixerno-Schätzung alle 6 Std (est_*)
   await db.query(`
     CREATE TABLE IF NOT EXISTS youtube_channel_history (

@@ -13,6 +13,7 @@ const BONUS_MIN_AGE = "3 days";
 export interface YtDay {
   day: string;
   video: number;
+  vod: number;
   short: number;
   livestream: number;
   views: number;
@@ -97,12 +98,12 @@ export function getYoutubeInsights(): Promise<YoutubeInsights> {
     const byDay = new Map<string, YtDay>();
     const day = (d: string) => {
       let x = byDay.get(d);
-      if (!x) byDay.set(d, (x = { day: d, video: 0, short: 0, livestream: 0, views: 0, viewersAvg: null, viewersMax: null, onlineMax: null }));
+      if (!x) byDay.set(d, (x = { day: d, video: 0, vod: 0, short: 0, livestream: 0, views: 0, viewersAvg: null, viewersMax: null, onlineMax: null }));
       return x;
     };
     for (const r of uploads.rows) {
       const x = day(r.day);
-      if (r.format === "video" || r.format === "short" || r.format === "livestream") x[r.format] += Number(r.n);
+      if (r.format === "video" || r.format === "vod" || r.format === "short" || r.format === "livestream") x[r.format] += Number(r.n);
       x.views += Number(r.views);
     }
     for (const r of twitch.rows) Object.assign(day(r.day), { viewersAvg: r.viewers_avg, viewersMax: r.viewers_max, onlineMax: r.online_max });

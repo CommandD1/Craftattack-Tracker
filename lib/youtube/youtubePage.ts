@@ -7,7 +7,7 @@ import { getYoutubeInsights, type YoutubeInsights } from "./youtubeInsights";
 /** Twitch-Stunden ab hier (vor Staffelbeginn aus twitch_vods_pre, soweit Twitch die VODs noch hatte) */
 const TWITCH_FROM = "2026-09-01";
 
-export type YtFormat = "video" | "short" | "livestream";
+export type YtFormat = "video" | "vod" | "short" | "livestream";
 
 export interface YtVideo {
   id: string;
@@ -24,6 +24,8 @@ export interface YtVideo {
   comments: number | null;
   /** Livestream: Dauer live in Sekunden */
   liveS: number | null;
+  /** Derselbe Stream auf Twitch (lib/youtube/youtubeVods.ts), ältester zuerst */
+  twitch: { id: string; at: number; gone: boolean }[];
 }
 
 export interface YtChannel {
@@ -53,10 +55,12 @@ export function getYoutubePage(): Promise<YoutubePageData> {
   return swr("page", 15 * 60_000, async () => {
     const db = await getDb();
     const [videos, channels, season, twitch, insights] = await Promise.all([
-      db.query<{ id: string; player: string; channel_id: string; published_at: Date; title: string; format: YtFormat; duration_s: number | null; views: string; likes: number | null; comments: number | null; live_s: number | null }>(
+      db.query<{ id: string; player: string; channel_id: string; published_at: Date; title: string; format: YtFormat; duration_s: number | null; views: string; likes: number | null; comments: number | null; live_s: number | null; twitch: YtVideo["twitch"] | null }>(
         `SELECT id, player, channel_id, published_at, title, format, duration_s, views, likes, comments,
                 CASE WHEN format = 'livestream' AND live_start IS NOT NULL
-                     THEN extract(epoch FROM coalesce(live_end, live_start + make_interval(secs => coalesce(duration_s, 0))) - live_start)::int END AS live_s
+                     THEN extract(epoch FROM coalesce(live_end, live_start + make_interval(secs => coalesce(duration_s, 0))) - live_start)::int END AS live_s,
+                (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'at', extract(epoch FROM t.created_at) * 1000, 'gone', t.fetched_at < now() - interval '6 hours') ORDER BY t.created_at)
+                   FROM twitch_vods t WHERE t.id = ANY(youtube_videos.twitch_vods)) AS twitch
            FROM youtube_videos WHERE ca14 ORDER BY published_at`,
       ),
       db.query<{ id: string; player: string; title: string; handle: string | null; subs: number | null }>(`SELECT id, player, title, handle, subs FROM youtube_channels`),
@@ -88,6 +92,7 @@ export function getYoutubePage(): Promise<YoutubePageData> {
         likes: r.likes,
         comments: r.comments,
         liveS: r.live_s,
+        twitch: r.twitch ?? [],
       })),
       channels: channels.rows,
       seasonUploads: Object.fromEntries(season.rows.map((r) => [r.player, Number(r.n)])),
