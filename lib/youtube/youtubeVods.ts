@@ -6,13 +6,14 @@ import { isoDayFmt } from "../ui/dateFormats";
  * Stream-Aufzeichnungen auf YouTube (format 'vod') von normalen Videos trennen und den Twitch-VODs zuordnen.
  *
  * Aufzeichnung = mindestens 30 Minuten und: Datum oder Twitch-Link des Streams in Titel/Beschreibung („Stream vom
- * 16.10.26“), „VOD“/„Uncut“ im Titel, ein Archivkanal (Name mit Uncut, VOD, Archiv, Live; ab 1 Stunde), dieselbe Länge wie
- * ein Twitch-VOD oder über 3 Stunden lang.
+ * 16.10.26“), „VOD“/„Uncut“ im Titel, ein Archivkanal (Name mit Uncut, VOD, Archiv, Live; ab 1 Stunde), oder
+ * über 3 Stunden lang.
  *
  * Zuordnung (`twitch_vods`, `vod_how`), das Sicherste zuerst:
  * - live: YouTube-Livestream lief gleichzeitig
- * - laenge: auf LEN_TOL_S genau so lang wie genau ein Twitch-VOD der letzten 45 Tage (ganzer Stream hochgeladen)
- * - teile: „Teil/Part 1…n“ ergeben zusammen genau ein Twitch-VOD
+ * - laenge: auf LEN_TOL_S genau so lang wie genau ein Twitch-VOD der letzten 45 Tage (ganzer Stream hochgeladen); nur
+ *   bei Archivkanälen, „VOD“/„Uncut“ im Titel oder Stream-Datum, sonst trifft es bei vielen Videos zufällig
+ * - teile: „Teil/Part 1…n“ ergeben zusammen genau ein Twitch-VOD (mit Stream-Datum darf die Summe mehr abweichen)
  * - link: Twitch-Link in der Beschreibung
  * - datum: alle Twitch-VODs, die an dem genannten Tag begannen
  * Bei laenge und teile ist die Stelle im Stream bekannt (`vod_start` = echter Zeitpunkt von Sekunde 0). Ungefähr
@@ -22,7 +23,8 @@ const MIN_S = 30 * 60;
 const ARCHIVE_MIN_S = 3600;
 const LONG_S = 3 * 3600;
 const LEN_TOL_S = 3;
-const PARTS_TOL_S = 90;
+const PARTS_TOL_S = 5;
+const PARTS_DAY_TOL_S = 90;
 const WINDOW_MS = 45 * 86400_000;
 /** Kürzere Twitch-VODs sind Abbrüche und zählen beim Datum nicht */
 const MIN_TWITCH_S = 600;
@@ -86,7 +88,8 @@ function matchParts(rows: Row[], twitch: Map<string, TwitchVod[]>, out: Map<stri
     if (g.length < 2 || g.some((x, i) => x.n !== i + 1) || (g[0].of && g[0].of !== g.length)) continue;
     const total = g.reduce((s, x) => s + x.r.duration_s, 0);
     const first = Math.min(...g.map((x) => x.r.published_at.getTime()));
-    const fits = (twitch.get(g[0].r.player) ?? []).filter((t) => t.start < first && first - t.start < WINDOW_MS && Math.abs(t.dur - total) <= PARTS_TOL_S);
+    const day = g[0].r.vod_hint?.startsWith("tag:") ? g[0].r.vod_hint.slice(4) : null;
+    const fits = (twitch.get(g[0].r.player) ?? []).filter((t) => t.start < first && first - t.start < WINDOW_MS && (day ? isoDayFmt.format(t.start) === day && Math.abs(t.dur - total) <= PARTS_DAY_TOL_S : Math.abs(t.dur - total) <= PARTS_TOL_S));
     if (fits.length !== 1) continue;
     let at = fits[0].start;
     for (const x of g) {
@@ -120,8 +123,10 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
       if (same.length) out.set(r.id, { how: "live", vods: same.map((t) => t.id) });
       continue;
     }
+    if (!r.vod_hint && !TITLE_VOD.test(r.title) && !ARCHIVE_CHANNEL.test(r.channel)) continue;
     const at = r.published_at.getTime();
-    const fits = mine.filter((t) => t.start < at && at - t.start < WINDOW_MS && Math.abs(t.dur - r.duration_s) <= LEN_TOL_S);
+    const day = r.vod_hint?.startsWith("tag:") ? r.vod_hint.slice(4) : null;
+    const fits = mine.filter((t) => (!day || isoDayFmt.format(t.start) === day) && t.start < at && at - t.start < WINDOW_MS && Math.abs(t.dur - r.duration_s) <= LEN_TOL_S);
     if (fits.length === 1) out.set(r.id, { how: "laenge", vods: [fits[0].id], start: fits[0].start });
   }
   matchParts(rows, twitch, out);
