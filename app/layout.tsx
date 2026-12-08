@@ -9,6 +9,7 @@ import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
 import { EstimateBanner, EstimateProvider } from "@/components/Estimates";
 import { ESTIMATE } from "@/lib/core/estimateMode";
+import { SITE_URL } from "@/lib/ui/site";
 
 const monocraft = localFont({
   src: "../public/fonts/monocraft-bold.woff2",
@@ -29,13 +30,17 @@ export const metadata: Metadata = {
   title: ESTIMATE
     ? { default: "CraftAttack 14 Tracker (Schätzung)", template: "%s · CraftAttack 14 Tracker (Schätzung)" }
     : {
-        default: "CraftAttack 14 Tracker",
+        default: "Craft Attack 14 Tracker: Statistiken, Tode und wer online ist",
         template: "%s · CraftAttack 14 Tracker",
       },
   // Geschätzte Zahlen sollen nicht als echte in Suchmaschinen landen
   ...(ESTIMATE ? { robots: { index: false, follow: false } } : {}),
   description:
-    "Inoffizieller Tracker für CraftAttack 14: Wer ist online, wer streamt, wer stirbt – und wann genau es passiert ist.",
+    "Inoffizieller Tracker für Craft Attack 14: wer gerade online ist und streamt, alle Tode, Spielzeiten, Fortschritte und Bestenlisten der Minecraft-Staffel.",
+  metadataBase: new URL(SITE_URL),
+  // „./“ = Adresse der jeweiligen Seite ohne Filter (?…)
+  alternates: { canonical: "./" },
+  openGraph: { siteName: "CraftAttack 14 Tracker", locale: "de_DE", type: "website" },
   icons: { icon: "/img/favicon.png", apple: "/img/favicon.png" },
 };
 

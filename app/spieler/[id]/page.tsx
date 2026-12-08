@@ -7,10 +7,14 @@ import { StatsSection } from "./StatsSection";
 import { ClipsSection, YoutubeSection } from "./VideoSections";
 import { ChatSection, NetworkSection, VoiceSection } from "./CommunitySections";
 import { TimelineSection } from "./TimelineSection";
+import { getState } from "@/lib/core/store";
 
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
   const { id } = await params;
-  return { title: decodeURIComponent(id) };
+  const name = (await getState()).players[decodeURIComponent(id).toLowerCase()]?.name;
+  // Unbekannte Spieler nicht in Suchmaschinen
+  if (!name) return { title: decodeURIComponent(id), robots: { index: false } };
+  return { title: `${name}: Statistiken und Tode`, description: `${name} bei Craft Attack 14: Spielzeit, Tode, Fortschritte, Streams, Clips und mit wem ${name} unterwegs ist.` };
 }
 
 /**

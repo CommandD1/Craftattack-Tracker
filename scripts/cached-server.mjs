@@ -34,6 +34,7 @@
  * kosten so keine Rechenzeit.
  */
 import http from "node:http";
+import { BlockList, isIP } from "node:net";
 import { spawn } from "node:child_process";
 import { gunzipSync } from "node:zlib";
 import { createRequire } from "node:module";
@@ -57,6 +58,32 @@ const MAX_QUEUE = 400;
  *  Filter-Kombinationen ab und füllten sonst die Warteschlange, dann bekamen alle anderen Seiten 503 (17.11. auf
  *  /ereignis/, 24.11. PerplexityBot ~2,6 Abrufe/s auf /ereignisse?…&ev=…). */
 const LANES = [{ re: /^\//, max: 1, queue: 20, active: 0, /** @type {(() => void)[]} */ q: [] }];
+/** Der echte Googlebot (Adresse aus Googles veröffentlichter Liste) bekommt eine eigene Spur, damit andere Crawler ihn
+ *  nicht verdrängen und Google statt 429 die Seiten sieht. Ohne Liste läuft er wie bisher in der gemeinsamen Spur. */
+const GOOGLE_LANE = { max: 1, queue: 20, active: 0, /** @type {(() => void)[]} */ q: [] };
+const GOOGLE_RANGES = "https://developers.google.com/static/crawling/ipranges/common-crawlers.json";
+let googleIps = new BlockList();
+async function loadGoogleIps() {
+  try {
+    const { prefixes } = await (await fetch(GOOGLE_RANGES, { signal: AbortSignal.timeout(20_000) })).json();
+    const next = new BlockList();
+    for (const p of prefixes) {
+      const [net, bits] = (p.ipv4Prefix ?? p.ipv6Prefix).split("/");
+      next.addSubnet(net, Number(bits), p.ipv4Prefix ? "ipv4" : "ipv6");
+    }
+    googleIps = next;
+  } catch (err) {
+    console.log("[cache] Googlebot-Adressen nicht geladen:", err?.message ?? err);
+  }
+}
+loadGoogleIps();
+setInterval(loadGoogleIps, 24 * 3600_000).unref();
+const isGoogle = (req) => {
+  if (!/google/i.test(String(req.headers?.["user-agent"] ?? ""))) return false;
+  const ip = String(req.headers["cf-connecting-ip"] ?? "");
+  const v = isIP(ip);
+  return v !== 0 && googleIps.check(ip, v === 6 ? "ipv6" : "ipv4");
+};
 /** Erkennbare Crawler; PerplexityBot u. a. schicken auch `Sec-Fetch-Mode` und sehen sonst wie Browser aus */
 const BOT_UA = /bot\b|bot\/|crawl|spider|slurp|perplexity|semrush|ahrefs|bytespider|facebookexternalhit|yandex|dataforseo|headless|python-|curl\/|wget|go-http|scrapy/i;
 /** Eigene Prüf-Abrufe (Wächter, Tests) nie bremsen */
@@ -400,7 +427,7 @@ function release() {
   (queue.shift() ?? background.shift())?.();
 }
 
-const laneFor = (req) => (isBrowser(req) ? undefined : LANES.find((l) => l.re.test(req.url ?? "")));
+const laneFor = (req) => (isBrowser(req) ? undefined : isGoogle(req) ? GOOGLE_LANE : LANES.find((l) => l.re.test(req.url ?? "")));
 function enterLane(l) {
   if (!l) return Promise.resolve();
   if (l.active < l.max) {

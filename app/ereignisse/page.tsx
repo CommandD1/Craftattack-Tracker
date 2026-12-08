@@ -19,7 +19,10 @@ import { PresenceLegend } from "@/components/HowLink";
 import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/players/craftScope";
 
 
-export const metadata: Metadata = { title: "Ereignisse" };
+export const metadata: Metadata = {
+  title: "Ereignisse",
+  description: "Alle Ereignisse von Craft Attack 14 mit Uhrzeit: Tode, Fortschritte, Joins, Streams und Ingame-Chat, oft mit Link zur Stelle im VOD.",
+};
 
 const PAGE = 100;
 
