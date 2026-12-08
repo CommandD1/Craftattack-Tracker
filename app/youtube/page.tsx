@@ -16,9 +16,11 @@ import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/core/data";
-import { num, bigNum, bigParts, dec, eur } from "@/lib/ui/format";
-import { sumEarnings, uploadEarnings, YT_MIN_SUBS, type YtEarnings } from "@/lib/youtube/youtubeEarnings";
+import { num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { sumEarnings, uploadEarnings, YT_MIN_SUBS } from "@/lib/youtube/youtubeEarnings";
 import { getYoutubePage, type YtFormat, type YtVideo } from "@/lib/youtube/youtubePage";
+import { eurRange, eurRough, FORMATS, len, median, videoHref, watch } from "@/lib/youtube/youtubeFormat";
+import { mentionPatterns } from "@/lib/youtube/titleMentions";
 import { getYoutubeSubs } from "@/lib/youtube/youtubeSubsView";
 import { SubsSection } from "./SubsSection";
 import "./youtube.css";
@@ -32,27 +34,11 @@ const DEATH_DAY = "2026-11-01";
 const SEASON_DAY = "2026-10-10";
 /** Tagesverlauf ab hier: einige Wochen vor Staffelbeginn zum Vergleich */
 const CHART_FROM = "2026-09-15";
-const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
-  { key: "video", label: "Video", plural: "Videos" },
-  { key: "vod", label: "Stream-VOD", plural: "Stream-VODs" },
-  { key: "short", label: "Short", plural: "Shorts" },
-  { key: "livestream", label: "Livestream", plural: "Livestreams" },
-];
 
 const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
 const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
-/** Geschätzte Euro auf zwei Stellen gerundet, damit sie nicht genauer wirken als sie sind */
-const eurRough = (n: number) => eur(n < 10 ? n : Number(n.toPrecision(2)));
-const eurRange = (e: YtEarnings) => `${eurRough(e.low)} bis ${eurRough(e.high)}`;
 const h = (s: number) => `${dec(s / 3600)} h`;
 const factor = (f: number) => `×${f.toLocaleString("de-DE", { maximumFractionDigits: f >= 10 ? 0 : 1, minimumFractionDigits: f >= 10 ? 0 : 1 })}`;
-const len = (s: number | null) => (s === null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} h` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
-const watch = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
-const median = (a: number[]) => {
-  if (!a.length) return 0;
-  const s = [...a].sort((x, y) => x - y);
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-};
 /* ---------- Diagramme (SVG, ohne Bibliothek) ---------- */
 
 interface ChartDay {
@@ -138,7 +124,7 @@ function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: string | nul
           </g>
         ))}
         {sorted.map((v) => (
-          <a key={v.id} href={watch(v.id)} target="_blank" rel="noopener noreferrer">
+          <a key={v.id} href={videoHref(v.id)}>
             <circle
               className={`yt-dot yt-dot--${v.format}`}
               data-dim={mark && v.player !== mark ? "" : undefined}
@@ -275,12 +261,8 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   });
   const maxFmtViews = Math.max(1, ...formats.map((f) => f.views));
 
-  // Nennungen in Titeln: Name oder Twitch-Login als eigenes Wort (mind. 4 Zeichen), nicht der eigene
-  const terms = Object.values(state.players)
-    .map((p) => ({ id: p.id, re: [...new Set([p.name, p.twitchLogin, p.id].filter((x): x is string => !!x && x.length >= 4).map((x) => x.toLowerCase()))] }))
-    .filter((t) => t.re.length);
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const reOf = new Map(terms.map((t) => [t.id, new RegExp(`(^|[^a-z0-9_äöü])@?(${t.re.map(esc).join("|")})(?![a-z0-9_äöü])`, "i")]));
+  // Nennungen in Titeln, nicht der eigene Name
+  const reOf = mentionPatterns(Object.values(state.players));
   const mentions: { from: string; to: string; video: YtVideo }[] = [];
   for (const v of all) for (const [id, re] of reOf) if (id !== v.player && re.test(v.title)) mentions.push({ from: v.player, to: id, video: v });
   const countBy = (list: typeof mentions, key: "from" | "to") => {
@@ -493,9 +475,9 @@ function TopVideos({ v }: { v: YoutubeView }) {
             <tr key={v.id}>
               <td className="yt-num">{i + 1}</td>
               <td className="yt-title">
-                <a href={watch(v.id)} target="_blank" rel="noopener noreferrer">
+                <Link href={videoHref(v.id)} prefetch={false}>
                   {v.title}
-                </a>
+                </Link>
               </td>
               {!player && <td>{who(v.player)}</td>}
               <td>
@@ -556,9 +538,9 @@ function VideoStreams({ v }: { v: YoutubeView }) {
               <td className="yt-num">{dmTimeFmt.format(new Date(x.at))}</td>
               {!player && <td>{who(x.player)}</td>}
               <td className="yt-title">
-                <a href={watch(x.id)} target="_blank" rel="noopener noreferrer">
+                <Link href={videoHref(x.id)} prefetch={false}>
                   {x.title}
-                </a>
+                </Link>
               </td>
               <td className="yt-num">{len(x.dur)}</td>
               <td className="yt-num">{num(x.views)}</td>
@@ -594,9 +576,9 @@ function StreamVods({ v }: { v: YoutubeView }) {
                 <td className="yt-num">{dmTimeFmt.format(new Date(x.twitch[0].at))}</td>
                 {!player && <td>{who(x.player)}</td>}
                 <td className="yt-title">
-                  <a href={watch(x.id)} target="_blank" rel="noopener noreferrer">
+                  <Link href={videoHref(x.id)} prefetch={false}>
                     {x.title}
-                  </a>
+                  </Link>
                 </td>
                 <td className="yt-num">{len(x.dur)}</td>
                 <td className="yt-num">{num(x.views)}</td>

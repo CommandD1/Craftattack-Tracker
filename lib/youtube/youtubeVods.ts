@@ -1,9 +1,7 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { getDb } from "../core/db";
-import { REVIEW_DIR } from "../core/reviewDir";
 import { isoDayFmt } from "../ui/dateFormats";
+import { getAudioUploads } from "./youtubeAudio";
 
 /**
  * Stream-Aufzeichnungen auf YouTube (format 'vod') von normalen Videos trennen und den Twitch-VODs zuordnen.
@@ -104,20 +102,10 @@ function matchParts(rows: Row[], twitch: Map<string, TwitchVod[]>, out: Map<stri
   }
 }
 
-/** Zuordnung über den Ton: Upload → Twitch-VODs, das deutlichste zuerst; leer, wenn die Datei fehlt */
-async function audioMatches(): Promise<Map<string, string[]>> {
-  try {
-    const { uploads } = JSON.parse(await readFile(join(REVIEW_DIR, "youtube-vods.json"), "utf8")) as { uploads: Record<string, { vods: { vod: string }[] }> };
-    return new Map(Object.entries(uploads).map(([id, u]) => [id, u.vods.map((x) => x.vod)]));
-  } catch {
-    return new Map();
-  }
-}
-
 /** Alle langen Uploads und die über den Ton zugeordneten einordnen; nach jedem Abgleich (lib/youtube/youtube.ts) */
 export async function matchYoutubeVods(): Promise<{ vods: number; matched: number }> {
   const db = await getDb();
-  const audio = await audioMatches();
+  const audio = new Map(Object.entries(await getAudioUploads()).map(([id, u]) => [id, u.vods.map((x) => x.vod)]));
   const rows = (
     await db.query<Row>(
       `SELECT v.id, v.player, v.channel_id, c.title AS channel, v.published_at, v.title, v.format, v.duration_s, v.live_start, v.live_end, v.vod_hint
