@@ -242,13 +242,22 @@ function CutPlan({ s, dur }: { s: VideoStream; dur: number }) {
             </text>
           </g>
         ))}
-        {s.hits.map(([a, y]) => (
-          <circle key={a} className="yt-chart__video" cx={X(a)} cy={Y(y)} r={6}>
-            <title>{`Video ${clock(a)} = Stream ${clock(y)}`}</title>
-          </circle>
-        ))}
+        {s.hits.map(([a, y]) => {
+          const dot = (
+            <circle className="yt-chart__video" cx={X(a)} cy={Y(y)} r={6}>
+              <title>{`Video ${clock(a)} = Stream ${clock(y)}`}</title>
+            </circle>
+          );
+          return s.gone ? (
+            <g key={a}>{dot}</g>
+          ) : (
+            <a key={a} href={vodLink(s.id, y)} target="_blank" rel="noopener noreferrer">
+              {dot}
+            </a>
+          );
+        })}
       </svg>
-      <figcaption className="muted">Waagerecht die Stelle im Video, senkrecht die Stelle im Stream. Steile Abschnitte sind stark geschnitten.</figcaption>
+      <figcaption className="muted">Waagerecht die Stelle im Video, senkrecht die Stelle im Stream. Steile Abschnitte sind stark geschnitten.{!s.gone && " Ein Klick auf einen Punkt öffnet die Stelle auf Twitch."}</figcaption>
     </figure>
   );
 }
@@ -258,6 +267,21 @@ function Streams({ v, d }: { v: YtVideo; d: VideoDetail }) {
     return v.format === "short" || v.format === "livestream" ? null : (
       <Section id="ytv-streams" title="Twitch-Stream" tone="paper">
         <p className="yt-lead">Zu diesem Upload ist kein Twitch-Stream bekannt. Er kann extra aufgenommen, stark geschnitten oder noch nicht geprüft sein.</p>
+        {d.maybe.length > 0 && (
+          <>
+            <p className="yt-lead">Möglich sind die letzten Streams vor dem Upload (nicht bestätigt):</p>
+            <ul>
+              {d.maybe.map((s) => (
+                <li key={s.id}>
+                  <a href={vodLink(s.id, 0)} target="_blank" rel="noopener noreferrer">
+                    Stream vom {dmTimeFmt.format(new Date(s.at))} Uhr
+                  </a>
+                  , {len(s.dur)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </Section>
     );
   return (
@@ -277,7 +301,7 @@ function Streams({ v, d }: { v: YtVideo; d: VideoDetail }) {
               </a>
             )}
           </p>
-          {s.hits.length > 0 && v.dur && <CutPlan s={s} dur={v.dur} />}
+          {s.hits.length >= 4 && v.format !== "short" && v.dur && <CutPlan s={s} dur={v.dur} />}
         </div>
       ))}
     </Section>
@@ -293,10 +317,11 @@ function Momente({ v, d, name }: { v: YtVideo; d: VideoDetail; name: string }) {
         {d.how === "ton" && ". Gezeigt wird nur, was sicher nicht herausgeschnitten ist, es können also Momente fehlen"}.
       </p>
       <ShowMore height={480} label="Momente">
-        <DataTable head={[{ label: "Im Video", num: true }, "Was", { label: "Auf dem Server", num: true }]}>
+        <DataTable head={[{ label: "Im Video", num: true }, "Was", { label: "Auf dem Server", num: true }, "Twitch"]}>
           {d.moments.map((m) => {
             const meta = EVENT_META[m.type];
             const e = { id: m.id, type: m.type, meta: m.meta, player: v.player, playerName: name, at: new Date(m.at).toISOString() } as Parameters<typeof meta.text>[0];
+            const s = d.streams.find((x) => !x.gone && m.at >= x.at && m.at <= x.at + x.dur * 1000);
             return (
               <tr key={m.id}>
                 <td className="yt-num">
@@ -310,6 +335,15 @@ function Momente({ v, d, name }: { v: YtVideo; d: VideoDetail; name: string }) {
                   </Link>
                 </td>
                 <td className="yt-num">{dmTimeFmt.format(new Date(m.at))}</td>
+                <td>
+                  {s ? (
+                    <a href={vodLink(s.id, Math.max(0, (m.at - s.at) / 1000 - 10))} target="_blank" rel="noopener noreferrer">
+                      VOD
+                    </a>
+                  ) : (
+                    "–"
+                  )}
+                </td>
               </tr>
             );
           })}
