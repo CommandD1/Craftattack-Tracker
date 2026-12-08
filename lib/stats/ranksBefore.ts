@@ -31,7 +31,8 @@ export async function getBoardRanksBefore(hoursAgo = 24): Promise<Partial<Record
     const rows = (
       await db.query<RankRow>(
         `WITH known_players AS (
-           SELECT DISTINCT player FROM player_history WHERE at <= $1
+           -- nicht DISTINCT über den ganzen Verlauf: das las jedes Mal über eine Million Zeilen
+           SELECT p.id AS player FROM players p WHERE EXISTS (SELECT 1 FROM player_history h WHERE h.player = p.id AND h.at <= $1)
          )
          SELECT players.player, playtime.playtime_seconds, deaths.deaths, diamonds.diamonds,
                 blocks.blocks_broken, mobs.mobs_killed, distance.distance,
@@ -113,7 +114,7 @@ async function playerValuesAt(column: string, cutoff: Date): Promise<Map<string,
   const db = await getDb();
   const rows = (
     await db.query<{ player: string; v: number | string }>(
-      `WITH known_players AS (SELECT DISTINCT player FROM player_history WHERE at <= $1)
+      `WITH known_players AS (SELECT p.id AS player FROM players p WHERE EXISTS (SELECT 1 FROM player_history h WHERE h.player = p.id AND h.at <= $1))
        SELECT players.player, x.v
          FROM known_players players
          JOIN LATERAL (

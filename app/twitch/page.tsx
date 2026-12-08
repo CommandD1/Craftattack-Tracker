@@ -7,6 +7,7 @@ import { dayRange } from "@/lib/core/dayRange";
 import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { boardHref } from "@/lib/stats/leaderboards";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -186,6 +187,8 @@ function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number
 
 /** Alle Zahlen der Seite; die Abschnitte darunter zeigen sie nur an */
 async function loadTwitch(props: PageProps<"/twitch">) {
+  // Zuerst: getTwitchPage liest Date.now(), das meldet Next.js sonst als Fehler
+  await connection();
   const sp = await props.searchParams;
   const [{ state, events, now }, data, subsTotals, eurTotals] = await Promise.all([loadTracker(), getTwitchPage(), getSubsTotals(), getEarningsTotals()]);
   const name = (id: string) => state.players[id]?.name ?? id;

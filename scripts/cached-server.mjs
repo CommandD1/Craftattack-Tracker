@@ -10,6 +10,8 @@
  * - Gleichzeitige Anfragen für dieselbe Seite warten auf ein einziges Rendern.
  * - Ältere Kopien werden immer sofort ausgeliefert, egal wie alt, und im Hintergrund erneuert. Wie alt die Daten
  *   sind, steht auf jeder Seite („Stand: vor …“). Warten muss nur, wer eine Seite aufruft, die noch nie gerendert wurde.
+ *   Auch der wartet nicht auf die ganze Seite: Browser bekommen jeden fertigen Teil sofort (Gerüst nach Millisekunden,
+ *   Abschnitte danach), die Kopie entsteht nebenbei. Crawler bekommen die fertige Seite.
  * - Höchstens MAX_RENDERS Seiten werden gleichzeitig gerendert (2 CPUs), der Rest wartet in einer Schlange.
  *   Besucher, die warten, kommen vor Erneuerungen im Hintergrund dran.
  *
@@ -100,7 +102,11 @@ const UPSTREAM_TIMEOUT_MS = 90_000;
 /** Nach dem Umschalten darf der alte Prozess so lange laufende Anfragen beenden */
 const RETIRE_MS = 15_000;
 /** Vor dem Umschalten immer rendern, auch wenn sie gerade niemand besucht hat */
-const WARM = ["/", "/spieler", "/bestenlisten", "/live", "/ereignisse", "/graph", "/verbindungen", "/verbindungen?gruppen=1", "/verbindungen?ansicht=distanz", "/zuschauer", "/statistik"];
+const WARM = ["/", "/spieler", "/bestenlisten", "/live", "/ereignisse", "/graph", "/verbindungen", "/verbindungen?gruppen=1", "/verbindungen?ansicht=distanz", "/zuschauer", "/statistik", "/twitch", "/youtube"];
+/** Dazu die meistbesuchten Seiten (nur Adresse und Anzahl, überlebt Neustarts) */
+const TOP_PAGES = 25;
+const VISITS_STATE = process.env.WEB_VISITS_STATE ?? join(homedir(), ".local/state/actracker-web-visits.json");
+const VISITS_MAX = 500;
 const DIST_DIRS = [".next-a", ".next-b", ".next"];
 /** Statische Dateien früherer Versionen (scripts/deploy.sh hebt sie 7 Tage auf), für Seiten, die noch offen sind */
 const STATIC_ARCHIVE = ".next-static-archive";
@@ -260,6 +266,46 @@ setInterval(() => {
   void switchVersion(true).catch((e) => ((switching = false), console.error("[cache] Speicher-Neustart fehlgeschlagen:", e)));
 }, 30_000).unref();
 
+/* ---------- Meistbesuchte Seiten ---------- */
+/** @type {Map<string, number>} „Host\nAdresse“ → Aufrufe durch Browser, ältere zählen immer weniger */
+let visits = new Map();
+try {
+  visits = new Map(JSON.parse(readFileSync(VISITS_STATE, "utf8")));
+} catch {}
+const countVisit = (req, url) => {
+  if (req.headers["sec-fetch-mode"] !== "navigate" || !isBrowser(req) || url.length > 200 || /^\/(vorschau|fitnacraft)\//.test(url)) return; // geheime Adressen nicht merken
+  const k = `${req.headers.host ?? ""}\n${url}`;
+  visits.set(k, (visits.get(k) ?? 0) + 1);
+};
+setInterval(() => {
+  // Alle 10 Minuten × 0,995 ≈ halbiert pro Tag
+  visits = new Map([...visits].map(([k, n]) => /** @type {[string, number]} */ ([k, Number((n * 0.995).toFixed(3))])).sort((a, b) => b[1] - a[1]).slice(0, VISITS_MAX));
+  try {
+    writeFileSync(VISITS_STATE, JSON.stringify([...visits]));
+  } catch {}
+}, 10 * 60_000).unref();
+/** Schlüssel der Seiten, die immer bereitliegen sollen: WARM unter der meistbesuchten Adresse, dann die Top-Seiten */
+function warmKeys() {
+  const top = [...visits].sort((a, b) => b[1] - a[1]).slice(0, TOP_PAGES).map(([k]) => k);
+  const host = top[0]?.split("\n")[0] ?? `127.0.0.1:${PORT}`;
+  return [...new Set([...WARM.map((p) => `${host}\n${p}`), ...top])].map((k) => [k, ...VARY.map(() => "")].join("\n"));
+}
+const warmReq = (key) => {
+  const [host, url] = key.split("\n");
+  return { url, headers: { host, accept: "text/html,*/*", "user-agent": "actracker-cache/rewarm" } };
+};
+/** Nach einem echten Neustart ist der Cache leer: dieselben Seiten nacheinander im Hintergrund füllen */
+async function warmAfterStart() {
+  for (let i = 0; i < 60 && (await get(current.port, "/api/tracker", 5_000)) !== 200; i++) await sleep(1_000);
+  const t0 = Date.now();
+  let n = 0;
+  for (const key of warmKeys()) {
+    if (cache.has(key) || isUnknown(key.split("\n")[1])) continue;
+    await render(key, warmReq(key), true).then(() => n++, () => {});
+  }
+  log(`nach dem Start ${n} Seiten vorgerendert in ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
 /**
  * Zuletzt besuchte Seiten (ohne RSC-Varianten) plus WARM mit der neuen Version rendern. Die alte bedient so lange
  * weiter alle Besucher. Ergebnis: Schlüssel → Eintrag, wird beim Umschalten der neue Cache.
@@ -269,22 +315,20 @@ async function rewarm(port) {
   const keys = [];
   const seen = new Set();
   const add = (key) => !seen.has(key) && (seen.add(key), keys.push(key));
-  const hosts = new Set();
+  // Zuerst die festen und meistbesuchten: Die Zeit reicht nicht immer für alle
+  for (const key of warmKeys()) add(key);
   // Map: zuletzt benutzt steht hinten
   for (const key of [...cache.keys()].reverse()) {
-    const [host, , ...vary] = key.split("\n");
-    hosts.add(host);
+    const [, , ...vary] = key.split("\n");
     if (vary.every((v) => !v) && keys.length < REWARM_MAX) add(key);
   }
-  for (const host of hosts.size ? hosts : [`127.0.0.1:${PORT}`]) for (const path of WARM) add([host, path, ...VARY.map(() => "")].join("\n"));
   const out = new Map();
   let i = 0;
   const worker = async () => {
     while (i < keys.length && Date.now() - t0 < REWARM_MS) {
       const key = keys[i++];
-      const [host, url] = key.split("\n");
       try {
-        const entry = await fetchUpstream({ url, headers: { host, accept: "text/html,*/*", "user-agent": "actracker-cache/rewarm" } }, port);
+        const entry = await fetchUpstream(warmReq(key), port);
         entry.key = key;
         if (entry.status === 200 && !entry.headers["set-cookie"]) out.set(key, entry);
       } catch {}
@@ -443,13 +487,24 @@ function leaveLane(l) {
   l.q.shift()?.();
 }
 
-/** Holt die Antwort von Next.js vollständig (gzip angefragt) */
-function fetchUpstream(req, port = current.port) {
+/**
+ * Laufende Antwort, der Besucher zusehen können: `head` und `chunks` füllen sich, `watch` bekommt jedes Ereignis
+ * @typedef {{ head: http.IncomingMessage | null; chunks: Buffer[]; watch: Set<() => void> }} Live
+ */
+
+/** Holt die Antwort von Next.js vollständig (gzip angefragt); mit `live` können Besucher schon die ersten Teile bekommen */
+function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */ live = undefined) {
   return new Promise((resolve, reject) => {
     const headers = { ...req.headers, "accept-encoding": "gzip" };
     const up = http.request({ host: "127.0.0.1", port, method: "GET", path: req.url, headers, timeout: UPSTREAM_TIMEOUT_MS }, (res) => {
-      const chunks = [];
-      res.on("data", (c) => chunks.push(c));
+      const chunks = live?.chunks ?? [];
+      if (live) live.head = res;
+      res.on("data", (c) => {
+        chunks.push(c);
+        live?.watch.forEach((f) => f());
+      });
+      // Abbruch mitten in der Seite (Next.js beendet): sonst wartete der Besucher ewig
+      res.on("aborted", () => reject(new Error("Rendern abgebrochen")));
       res.on("end", () => resolve({ at: Date.now(), status: res.statusCode ?? 502, headers: res.headers, body: Buffer.concat(chunks), gzip: res.headers["content-encoding"] === "gzip" }));
       res.on("error", reject);
     });
@@ -464,10 +519,12 @@ function render(key, req, bg = false) {
   let p = rendering.get(key);
   if (!p) {
     const lane = laneFor(req);
+    /** @type {Live} */
+    const live = { head: null, chunks: [], watch: new Set() };
     p = enterLane(lane)
       .then(() =>
         slot(bg)
-          .then(() => fetchUpstream(req).finally(release))
+          .then(() => fetchUpstream(req, current.port, live).finally(release))
           .finally(() => leaveLane(lane)),
       )
       .then((entry) => {
@@ -475,10 +532,46 @@ function render(key, req, bg = false) {
         if (entry.status === 200 && !entry.headers["set-cookie"]) store(key, entry);
         return entry;
       })
-      .finally(() => rendering.delete(key));
+      .finally(() => {
+        rendering.delete(key);
+        lives.delete(key);
+      });
     rendering.set(key, p);
+    lives.set(key, live);
   }
   return p;
+}
+/** @type {Map<string, Live>} */
+const lives = new Map();
+
+/** Seite schon während des Renderns ausliefern. Nur 200er mit gzip; alles andere wartet auf die fertige Antwort */
+async function sendLive(req, res, key) {
+  const done = render(key, req);
+  const live = lives.get(key);
+  let sent = 0;
+  const step = () => {
+    if (res.destroyed || !live?.head || live.head.statusCode !== 200 || live.head.headers["set-cookie"] || live.head.headers["content-encoding"] !== "gzip") return;
+    if (!res.headersSent) {
+      const headers = {};
+      for (const [k, v] of Object.entries(live.head.headers)) if (!DROP.has(k) && v !== undefined) headers[k] = v;
+      res.writeHead(200, { ...headers, "content-encoding": "gzip", "x-cache": "MISS", "x-cache-age": "0" });
+    }
+    while (sent < live.chunks.length) res.write(live.chunks[sent++]);
+  };
+  live?.watch.add(step);
+  step();
+  try {
+    const entry = await done;
+    if (!res.headersSent) return send(req, res, entry, "MISS");
+    step();
+    res.end();
+  } catch (err) {
+    // Schon angefangen: Verbindung abbrechen, damit der Browser die halbe Seite nicht für vollständig hält
+    if (res.headersSent) return res.destroy();
+    throw err;
+  } finally {
+    live?.watch.delete(step);
+  }
 }
 
 function send(req, res, entry, state) {
@@ -593,6 +686,7 @@ const server = http.createServer(async (req, res) => {
   }
   if ((req.method !== "GET" && req.method !== "HEAD") || BYPASS.some((r) => r.test(url))) return pass(req, res);
   if (isUnknown(url)) return sendNotFound(req, res);
+  countVisit(req, url);
   const key = [req.headers.host ?? "", url, ...VARY.map((h) => req.headers[h] ?? "")].join("\n");
   const hit = cache.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
@@ -604,7 +698,8 @@ const server = http.createServer(async (req, res) => {
     return send(req, res, hit, age < FRESH_MS ? "HIT" : "STALE");
   }
   try {
-    send(req, res, await render(key, req), "MISS");
+    if (req.method === "GET" && isBrowser(req) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) await sendLive(req, res, key);
+    else send(req, res, await render(key, req), "MISS");
   } catch (err) {
     // Crawler: 429 mit langer Pause, damit sie langsamer werden statt sofort neu zu fragen
     if (err?.lane) {
@@ -617,3 +712,4 @@ const server = http.createServer(async (req, res) => {
 });
 server.keepAliveTimeout = 65_000;
 server.listen(PORT, () => log(`Port ${PORT} → Next.js (frisch ${FRESH_MS / 1000} s, ältere Kopien sofort, Erneuerung im Hintergrund)`));
+void warmAfterStart();
