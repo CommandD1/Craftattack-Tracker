@@ -31,6 +31,8 @@ export interface VideoDetail {
   how: string | null;
   days: { day: string; views: number; likes: number | null; comments: number | null }[];
   streams: VideoStream[];
+  /** Nicht zugeordnet: die letzten Streams vor dem Upload, neuester zuerst */
+  maybe: { id: string; at: number; dur: number }[];
   moments: VideoMoment[];
   clips: Clip[];
 }
@@ -38,6 +40,8 @@ export interface VideoDetail {
 const swr = createSwrCache({ maxEntries: 60 });
 /** So nah (s) muss ein Ereignis an einer erkannten Tonstelle liegen, wenn davor oder danach geschnitten ist */
 const NEAR_S = 8;
+/** Bei 94 % der am Ton erkannten Videos gehört einer der letzten fünf Streams vor dem Upload dazu (75 % der Aufzeichnungen, 8.12.2026) */
+const MAYBE_N = 5;
 
 /** Stelle im Video zu einer Stelle im Stream; null, wenn sie vielleicht herausgeschnitten ist */
 function placeInVideo(hits: AudioHit[], s: number): number | null {
@@ -78,6 +82,17 @@ export function getVideoDetail(id: string): Promise<VideoDetail> {
       )
     ).rows.map((r) => ({ id: r.id, at: r.created_at.getTime(), dur: r.duration_s, gone: r.gone, viewersAvg: r.avg, viewersMax: r.max, hits: heard.get(r.id) ?? [] }));
 
+    const maybe = streams.length
+      ? []
+      : (
+          await db.query<{ id: string; created_at: Date; duration_s: number }>(
+            `SELECT t.id, t.created_at, t.duration_s FROM twitch_vods t JOIN youtube_videos v ON v.player = t.player
+              WHERE v.id = $1 AND v.format IN ('video', 'vod') AND t.duration_s >= 600 AND t.fetched_at >= now() - interval '6 hours'
+                AND t.created_at BETWEEN v.published_at - interval '21 days' AND v.published_at ORDER BY t.created_at DESC LIMIT $2`,
+            [id, MAYBE_N],
+          )
+        ).rows.map((r) => ({ id: r.id, at: r.created_at.getTime(), dur: r.duration_s }));
+
     // Zeitabschnitte auf dem Server, die im Video vorkommen können, und die Umrechnung in die Stelle im Video
     const spans: { from: number; to: number; place: (ms: number) => number | null }[] = [];
     if (v?.start && v.secs) {
@@ -104,6 +119,7 @@ export function getVideoDetail(id: string): Promise<VideoDetail> {
       how: v?.vod_how ?? null,
       days: days.rows.map((r) => ({ day: r.day, views: Number(r.views), likes: r.likes === null ? null : Number(r.likes), comments: r.comments === null ? null : Number(r.comments) })),
       streams,
+      maybe,
       moments: moments.sort((a, b) => a.t - b.t),
       clips: vods.length ? await getClipsOfVods(vods, 8) : [],
     };

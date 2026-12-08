@@ -18,7 +18,7 @@ import { getAudioUploads } from "./youtubeAudio";
  * - link: Twitch-Link in der Beschreibung
  * - datum: alle Twitch-VODs, die an dem genannten Tag begannen
  * - ton: der Ton passt zu Stellen dieser Twitch-VODs (~/craftattack-stats, scripts/youtube/vod-fp.mjs schreibt
- *   REVIEW_DIR/youtube-vods.json); auch für geschnittene Videos, die dadurch Videos bleiben, und für mehrere Streams
+ *   REVIEW_DIR/youtube-vods.json); auch für Shorts und geschnittene Videos, die ihr Format behalten, und für mehrere Streams
  * Bei laenge und teile ist die Stelle im Stream bekannt (`vod_start` = echter Zeitpunkt von Sekunde 0). Ungefähr
  * gleiche Längen zählen nicht: im Test meist der falsche Stream.
  */
@@ -110,7 +110,7 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
     await db.query<Row>(
       `SELECT v.id, v.player, v.channel_id, c.title AS channel, v.published_at, v.title, v.format, v.duration_s, v.live_start, v.live_end, v.vod_hint
          FROM youtube_videos v JOIN youtube_channels c ON c.id = v.channel_id
-        WHERE v.format <> 'short' AND (v.duration_s >= $1 OR v.id = ANY($2) OR v.vod_how = 'ton')`,
+        WHERE v.id = ANY($2) OR v.vod_how = 'ton' OR (v.format <> 'short' AND v.duration_s >= $1)`,
       [MIN_S, [...audio.keys()]],
     )
   ).rows;
@@ -148,6 +148,7 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
     const m = out.get(r.id);
     const vod =
       r.format !== "livestream" &&
+      r.format !== "short" &&
       r.duration_s >= MIN_S &&
       (Boolean(m || r.vod_hint?.startsWith("tag:")) || TITLE_VOD.test(r.title) || r.duration_s >= LONG_S || (r.duration_s >= ARCHIVE_MIN_S && ARCHIVE_CHANNEL.test(r.channel)));
     // Der Ton ist genauer als das Datum (an einem Tag können mehrere Streams liegen)
@@ -155,7 +156,7 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
     if (vod) vods++;
     if (m || heard) matched++;
     cols.id.push(r.id);
-    cols.format.push(r.format === "livestream" ? "livestream" : vod ? "vod" : "video");
+    cols.format.push(r.format === "livestream" || r.format === "short" ? r.format : vod ? "vod" : "video");
     cols.vods.push((heard ?? m?.vods)?.join(",") ?? null);
     cols.how.push(heard ? "ton" : (m?.how ?? null));
     cols.start.push(m?.start ? new Date(m.start) : null);
