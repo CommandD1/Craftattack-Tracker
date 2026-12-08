@@ -1,5 +1,8 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { getDb } from "../core/db";
+import { REVIEW_DIR } from "../core/reviewDir";
 import { isoDayFmt } from "../ui/dateFormats";
 
 /**
@@ -16,6 +19,8 @@ import { isoDayFmt } from "../ui/dateFormats";
  * - teile: „Teil/Part 1…n“ ergeben zusammen genau ein Twitch-VOD (mit Stream-Datum darf die Summe mehr abweichen)
  * - link: Twitch-Link in der Beschreibung
  * - datum: alle Twitch-VODs, die an dem genannten Tag begannen
+ * - ton: der Ton passt zu Stellen dieser Twitch-VODs (~/craftattack-stats, scripts/youtube/vod-fp.mjs schreibt
+ *   REVIEW_DIR/youtube-vods.json); auch für geschnittene Videos, die dadurch Videos bleiben, und für mehrere Streams
  * Bei laenge und teile ist die Stelle im Stream bekannt (`vod_start` = echter Zeitpunkt von Sekunde 0). Ungefähr
  * gleiche Längen zählen nicht: im Test meist der falsche Stream.
  */
@@ -99,15 +104,26 @@ function matchParts(rows: Row[], twitch: Map<string, TwitchVod[]>, out: Map<stri
   }
 }
 
-/** Alle langen Uploads einordnen; nach jedem Abgleich (lib/youtube/youtube.ts) */
+/** Zuordnung über den Ton: Upload → Twitch-VODs, das deutlichste zuerst; leer, wenn die Datei fehlt */
+async function audioMatches(): Promise<Map<string, string[]>> {
+  try {
+    const { uploads } = JSON.parse(await readFile(join(REVIEW_DIR, "youtube-vods.json"), "utf8")) as { uploads: Record<string, { vods: { vod: string }[] }> };
+    return new Map(Object.entries(uploads).map(([id, u]) => [id, u.vods.map((x) => x.vod)]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** Alle langen Uploads und die über den Ton zugeordneten einordnen; nach jedem Abgleich (lib/youtube/youtube.ts) */
 export async function matchYoutubeVods(): Promise<{ vods: number; matched: number }> {
   const db = await getDb();
+  const audio = await audioMatches();
   const rows = (
     await db.query<Row>(
       `SELECT v.id, v.player, v.channel_id, c.title AS channel, v.published_at, v.title, v.format, v.duration_s, v.live_start, v.live_end, v.vod_hint
          FROM youtube_videos v JOIN youtube_channels c ON c.id = v.channel_id
-        WHERE v.format <> 'short' AND v.duration_s >= $1`,
-      [MIN_S],
+        WHERE v.format <> 'short' AND (v.duration_s >= $1 OR v.id = ANY($2) OR v.vod_how = 'ton')`,
+      [MIN_S, [...audio.keys()]],
     )
   ).rows;
   const all = (await db.query<{ id: string; player: string; created_at: Date; duration_s: number }>(`SELECT id, player, created_at, duration_s FROM twitch_vods`)).rows.map((t) => ({ id: t.id, player: t.player, start: t.created_at.getTime(), dur: t.duration_s }));
@@ -123,6 +139,7 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
       if (same.length) out.set(r.id, { how: "live", vods: same.map((t) => t.id) });
       continue;
     }
+    if (r.duration_s < MIN_S) continue;
     if (!r.vod_hint && !TITLE_VOD.test(r.title) && !ARCHIVE_CHANNEL.test(r.channel)) continue;
     const at = r.published_at.getTime();
     const day = r.vod_hint?.startsWith("tag:") ? r.vod_hint.slice(4) : null;
@@ -131,23 +148,28 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
   }
   matchParts(rows, twitch, out);
   for (const r of rows) {
-    if (out.has(r.id) || r.format === "livestream" || !r.vod_hint) continue;
+    if (out.has(r.id) || r.format === "livestream" || !r.vod_hint || r.duration_s < MIN_S) continue;
     const [kind, value] = r.vod_hint.split(":");
     const vods = (twitch.get(r.player) ?? []).filter((t) => (kind === "link" ? t.id === value : t.dur >= MIN_TWITCH_S && isoDayFmt.format(t.start) === value));
     if (vods.length) out.set(r.id, { how: kind === "link" ? "link" : "datum", vods: vods.sort((a, b) => a.start - b.start).map((t) => t.id) });
   }
   let vods = 0;
+  let matched = 0;
   const cols = { id: [] as string[], format: [] as string[], vods: [] as (string | null)[], how: [] as (string | null)[], start: [] as (Date | null)[] };
   for (const r of rows) {
     const m = out.get(r.id);
     const vod =
       r.format !== "livestream" &&
+      r.duration_s >= MIN_S &&
       (Boolean(m || r.vod_hint?.startsWith("tag:")) || TITLE_VOD.test(r.title) || r.duration_s >= LONG_S || (r.duration_s >= ARCHIVE_MIN_S && ARCHIVE_CHANNEL.test(r.channel)));
+    // Der Ton ist genauer als das Datum (an einem Tag können mehrere Streams liegen)
+    const heard = r.format !== "livestream" && (!m || m.how === "datum") ? audio.get(r.id) : undefined;
     if (vod) vods++;
+    if (m || heard) matched++;
     cols.id.push(r.id);
     cols.format.push(r.format === "livestream" ? "livestream" : vod ? "vod" : "video");
-    cols.vods.push(m?.vods.join(",") ?? null);
-    cols.how.push(m?.how ?? null);
+    cols.vods.push((heard ?? m?.vods)?.join(",") ?? null);
+    cols.how.push(heard ? "ton" : (m?.how ?? null));
     cols.start.push(m?.start ? new Date(m.start) : null);
   }
   await db.query(
@@ -156,5 +178,5 @@ export async function matchYoutubeVods(): Promise<{ vods: number; matched: numbe
       WHERE v.id = x.id AND (v.format, v.twitch_vods, v.vod_how, v.vod_start) IS DISTINCT FROM (x.format, string_to_array(x.vods, ','), x.how, x.start)`,
     [cols.id, cols.format, cols.vods, cols.how, cols.start],
   );
-  return { vods, matched: out.size };
+  return { vods, matched };
 }
