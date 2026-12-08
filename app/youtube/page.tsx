@@ -330,6 +330,8 @@ async function Youtube(props: PageProps<"/youtube">) {
 
       <StreamVods v={v} />
 
+      <VideoStreams v={v} />
+
       <CreatorTabelle v={v} />
 
       <Einnahmen v={v} />
@@ -514,6 +516,63 @@ function TopVideos({ v }: { v: YoutubeView }) {
   );
 }
 
+/** Links auf die Twitch-VODs eines Uploads; mit `days` steht dort der Tag des Streams, auch wenn das VOD gelöscht ist */
+function TwitchLinks({ twitch, days = false }: { twitch: YtVideo["twitch"]; days?: boolean }) {
+  const shown = days ? twitch : twitch.filter((t) => !t.gone);
+  if (!shown.length) return "gelöscht";
+  return shown.map((t, i) => {
+    const label = days ? dmTimeFmt.format(new Date(t.at)) : i > 0 ? i + 1 : "VOD";
+    return (
+      <span key={t.id}>
+        {i > 0 && (days ? " + " : ", ")}
+        {t.gone ? (
+          label
+        ) : (
+          <a href={`https://www.twitch.tv/videos/${t.id}`} target="_blank" rel="noopener noreferrer">
+            {label}
+          </a>
+        )}
+      </span>
+    );
+  });
+}
+
+/** Geschnittene Videos und die Streams, aus denen sie stammen (über den Ton erkannt) */
+function VideoStreams({ v }: { v: YoutubeView }) {
+  const { player, mine, who } = v;
+  const rows = mine.filter((x) => x.format === "video" && x.twitch.length).sort((a, b) => b.at - a.at);
+  if (!rows.length) return null;
+  const several = rows.filter((x) => x.twitch.length > 1).length;
+  return (
+    <Section id="yt-quellen" title="Aus welchem Stream ist das Video?">
+      <p className="yt-lead">
+        Viele Videos sind aus Streams geschnitten. Bei {num(rows.length)} {rows.length === 1 ? "Video" : "Videos"} passt der Ton eindeutig zu einem Twitch-Stream
+        {several > 0 && <>, {num(several)} davon {several === 1 ? "besteht" : "bestehen"} aus mehreren Streams</>}. Stark geschnittene Videos und reine Aufnahmen fehlen hier.
+      </p>
+      <ShowMore height={620} label="Videos">
+        <DataTable head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
+          {rows.map((x) => (
+            <tr key={x.id}>
+              <td className="yt-num">{dmTimeFmt.format(new Date(x.at))}</td>
+              {!player && <td>{who(x.player)}</td>}
+              <td className="yt-title">
+                <a href={watch(x.id)} target="_blank" rel="noopener noreferrer">
+                  {x.title}
+                </a>
+              </td>
+              <td className="yt-num">{len(x.dur)}</td>
+              <td className="yt-num">{num(x.views)}</td>
+              <td>
+                <TwitchLinks twitch={x.twitch} days />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      </ShowMore>
+    </Section>
+  );
+}
+
 /** Hochgeladene Streams und die Twitch-VODs dazu */
 function StreamVods({ v }: { v: YoutubeView }) {
   const { player, name, mine, who } = v;
@@ -542,18 +601,7 @@ function StreamVods({ v }: { v: YoutubeView }) {
                 <td className="yt-num">{len(x.dur)}</td>
                 <td className="yt-num">{num(x.views)}</td>
                 <td>
-                  {x.twitch.every((t) => t.gone)
-                    ? "gelöscht"
-                    : x.twitch
-                        .filter((t) => !t.gone)
-                        .map((t, i) => (
-                          <span key={t.id}>
-                            {i > 0 && ", "}
-                            <a href={`https://www.twitch.tv/videos/${t.id}`} target="_blank" rel="noopener noreferrer">
-                              {i > 0 ? i + 1 : "VOD"}
-                            </a>
-                          </span>
-                        ))}
+                  <TwitchLinks twitch={x.twitch} />
                 </td>
               </tr>
             ))}
