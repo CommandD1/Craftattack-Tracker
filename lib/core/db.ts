@@ -158,6 +158,9 @@ async function migrate(db: Db) {
   await db.query(`CREATE INDEX IF NOT EXISTS events_at_idx ON events (at)`);
   await db.query(`CREATE INDEX IF NOT EXISTS events_player_at_idx ON events (player, at)`);
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_at_idx ON events (type, at)`);
+  // Ereignisse einer Art je Spieler, größte einer Art, Zeitfenster über alle Spieler (je 11 bis 15 MB; vorher 0,2 bis 3 s je Abfrage)
+  await db.query(`CREATE INDEX IF NOT EXISTS events_type_player_at_idx ON events (type, player, at)`);
+  await db.query(`CREATE INDEX IF NOT EXISTS events_type_delta_idx ON events (type, delta DESC NULLS LAST) WHERE player IS NOT NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS feed_items_type_at_idx ON feed_items (type, at)`);
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_chat_messages (
@@ -313,6 +316,7 @@ async function migrate(db: Db) {
       followers_on_server integer,
       PRIMARY KEY (player, at)
     )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS player_history_at_idx ON player_history (at)`);
   await db.query(`ALTER TABLE player_history ADD COLUMN IF NOT EXISTS followers_on_server integer`);
   await db.query(`ALTER TABLE player_history ADD COLUMN IF NOT EXISTS damage_dealt double precision`);
   await db.query(`ALTER TABLE player_history ADD COLUMN IF NOT EXISTS totems_used integer`);

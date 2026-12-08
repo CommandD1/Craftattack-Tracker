@@ -409,7 +409,7 @@ export async function loadAfkSpans(from: number, to: number, now: number): Promi
   const range = [new Date(from - 12 * 3600_000), new Date(to)];
   // Spielerweise laden: der gesamte Verlauf (über eine Million Zeilen) passt nicht auf einmal in den Speicher,
   // und die Erkennung arbeitet ohnehin je Spieler.
-  const players = (await db.query<{ player: string }>(`SELECT DISTINCT player FROM player_history WHERE at >= $1 AND at < $2`, range)).rows;
+  const players = (await db.query<{ player: string }>(`SELECT p.id AS player FROM players p WHERE EXISTS (SELECT 1 FROM player_history h WHERE h.player = p.id AND h.at >= $1 AND h.at < $2)`, range)).rows;
   const out = new Map<string, Span[]>();
   for (const { player } of players) {
     const rows = (await db.query<AfkRow>(`SELECT ${AFK_COLS} FROM player_history WHERE player = $1 AND at >= $2 AND at < $3 ORDER BY at`, [player, ...range])).rows;
