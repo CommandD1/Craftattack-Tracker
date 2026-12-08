@@ -38,6 +38,8 @@ export const metadata: Metadata = {
   description:
     "Inoffizieller Tracker für Craft Attack 14: wer gerade online ist und streamt, alle Tode, Spielzeiten, Fortschritte und Bestenlisten der Minecraft-Staffel.",
   metadataBase: new URL(SITE_URL),
+  // Google Search Console; muss stehen bleiben, sonst verfällt die Bestätigung
+  verification: { google: "WxWnbS_aSbEAdcpf9GoynnTO8m7v3gK9_HDR8tLXyXI" },
   // „./“ = Adresse der jeweiligen Seite ohne Filter (?…)
   alternates: { canonical: "./" },
   openGraph: { siteName: "CraftAttack 14 Tracker", locale: "de_DE", type: "website" },
