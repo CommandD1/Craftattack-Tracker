@@ -5,6 +5,7 @@
 .yt-chart__grid { stroke: color-mix(in srgb, var(--ink) 10%, transparent); stroke-width: 1 }
 .yt-chart__video { fill: var(--src, var(--youtube)); background: var(--src, var(--youtube)) }
 .yt-chart__short { fill: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)); background: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
+.yt-chart__vod { fill: var(--gold); background: var(--gold) }
 .yt-chart__live { fill: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)); background: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)) }
 .yt-chart__viewers { fill: none; stroke: var(--twitch); stroke-width: 3 }
 .yt-chart__online { fill: none; stroke: var(--sky); stroke-width: 3; stroke-dasharray: 6 4 }
@@ -39,8 +40,9 @@
 .yt-key--yt { background: var(--src, var(--youtube)) }
 .yt-key--video { background: var(--src, var(--youtube)) }
 .yt-key--short { background: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
+.yt-key--vod { background: var(--gold) }
 .yt-key--livestream { background: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)) }
-.yt-key--video, .yt-key--short, .yt-key--livestream { margin-left: 0 }
+.yt-key--video, .yt-key--vod, .yt-key--short, .yt-key--livestream { margin-left: 0 }
 .yt-pick { max-width: 420px; margin-top: 16px }
 .yt-title { min-width: 260px; max-width: 520px }
 .yt-title a { color: inherit }
@@ -48,6 +50,7 @@
 .yt-bar { display: inline-block; width: 100%; height: 10px; vertical-align: middle; background: color-mix(in srgb, var(--ink) 8%, transparent) }
 .yt-bar i { display: block; height: 100%; background: var(--src, var(--youtube)) }
 .yt-bar--short i { background: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
+.yt-bar--vod i { background: var(--gold) }
 .yt-bar--livestream i { background: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)) }
 .yt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px; align-items: start }
 .yt-channels { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 12px }
@@ -64,6 +67,7 @@
 .yt-dot { stroke: var(--white); stroke-width: 1 }
 .yt-dot--video { fill: var(--src, var(--youtube)) }
 .yt-dot--short { fill: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
+.yt-dot--vod { fill: var(--gold) }
 .yt-dot--livestream { fill: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)) }
 .yt-dot[data-dim] { opacity: 0.18 }
 .yt-subs__base { fill: color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--ink) 30%, transparent) }

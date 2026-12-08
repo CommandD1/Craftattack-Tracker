@@ -8,6 +8,7 @@ import { findVodAt, TWITCH_ENABLED } from "../twitch/twitch";
 import type { EventType, TrackerEvent } from "../core/types";
 import { youtubeMomentUrl } from "./youtubeLive";
 import { YOUTUBE_CHANNELS } from "./youtubeChannels";
+import { matchYoutubeVods, vodHint } from "./youtubeVods";
 
 /**
  * YouTube-Uploads der Teilnehmer über die offizielle YouTube Data API v3 (nur Kanäle aus lib/youtube/youtubeChannels.ts, also
@@ -169,6 +170,9 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   // Kurze Uploads ohne bekanntes Seitenverhältnis (vor dem 1.12.2026 abgerufen): Short oder Video?
   const noAspect = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE aspect IS NULL AND duration_s <= 180 ORDER BY published_at DESC LIMIT $1`, [DESC_BACKFILL]);
   for (const r of noAspect.rows) ids.add(r.id);
+  // Lange Uploads, deren Beschreibung noch nicht auf den Stream geprüft ist (lib/youtube/youtubeVods.ts)
+  const noHint = await db.query<{ id: string }>(`SELECT id FROM youtube_videos WHERE vod_hint IS NULL AND duration_s >= 1800 ORDER BY published_at DESC LIMIT $1`, [DESC_BACKFILL]);
+  for (const r of noHint.rows) ids.add(r.id);
 
   // 3. Videodetails
   const list = [...ids];
@@ -180,12 +184,12 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
       if (!player) continue;
       const c = classify(v);
       await db.query(
-        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, desc_ca, aspect, fetched_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now())
-         ON CONFLICT (id) DO UPDATE SET title = $5, format = $6, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, desc_ca = $15, aspect = coalesce($16, youtube_videos.aspect), fetched_at = now()`,
+        `INSERT INTO youtube_videos (id, channel_id, player, published_at, title, format, duration_s, views, likes, comments, live_start, live_end, ca, ca14, desc_ca, aspect, vod_hint, fetched_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())
+         ON CONFLICT (id) DO UPDATE SET title = $5, format = CASE WHEN $6 = 'video' AND youtube_videos.format = 'vod' THEN 'vod' ELSE $6 END, vod_hint = $17, duration_s = $7, views = $8, likes = $9, comments = $10, live_start = $11, live_end = $12, ca = $13, ca14 = $14, desc_ca = $15, aspect = coalesce($16, youtube_videos.aspect), fetched_at = now()`,
         [v.id, v.snippet.channelId, player, v.snippet.publishedAt, v.snippet.title, c.format, c.dur, Number(v.statistics.viewCount ?? 0),
           v.statistics.likeCount != null ? Number(v.statistics.likeCount) : null, v.statistics.commentCount != null ? Number(v.statistics.commentCount) : null,
-          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14, c.descCa, c.aspect],
+          c.live?.actualStartTime ?? null, c.live?.actualEndTime ?? null, c.ca, c.ca14, c.descCa, c.aspect, vodHint(v.snippet.title, v.snippet.description)],
       );
       fetched++;
     }
@@ -204,6 +208,8 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   );
 
   await applyExtraCa();
+  const vods = await matchYoutubeVods();
+  console.log(`[youtube] ${vods.vods} Stream-Aufzeichnungen, ${vods.matched} Uploads einem Twitch-VOD zugeordnet`);
   const events = await rebuildYoutubeEvents();
   const linked = await linkYoutubeMoments();
   return { channels: uploads.size, fetched, events, units, linked };
@@ -300,7 +306,8 @@ async function rebuildYoutubeEvents(): Promise<number> {
 const MOMENT_TYPES = new Set<EventType>(["death", "achievement", "chat", "stream_start", "stream_end", "milestone", "rank", "first_join", "raid"]);
 
 /**
- * YouTube-Livestreams als Ersatz-Aufzeichnung: Ereignisse während eines YouTube-Livestreams des Spielers (Chat: des
+ * YouTube-Livestreams und hochgeladene Streams mit bekannter Anfangszeit (`vod_start`, lib/youtube/youtubeVods.ts) als
+ * Ersatz-Aufzeichnung: Ereignisse während eines solchen Streams des Spielers (Chat: des
  * Kanals, in dem geschrieben wurde) bekommen `meta.ytUrl` an genau dieser Stelle, wenn es kein Twitch-VOD gibt. Hat
  * das Ereignis ein Twitch-VOD, das bei Twitch nicht mehr existiert (gelöscht), wird es mit `vodGone` markiert und
  * ebenfalls auf YouTube verlinkt. Twitch bleibt sonst immer vorn (lib/events/events.ts momentLink).
@@ -309,7 +316,8 @@ async function linkYoutubeMoments(): Promise<number> {
   const db = await getDb();
   const lives = (
     await db.query<{ player: string; id: string; live_start: Date; live_end: Date | null; duration_s: number | null }>(
-      `SELECT player, id, live_start, live_end, duration_s FROM youtube_videos WHERE format = 'livestream' AND live_start IS NOT NULL`,
+      `SELECT player, id, coalesce(live_start, vod_start) AS live_start, live_end, duration_s FROM youtube_videos
+        WHERE (format = 'livestream' AND live_start IS NOT NULL) OR (format = 'vod' AND vod_start IS NOT NULL) ORDER BY format, published_at`,
     )
   ).rows.map((r) => ({ player: r.player, id: r.id, start: r.live_start.getTime(), end: r.live_end?.getTime() ?? r.live_start.getTime() + (r.duration_s ?? 0) * 1000 }));
   const byPlayer = Map.groupBy(lives, (l) => l.player);

@@ -4,7 +4,7 @@ import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 
 
-export type YoutubeFormat = "video" | "short" | "livestream";
+export type YoutubeFormat = "video" | "vod" | "short" | "livestream";
 
 export interface YoutubeStats {
   channels: { id: string; title: string; handle: string | null; subs: number | null }[];
@@ -67,7 +67,7 @@ export function getYoutubeStats(player: string): Promise<YoutubeStats | null> {
       ),
     ]);
     if (!agg.rows.length) return null;
-    const formats: YoutubeStats["formats"] = { video: { n: 0, views: 0 }, short: { n: 0, views: 0 }, livestream: { n: 0, views: 0 } };
+    const formats: YoutubeStats["formats"] = { video: { n: 0, views: 0 }, vod: { n: 0, views: 0 }, short: { n: 0, views: 0 }, livestream: { n: 0, views: 0 } };
     let likes = 0, comments = 0, youtubeOnlyStreams = 0, liveSeconds = 0, liveOnlySeconds = 0;
     let first: Date | null = null, last: Date | null = null;
     for (const r of agg.rows) {
@@ -83,8 +83,8 @@ export function getYoutubeStats(player: string): Promise<YoutubeStats | null> {
     return {
       channels: channels.rows,
       formats,
-      uploads: formats.video.n + formats.short.n + formats.livestream.n,
-      views: formats.video.views + formats.short.views + formats.livestream.views,
+      uploads: formats.video.n + formats.vod.n + formats.short.n + formats.livestream.n,
+      views: formats.video.views + formats.vod.views + formats.short.views + formats.livestream.views,
       likes,
       comments,
       uploadsSeason: Number(share.rows[0]?.all ?? 0),

@@ -24,7 +24,7 @@ export interface YtEarnings {
   high: number;
 }
 interface Upload {
-  format: "video" | "short" | "livestream";
+  format: "video" | "vod" | "short" | "livestream";
   /** Veröffentlichung (ms) */
   at: number;
   /** Länge in Sekunden */

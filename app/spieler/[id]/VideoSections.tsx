@@ -10,7 +10,7 @@ import { BandNote, type Params, ctxFor, shortDate } from "./context";
 
 /** YouTube und Clips */
 
-const YT_FORMAT: Record<YoutubeFormat, string> = { video: "Video", short: "Short", livestream: "Livestream" };
+const YT_FORMAT: Record<YoutubeFormat, string> = { video: "Video", vod: "Stream-VOD", short: "Short", livestream: "Livestream" };
 
 /** YouTube-Uploads zu CraftAttack 14 (lib/youtube/youtube.ts, offizielle YouTube Data API), nach Format getrennt */
 export async function YoutubeSection({ params }: { params: Params }) {
@@ -21,6 +21,7 @@ export async function YoutubeSection({ params }: { params: Params }) {
   const share = yt.uploadsSeason > 0 ? Math.round((yt.ca14Season / yt.uploadsSeason) * 100) : null;
   const tiles: { label: string; value: number; sub: string | null }[] = [
     { label: "Videos", value: yt.formats.video.n, sub: `${num(yt.formats.video.views)} Aufrufe` },
+    { label: "Stream-VODs", value: yt.formats.vod.n, sub: `${num(yt.formats.vod.views)} Aufrufe` },
     { label: "Shorts", value: yt.formats.short.n, sub: `${num(yt.formats.short.views)} Aufrufe` },
     {
       label: "Livestreams",

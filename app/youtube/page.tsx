@@ -34,6 +34,7 @@ const SEASON_DAY = "2026-10-10";
 const CHART_FROM = "2026-09-15";
 const FORMATS: { key: YtFormat; label: string; plural: string }[] = [
   { key: "video", label: "Video", plural: "Videos" },
+  { key: "vod", label: "Stream-VOD", plural: "Stream-VODs" },
   { key: "short", label: "Short", plural: "Shorts" },
   { key: "livestream", label: "Livestream", plural: "Livestreams" },
 ];
@@ -57,6 +58,7 @@ const median = (a: number[]) => {
 interface ChartDay {
   day: string;
   video: number;
+  vod: number;
   short: number;
   livestream: number;
   tip: string;
@@ -75,6 +77,7 @@ function FormatDays({ data, lines = [], barUnit, label }: { data: ChartDay[]; li
     tip: d.tip,
     segs: [
       [d.video, "yt-chart__video"],
+      [d.vod, "yt-chart__vod"],
       [d.short, "yt-chart__short"],
       [d.livestream, "yt-chart__live"],
     ] as Segment[],
@@ -83,6 +86,9 @@ function FormatDays({ data, lines = [], barUnit, label }: { data: ChartDay[]; li
     <DayChart days={days} lines={lines} label={label} barUnit={barUnit}>
       <span>
         <i className="yt-chart__video" /> Videos
+      </span>
+      <span>
+        <i className="yt-chart__vod" /> Stream-VODs
       </span>
       <span>
         <i className="yt-chart__short" /> Shorts
@@ -150,6 +156,9 @@ function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: string | nul
           <i className="yt-chart__video" /> Videos
         </span>
         <span>
+          <i className="yt-chart__vod" /> Stream-VODs
+        </span>
+        <span>
           <i className="yt-chart__short" /> Shorts
         </span>
         <span>
@@ -196,6 +205,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
         p,
         n: vs.length,
         video: n("video"),
+        vod: n("vod"),
         short: n("short"),
         live: n("livestream"),
         views,
@@ -228,7 +238,7 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   const lastDay = dayOf(data.made);
   const firstDay = player && mine.length ? [CHART_FROM, dayOf(mine[0].at)].sort()[0] : CHART_FROM;
   const span = dayRange(firstDay, lastDay);
-  const byDay = new Map(span.map((d) => [d, { video: 0, short: 0, livestream: 0, views: 0, n: 0 }]));
+  const byDay = new Map(span.map((d) => [d, { video: 0, vod: 0, short: 0, livestream: 0, views: 0, n: 0 }]));
   for (const v of mine) {
     const d = byDay.get(dayOf(v.at));
     if (!d) continue;
@@ -243,13 +253,13 @@ async function loadYoutube(props: PageProps<"/youtube">) {
   const twitchKnown = (d: string) => (data.twitchFirst !== null && d >= data.twitchFirst ? twitchOf(d) : null);
   const chartDays: ChartDay[] = span.map((d) => {
     const x = byDay.get(d)!;
-    return { day: d, video: x.video, short: x.short, livestream: x.livestream, tip: `${long(d)}: ${x.video} Videos, ${x.short} Shorts, ${x.livestream} Livestreams · ${num(x.views)} Aufrufe · Twitch ${twitchKnown(d) === null ? "keine Daten" : `${dec(twitchOf(d))} h`}` };
+    return { day: d, video: x.video, vod: x.vod, short: x.short, livestream: x.livestream, tip: `${long(d)}: ${x.video} Videos, ${x.vod} Stream-VODs, ${x.short} Shorts, ${x.livestream} Livestreams · ${num(x.views)} Aufrufe · Twitch ${twitchKnown(d) === null ? "keine Daten" : `${dec(twitchOf(d))} h`}` };
   });
   const viewDays: ChartDay[] = span.map((d) => {
     const x = byDay.get(d)!;
     const vs = mine.filter((v) => dayOf(v.at) === d);
     const f = (k: YtFormat) => vs.filter((v) => v.format === k).reduce((s, v) => s + v.views, 0);
-    return { day: d, video: f("video"), short: f("short"), livestream: f("livestream"), tip: `${long(d)}: ${num(x.views)} Aufrufe für ${x.n} Uploads dieses Tages` };
+    return { day: d, video: f("video"), vod: f("vod"), short: f("short"), livestream: f("livestream"), tip: `${long(d)}: ${num(x.views)} Aufrufe für ${x.n} Uploads dieses Tages` };
   });
   const seasonDays = span.filter((d) => d >= SEASON_DAY);
   const perDay = (from: string, to: string) => {
@@ -318,6 +328,8 @@ async function Youtube(props: PageProps<"/youtube">) {
 
       <TopVideos v={v} />
 
+      <StreamVods v={v} />
+
       <CreatorTabelle v={v} />
 
       <Einnahmen v={v} />
@@ -346,7 +358,7 @@ function Kopf({ v }: { v: YoutubeView }) {
   return (
     <PageHead eyebrow="Uploads" title={player ? `${name(player)} auf YouTube` : "YouTube"}>
       <p className="lead">
-        Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
+        Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, hochgeladene Streams (Stream-VODs), Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
         Zahlen von der offiziellen YouTube-Schnittstelle, alle 6 Stunden aktualisiert. Als CraftAttack zählt, was „Craft Attack“ im Titel oder Staffel 14 in der
         Beschreibung nennt.
       </p>
@@ -502,6 +514,56 @@ function TopVideos({ v }: { v: YoutubeView }) {
   );
 }
 
+/** Hochgeladene Streams und die Twitch-VODs dazu */
+function StreamVods({ v }: { v: YoutubeView }) {
+  const { player, name, mine, who } = v;
+  const vods = mine.filter((x) => x.format === "vod");
+  const rows = vods.filter((x) => x.twitch.length).sort((a, b) => b.twitch[0].at - a.twitch[0].at || a.at - b.at);
+  if (!vods.length) return null;
+  return (
+    <Section id="yt-vods" title="Streams zum Nachschauen" tone="paper">
+      <p className="yt-lead">
+        {player ? name(player) : "Die Teilnehmer"}
+        {player ? " hat" : " haben"} {num(vods.length)} CraftAttack-Streams oder Teile davon auf YouTube hochgeladen. Bei {num(rows.length)} steht fest, welcher Twitch-Stream
+        es ist. Twitch löscht VODs nach spätestens 60 Tagen, auf YouTube bleiben sie.
+      </p>
+      {rows.length > 0 && (
+        <ShowMore height={620} label="Streams">
+          <DataTable head={[{ label: "Stream vom", num: true }, !player && "Creator", "YouTube", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Twitch"]}>
+            {rows.map((x) => (
+              <tr key={x.id}>
+                <td className="yt-num">{dmTimeFmt.format(new Date(x.twitch[0].at))}</td>
+                {!player && <td>{who(x.player)}</td>}
+                <td className="yt-title">
+                  <a href={watch(x.id)} target="_blank" rel="noopener noreferrer">
+                    {x.title}
+                  </a>
+                </td>
+                <td className="yt-num">{len(x.dur)}</td>
+                <td className="yt-num">{num(x.views)}</td>
+                <td>
+                  {x.twitch.every((t) => t.gone)
+                    ? "gelöscht"
+                    : x.twitch
+                        .filter((t) => !t.gone)
+                        .map((t, i) => (
+                          <span key={t.id}>
+                            {i > 0 && ", "}
+                            <a href={`https://www.twitch.tv/videos/${t.id}`} target="_blank" rel="noopener noreferrer">
+                              {i > 0 ? i + 1 : "VOD"}
+                            </a>
+                          </span>
+                        ))}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        </ShowMore>
+      )}
+    </Section>
+  );
+}
+
 /** Alle Creator nach Aufrufen */
 function CreatorTabelle({ v }: { v: YoutubeView }) {
   const { player, per, who, maxCreatorViews } = v;
@@ -518,7 +580,7 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
               { label: "#", num: true },
               "Creator",
               { label: "Uploads", num: true },
-              { label: "V / S / L", num: true, hint: "Videos / Shorts / Livestreams" },
+              { label: "V / A / S / L", num: true, hint: "Videos / Stream-VODs (Aufzeichnungen) / Shorts / Livestreams" },
               { label: "Aufrufe", num: true },
               "",
               { label: "Einnahmen", num: true, hint: "Werbeeinnahmen, geschätzt aus Aufrufen, Länge und Jahreszeit" },
@@ -535,7 +597,7 @@ function CreatorTabelle({ v }: { v: YoutubeView }) {
                 <td className="yt-num">{num(r.n)}</td>
                 <td className="yt-num">
                   <small>
-                    {r.video} / {r.short} / {r.live}
+                    {r.video} / {r.vod} / {r.short} / {r.live}
                   </small>
                 </td>
                 <td className="yt-num">
@@ -603,7 +665,7 @@ function Einnahmen({ v }: { v: YoutubeView }) {
   );
 }
 
-/** Videos, Shorts und Livestreams im Vergleich */
+/** Videos, Stream-VODs, Shorts und Livestreams im Vergleich */
 function Formate({ v }: { v: YoutubeView }) {
   const { formats, maxFmtViews, mine } = v;
   return (
@@ -702,7 +764,7 @@ function Bonus({ v }: { v: YoutubeView }) {
     <Section id="yt-bonus" title="Hat sich CraftAttack auf YouTube gelohnt?" tone="paper">
       <p className="yt-lead">
         Verglichen wird <strong>je Kanal</strong>: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat
-        andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Shorts und Livestreams), mindestens
+        andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Stream-VODs, Shorts und Livestreams), mindestens
         drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen nicht.
       </p>
       <p className="yt-lead">
