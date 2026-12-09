@@ -113,10 +113,15 @@ export async function loadChatMoves(): Promise<ChatMoveSeries> {
   const db = await getDb();
   const r = await db
     .query<{ from_id: string; to_id: string; bins: number[]; ns: number[] }>(
-      `SELECT from_id, to_id, array_agg(bin ORDER BY bin) AS bins, array_agg(n ORDER BY bin) AS ns FROM viewer_chat_moves GROUP BY 1, 2`,
+      // Ohne ORDER BY im array_agg: Postgres sortierte sonst alle 640.000 Zeilen nach Kanalnamen (~3 s, auf der Platte).
+      // Gruppiert per Hash, sortiert wird je Kanalpaar unten (~1 s)
+      `SELECT from_id, to_id, array_agg(bin) AS bins, array_agg(n) AS ns FROM viewer_chat_moves GROUP BY 1, 2`,
     )
     .catch(() => ({ rows: [] as { from_id: string; to_id: string; bins: number[]; ns: number[] }[] }));
   const out: ChatMoveSeries = new Map();
-  for (const x of r.rows) out.set(`${x.from_id}|${x.to_id}`, { bins: Int32Array.from(x.bins), n: Int32Array.from(x.ns) });
+  for (const x of r.rows) {
+    const order = x.bins.map((_, i) => i).sort((a, b) => x.bins[a] - x.bins[b]);
+    out.set(`${x.from_id}|${x.to_id}`, { bins: Int32Array.from(order, (i) => x.bins[i]), n: Int32Array.from(order, (i) => x.ns[i]) });
+  }
   return out;
 }

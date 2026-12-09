@@ -51,6 +51,27 @@ export async function getBoardTotalsOverTime(): Promise<{ points: TotalsSeriesPo
   return cached("boardTotals", 60_000, async () => (await snapshot(BOARD_TOTALS_SNAPSHOT, computeBoardTotals, BOARD_TOTALS_MS)).value);
 }
 
+type TotalsRow = { player: string; bucket: Date; diamonds: number | null; blocks_broken: number | null; mobs_killed: number | null; distance: number | string | null; damage_dealt: number | string | null; totems_used: number | null; food_eaten: number | null };
+let totalsBase: { minutes: number; day: number; cut: Date; rows: TotalsRow[] } | null = null;
+
+/** Letzter Stand je Spieler und Abschnitt für Verlaufspunkte in [from, to) (null = offen; Grenzen auf Abschnitte ausgerichtet) */
+async function totalsRows(minutes: number, from: Date | null, to: Date | null): Promise<TotalsRow[]> {
+  const db = await getDb();
+  return (
+    await db.query<TotalsRow>(
+      `SELECT DISTINCT ON (player, bucket) player, bucket, diamonds, blocks_broken, mobs_killed, distance, damage_dealt, totems_used, food_eaten
+         FROM (SELECT player, at, diamonds, blocks_broken, mobs_killed, distance, damage_dealt, totems_used, food_eaten,
+                      to_timestamp(floor(extract(epoch FROM at) / ($1 * 60)) * ($1 * 60)) AS bucket
+                 FROM player_history
+                WHERE (diamonds IS NOT NULL OR blocks_broken IS NOT NULL OR mobs_killed IS NOT NULL OR distance IS NOT NULL
+                   OR damage_dealt IS NOT NULL OR totems_used IS NOT NULL OR food_eaten IS NOT NULL)
+                  AND ($2::timestamptz IS NULL OR at >= $2) AND ($3::timestamptz IS NULL OR at < $3)) x
+        ORDER BY player, bucket, at DESC`,
+      [minutes, from, to],
+    )
+  ).rows;
+}
+
 /** Ohne Request-Kontext (auch im Tracker nutzbar) */
 export async function computeBoardTotals(): Promise<{ points: TotalsSeriesPoint[]; bucketMinutes: number }> {
   {
@@ -58,18 +79,13 @@ export async function computeBoardTotals(): Promise<{ points: TotalsSeriesPoint[
     const db = await getDb();
     const first = (await db.query<{ at: Date }>(`SELECT min(at) AS at FROM player_history`)).rows[0]?.at ?? null;
     const minutes = bucketMinutes(first, 800, 5);
-    const rows = (
-      await db.query<{ player: string; bucket: Date; diamonds: number | null; blocks_broken: number | null; mobs_killed: number | null; distance: number | string | null; damage_dealt: number | string | null; totems_used: number | null; food_eaten: number | null }>(
-        `SELECT DISTINCT ON (player, bucket) player, bucket, diamonds, blocks_broken, mobs_killed, distance, damage_dealt, totems_used, food_eaten
-           FROM (SELECT player, at, diamonds, blocks_broken, mobs_killed, distance, damage_dealt, totems_used, food_eaten,
-                        to_timestamp(floor(extract(epoch FROM at) / ($1 * 60)) * ($1 * 60)) AS bucket
-                   FROM player_history
-                  WHERE diamonds IS NOT NULL OR blocks_broken IS NOT NULL OR mobs_killed IS NOT NULL OR distance IS NOT NULL
-                     OR damage_dealt IS NOT NULL OR totems_used IS NOT NULL OR food_eaten IS NOT NULL) x
-          ORDER BY player, bucket, at DESC`,
-        [minutes],
-      )
-    ).rows;
+    // Abgeschlossene Abschnitte (älter als zwei Tage) einmal je Tag lesen, sonst nur die letzten zwei Tage (vorher ~11 s
+    // für den ganzen Verlauf alle 10 Minuten). Ändert sich die Abschnittslänge, alles neu
+    const step = minutes * 60_000;
+    const day = Math.floor(Date.now() / 86_400_000);
+    const cut = new Date(Math.floor((day * 86_400_000 - 86_400_000) / step) * step);
+    if (totalsBase?.minutes !== minutes || totalsBase.day !== day) totalsBase = { minutes, day, cut, rows: await totalsRows(minutes, null, cut) };
+    const rows = [...totalsBase.rows, ...(await totalsRows(minutes, cut, null))];
     // Nach Bündel sortieren und je Spieler den letzten Stand fortschreiben
     rows.sort((a, b) => a.bucket.getTime() - b.bucket.getTime());
     const last = new Map<string, TotalsSeriesPoint>();

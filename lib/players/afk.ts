@@ -426,10 +426,31 @@ export async function loadAfkSpans(from: number, to: number, now: number): Promi
 export const AFK_SNAPSHOT = "afk-spans";
 export const AFK_SNAPSHOT_MS = 10 * 60_000;
 
+/**
+ * Fest stehender Teil: alles vor `cut` (Beginn des vorletzten Tages, UTC). Einmal je Tag und nach einem Neustart neu
+ * gerechnet; sonst nur die letzten ein bis zwei Tage (vorher ~30 s für den ganzen Verlauf, alle 10 Minuten).
+ * Nachträglich geänderter Verlauf älterer Tage (Nachtragen) zeigt sich so erst mit dem nächsten Tageswechsel.
+ */
+const AFK_TAIL_MS = 2 * 86_400_000;
+let afkBase: { cut: number; spans: Map<string, Span[]> } | null = null;
+
+/** Zwei an `cut` zerschnittene Teile derselben Phase wieder zusammensetzen (Farm-Abschnitte bleiben getrennt) */
+function joinAt(cut: number, a: Span[], b: Span[]): Span[] {
+  const last = a.at(-1);
+  const first = b[0];
+  if (last && first && last[1] === cut && first[0] === cut && last[2] === first[2] && !last[3] && !first[3]) return [...a.slice(0, -1), (last[2] ? [last[0], first[1], last[2]] : [last[0], first[1]]) as Span, ...b.slice(1)];
+  return [...a, ...b];
+}
+
 /** Ohne Request-Kontext (auch im Tracker nutzbar) */
-export function computeAllAfkSpans(): Promise<Map<string, Span[]>> {
+export async function computeAllAfkSpans(): Promise<Map<string, Span[]>> {
   const now = Date.now();
-  return loadAfkSpans(0, now, now);
+  const cut = Math.floor((now - AFK_TAIL_MS) / 86_400_000) * 86_400_000;
+  if (afkBase?.cut !== cut) afkBase = { cut, spans: await loadAfkSpans(0, cut, now) };
+  const tail = await loadAfkSpans(cut, now, now);
+  const out = new Map<string, Span[]>();
+  for (const id of new Set([...afkBase.spans.keys(), ...tail.keys()])) out.set(id, joinAt(cut, afkBase.spans.get(id) ?? [], tail.get(id) ?? []));
+  return out;
 }
 
 export async function getAllAfkSpans(): Promise<Map<string, Span[]>> {
