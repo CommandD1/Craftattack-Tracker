@@ -159,6 +159,34 @@ function addSub(t: Tiers, r: SubRow) {
 
 const shareFor = (points: number): Share => (points >= PLUS_POINTS[70] ? 70 : points >= PLUS_POINTS[60] ? 60 : 50);
 
+/**
+ * Abo-Meldungen ab `from` (genaue Erfassung): ältere als zwei Tage einmal je Tag, sonst nur die neueren (vorher bei
+ * jedem Neuladen alle ~470.000 Meldungen samt Prüfung „auf dem Server“, ~0,5 s). Geschenk-Gruppen über die Grenze
+ * (eine Gruppe dauert höchstens Minuten) zählen ganz zum neueren Teil, damit keine doppelt oder halb zählt.
+ */
+let subBase: { day: number; from: number; cut: Date; groups: string[]; rows: SubRow[] } | null = null;
+async function loadSubRows(db: Awaited<ReturnType<typeof getDb>>, from: Date): Promise<{ rows: SubRow[] }> {
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (subBase?.day !== day || subBase.from !== from.getTime()) {
+    const cut = new Date((day - 2) * 86_400_000);
+    const groups = (
+      await db.query<{ g: string }>(
+        `SELECT DISTINCT gift_group AS g FROM twitch_subs WHERE gift_group IS NOT NULL AND at >= $1::timestamptz - interval '1 hour' AND at < $1::timestamptz + interval '1 hour'`,
+        [cut],
+      )
+    ).rows.map((r) => r.g);
+    const rows = (await db.query<SubRow>(subRowsSql("t.at >= $1 AND t.at < $2 AND (t.gift_group IS NULL OR t.gift_group <> ALL($3::text[]))"), [from, cut, groups])).rows;
+    subBase = { day, from: from.getTime(), cut, groups, rows };
+  }
+  const recent = (
+    await db.query<SubRow>(
+      subRowsSql("t.at >= $1 AND t.at >= $2::timestamptz - interval '1 hour' AND (t.at >= $2 OR t.gift_group = ANY($3::text[]))"),
+      [from, subBase.cut, subBase.groups],
+    )
+  ).rows;
+  return { rows: [...subBase.rows, ...recent].sort((x, y) => x.at.getTime() - y.at.getTime()) };
+}
+
 type StreamRow = { player: string; st: Date; en: Date; vod: string | null; running: boolean; server_min: number; legacy: number; bits_server: number; bits_all: number };
 type StreamVals = Pick<StreamRow, "server_min" | "legacy" | "bits_server" | "bits_all">;
 
@@ -243,7 +271,7 @@ async function loadBase(): Promise<Base> {
   const [streamRows, subRows, legacyRows, bitRows] = await Promise.all([
     loadStreams(db),
     // Genaue Einträge erst ab Beginn der Live-Erfassung (davor zählt die alte Zählung; sonst doppelt)
-    db.query<SubRow>(subRowsSql("t.at >= $1"), [preciseDate]),
+    loadSubRows(db, preciseDate),
     // Alte Zählung auf dem Server, je Minute (nur vor der Einzelerfassung, danach zählt diese)
     db.query<{ player: string; at: Date; n: number; ok: boolean }>(
       `SELECT e.player, date_trunc('minute', e.at) AS at, sum(e.value)::int AS n, bool_or(${covered("e.player", "e.at")}) AS ok
