@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { getDb } from "../core/db";
-import { snapshot } from "../core/snapshots";
+import { keep, keptKey, loadKept, snapshot } from "../core/snapshots";
 import type { TotalsPoint, TrackerEvent } from "../core/types";
 import { cached } from "../core/statsCache";
 import { ensureLoaded } from "../core/store";
@@ -84,7 +84,17 @@ export async function computeBoardTotals(): Promise<{ points: TotalsSeriesPoint[
     const step = minutes * 60_000;
     const day = Math.floor(Date.now() / 86_400_000);
     const cut = new Date(Math.floor((day * 86_400_000 - 86_400_000) / step) * step);
-    if (totalsBase?.minutes !== minutes || totalsBase.day !== day) totalsBase = { minutes, day, cut, rows: await totalsRows(minutes, null, cut) };
+    if (totalsBase?.minutes !== minutes || totalsBase.day !== day) {
+      // Abgelegt mit Abschnitten als ms (JSON kennt kein Date)
+      type Kept = { minutes: number; day: number; rows: (Omit<TotalsRow, "bucket"> & { bucket: number })[] };
+      const key = keptKey("summen", [totalsRows]);
+      const kept = await loadKept<Kept>(key);
+      if (kept && kept.minutes === minutes && kept.day === day) totalsBase = { minutes, day, cut, rows: kept.rows.map((r) => ({ ...r, bucket: new Date(r.bucket) })) };
+      else {
+        totalsBase = { minutes, day, cut, rows: await totalsRows(minutes, null, cut) };
+        await keep(key, { minutes, day, rows: totalsBase.rows.map((r) => ({ ...r, bucket: r.bucket.getTime() })) } satisfies Kept);
+      }
+    }
     const rows = [...totalsBase.rows, ...(await totalsRows(minutes, cut, null))];
     // Nach Bündel sortieren und je Spieler den letzten Stand fortschreiben
     rows.sort((a, b) => a.bucket.getTime() - b.bucket.getTime());
