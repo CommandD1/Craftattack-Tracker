@@ -106,6 +106,9 @@ async function check() {
 
   const w = await get(WEB);
   const p = await get(PUBLIC);
+  // /bot kann aus dem Cache des vorderen Servers kommen, obwohl Next.js dahinter tot ist (9.12.: 17 Min unbemerkt)
+  const inner = await get(WEB.replace(/\/bot$/, "/__gesund"));
+  if (inner.status !== 200 && w.status === 200) w.status = inner.status || 503;
   if (w.status !== 200 || p.status !== 200)
     problems.web = {
       title: "Website nicht erreichbar",
