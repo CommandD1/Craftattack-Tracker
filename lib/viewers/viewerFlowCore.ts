@@ -222,7 +222,15 @@ interface Binned {
 
 /* ------------------------------------------------------------------ Rechnung */
 
-export function computeFlows(input: FlowInput): FlowResult {
+type Src = { id: string; kind: SourceKind; from: string; k: number; pool: number; raidTo?: string; raidViewers?: number };
+type Start = { id: string; b: string; k: number; inflow: number };
+
+/**
+ * Alles, was nicht vom Filter (`allow`) und nicht von den Chat-Spuren abhängt: Abschnitte, Normalverlauf, Quellen,
+ * Starts und die Staffel-Muster β und γ. Gut die Hälfte der Rechnung; die Varianten „alle“, „einer online“ und
+ * „beide online“ teilen sich das (siehe `computeFlows(input, est)`).
+ */
+export function estimateFlows(input: Omit<FlowInput, "allow" | "chatMoves">) {
   let k0 = Infinity;
   let k1 = -Infinity;
   for (const s of input.series.values()) {
@@ -230,7 +238,7 @@ export function computeFlows(input: FlowInput): FlowResult {
     k0 = Math.min(k0, Math.floor(s.t[0] / BIN));
     k1 = Math.max(k1, Math.floor(s.t[s.t.length - 1] / BIN));
   }
-  if (!Number.isFinite(k0)) return { events: [], pairs: [], sources: [], hourly: [], rampUp: [], usual: new Map(), chatMovesTotal: 0, hourlyStart: [], starts: [] };
+  if (!Number.isFinite(k0)) return null;
   const n = k1 - k0 + 1;
   const cov = new Uint8Array(n);
   for (const m of input.cover) {
@@ -340,7 +348,6 @@ export function computeFlows(input: FlowInput): FlowResult {
   }
 
   // 3. Quellen
-  type Src = { id: string; kind: SourceKind; from: string; k: number; pool: number; raidTo?: string; raidViewers?: number };
   const sources: Src[] = [];
   const raidsFrom = new Map<string, FlowRaid[]>();
   for (const r of input.raids) (raidsFrom.get(r.from) ?? raidsFrom.set(r.from, []).get(r.from)!).push(r);
@@ -474,6 +481,92 @@ export function computeFlows(input: FlowInput): FlowResult {
     });
   }
 
+  // 6. Starts: Geht B live, verlieren laufende Streams A womöglich Zuschauer an B. Zufluss von B je Abschnitt in
+  // den ersten 40 Min; Staffel-Muster γ(A→B) = Anteil davon, der A über das Übliche hinaus fehlt (gleiches Verfahren
+  // wie oben, nur mit dem Verlust von A als Ziel). Einzelne Starts teilen den Verlust von A auf gleichzeitige Starter auf.
+  const startList: Start[] = [];
+  const inflowOf = new Map<string, Float64Array>();
+  for (const [b, times] of input.startsBy) {
+    const bb = binned.get(b);
+    if (!bb) continue;
+    let lastK = -Infinity;
+    for (const st of times) {
+      const k = Math.floor(st / BIN) - k0;
+      if (k < 1 || k + 8 >= n || k - lastK < 12) continue;
+      lastK = k;
+      let live = 0;
+      for (let q = k; q <= k + 6; q++) if (!Number.isNaN(bb.v[q])) live++;
+      if (live < 5 || !cov[k - 1] || !cov[k]) continue;
+      const x = inflowOf.get(b) ?? inflowOf.set(b, new Float64Array(n)).get(b)!;
+      let prev = 0;
+      for (let q = k; q <= k + 8; q++) {
+        const v = bb.v[q];
+        if (Number.isNaN(v)) continue;
+        x[q] += Math.max(0, v - prev);
+        prev = v;
+      }
+      const late: number[] = [];
+      for (let q = k + 5; q <= k + 7; q++) if (!Number.isNaN(bb.v[q])) late.push(bb.v[q]);
+      const inflow = median(late);
+      if (inflow >= MIN_POOL) startList.push({ id: `s${b}${k}`, b, k, inflow });
+    }
+  }
+  const gamma = new Map<string, number>();
+  const gammaSe = new Map<string, number>();
+  for (const a of binned.values()) {
+    const rows: number[] = [];
+    const rowOf = new Int32Array(n).fill(-1);
+    for (let k = 1; k < n; k++) if (!Number.isNaN(a.r[k])) rowOf[k] = rows.push(k) - 1;
+    if (rows.length < 50) continue;
+    const srcs: { id: string; idx: Int32Array; val: Float64Array }[] = [];
+    for (const [b, x] of inflowOf) {
+      if (b === a.id) continue;
+      const idx: number[] = [];
+      const val: number[] = [];
+      for (let k = 0; k < n; k++) {
+        if (x[k] > 0 && rowOf[k] >= 0) {
+          idx.push(rowOf[k]);
+          val.push(x[k]);
+        }
+      }
+      if (idx.length && val.reduce((s2, v) => s2 + v, 0) >= MIN_RELEASED) srcs.push({ id: b, idx: Int32Array.from(idx), val: Float64Array.from(val) });
+    }
+    if (!srcs.length) continue;
+    // Ziel: Verlust von A (negativer Rest)
+    const res = Float64Array.from(rows, (k) => -a.r[k]);
+    const diag = srcs.map((c) => c.val.reduce((s2, v) => s2 + v * v, 0));
+    const w = new Float64Array(srcs.length);
+    for (let it = 0; it < 60; it++) {
+      let moved = 0;
+      for (let j = 0; j < srcs.length; j++) {
+        const { idx, val } = srcs[j];
+        let dot = 0;
+        for (let i = 0; i < idx.length; i++) dot += val[i] * res[idx[i]];
+        const pr = priorOf(input.affinity, a.id, srcs[j].id);
+        const next = Math.min(MAX_BETA, Math.max(0, (dot + diag[j] * w[j] + RIDGE * diag[j] * pr) / (diag[j] * (1 + RIDGE))));
+        const d = next - w[j];
+        if (d) {
+          for (let i = 0; i < idx.length; i++) res[idx[i]] -= d * val[i];
+          w[j] = next;
+          moved = Math.max(moved, Math.abs(d));
+        }
+      }
+      if (moved < 1e-4) break;
+    }
+    const sigma = Math.sqrt(res.reduce((s2, v) => s2 + v * v, 0) / Math.max(1, rows.length - srcs.length));
+    srcs.forEach(({ id }, j) => {
+      gamma.set(`${a.id}|${id}`, w[j]);
+      gammaSe.set(`${a.id}|${id}`, diag[j] ? sigma / Math.sqrt(diag[j]) : Infinity);
+    });
+  }
+  return { k0, n, cov, hourAt, raidBins, binned, sources, beta, betaSe, startList, gamma, gammaSe, usable };
+}
+export type FlowEstimate = NonNullable<ReturnType<typeof estimateFlows>>;
+
+/** `est`: gemeinsamer Teil aus `estimateFlows` (muss aus denselben Basisdaten stammen) */
+export function computeFlows(input: FlowInput, est: FlowEstimate | null = estimateFlows(input)): FlowResult {
+  if (!est) return { events: [], pairs: [], sources: [], hourly: [], rampUp: [], usual: new Map(), chatMovesTotal: 0, hourlyStart: [], starts: [] };
+  const { k0, n, hourAt, raidBins, binned, sources, beta, betaSe, startList, gamma, gammaSe, usable } = est;
   // Chat-Spuren je Kanalpaar: Summe der Wechsel in den Abschnitten k … k+4
   const chat = input.chatMoves ?? new Map<string, { bins: Int32Array; n: Int32Array }>();
   let chatMovesTotal = 0;
@@ -519,7 +612,8 @@ export function computeFlows(input: FlowInput): FlowResult {
   const pairAgg = new Map<string, { viewers: number; stays: number[]; n: number }>();
   const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, pool: 0, found: 0, n: 0 }));
   /** Mit Filter: Quelle nur, wenn überhaupt ein Paar zu dieser Zeit zählen kann (sonst wäre sie ein leeres Ereignis) */
-  const anyAllowed = (from: string, min: number) => !input.allow || [...binned.keys()].some((b) => b !== from && input.allow!(from, b, min));
+  const ids = [...binned.keys()];
+  const anyAllowed = (from: string, min: number) => !input.allow || ids.some((b) => b !== from && input.allow!(from, b, min));
   for (const s of sources) {
     if (!anyAllowed(s.from, (s.k + k0 + 1) * BIN)) continue;
     const overl = sources.filter((o) => o !== s && Math.abs(o.k - s.k) <= 3);
@@ -605,85 +699,6 @@ export function computeFlows(input: FlowInput): FlowResult {
     e.usualFound = h.pool > 0 && h.n >= 10 ? h.found / h.pool : null;
   }
 
-  // 6. Starts: Geht B live, verlieren laufende Streams A womöglich Zuschauer an B. Zufluss von B je Abschnitt in
-  // den ersten 40 Min; Staffel-Muster γ(A→B) = Anteil davon, der A über das Übliche hinaus fehlt (gleiches Verfahren
-  // wie oben, nur mit dem Verlust von A als Ziel). Einzelne Starts teilen den Verlust von A auf gleichzeitige Starter auf.
-  type Start = { id: string; b: string; k: number; inflow: number };
-  const startList: Start[] = [];
-  const inflowOf = new Map<string, Float64Array>();
-  for (const [b, times] of input.startsBy) {
-    const bb = binned.get(b);
-    if (!bb) continue;
-    let lastK = -Infinity;
-    for (const st of times) {
-      const k = Math.floor(st / BIN) - k0;
-      if (k < 1 || k + 8 >= n || k - lastK < 12) continue;
-      lastK = k;
-      let live = 0;
-      for (let q = k; q <= k + 6; q++) if (!Number.isNaN(bb.v[q])) live++;
-      if (live < 5 || !cov[k - 1] || !cov[k]) continue;
-      const x = inflowOf.get(b) ?? inflowOf.set(b, new Float64Array(n)).get(b)!;
-      let prev = 0;
-      for (let q = k; q <= k + 8; q++) {
-        const v = bb.v[q];
-        if (Number.isNaN(v)) continue;
-        x[q] += Math.max(0, v - prev);
-        prev = v;
-      }
-      const late: number[] = [];
-      for (let q = k + 5; q <= k + 7; q++) if (!Number.isNaN(bb.v[q])) late.push(bb.v[q]);
-      const inflow = median(late);
-      if (inflow >= MIN_POOL) startList.push({ id: `s${b}${k}`, b, k, inflow });
-    }
-  }
-  const gamma = new Map<string, number>();
-  const gammaSe = new Map<string, number>();
-  for (const a of binned.values()) {
-    const rows: number[] = [];
-    const rowOf = new Int32Array(n).fill(-1);
-    for (let k = 1; k < n; k++) if (!Number.isNaN(a.r[k])) rowOf[k] = rows.push(k) - 1;
-    if (rows.length < 50) continue;
-    const srcs: { id: string; idx: Int32Array; val: Float64Array }[] = [];
-    for (const [b, x] of inflowOf) {
-      if (b === a.id) continue;
-      const idx: number[] = [];
-      const val: number[] = [];
-      for (let k = 0; k < n; k++) {
-        if (x[k] > 0 && rowOf[k] >= 0) {
-          idx.push(rowOf[k]);
-          val.push(x[k]);
-        }
-      }
-      if (idx.length && val.reduce((s2, v) => s2 + v, 0) >= MIN_RELEASED) srcs.push({ id: b, idx: Int32Array.from(idx), val: Float64Array.from(val) });
-    }
-    if (!srcs.length) continue;
-    // Ziel: Verlust von A (negativer Rest)
-    const res = Float64Array.from(rows, (k) => -a.r[k]);
-    const diag = srcs.map((c) => c.val.reduce((s2, v) => s2 + v * v, 0));
-    const w = new Float64Array(srcs.length);
-    for (let it = 0; it < 60; it++) {
-      let moved = 0;
-      for (let j = 0; j < srcs.length; j++) {
-        const { idx, val } = srcs[j];
-        let dot = 0;
-        for (let i = 0; i < idx.length; i++) dot += val[i] * res[idx[i]];
-        const pr = priorOf(input.affinity, a.id, srcs[j].id);
-        const next = Math.min(MAX_BETA, Math.max(0, (dot + diag[j] * w[j] + RIDGE * diag[j] * pr) / (diag[j] * (1 + RIDGE))));
-        const d = next - w[j];
-        if (d) {
-          for (let i = 0; i < idx.length; i++) res[idx[i]] -= d * val[i];
-          w[j] = next;
-          moved = Math.max(moved, Math.abs(d));
-        }
-      }
-      if (moved < 1e-4) break;
-    }
-    const sigma = Math.sqrt(res.reduce((s2, v) => s2 + v * v, 0) / Math.max(1, rows.length - srcs.length));
-    srcs.forEach(({ id }, j) => {
-      gamma.set(`${a.id}|${id}`, w[j]);
-      gammaSe.set(`${a.id}|${id}`, diag[j] ? sigma / Math.sqrt(diag[j]) : Infinity);
-    });
-  }
   const hourlyStart = Array.from({ length: 24 }, (_, hour) => ({ hour, pool: 0, found: 0, n: 0 }));
   const startPair = new Map<string, number>();
   const WIN = 6;

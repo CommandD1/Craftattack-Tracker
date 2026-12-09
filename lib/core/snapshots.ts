@@ -48,6 +48,40 @@ export async function writeSnapshot(key: string, value: unknown, at = Date.now()
 }
 
 /**
+ * Fest stehende Zwischenergebnisse (abgeschlossene Tage) über Neustarts retten: Der Tracker startet bei jedem Deploy
+ * neu und müsste sonst z. B. die AFK-Phasen der ganzen Staffel (~30 s) neu rechnen. `code` sind die rechnenden
+ * Funktionen: Ihr Quelltext fließt in einen Fingerabdruck, ändert sich die Rechnung, gilt das Gespeicherte nicht mehr.
+ */
+export function keptKey(name: string, code: unknown[]): string {
+  let h = 2166136261;
+  for (const c of code) {
+    const s = typeof c === "function" ? c.toString() : JSON.stringify(c);
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  }
+  return `fest:${name}:${(h >>> 0).toString(36)}`;
+}
+
+export async function loadKept<T>(key: string): Promise<T | null> {
+  const r = await read<T>(key, null).catch(() => null);
+  return r && r !== "same" ? r.value : null;
+}
+
+/** Nur der Tracker legt ab; alte Fingerabdrücke desselben Namens werden entfernt */
+export async function keep(key: string, value: unknown): Promise<void> {
+  if (!runsTracker()) return;
+  try {
+    const db = await getDb();
+    await db.query(`DELETE FROM snapshots WHERE key LIKE $1 AND key <> $2`, [`${key.slice(0, key.lastIndexOf(":") + 1)}%`, key]);
+    await db.query(
+      `INSERT INTO snapshots (key, at, data) VALUES ($1, now(), $2) ON CONFLICT (key) DO UPDATE SET at = EXCLUDED.at, data = EXCLUDED.data`,
+      [key, JSON.stringify(value, replacer)],
+    );
+  } catch (e) {
+    console.warn(`[snapshot] ${key} nicht abgelegt:`, e instanceof Error ? e.message : e);
+  }
+}
+
+/**
  * Ergebnis für `key`: aus dem Speicher, sonst aus der Datenbank, sonst einmal selbst gerechnet.
  * Im reinen Tracker (und lokal ohne Trennung) rechnet `compute` selbst und legt das Ergebnis ab, wenn es älter als
  * `maxAgeMs` ist.

@@ -3,7 +3,7 @@ import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 import { vodsBetween } from "../twitch/twitch";
-import { computeFlows, type FlowResult, lowerBound } from "./viewerFlowCore";
+import { computeFlows, estimateFlows, type FlowEstimate, type FlowResult, lowerBound } from "./viewerFlowCore";
 import { loadChatMoves } from "./chatMoves";
 import { snapshot } from "../core/snapshots";
 import { getNetwork } from "../community/connections";
@@ -124,14 +124,53 @@ export function dayBounds(day: string): [number, number] {
 
 /* ------------------------------------------------------------------ Basisdaten */
 
+/**
+ * Zuschauerreihen aller Streamer (Minute, Zuschauer), nach Zeit. Einmal je Tag (und nach dem Start) ganz geladen,
+ * sonst nur die letzten 30 Minuten neu (überschreibt das Ende, falls Werte nachträglich kamen) und angehängt: die
+ * ganze Reihe (über 1,2 Mio. Verlaufszeilen lesen und sortieren) war die häufigste teure Datenbankabfrage.
+ */
+let viewerCache: { day: number; lastMin: number; rows: Map<string, { ts: number[]; vs: number[] }> } | null = null;
+async function viewerRows(): Promise<{ player: string; ts: number[]; vs: number[] }[]> {
+  const db = await getDb();
+  const day = Math.floor(Date.now() / 86_400_000);
+  // Minuten sind gerundet ((epoch / 60)::int): ab `cut - 0.5` gelesene Zeilen landen genau in Minuten ≥ cut
+  const cut = viewerCache && viewerCache.day === day && Number.isFinite(viewerCache.lastMin) ? Math.floor(viewerCache.lastMin) - 30 : null;
+  const got = (
+    await db.query<{ player: string; ts: number[]; vs: number[] }>(
+      // Je Spieler eine Zeile mit Zeit- und Zuschauerreihe: ~100 Zeilen statt ~800.000 Objekte
+      `SELECT player, array_agg((extract(epoch FROM at) / 60)::int ORDER BY at) AS ts, array_agg(viewers ORDER BY at) AS vs
+         FROM player_history WHERE viewers IS NOT NULL AND ($1::float8 IS NULL OR at >= to_timestamp($1::float8 * 60)) GROUP BY player`,
+      [cut === null ? null : cut - 0.5],
+    )
+  ).rows;
+  if (cut === null || !viewerCache) {
+    viewerCache = { day, lastMin: -Infinity, rows: new Map(got.map((r) => [r.player, { ts: r.ts, vs: r.vs }])) };
+  } else {
+    // Alles ab `cut` ersetzen (auch bei Spielern ohne neue Zeile: dort ist der Bereich dann leer)
+    for (const s of viewerCache.rows.values()) {
+      let n = s.ts.length;
+      while (n > 0 && s.ts[n - 1] >= cut) n--;
+      s.ts.length = n;
+      s.vs.length = n;
+    }
+    for (const r of got) {
+      const s = viewerCache.rows.get(r.player) ?? viewerCache.rows.set(r.player, { ts: [], vs: [] }).get(r.player)!;
+      for (let i = 0; i < r.ts.length; i++) {
+        s.ts.push(r.ts[i]);
+        s.vs.push(r.vs[i]);
+      }
+    }
+  }
+  let last = viewerCache.lastMin;
+  for (const s of viewerCache.rows.values()) if (s.ts.length) last = Math.max(last, s.ts[s.ts.length - 1]);
+  viewerCache.lastMin = last;
+  return [...viewerCache.rows].filter(([, s]) => s.ts.length).map(([player, s]) => ({ player, ts: s.ts, vs: s.vs }));
+}
+
 async function loadBase(): Promise<Base> {
   const db = await getDb();
   const [rows, ev, players, official] = await Promise.all([
-    // Je Spieler eine Zeile mit Zeit- und Zuschauerreihe: ~100 Zeilen statt ~800.000 Objekte
-    db.query<{ player: string; ts: number[]; vs: number[] }>(
-      `SELECT player, array_agg((extract(epoch FROM at) / 60)::int ORDER BY at) AS ts, array_agg(viewers ORDER BY at) AS vs
-         FROM player_history WHERE viewers IS NOT NULL GROUP BY player`,
-    ),
+    viewerRows(),
     db.query<{ type: string; player: string | null; m: number; value: number | null; meta: Record<string, unknown> | null }>(
       `SELECT type, player, (extract(epoch FROM at) / 60)::float8 AS m, value, meta FROM events
         WHERE type IN ('stream_start', 'raid', 'stream_title', 'shared_chat_start', 'shared_chat_end') ORDER BY at`,
@@ -144,7 +183,7 @@ async function loadBase(): Promise<Base> {
   const cover = new Set<number>();
   let from = Infinity;
   let to = -Infinity;
-  for (const r of rows.rows) {
+  for (const r of rows) {
     const n = r.ts.length;
     const t = Float64Array.from(r.ts);
     const v = Float64Array.from(r.vs);
@@ -842,6 +881,8 @@ function berlinHourOf(min: number) {
   return v;
 }
 
+const estimateCache = new WeakMap<Base, { net: unknown; value: FlowEstimate | null }>();
+
 async function computeAll(mode: CaMode = "alle"): Promise<FlowAnalysis> {
   const [base, chatMoves, net, sessions] = await Promise.all([getBase(), loadChatMoves(), getNetwork(null).catch(() => null), mode === "alle" ? null : loadAllSessions()]);
   const pairOk = caPairTest(sessions ? onlineIndex(sessions, Date.now()) : null, mode);
@@ -865,16 +906,15 @@ async function computeAll(mode: CaMode = "alle"): Promise<FlowAnalysis> {
       if (sum > 0) for (const [k, v] of row) row.set(k, v / sum);
     }
   }
-  const flows = computeFlows({
-    series: base.series,
-    cover: base.cover,
-    startsBy: base.startsBy,
-    raids: base.raids,
-    hourOf: berlinHourOf,
-    chatMoves,
-    affinity,
-    allow: pairOk ? (a, b, min) => pairOk(a, b, min * 60_000) : undefined,
-  });
+  const input = { series: base.series, cover: base.cover, startsBy: base.startsBy, raids: base.raids, hourOf: berlinHourOf, chatMoves, affinity };
+  // Gemeinsamer Teil der drei Varianten: einmal je Basisdaten und Netz (sonst je Variante ~6 s dasselbe)
+  let est = estimateCache.get(base);
+  // Netz: jedes Mal ein neues Objekt, die Kantenliste bleibt aber dieselbe, bis es neu berechnet wird
+  if (!est || est.net !== (net?.edges ?? null)) {
+    est = { net: net?.edges ?? null, value: estimateFlows(input) };
+    estimateCache.set(base, est);
+  }
+  const flows = computeFlows({ ...input, allow: pairOk ? (a, b, min) => pairOk(a, b, min * 60_000) : undefined }, est.value);
   return {
     ...flows,
     raidRetention: computeRaidRetention(base),

@@ -5,7 +5,7 @@ import type { StoredSession } from "./sessions";
 import { AFK_MS, AFK_FARM_WINDOW_MS, POLL_INTERVAL_MS, farmKindOf } from "../tracker/tracker";
 import type { TrackerState, AfkKind } from "../core/types";
 import { extraStatSql } from "./playerStats";
-import { snapshot } from "../core/snapshots";
+import { keep, keptKey, loadKept, snapshot } from "../core/snapshots";
 import { cached } from "../stats/analyticsCache";
 import { firstDataAt } from "./liveSessions";
 
@@ -446,7 +446,15 @@ function joinAt(cut: number, a: Span[], b: Span[]): Span[] {
 export async function computeAllAfkSpans(): Promise<Map<string, Span[]>> {
   const now = Date.now();
   const cut = Math.floor((now - AFK_TAIL_MS) / 86_400_000) * 86_400_000;
-  if (afkBase?.cut !== cut) afkBase = { cut, spans: await loadAfkSpans(0, cut, now) };
+  if (afkBase?.cut !== cut) {
+    const key = keptKey("afk", [loadAfkSpans, afkFromRows, ownAfkFromRows, sourceAfkFromRows, farmSpans, AFK_MS, AFK_FARM_WINDOW_MS, POLL_INTERVAL_MS, AFK_GAP_MS]);
+    const kept = await loadKept<{ cut: number; spans: Map<string, Span[]> }>(key);
+    if (kept?.cut === cut) afkBase = kept;
+    else {
+      afkBase = { cut, spans: await loadAfkSpans(0, cut, now) };
+      await keep(key, afkBase);
+    }
+  }
   const tail = await loadAfkSpans(cut, now, now);
   const out = new Map<string, Span[]>();
   for (const id of new Set([...afkBase.spans.keys(), ...tail.keys()])) out.set(id, joinAt(cut, afkBase.spans.get(id) ?? [], tail.get(id) ?? []));
