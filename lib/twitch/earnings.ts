@@ -150,7 +150,7 @@ interface SubRow {
   points: number;
 }
 
-function addSub(t: Tiers, r: SubRow) {
+function addSub(t: Tiers, r: Pick<SubRow, "plan" | "units" | "gift" | "points">) {
   const key = r.plan === "Prime" ? "prime" : r.plan === "3000" ? "t3" : r.plan === "2000" ? "t2" : "t1";
   t[key] += r.units;
   if (r.gift) t.gift += r.units;
@@ -158,6 +158,96 @@ function addSub(t: Tiers, r: SubRow) {
 }
 
 const shareFor = (points: number): Share => (points >= PLUS_POINTS[70] ? 70 : points >= PLUS_POINTS[60] ? 60 : 50);
+
+/**
+ * Abo-Meldungen kompakt als Spalten (je Meldung ~20 Byte außerhalb des JS-Heaps statt eines Objekts): Die älteren
+ * bleiben über den Tag im Speicher, auch im Website-Prozess (Heap-Grenze 280 MB; 470.000 Objekte dauerhaft ließen ihn
+ * am 9.12. abstürzen).
+ */
+interface SubCols {
+  n: number;
+  ch: Uint16Array;
+  t: Float64Array;
+  plan: Uint8Array;
+  units: Int32Array;
+  /** Bit 0: verschenkt, Bit 1: auf dem Server */
+  flags: Uint8Array;
+  points: Int16Array;
+}
+const subNames: string[] = [];
+const subNameIdx = new Map<string, number>();
+const subPlans: (string | null)[] = [];
+const subPlanIdx = new Map<string | null, number>();
+const idxOf = <K,>(list: K[], idx: Map<K, number>, v: K) => idx.get(v) ?? (list.push(v), idx.set(v, list.length - 1), list.length - 1);
+
+function toCols(rows: SubRow[]): SubCols {
+  const n = rows.length;
+  const c: SubCols = { n, ch: new Uint16Array(n), t: new Float64Array(n), plan: new Uint8Array(n), units: new Int32Array(n), flags: new Uint8Array(n), points: new Int16Array(n) };
+  rows.forEach((r, i) => {
+    c.ch[i] = idxOf(subNames, subNameIdx, r.channel_id);
+    c.t[i] = r.at.getTime();
+    c.plan[i] = idxOf(subPlans, subPlanIdx, r.plan);
+    c.units[i] = r.units;
+    c.flags[i] = (r.gift ? 1 : 0) | (r.on_server ? 2 : 0);
+    c.points[i] = r.points;
+  });
+  return c;
+}
+
+function concatCols(a: SubCols, b: SubCols): SubCols {
+  const join = <A extends Uint16Array | Float64Array | Uint8Array | Int32Array | Int16Array>(x: A, y: A): A => {
+    const out = new (x.constructor as new (n: number) => A)(x.length + y.length);
+    out.set(x);
+    out.set(y, x.length);
+    return out;
+  };
+  return { n: a.n + b.n, ch: join(a.ch, b.ch), t: join(a.t, b.t), plan: join(a.plan, b.plan), units: join(a.units, b.units), flags: join(a.flags, b.flags), points: join(a.points, b.points) };
+}
+
+type SubLite = Pick<SubRow, "channel_id" | "plan" | "units" | "gift" | "on_server" | "points"> & { t: number };
+/** Jede Meldung einmal; `r` wird wiederverwendet (nicht aufheben) */
+function eachSub(c: SubCols, fn: (r: SubLite) => void) {
+  const r: SubLite = { channel_id: "", plan: null, units: 0, gift: false, on_server: false, points: 0, t: 0 };
+  for (let i = 0; i < c.n; i++) {
+    r.channel_id = subNames[c.ch[i]];
+    r.t = c.t[i];
+    r.plan = subPlans[c.plan[i]];
+    r.units = c.units[i];
+    r.gift = (c.flags[i] & 1) !== 0;
+    r.on_server = (c.flags[i] & 2) !== 0;
+    r.points = c.points[i];
+    fn(r);
+  }
+}
+
+/**
+ * Abo-Meldungen ab `from` (genaue Erfassung): ältere als zwei Tage einmal je Tag, sonst nur die neueren (vorher bei
+ * jedem Neuladen alle ~470.000 Meldungen samt Prüfung „auf dem Server“, ~0,5–4 s). Geschenk-Gruppen über die Grenze
+ * (eine Gruppe dauert höchstens Minuten) zählen ganz zum neueren Teil, damit keine doppelt oder halb zählt.
+ */
+let subBase: { day: number; from: number; cut: Date; groups: string[]; cols: SubCols } | null = null;
+async function loadSubCols(db: Awaited<ReturnType<typeof getDb>>, from: Date): Promise<SubCols> {
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (subBase?.day !== day || subBase.from !== from.getTime()) {
+    subBase = null;
+    const cut = new Date((day - 2) * 86_400_000);
+    const groups = (
+      await db.query<{ g: string }>(
+        `SELECT DISTINCT gift_group AS g FROM twitch_subs WHERE gift_group IS NOT NULL AND at >= $1::timestamptz - interval '1 hour' AND at < $1::timestamptz + interval '1 hour'`,
+        [cut],
+      )
+    ).rows.map((r) => r.g);
+    const old = (await db.query<SubRow>(subRowsSql("t.at >= $1 AND t.at < $2 AND (t.gift_group IS NULL OR t.gift_group <> ALL($3::text[]))"), [from, cut, groups])).rows;
+    subBase = { day, from: from.getTime(), cut, groups, cols: toCols(old) };
+  }
+  const recent = (
+    await db.query<SubRow>(
+      subRowsSql("t.at >= $1 AND t.at >= $2::timestamptz - interval '1 hour' AND (t.at >= $2 OR t.gift_group = ANY($3::text[]))"),
+      [from, subBase.cut, subBase.groups],
+    )
+  ).rows;
+  return concatCols(subBase.cols, toCols(recent));
+}
 
 type StreamRow = { player: string; st: Date; en: Date; vod: string | null; running: boolean; server_min: number; legacy: number; bits_server: number; bits_all: number };
 type StreamVals = Pick<StreamRow, "server_min" | "legacy" | "bits_server" | "bits_all">;
@@ -240,10 +330,10 @@ async function loadBase(): Promise<Base> {
   const countedFrom = counted.rows[0]?.at?.getTime() ?? null;
   const preciseDate = new Date(preciseFrom ?? 8.64e15);
 
-  const [streamRows, subRows, legacyRows, bitRows] = await Promise.all([
+  const [streamRows, subCols, legacyRows, bitRows] = await Promise.all([
     loadStreams(db),
     // Genaue Einträge erst ab Beginn der Live-Erfassung (davor zählt die alte Zählung; sonst doppelt)
-    db.query<SubRow>(subRowsSql("t.at >= $1"), [preciseDate]),
+    loadSubCols(db, preciseDate),
     // Alte Zählung auf dem Server, je Minute (nur vor der Einzelerfassung, danach zählt diese)
     db.query<{ player: string; at: Date; n: number; ok: boolean }>(
       `SELECT e.player, date_trunc('minute', e.at) AS at, sum(e.value)::int AS n, bool_or(${covered("e.player", "e.at")}) AS ok
@@ -279,13 +369,12 @@ async function loadBase(): Promise<Base> {
     list.push(s);
     byPlayer.set(s.player, list);
   }
-  for (const r of subRows.rows) {
-    const t = r.at.getTime();
-    const s = byPlayer.get(r.channel_id)?.find((x) => x.start <= t && t < x.end);
-    if (!s?.precise) continue;
+  eachSub(subCols, (r) => {
+    const s = byPlayer.get(r.channel_id)?.find((x) => x.start <= r.t && r.t < x.end);
+    if (!s?.precise) return;
     addSub(s.precise.all, r);
     if (r.on_server) addSub(s.precise.server, r);
-  }
+  });
 
   // Gegenprobe: abgeschlossene Streams mit beiden Zählungen
   const sum = { entries: 0, paid: 0, prime: 0, units: 0, points: 0 };
@@ -313,7 +402,7 @@ async function loadBase(): Promise<Base> {
   const loadedAt = Date.now();
   const days = countedFrom === null ? 1 : Math.max(1, (loadedAt - countedFrom) / DAY_MS);
   const rawPoints = new Map<string, number>();
-  for (const r of subRows.rows) if (r.points > 0) rawPoints.set(r.channel_id, (rawPoints.get(r.channel_id) ?? 0) + r.points);
+  eachSub(subCols, (r) => void (r.points > 0 && rawPoints.set(r.channel_id, (rawPoints.get(r.channel_id) ?? 0) + r.points)));
   for (const r of legacyRows.rows) rawPoints.set(r.player, (rawPoints.get(r.player) ?? 0) + r.n * perEntry.points);
   const channels = new Map<string, ChannelShare>();
   for (const [id, p] of rawPoints) {
@@ -331,12 +420,12 @@ async function loadBase(): Promise<Base> {
     inc.set(id, list);
   };
   for (const r of legacyRows.rows) if (r.ok) push(r.player, r.at.getTime(), r.n * entryEur(perEntry, autoShare(r.player)));
-  for (const r of subRows.rows) {
-    if (!r.on_server) continue;
+  eachSub(subCols, (r) => {
+    if (!r.on_server) return;
     const t = noTiers();
     addSub(t, r);
-    push(r.channel_id, r.at.getTime(), tierEur(t, autoShare(r.channel_id)));
-  }
+    push(r.channel_id, r.t, tierEur(t, autoShare(r.channel_id)));
+  });
   for (const r of bitRows.rows) push(r.channel_id, r.at.getTime(), r.bits * BIT_EUR);
   const cumulate = (m: Map<string, [number, number][]>) => {
     const out = new Map<string, { t: number[]; cum: number[] }>();
@@ -357,12 +446,12 @@ async function loadBase(): Promise<Base> {
     units.set(id, list);
   };
   for (const r of legacyRows.rows) if (r.ok) pushUnits(r.player, r.at.getTime(), r.n * perEntry.units);
-  for (const r of subRows.rows) {
-    if (!r.on_server) continue;
+  eachSub(subCols, (r) => {
+    if (!r.on_server) return;
     const t = noTiers();
     addSub(t, r);
-    pushUnits(r.channel_id, r.at.getTime(), tierUnits(t));
-  }
+    pushUnits(r.channel_id, r.t, tierUnits(t));
+  });
   const subsTimeline = cumulate(units);
 
   return { streams, preciseFrom, countedFrom, calibration, perEntry, channels, timeline, subsTimeline, loadedAt };
