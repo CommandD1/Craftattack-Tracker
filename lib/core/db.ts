@@ -160,6 +160,11 @@ async function migrate(db: Db) {
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_at_idx ON events (type, at)`);
   // Ereignisse einer Art je Spieler, größte einer Art, Zeitfenster über alle Spieler (je 11 bis 15 MB; vorher 0,2 bis 3 s je Abfrage)
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_player_at_idx ON events (type, player, at)`);
+  // „Auf dem Server“ (lib/players/onServer.ts) prüft je Abo/Ereignis, ob kurz davor ein Punkt online und live war:
+  // nur über diese Zeilen, ohne Blick in die Tabelle (Einnahmen-Abfragen 2–7× schneller)
+  await db.query(`CREATE INDEX IF NOT EXISTS player_history_onserver_idx ON player_history (player, at) WHERE online AND viewers IS NOT NULL`);
+  // Letzter Stand der Zusatzwerte je Spieler (lib/tracker/extraEvents.ts), nur ~10 % der Zeilen
+  await db.query(`CREATE INDEX IF NOT EXISTS player_history_extra_idx ON player_history (player, at) WHERE extra_stats IS NOT NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_delta_idx ON events (type, delta DESC NULLS LAST) WHERE player IS NOT NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS feed_items_type_at_idx ON feed_items (type, at)`);
   await db.query(`
