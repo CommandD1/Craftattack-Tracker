@@ -159,32 +159,18 @@ function addSub(t: Tiers, r: SubRow) {
 
 const shareFor = (points: number): Share => (points >= PLUS_POINTS[70] ? 70 : points >= PLUS_POINTS[60] ? 60 : 50);
 
-async function loadBase(): Promise<Base> {
-  const db = await getDb();
-  const [first, counted] = await Promise.all([
-    // Beginn der genauen Erfassung im Live-Chat. Nicht einfach der früheste Eintrag: Das VOD-Nachtragen schreibt auch
-    // ältere Einträge (Kennung „vod-…“, z. B. 10./11. Okt.), davor und dazwischen gilt aber weiter die alte Zählung.
-    // Mit dem frühesten Eintrag fiel die alte Zählung vom 12. bis 28. Okt. weg.
-    db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM twitch_subs WHERE id LIKE 'twitch-irc-%'`),
-    // Abos werden erst seit diesem Zeitpunkt gezählt; frühere Streams hätten scheinbar keine Einnahmen
-    db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM events WHERE type = 'subscription' AND meta->>'serverOnline' = 'true'`),
-  ]);
-  const preciseFrom = first.rows[0]?.at?.getTime() ?? null;
-  const countedFrom = counted.rows[0]?.at?.getTime() ?? null;
-  const preciseDate = new Date(preciseFrom ?? 8.64e15);
+type StreamRow = { player: string; st: Date; en: Date; vod: string | null; running: boolean; server_min: number; legacy: number; bits_server: number; bits_all: number };
+type StreamVals = Pick<StreamRow, "server_min" | "legacy" | "bits_server" | "bits_all">;
 
-  const [streamRows, subRows, legacyRows, bitRows] = await Promise.all([
-    db.query<{
-      player: string;
-      st: Date;
-      en: Date;
-      vod: string | null;
-      running: boolean;
-      server_min: number;
-      legacy: number;
-      bits_server: number;
-      bits_all: number;
-    }>(
+/**
+ * Werte beendeter Streams (Minuten auf dem Server, alte Abo-Zählung, Bits) ändern sich nicht mehr: einmal je Tag alle,
+ * sonst nur laufende und die der letzten zwei Tage (dort kann der VOD-Chat noch Abos/Cheers nachtragen). Vorher alle
+ * ~3.400 Streams bei jedem Neuladen (~9 s, häufigste lange Datenbankabfrage).
+ */
+let streamVals: { day: number; vals: Map<string, StreamVals> } | null = null;
+async function loadStreams(db: Awaited<ReturnType<typeof getDb>>): Promise<{ rows: StreamRow[] }> {
+  const list = (
+    await db.query<{ player: string; st: Date; en: Date; vod: string | null; running: boolean }>(
       `WITH ended AS (
          SELECT DISTINCT ON (player, st) player, st, st + make_interval(secs => secs) AS en, vod, false AS running FROM (
            SELECT player, (meta->>'streamSeconds')::float8 AS secs, meta->>'vodUrl' AS vod,
@@ -200,7 +186,21 @@ async function loadBase(): Promise<Base> {
          SELECT * FROM ended UNION ALL SELECT * FROM running r
           WHERE NOT EXISTS (SELECT 1 FROM ended d WHERE d.player = r.player AND d.en > r.st)
        )
-       SELECT s.player, s.st, s.en, s.vod, s.running,
+       SELECT player, st, en, vod, running FROM streams`,
+      [SEASON_FROM],
+    )
+  ).rows;
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (streamVals?.day !== day) streamVals = { day, vals: new Map() };
+  const vals = streamVals.vals;
+  const keyOf = (r: { player: string; st: Date; en: Date }) => `${r.player}|${r.st.getTime()}|${r.en.getTime()}`;
+  const recent = Date.now() - 2 * 86_400_000;
+  const now = new Map<string, StreamVals>();
+  const todo = list.filter((r) => r.running || r.en.getTime() > recent || !vals.has(keyOf(r)));
+  if (todo.length) {
+    const got = (
+      await db.query<StreamVals & { i: string }>(
+        `SELECT s.i,
          (SELECT coalesce(sum(least(extract(epoch FROM nx - at), 300)) FILTER (WHERE nx - at <= interval '${COVER_GAP}'), 0) / 60
             FROM (SELECT h.at, h.viewers, h.online, lead(h.at) OVER (ORDER BY h.at) AS nx FROM player_history h
                    WHERE h.player = s.player AND h.at >= s.st AND h.at < s.en) x
@@ -212,9 +212,36 @@ async function loadBase(): Promise<Base> {
            WHERE c.channel_id = s.player AND c.at >= s.st AND c.at < s.en) AS bits_server,
          (SELECT coalesce(sum(c.bits), 0)::int FROM twitch_cheers c
            WHERE c.channel_id = s.player AND c.at >= s.st AND c.at < s.en) AS bits_all
-       FROM streams s`,
-      [SEASON_FROM],
-    ),
+       FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[]) WITH ORDINALITY AS s(player, st, en, i)`,
+        [todo.map((r) => r.player), todo.map((r) => r.st), todo.map((r) => r.en)],
+      )
+    ).rows;
+    for (const g of got) {
+      const r = todo[Number(g.i) - 1];
+      // Laufende nur für diesen Durchlauf (Ende = jetzt, der Schlüssel ändert sich ohnehin)
+      (r.running ? now : vals).set(keyOf(r), { server_min: Number(g.server_min), legacy: Number(g.legacy), bits_server: Number(g.bits_server), bits_all: Number(g.bits_all) });
+    }
+  }
+  const none: StreamVals = { server_min: 0, legacy: 0, bits_server: 0, bits_all: 0 };
+  return { rows: list.map((r) => ({ ...r, ...((r.running ? now : vals).get(keyOf(r)) ?? none) })) };
+}
+
+async function loadBase(): Promise<Base> {
+  const db = await getDb();
+  const [first, counted] = await Promise.all([
+    // Beginn der genauen Erfassung im Live-Chat. Nicht einfach der früheste Eintrag: Das VOD-Nachtragen schreibt auch
+    // ältere Einträge (Kennung „vod-…“, z. B. 10./11. Okt.), davor und dazwischen gilt aber weiter die alte Zählung.
+    // Mit dem frühesten Eintrag fiel die alte Zählung vom 12. bis 28. Okt. weg.
+    db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM twitch_subs WHERE id LIKE 'twitch-irc-%'`),
+    // Abos werden erst seit diesem Zeitpunkt gezählt; frühere Streams hätten scheinbar keine Einnahmen
+    db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM events WHERE type = 'subscription' AND meta->>'serverOnline' = 'true'`),
+  ]);
+  const preciseFrom = first.rows[0]?.at?.getTime() ?? null;
+  const countedFrom = counted.rows[0]?.at?.getTime() ?? null;
+  const preciseDate = new Date(preciseFrom ?? 8.64e15);
+
+  const [streamRows, subRows, legacyRows, bitRows] = await Promise.all([
+    loadStreams(db),
     // Genaue Einträge erst ab Beginn der Live-Erfassung (davor zählt die alte Zählung; sonst doppelt)
     db.query<SubRow>(subRowsSql("t.at >= $1"), [preciseDate]),
     // Alte Zählung auf dem Server, je Minute (nur vor der Einzelerfassung, danach zählt diese)

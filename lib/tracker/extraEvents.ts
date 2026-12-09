@@ -57,7 +57,10 @@ export async function buildExtraEvents(): Promise<number> {
   const rows = (
     await db.query<{ player: string; at: Date; extra_stats: (number | null)[] }>(
       `SELECT player, at, extra_stats FROM (
-         SELECT DISTINCT ON (player) player, at, extra_stats FROM player_history WHERE extra_stats IS NOT NULL AND at <= $1 ORDER BY player, at DESC
+         -- Je Spieler über den Teilindex player_history_extra_idx (vorher DISTINCT ON über alle ~200.000 Zeilen: 1,5 s)
+         SELECT p.id AS player, h.at, h.extra_stats FROM players p CROSS JOIN LATERAL (
+           SELECT at, extra_stats FROM player_history WHERE player = p.id AND extra_stats IS NOT NULL AND at <= $1 ORDER BY at DESC LIMIT 1
+         ) h
        ) prev
        UNION ALL
        SELECT player, at, extra_stats FROM player_history WHERE extra_stats IS NOT NULL AND at > $1
