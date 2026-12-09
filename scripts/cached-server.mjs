@@ -156,10 +156,24 @@ function startNext(dist, port) {
     if (inst.retired) return;
     if (current === inst) {
       console.error(`[cache] Next.js beendet (${signal ?? code}), beende auch den Cache`);
+      fallBackIfNew(inst);
       process.exit(code || 1);
     }
   });
   return inst;
+}
+
+/**
+ * Stirbt eine Version kurz nach dem Start (z. B. Speicher voll schon beim Vorwärmen), startete systemd sie sonst immer
+ * wieder: dann die andere, zuletzt laufende Version eintragen (9.12.2026: 17 Min 503 nach so einem Deploy)
+ */
+function fallBackIfNew(inst) {
+  const other = DIST_DIRS.find((d) => d !== inst.dist);
+  if (Date.now() - inst.started > 5 * 60_000 || !other || !existsSync(join(other, "BUILD_ID"))) return;
+  try {
+    writeFileSync(".next-active", `${other}\n`);
+    console.error(`[cache] ${inst.dist} ist kurz nach dem Start ausgefallen: zurück auf ${other}`);
+  } catch {}
 }
 
 let current = startNext(activeDist(), PORTS[0]);
@@ -213,6 +227,16 @@ async function switchVersion(restart = false) {
     return;
   }
   const warmed = await rewarm(port);
+  // Beim Vorwärmen abgestürzt (zählt als „noch nicht aktiv“ und fiel sonst nicht auf): nicht auf einen toten Prozess umschalten
+  if (next.child.exitCode !== null || next.child.signalCode !== null || (await get(port, "/api/tracker", 10_000)) !== 200) {
+    log(`Neue Version aus ${dist} ist beim Vorwärmen ausgefallen, bleibe bei ${current.dist}`);
+    next.child.kill("SIGTERM");
+    try {
+      writeFileSync(".next-active", `${current.dist}\n`);
+    } catch {}
+    switching = false;
+    return;
+  }
   const old = current;
   next.retired = false;
   current = next;
@@ -229,6 +253,21 @@ async function switchVersion(restart = false) {
   switching = false;
 }
 process.on("SIGUSR2", () => void switchVersion().catch((e) => ((switching = false), console.error("[cache] Wechsel fehlgeschlagen:", e))));
+
+/* ---------- Selbstprüfung: Next.js tot oder hängt → ganz neu starten (systemd) ---------- */
+// Der Seiten-Cache liefert sonst weiter alte Seiten, alles andere bekommt 503, und niemand merkt es
+let healthFails = 0;
+setInterval(async () => {
+  if (switching) return;
+  const dead = current.child.exitCode !== null || current.child.signalCode !== null;
+  healthFails = dead ? 99 : (await get(current.port, "/api/tracker", 10_000)) === 200 ? 0 : healthFails + 1;
+  if (healthFails < 8) return;
+  console.error(`[cache] Next.js auf ${current.port} ${dead ? "läuft nicht mehr" : "antwortet seit 2 Minuten nicht"}, starte neu`);
+  fallBackIfNew(current);
+  current.retired = true;
+  current.child.kill("SIGKILL");
+  process.exit(1);
+}, 15_000).unref();
 
 /* ---------- Speicher: vorsorglich neu starten statt abstürzen ---------- */
 let recycles = [];
@@ -672,6 +711,12 @@ const server = http.createServer(async (req, res) => {
   if (/^\/schaetzung(\/|\?|$)/.test(url)) {
     res.writeHead(302, { location: "/" });
     return res.end();
+  }
+  // Für den Wächter: geht bis zu Next.js durch (Seiten wie /bot kämen sonst aus dem Cache, auch wenn Next.js tot ist)
+  if (url === "/__gesund") {
+    const ok = (await get(current.port, "/api/tracker", 15_000)) === 200;
+    res.writeHead(ok ? 200 : 503, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+    return res.end(ok ? "ok" : "Next.js antwortet nicht");
   }
   if ((req.method === "GET" || req.method === "HEAD") && url.startsWith("/_next/static/") && serveStatic(req, res)) return;
   if ((req.method === "GET" || req.method === "HEAD") && url.startsWith("/x/")) {
