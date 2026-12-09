@@ -129,8 +129,8 @@ export function dayBounds(day: string): [number, number] {
  * sonst nur die letzten 30 Minuten neu (überschreibt das Ende, falls Werte nachträglich kamen) und angehängt: die
  * ganze Reihe (über 1,2 Mio. Verlaufszeilen lesen und sortieren) war die häufigste teure Datenbankabfrage.
  */
-let viewerCache: { day: number; lastMin: number; rows: Map<string, { ts: number[]; vs: number[] }> } | null = null;
-async function viewerRows(): Promise<{ player: string; ts: number[]; vs: number[] }[]> {
+let viewerCache: { day: number; lastMin: number; rows: Map<string, { ts: Int32Array; vs: Int32Array }> } | null = null;
+async function viewerRows(): Promise<{ player: string; ts: Int32Array; vs: Int32Array }[]> {
   const db = await getDb();
   const day = Math.floor(Date.now() / 86_400_000);
   // Minuten sind gerundet ((epoch / 60)::int): ab `cut - 0.5` gelesene Zeilen landen genau in Minuten ≥ cut
@@ -143,22 +143,28 @@ async function viewerRows(): Promise<{ player: string; ts: number[]; vs: number[
       [cut === null ? null : cut - 0.5],
     )
   ).rows;
+  // Als Int32Array (4 Byte je Wert) statt Zahlenlisten: liegt dauerhaft auch im Website-Prozess (Heap-Grenze 280 MB)
   if (cut === null || !viewerCache) {
-    viewerCache = { day, lastMin: -Infinity, rows: new Map(got.map((r) => [r.player, { ts: r.ts, vs: r.vs }])) };
+    viewerCache = { day, lastMin: -Infinity, rows: new Map(got.map((r) => [r.player, { ts: Int32Array.from(r.ts), vs: Int32Array.from(r.vs) }])) };
   } else {
     // Alles ab `cut` ersetzen (auch bei Spielern ohne neue Zeile: dort ist der Bereich dann leer)
-    for (const s of viewerCache.rows.values()) {
+    const fresh = new Map(got.map((r) => [r.player, r]));
+    for (const id of new Set([...viewerCache.rows.keys(), ...fresh.keys()])) {
+      const s = viewerCache.rows.get(id) ?? { ts: new Int32Array(0), vs: new Int32Array(0) };
       let n = s.ts.length;
       while (n > 0 && s.ts[n - 1] >= cut) n--;
-      s.ts.length = n;
-      s.vs.length = n;
-    }
-    for (const r of got) {
-      const s = viewerCache.rows.get(r.player) ?? viewerCache.rows.set(r.player, { ts: [], vs: [] }).get(r.player)!;
-      for (let i = 0; i < r.ts.length; i++) {
-        s.ts.push(r.ts[i]);
-        s.vs.push(r.vs[i]);
+      const add = fresh.get(id);
+      const m = add?.ts.length ?? 0;
+      if (n === s.ts.length && !m) continue;
+      const ts = new Int32Array(n + m);
+      const vs = new Int32Array(n + m);
+      ts.set(s.ts.subarray(0, n));
+      vs.set(s.vs.subarray(0, n));
+      if (add) {
+        ts.set(add.ts, n);
+        vs.set(add.vs, n);
       }
+      viewerCache.rows.set(id, { ts, vs });
     }
   }
   let last = viewerCache.lastMin;
