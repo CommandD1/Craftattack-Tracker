@@ -25,10 +25,20 @@ function offsetMs(ms: number): number {
   return local - utc;
 }
 
+/** Je Berliner Tag einmal (toLocaleString ist teuer; „Tage auf CraftAttack“ zerlegt Tausende Sitzungen) */
+const MIDNIGHT_BY_DAY = new Map<string, number>();
+
 /** Nächste Mitternacht (Berlin) nach `ms` */
 export function nextBerlinMidnight(ms: number): number {
-  const start = Date.parse(`${berlinDay(ms)}T00:00:00Z`) + 86_400_000;
-  return start - offsetMs(start - 3 * 3600_000);
+  const day = berlinDay(ms);
+  let next = MIDNIGHT_BY_DAY.get(day);
+  if (next === undefined) {
+    const start = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+    next = start - offsetMs(start - 3 * 3600_000);
+    if (MIDNIGHT_BY_DAY.size > 5_000) MIDNIGHT_BY_DAY.clear();
+    MIDNIGHT_BY_DAY.set(day, next);
+  }
+  return next;
 }
 
 /** Zeitraum [from, to) in Stücke je Berliner Tag zerlegen */
