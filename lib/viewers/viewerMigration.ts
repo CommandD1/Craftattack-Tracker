@@ -11,7 +11,7 @@ import { adjacency } from "../community/network";
 import { DEFAULT_WEIGHTS } from "../community/connectionWeights";
 import { caPairTest, onlineIndex, type CaMode } from "../players/onlineSpans";
 import { loadAllSessions } from "../players/sessions";
-import { splitByBerlinDay } from "../core/berlin";
+import { berlinDay, splitByBerlinDay } from "../core/berlin";
 
 /**
  * Zuschauer: Basisdaten (Zuschauerverlauf je Streamer, Starts, Raids, Titel, geteilte Chats, Server-Termine), die
@@ -328,6 +328,31 @@ export interface CaDays {
 export async function getCaDays(): Promise<CaDays> {
   return (await snapshot("ca-days", computeCaDays, SNAPSHOT_MS)).value;
 }
+/** Berliner Tage je Streamer mit Zuschauer-Messpunkt (Minute) in [from, to) ms, während er auf dem Server war */
+function liveDays(base: Base, online: ReturnType<typeof onlineIndex>, from: number, to: number): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const [id, sr] of base.series) {
+    const days = new Set<string>();
+    // Messpunkte sind nach Zeit sortiert: erster ab `from` per binärer Suche
+    let lo = 0;
+    let hi = sr.t.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sr.t[mid] * 60_000 < from) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < sr.t.length; i++) {
+      const ms = sr.t[i] * 60_000;
+      if (ms >= to) break;
+      if (online.at(id, ms)) days.add(berlinDay(ms));
+    }
+    if (days.size) out.set(id, days);
+  }
+  return out;
+}
+/** Fester Teil von `live`: ältere Messpunkte und Sitzungen ändern sich nicht mehr (Nachgetragenes zählt ab dem nächsten Tag) */
+let caLiveBase: { cut: number; days: Map<string, Set<string>> } | null = null;
+
 async function computeCaDays(): Promise<CaDays> {
   const [base, sessions] = await Promise.all([getBase(), loadAllSessions()]);
   const now = Date.now();
@@ -340,15 +365,12 @@ async function computeCaDays(): Promise<CaDays> {
     const set = on.get(x.player) ?? on.set(x.player, new Set()).get(x.player)!;
     splitByBerlinDay(a, b, (day) => set.add(day));
   }
+  // Messpunkte vor `cut` (Beginn des vorletzten Tages, UTC) einmal je Tag, sonst nur die neueren (über 800.000 Punkte)
+  const cut = Math.floor((now - 2 * 86_400_000) / 86_400_000) * 86_400_000;
+  if (caLiveBase?.cut !== cut) caLiveBase = { cut, days: liveDays(base, online, -Infinity, cut) };
+  const recent = liveDays(base, online, cut, Infinity);
   const live: Record<string, string[]> = {};
-  for (const [id, sr] of base.series) {
-    const days = new Set<string>();
-    for (let i = 0; i < sr.t.length; i++) {
-      const ms = sr.t[i] * 60_000;
-      if (online.at(id, ms)) days.add(dayOf(ms));
-    }
-    if (days.size) live[id] = [...days].sort();
-  }
+  for (const id of new Set([...caLiveBase.days.keys(), ...recent.keys()])) live[id] = [...new Set([...(caLiveBase.days.get(id) ?? []), ...(recent.get(id) ?? [])])].sort();
   return { online: Object.fromEntries([...on].map(([id, d]) => [id, [...d].sort()])), live };
 }
 
