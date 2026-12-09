@@ -240,6 +240,8 @@ async function loadBackfills(meta: MetaRow | undefined, before: Date): Promise<b
   return true;
 }
 
+let eventTotal = { at: 0, n: 0 };
+
 async function refreshRecentFromDb() {
   const store = g();
   const state = store.state;
@@ -253,7 +255,14 @@ async function refreshRecentFromDb() {
     db.query<PlayerRow>(`SELECT * FROM players`).then((r) => r.rows),
     db.query<HistoryRow>(`SELECT * FROM history WHERE at > $1 ORDER BY at`, [lastHistoryAt ? new Date(lastHistoryAt) : new Date(0)]).then((r) => r.rows),
     db.query<EventRow>(`SELECT * FROM events WHERE at >= $1 ORDER BY at, id`, [since]).then((r) => r.rows),
-    db.query<{ n: number | string }>(`SELECT count(*)::int AS n FROM events`).then((r) => r.rows[0]),
+    // Alle Ereignisse zählen liest die ganze Tabelle (~140 ms): nur alle 10 Minuten, dazwischen zählt der Tracker
+    // (tracker_meta.event_count) und der letzte gezählte Stand gilt als Untergrenze
+    Date.now() - eventTotal.at > 10 * 60_000
+      ? db.query<{ n: number | string }>(`SELECT count(*)::int AS n FROM events`).then((r) => {
+          eventTotal = { at: Date.now(), n: Number(r.rows[0]?.n ?? 0) };
+          return eventTotal;
+        })
+      : eventTotal,
   ]);
   if (meta) applyMeta(state, meta);
   const nextPlayers: TrackerState["players"] = {};
