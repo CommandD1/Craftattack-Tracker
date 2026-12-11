@@ -51,7 +51,7 @@
 .ic-heads { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .ic-bars { display: flex; gap: 3px; height: 190px; margin-top: 12px; }
-.ic-bars span { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; }
+.ic-bars span { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 18px; align-items: end; }
 .ic-bars i { display: block; min-height: 2px; background: var(--src); }
 .ic-bars i[data-peak] { background: var(--lava); }
 .ic-bars small { font-size: 0.65rem; text-align: center; white-space: nowrap; justify-self: center; }
