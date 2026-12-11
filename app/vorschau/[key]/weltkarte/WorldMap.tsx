@@ -60,7 +60,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players }: { en
   useEffect(() => {
     const stop = new AbortController();
     fetch(endpoint, { signal: stop.signal })
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((r) => (r.ok && r.body ? new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => setPoints(parsePoints(b, n, players.length)))
       .catch(() => { if (!stop.signal.aborted) setFailed(true); });
     return () => stop.abort();
