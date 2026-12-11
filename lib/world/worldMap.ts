@@ -2,6 +2,7 @@ import "server-only";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { connection } from "next/server";
 import { REVIEW_DIR } from "../core/reviewDir";
 
 /**
@@ -43,6 +44,7 @@ let cached: { key: string; index: WorldIndex; gz: Buffer } | null = null;
 
 /** Nur Punkte, die älter als PUBLIC_DELAY_DAYS sind (bis Mitternacht UTC des Stichtags) */
 export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } | null> {
+  await connection(); // hängt von der Uhrzeit ab: nur zur Anfrage, nie beim Build
   const cut = Math.floor(Date.now() / 86_400_000 - PUBLIC_DELAY_DAYS) * 86_400;
   const mtime = await stat(POINTS).then((s) => s.mtimeMs, () => 0);
   const key = `${mtime}:${cut}`;
