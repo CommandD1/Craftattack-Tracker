@@ -27,7 +27,6 @@
 .ic-mc li[data-off] .ic-msg { opacity: 0.4; text-decoration: line-through; }
 .ic-mc--day { position: relative; height: min(70vh, 760px); overflow-y: auto; padding: 0; scrollbar-color: #6b6f78 #1d1f23; }
 .ic-mc--day > .ic-mc__cap { padding: 16px; }
-.ic-mc--day section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .ic-mc--day h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 12px; background: #34373e; font: inherit; color: #fff; }
 .ic-mc--day ol { padding: 6px; }
 .ic-act { display: flex; gap: 4px; align-items: center; min-height: 24px; }
