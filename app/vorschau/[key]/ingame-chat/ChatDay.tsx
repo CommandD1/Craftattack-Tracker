@@ -21,7 +21,7 @@ const SHOW = [
   { key: "x", label: "Nur Tode und Fortschritte" },
 ] as const;
 const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "hat die Herausforderung" };
-const hourOf = (t: number) => Number(hourFmt.format(new Date(t)));
+const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
 export function ChatDay({ day, endpoint, hours, people, adv }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv }) {
