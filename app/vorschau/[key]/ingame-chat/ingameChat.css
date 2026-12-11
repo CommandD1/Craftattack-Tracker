@@ -1,0 +1,82 @@
+/* Vorschau: Ingame-Chat („liege wie“ und der Chat eines Tages) */
+.ic { --src: var(--diamond); }
+.ic-note { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.75; }
+.ic-hero { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; margin-top: 24px; }
+.ic-hero__n { margin: 0; font-family: var(--font-display); font-size: clamp(4rem, 11vw, 8.5rem); line-height: 0.95; display: flex; align-items: baseline; gap: 16px; }
+.ic-hero__n span { font-size: 0.25em; }
+.ic-hero__t { margin: 16px 0 0; max-width: 46ch; font-size: 1.1rem; }
+.ic-cols { display: grid; gap: 40px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 48px; }
+
+/* Minecraft-Chat: halb durchsichtiges Schwarz, weiße Pixelschrift mit Schatten */
+.ic-mc { background: #1d1f23; color: #fff; padding: 12px; font-family: var(--font-display); font-size: 0.85rem; line-height: 1.5; text-shadow: 1px 1px 0 #3f3f3f; box-shadow: var(--outline); margin: var(--px); }
+.ic-mc--hero { font-size: 1rem; }
+.ic-mc__cap { margin: 0 0 8px; color: #aaa; font-size: 0.8rem; }
+.ic-mc ol { list-style: none; margin: 0; padding: 0; }
+.ic-mc li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 3px 6px; }
+.ic-mc li:hover { background: rgb(255 255 255 / 7%); }
+.ic-mc li .head { margin-top: 2px; }
+.ic-mc time { color: #9a9a9a; font-size: 0.75rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.ic-mc b { color: var(--gold); font-weight: inherit; }
+.ic-mc a { color: inherit; text-decoration: none; }
+.ic-mc a:hover { text-decoration: underline; }
+.ic-msg { overflow-wrap: anywhere; }
+.ic-msg [data-liege] { color: var(--gold); }
+.ic-mc li[data-k="d"] .ic-msg { color: #ff7b7b; }
+.ic-adv { color: #55ff55; }
+.ic-adv[data-frame="challenge"] { color: #ff77ff; }
+.ic-mc li[data-off] .ic-msg { opacity: 0.4; text-decoration: line-through; }
+.ic-mc--day { position: relative; height: min(70vh, 760px); overflow-y: auto; padding: 0; scrollbar-color: #6b6f78 #1d1f23; }
+.ic-mc--day > .ic-mc__cap { padding: 16px; }
+.ic-mc--day section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+.ic-mc--day h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 12px; background: #34373e; font: inherit; color: #fff; }
+.ic-mc--day ol { padding: 6px; }
+.ic-act { display: flex; gap: 4px; align-items: center; min-height: 24px; }
+.ic-act a, .ic-act button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; border: 0; color: #b9a0ff; cursor: pointer; }
+.ic-act svg { width: 15px; height: 15px; }
+.ic-act .ic-report { color: #aaa; opacity: 0; }
+.ic-mc li:hover .ic-report, .ic-report:focus-visible { opacity: 1; }
+.ic-act small { color: #aaa; }
+@media (hover: none) { .ic-act .ic-report { opacity: 0.6; } }
+
+.ic-top { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.ic-top li { display: grid; grid-template-columns: 32px minmax(0, 9rem) minmax(0, 1fr) 3rem; gap: 12px; align-items: center; }
+.ic-top__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-top__bar i { display: block; height: 16px; background: var(--src); box-shadow: inset 0 0 0 2px var(--line); }
+.ic-top b { text-align: right; font-variant-numeric: tabular-nums; }
+.ic-fact { margin: 20px 0 0; font-weight: 700; }
+.ic-waves { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 20px; }
+.ic-waves li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; }
+.ic-waves p { margin: 0; }
+.ic-waves small { display: block; opacity: 0.75; }
+.ic-heads { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.ic-bars { display: flex; gap: 3px; height: 190px; margin-top: 12px; }
+.ic-bars span { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; }
+.ic-bars i { display: block; min-height: 2px; background: var(--src); }
+.ic-bars i[data-peak] { background: var(--lava); }
+.ic-bars small { font-size: 0.65rem; text-align: center; white-space: nowrap; justify-self: center; }
+.ic-bars span:not(:nth-child(3n + 1)) small { visibility: hidden; }
+.ic-sleep { margin-top: 48px; padding: 20px 24px; }
+.ic-sleep p { margin: 8px 0 0; max-width: 75ch; }
+.ic-more { margin-top: 32px; }
+.ic-more summary { cursor: pointer; font-weight: 700; margin-bottom: 12px; }
+
+.ic-daybar { margin: 16px 0 24px; color: var(--on-tone); }
+.ic-day { margin-top: 32px; display: grid; gap: 20px; }
+.ic-tools { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; color: var(--ink); }
+.ic-tools select { padding: 8px 10px; background: var(--white); color: var(--ink); border: 0; box-shadow: var(--outline); max-width: 100%; }
+.ic-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ic-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 84px; }
+.ic-hours button { display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
+.ic-hours i { display: block; min-height: 2px; background: var(--src); }
+.ic-hours button:hover i { background: var(--gold); }
+.ic-hours small { font-size: 0.65rem; }
+
+@media (width <= 860px) {
+  .ic-hero, .ic-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width <= 560px) {
+  .ic-mc--day li { gap: 7px; padding: 4px 2px; }
+  .ic-hours button:not(:nth-child(3n + 1)) small { visibility: hidden; }
+  .ic-top li { grid-template-columns: 32px minmax(0, 7rem) minmax(0, 1fr) 2.5rem; gap: 8px; }
+}
