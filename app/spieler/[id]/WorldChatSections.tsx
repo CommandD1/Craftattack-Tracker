@@ -44,7 +44,7 @@ export async function WorldSection({ params }: { params: Params }) {
       >
         <p className="muted">
           {p.name} blendet im Stream die Koordinaten ein. Daraus: {num(me.n)} Positionen, alle zehn Sekunden eine, solange {p.name} live war – öffentlich bis{" "}
-          {dmFmt.format(w!.index.until * 1000)}.
+          {dmFmt.format(w!.index.until * 1000)}
         </p>
       </Fold>
     </Section>
