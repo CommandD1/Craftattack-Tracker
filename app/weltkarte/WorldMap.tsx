@@ -31,7 +31,7 @@ const DAY = 86_400;
 const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${Math.floor(s % 60)}s`;
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
-export function WorldMap({ endpoint, n, days, until: last, vods, players }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[] }) {
+export function WorldMap({ endpoint, n, days, until: last, vods, players, initial }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.15 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -39,9 +39,9 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players }: { en
   const frame = useRef(0);
   const [points, setPoints] = useState<Points | null>(null);
   const [failed, setFailed] = useState(false);
-  const [mode, setMode] = useState<Mode>("heat");
   const [dim, setDim] = useState(0);
-  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (p.id === initial ? [i] : []))));
+  const [mode, setMode] = useState<Mode>(initial ? "ways" : "heat");
   const [d0, setD0] = useState(0);
   const [d1, setD1] = useState(days.length - 1);
   const [now, setNow] = useState(days[0] ?? 0);
@@ -55,7 +55,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players }: { en
   const until = days[d1 + 1] ?? last + 1;
   const time = Math.max(from, Math.min(until - 1, now));
   const scene = useMemo<Scene>(() => ({ mode, dim, picked, from, until, now: time }), [mode, dim, picked, from, until, time]);
-  const order = useMemo(() => players.map((p, i) => ({ ...p, i })).sort((a, b) => b.n - a.n), [players]);
+  const order = useMemo(() => players.map((p, i) => ({ ...p, i })).filter((p) => p.n > 0).sort((a, b) => b.n - a.n), [players]);
 
   useEffect(() => {
     const stop = new AbortController();

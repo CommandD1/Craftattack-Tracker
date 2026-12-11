@@ -16,6 +16,8 @@ const SECTIONS = [
   { id: "profil", title: "Spielerprofil" },
   { id: "twitch", title: "Twitch" },
   { id: "voicechat", title: "Voicechat" },
+  { id: "ingame-chat", title: "Ingame-Chat" },
+  { id: "weltkarte", title: "Weltkarte" },
   { id: "zeitstrahl", title: "Zeitstrahl und Statistik" },
   { id: "grenzen", title: "Grenzen" },
 ] as const;
@@ -231,6 +233,57 @@ export default function HowItWorks() {
           <p className="how__note">
             Neue VODs werden täglich gelesen, die Auswertung stündlich aktualisiert. Einzelne Köpfe können falsch erkannt sein, vor allem bei ähnlichen Skins.
           </p>
+        </section>
+
+        <section className="box how__section" data-tone="white" id="ingame-chat" aria-labelledby="ingame-chat-h">
+          <h2 className="t-3" id="ingame-chat-h">
+            Ingame-Chat
+          </h2>
+          <p>
+            Der Minecraft-Chat ist für alle auf dem Server gleich, steht also in vielen Streams zugleich im Bild. Er wird aus denselben VOD-Bildern gelesen wie der
+            Voicechat, mit einer eigenen Texterkennung für die Minecraft-Schrift.
+          </p>
+          <dl className="how__facts">
+            <dt>Zusammenfassen</dt>
+            <dd>
+              Lesungen derselben Zeile aus verschiedenen Streams werden zu einer Nachricht zusammengefasst; der Text ist die Lesung, die den anderen am meisten gleicht.
+              Steht eine alte Zeile lange im Bild (offener Chat), zählt sie nur einmal.
+            </dd>
+            <dt>Was gezeigt wird</dt>
+            <dd>
+              Nur Nachrichten, die mindestens zweimal gelesen wurden, deren Absender sicher ist und deren Wörter zu mindestens 80 % auch sonst im Chat vorkommen. Ohne
+              Beleidigungen, Links, Kontaktdaten und Koordinaten. Tode und Fortschritte kommen vom Server-Feed, fehlende aus dem Chat.
+            </dd>
+            <dt>„liege wie“</dt>
+            <dd>
+              Gezählt mit allen Lesefehlern („liege uie“, „leige wie“) und „lay like“. Eine Welle sind Nachrichten mit höchstens drei Minuten Abstand. Abgänge kommen
+              vom Tracker.
+            </dd>
+            <dt>VOD-Links</dt>
+            <dd>Zuerst der Stream des Absenders, sonst ein anderer. Twitch löscht Aufnahmen nach etwa 60 Tagen; dann fällt der Link weg.</dd>
+          </dl>
+          <p className="how__note">Fehlt eine Nachricht, war sie in keinem gelesenen Stream zu sehen oder zu schlecht lesbar. Falsch gelesene lassen sich mit der Fahne melden.</p>
+        </section>
+
+        <section className="box how__section" data-tone="white" id="weltkarte" aria-labelledby="weltkarte-h">
+          <h2 className="t-3" id="weltkarte-h">
+            Weltkarte
+          </h2>
+          <p>
+            Viele Streamer blenden unter der Minimap ihre Koordinaten ein. Die werden alle zehn Sekunden aus den VODs gelesen; jeder Punkt ist eine Position eines
+            Spielers zu einem Zeitpunkt.
+          </p>
+          <dl className="how__facts">
+            <dt>Lesefehler</dt>
+            <dd>Ein einzelner Punkt, der unerreichbar weit von seinem Vorgänger und Nachfolger liegt, ist ein Lesefehler und fällt weg, ebenso unmögliche Werte.</dd>
+            <dt>Dimension</dt>
+            <dd>
+              Aus der Farbe der Minimap (Netherstein, die Leere des End), der Höhe und Portal-Sprüngen (Nether-Koordinaten = Oberwelt ÷ 8), über den ganzen Stream
+              hinweg geglättet. Einzelne Punkte können in der falschen Dimension landen.
+            </dd>
+            <dt>Verzögerung</dt>
+            <dd>Positionen erscheinen erst nach 14 Tagen, damit niemand sieht, wo gerade jemand baut.</dd>
+          </dl>
         </section>
 
         <section className="box how__section" data-tone="white" id="zeitstrahl" aria-labelledby="zeitstrahl-h">

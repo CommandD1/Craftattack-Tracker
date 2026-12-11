@@ -8,6 +8,8 @@ import { StatsSection } from "./StatsSection";
 import { ClipsSection, YoutubeSection } from "./VideoSections";
 import { ChatSection, NetworkSection, VoiceSection } from "./CommunitySections";
 import { TimelineSection } from "./TimelineSection";
+import { IngameChatSection, WorldSection } from "./WorldChatSections";
+import "@/app/ingame-chat/ingameChat.css";
 import { getState } from "@/lib/core/store";
 
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
@@ -59,6 +61,9 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       <Suspense fallback={<DetailsSkeleton />}>
         <DetailsSection params={params} />
       </Suspense>
+      <Suspense fallback={null}>
+        <WorldSection params={params} />
+      </Suspense>
 
       <Suspense fallback={null}>
         <BandFor src="twitch" params={params} />
@@ -85,6 +90,9 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       </Suspense>
       <Suspense fallback={null}>
         <VoiceSection params={params} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <IngameChatSection params={params} />
       </Suspense>
       <Suspense fallback={<ChatSkeleton />}>
         <ChatSection params={params} searchParams={searchParams} />

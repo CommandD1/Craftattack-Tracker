@@ -1,5 +1,5 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { getDb } from "../core/db";
 import { isValidDay } from "../core/days";
@@ -40,6 +40,8 @@ export interface ChatIndex {
     biggest: { t: number; until: number; es: { p: string; t: number }[]; v: VodSpot[] }[];
     leaves: { after: number; before: number };
   };
+  /** je Spieler: gezeigte Nachrichten, davon „liege wie“, Tage, aktivster Tag [Tag, Nachrichten], einige Nachrichten */
+  players: Record<string, { n: number; liege: number; days: number; best: [string, number]; some: { t: number; x: string }[] }>;
 }
 
 /** Eintrag mit höchstens einem VOD-Link (nur, wenn es das VOD noch gibt) */
@@ -58,7 +60,13 @@ const read = async <T>(file: string): Promise<T | null> => {
   }
 };
 
-export const loadChatIndex = () => read<ChatIndex>("index.json");
+// Ein Eintrag, neu gelesen, wenn sich die Datei ändert (Spielerseiten fragen oft)
+let index: { mtime: number; data: ChatIndex | null } | null = null;
+export async function loadChatIndex(): Promise<ChatIndex | null> {
+  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
+  if (index?.mtime !== mtime) index = { mtime, data: await read<ChatIndex>("index.json") };
+  return index.data;
+}
 
 /** Von diesen VODs die, die Twitch noch hat (der Tracker sieht vorhandene VODs mehrmals täglich; gelöscht wird nach 60 Tagen) */
 async function aliveVods(ids: string[]): Promise<Set<string>> {

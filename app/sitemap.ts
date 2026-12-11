@@ -5,7 +5,7 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { SITE_URL } from "@/lib/ui/site";
 
 /** Hauptseiten und Spielerprofile für Suchmaschinen; Filter-Adressen und einzelne Ereignisse bleiben draußen (robots.ts) */
-const PAGES = ["/", "/spieler", "/bestenlisten", "/statistik", "/ereignisse", "/events", "/twitch", "/twitch/clips", "/youtube", "/verbindungen", "/voicechat", "/zuschauer", "/raids", "/vergleich", "/spielertypen", "/zeitstrahl", "/graph", "/so-funktionierts", "/neuigkeiten"];
+const PAGES = ["/", "/spieler", "/bestenlisten", "/statistik", "/ereignisse", "/events", "/twitch", "/twitch/clips", "/youtube", "/verbindungen", "/voicechat", "/ingame-chat", "/weltkarte", "/zuschauer", "/raids", "/vergleich", "/spielertypen", "/zeitstrahl", "/graph", "/so-funktionierts", "/neuigkeiten"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
