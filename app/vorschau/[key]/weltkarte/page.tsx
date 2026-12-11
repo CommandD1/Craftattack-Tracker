@@ -7,10 +7,10 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
 import { dayKey, dayStart, shiftDay } from "@/lib/core/days";
 import { previewGate } from "@/lib/preview/preview";
-import { loadWorldIndex } from "@/lib/preview/worldMap";
+import { loadWorldIndex } from "@/lib/world/worldMap";
 import { num } from "@/lib/ui/format";
-import { WorldMap } from "./WorldMap";
-import "./weltkarte.css";
+import { WorldMap } from "@/app/weltkarte/WorldMap";
+import "@/app/weltkarte/weltkarte.css";
 
 export const metadata: Metadata = { title: "Weltkarte" };
 

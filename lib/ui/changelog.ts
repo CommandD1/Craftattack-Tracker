@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "11.12.",
+    title: "Weltkarte",
+    text: "Wo auf CraftAttack gespielt wurde: Heatmap, Wege und Zeitraffer für Oberwelt, Nether und End, gelesen aus den Koordinaten unter der Minimap in den Streams. Positionen erscheinen erst nach 14 Tagen. Auf jeder Spielerseite führt ein Knopf zu seinen Wegen.",
+    href: "/weltkarte",
+  },
+  {
+    date: "11.12.",
+    title: "Ingame-Chat",
+    text: "Was sich die Spieler in den Minecraft-Chat geschrieben haben, aus den Streams gelesen: der Insider „liege wie“ mit Wellen und Rangliste, und der Chat jedes Tages im Minecraft-Look mit Toden, Fortschritten und Sprung ins VOD. Dazu ein neuer Abschnitt auf jeder Spielerseite.",
+    href: "/ingame-chat",
+  },
+  {
     date: "07.12.",
     title: "YouTube: geschätzte Einnahmen",
     text: "Die YouTube-Seite schätzt jetzt die Werbeeinnahmen der CraftAttack-Uploads aus Aufrufen, Länge und Jahreszeit, geeicht an den Zahlen, die Trymacs für seine Kanäle veröffentlicht hat – für alle oder einen Creator.",

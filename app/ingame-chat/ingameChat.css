@@ -1,4 +1,4 @@
-/* Vorschau: Ingame-Chat („liege wie“ und der Chat eines Tages) */
+/* Ingame-Chat („liege wie“ und der Chat eines Tages) */
 .ic { --src: var(--diamond); }
 .ic-note { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.75; }
 .ic-hero { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; margin-top: 24px; }
@@ -60,7 +60,7 @@
 .ic-more { margin-top: 32px; }
 .ic-more summary { cursor: pointer; font-weight: 700; margin-bottom: 12px; }
 
-.ic-daybar { margin: 16px 0 24px; color: var(--on-tone); }
+.ic-daybar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 16px 0 24px; color: var(--on-tone); }
 .ic-day { margin-top: 32px; display: grid; gap: 20px; }
 .ic-tools { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; color: var(--ink); }
 .ic-tools select { padding: 8px 10px; background: var(--white); color: var(--ink); border: 0; box-shadow: var(--outline); max-width: 100%; }
@@ -79,3 +79,7 @@
   .ic-hours button:not(:nth-child(3n + 1)) small { visibility: hidden; }
   .ic-top li { grid-template-columns: 32px minmax(0, 7rem) minmax(0, 1fr) 2.5rem; gap: 8px; }
 }
+/* Spielerseite: ein paar Nachrichten */
+.ic-mc--profile { margin-top: 24px; max-width: 900px; }
+.ic-mc--profile li { grid-template-columns: auto minmax(0, 1fr); }
+.st-fig__sub { display: block; font-family: var(--font-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.8rem; margin-top: 4px; }

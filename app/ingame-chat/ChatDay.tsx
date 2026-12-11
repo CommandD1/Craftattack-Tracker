@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
 import { Seg } from "@/components/Seg";
-import type { ChatEntry } from "@/lib/preview/ingameChat";
+import type { ChatEntry } from "@/lib/chat/ingameChat";
 import { hourFmt, timeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
@@ -24,11 +24,11 @@ const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "h
 const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
-export function ChatDay({ day, endpoint, hours, people, adv }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv }) {
+export function ChatDay({ day, endpoint, hours, people, adv, initialWho = "" }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string }) {
   const [entries, setEntries] = useState<ChatEntry[] | null>(null);
   const [error, setError] = useState("");
   const [show, setShow] = useState<Show>("all");
-  const [who, setWho] = useState("");
+  const [who, setWho] = useState(initialWho);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const name = (id: string) => people[id]?.name ?? id;
