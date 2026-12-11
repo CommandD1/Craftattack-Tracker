@@ -1,0 +1,299 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
+import { Head } from "@/components/Head";
+import { Seg } from "@/components/Seg";
+import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
+import { num } from "@/lib/ui/format";
+import { draw, fitView, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
+
+/**
+ * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
+ * Ziehen verschiebt, Strg/⌘ + Mausrad und zwei Finger zoomen, ein Klick zeigt den Punkt mit Link zum VOD.
+ */
+
+const DIMS = [
+  { key: "0", label: "Oberwelt" },
+  { key: "1", label: "Nether" },
+  { key: "2", label: "End" },
+] as const;
+const MODES: { key: Mode; label: string }[] = [
+  { key: "heat", label: "Heatmap" },
+  { key: "ways", label: "Wege" },
+  { key: "lapse", label: "Zeitraffer" },
+];
+const SPEEDS = [
+  { key: "60", label: "1 min/s" },
+  { key: "600", label: "10 min/s" },
+  { key: "3600", label: "1 h/s" },
+] as const;
+const DAY = 86_400;
+const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${Math.floor(s % 60)}s`;
+const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
+
+export function WorldMap({ endpoint, n, days, until: last, vods, players }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[] }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View>({ x: 0, z: 0, k: 0.15 });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(false);
+  const frame = useRef(0);
+  const [points, setPoints] = useState<Points | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [mode, setMode] = useState<Mode>("heat");
+  const [dim, setDim] = useState(0);
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const [d0, setD0] = useState(0);
+  const [d1, setD1] = useState(days.length - 1);
+  const [now, setNow] = useState(days[0] ?? 0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]["key"]>("600");
+  const [hover, setHover] = useState(-1);
+  const [cursor, setCursor] = useState<{ x: number; z: number } | null>(null);
+  const [sel, setSel] = useState(-1);
+
+  const from = days[d0] ?? 0;
+  const until = days[d1 + 1] ?? last + 1;
+  const time = Math.max(from, Math.min(until - 1, now));
+  const scene = useMemo<Scene>(() => ({ mode, dim, picked, from, until, now: time }), [mode, dim, picked, from, until, time]);
+  const order = useMemo(() => players.map((p, i) => ({ ...p, i })).sort((a, b) => b.n - a.n), [players]);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch(endpoint, { signal: stop.signal })
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => setPoints(parsePoints(b, n, players.length)))
+      .catch(() => { if (!stop.signal.aborted) setFailed(true); });
+    return () => stop.abort();
+  }, [endpoint, n, players.length]);
+
+  const paintRef = useRef<() => void>(() => {});
+  const repaint = useCallback(() => {
+    if (!frame.current) frame.current = requestAnimationFrame(() => paintRef.current());
+  }, []);
+  const paint = useEffectEvent(() => {
+    frame.current = 0;
+    const c = canvas.current;
+    if (!c || !points) return;
+    const r = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) {
+      c.width = Math.round(w * r);
+      c.height = Math.round(h * r);
+    }
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint);
+  });
+  const fit = useCallback(
+    (s: Scene) => {
+      const c = canvas.current;
+      if (c && points) view.current = fitView(points, s, c.clientWidth, c.clientHeight);
+      repaint();
+    },
+    [points, repaint],
+  );
+
+  useEffect(() => {
+    paintRef.current = () => paint();
+  }, []);
+  useEffect(repaint, [points, scene, hover, sel, repaint]);
+
+  // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
+  const start = useEffectEvent(() => fit(scene));
+  useEffect(() => {
+    if (points) start();
+  }, [points, dim]);
+
+  const zoom = useCallback(
+    (f: number, px?: number, py?: number) => {
+      const c = canvas.current;
+      if (!c) return;
+      const v = view.current, dx = (px ?? c.clientWidth / 2) - c.clientWidth / 2, dy = (py ?? c.clientHeight / 2) - c.clientHeight / 2;
+      const k = clampK(v.k * f);
+      view.current = { x: v.x + dx / v.k - dx / k, z: v.z + dy / v.k - dy / k, k };
+      repaint();
+    },
+    [repaint],
+  );
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoom(Math.exp(-e.deltaY * 0.004), e.offsetX, e.offsetY);
+    };
+    c.addEventListener("wheel", wheel, { passive: false });
+    const size = new ResizeObserver(repaint);
+    size.observe(c);
+    return () => {
+      c.removeEventListener("wheel", wheel);
+      size.disconnect();
+    };
+  }, [repaint, zoom]);
+
+  // Zeitraffer: läuft mit der Bildrate, überspringt Zeiten ohne Punkte
+  const advance = useEffectEvent((dt: number) => {
+    if (!points) return;
+    const t = nextTime(points, scene, time + dt * Number(speed));
+    if (t >= until) setPlaying(false);
+    else setNow(t);
+  });
+  const running = playing && mode === "lapse";
+  useEffect(() => {
+    if (!running) return;
+    let prev = performance.now(), id = 0;
+    const tick = (t: number) => {
+      if (t - prev >= 40) {
+        advance(Math.min(0.25, (t - prev) / 1000));
+        prev = t;
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [running]);
+
+  const at = (e: PointerEvent<HTMLCanvasElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - b.left, y: e.clientY - b.top };
+  };
+  const block = (p: { x: number; y: number }, c: HTMLCanvasElement) => ({ x: view.current.x + (p.x - c.clientWidth / 2) / view.current.k, z: view.current.z + (p.y - c.clientHeight / 2) / view.current.k });
+  const find = (b: { x: number; z: number }) => (points ? nearest(points, scene, b.x, b.z, (mode === "lapse" ? HEAD : 10) / view.current.k) : -1);
+
+  const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!pointers.current.size) moved.current = false;
+    pointers.current.set(e.pointerId, at(e));
+  };
+  const onMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const p = at(e), old = pointers.current.get(e.pointerId);
+    if (!old) {
+      const b = block(p, e.currentTarget);
+      setCursor(b);
+      setHover(find(b));
+      return;
+    }
+    if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
+    moved.current = true;
+    const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+    const v = view.current;
+    if (other) {
+      const a = Math.hypot(old.x - other.x, old.y - other.y), b = Math.hypot(p.x - other.x, p.y - other.y);
+      view.current = { ...v, x: v.x - (p.x - old.x) / 2 / v.k, z: v.z - (p.y - old.y) / 2 / v.k };
+      if (a > 0) zoom(b / a, (p.x + other.x) / 2, (p.y + other.y) / 2);
+    } else view.current = { ...v, x: v.x - (p.x - old.x) / v.k, z: v.z - (p.y - old.y) / v.k };
+    pointers.current.set(e.pointerId, p);
+    repaint();
+  };
+  const onUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    const had = pointers.current.delete(e.pointerId);
+    if (had && e.type === "pointerup" && !moved.current) setSel(find(block(at(e), e.currentTarget)));
+  };
+
+  // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
+  const reset = () => {
+    setSel(-1);
+    setHover(-1);
+  };
+  const toggle = (i: number) => {
+    const s = new Set(picked);
+    if (!s.delete(i)) s.add(i);
+    setPicked(s);
+    reset();
+  };
+  const here = useMemo(() => {
+    if (!points || mode !== "lapse") return null;
+    let on = 0, away = 0;
+    players.forEach((_, i) => {
+      if (picked.size && !picked.has(i)) return;
+      const q = placeAt(points, i, time);
+      if (q) if (points.dim[q.i] === dim) on++; else away++;
+    });
+    return { on, away };
+  }, [points, mode, picked, players, time, dim]);
+
+  const info = (i: number) => {
+    if (!points || i < 0) return null;
+    const p = players[points.player[i]], [vod, t0] = vods[points.vod[i]];
+    return { p, vod, off: Math.max(0, points.t[i] - t0), when: dayTimeFmt.format(points.t[i] * 1000), pos: `${points.x[i]}, ${points.y[i]}, ${points.z[i]}` };
+  };
+  const hovered = info(hover), selected = info(sel);
+
+  return (
+    <div className="wm">
+      <div className="wm-bar">
+        <Seg label="Ansicht" items={MODES} value={mode} onPick={(m) => { setMode(m); reset(); if (m !== "lapse") setPlaying(false); }} />
+        <Seg label="Dimension" items={DIMS} value={String(dim) as "0" | "1" | "2"} onPick={(k) => { setDim(Number(k)); reset(); }} />
+        <div className="gb__seg" role="group" aria-label="Zoom">
+          <button type="button" aria-label="Kleiner" onClick={() => zoom(1 / 1.6)}>−</button>
+          <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
+          <button type="button" onClick={() => fit(scene)}>Alles zeigen</button>
+        </div>
+      </div>
+
+      <div className="wm-days">
+        <label>
+          Von <b>{dayDmFmt.format((from + DAY / 2) * 1000)}</b>
+          <input type="range" min={0} max={days.length - 1} value={d0} onChange={(e) => { const k = Number(e.target.value); setD0(k); setD1(Math.max(d1, k)); reset(); }} />
+        </label>
+        <label>
+          Bis <b>{dayDmFmt.format((days[d1] + DAY / 2) * 1000)}</b>
+          <input type="range" min={0} max={days.length - 1} value={d1} onChange={(e) => { const k = Number(e.target.value); setD1(k); setD0(Math.min(d0, k)); reset(); }} />
+        </label>
+      </div>
+
+      {mode === "lapse" && (
+        <div className="wm-lapse">
+          <div className="gb__seg">
+            <button type="button" aria-pressed={playing} disabled={!points} onClick={() => { if (!playing && points && nextTime(points, scene, time + 60) >= until) setNow(from); setPlaying(!playing); }}>
+              {playing ? "Pause" : "Start"}
+            </button>
+          </div>
+          <Seg label="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
+          <label className="wm-lapse__time">
+            <b>{dayTimeFmt.format(time * 1000)}</b>
+            <input type="range" min={from} max={until - 1} step={60} value={time} onChange={(e) => setNow(Number(e.target.value))} />
+          </label>
+        </div>
+      )}
+
+      <div className="wm-map">
+        <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
+        {!points && <p className="wm-note">{failed ? "Die Karte konnte nicht geladen werden." : "Karte wird geladen …"}</p>}
+        <p className="wm-read" aria-hidden="true">
+          {hovered ? `${hovered.p.name} · ${hovered.when} · ${hovered.pos}` : cursor ? `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}` : "Norden ist oben"}
+        </p>
+      </div>
+      <p className="wm-status" aria-live={running ? "off" : "polite"}>
+        {selected ? (
+          <>
+            <b>{selected.p.name}</b> · {selected.when} · {selected.pos} ·{" "}
+            <a href={`https://www.twitch.tv/videos/${selected.vod}?t=${hms(selected.off)}`} target="_blank" rel="noopener noreferrer">
+              Im VOD ansehen
+            </a>
+          </>
+        ) : here ? (
+          <>
+            {here.on} Spieler hier{here.away > 0 && `, ${here.away} in einer anderen Dimension`}
+          </>
+        ) : (
+          <>Ziehen verschiebt, Strg + Mausrad oder zwei Finger zoomen. Ein Klick auf einen Punkt zeigt, wer wann dort war.</>
+        )}
+      </p>
+
+      <div className="wm-players">
+        <button type="button" className="wm-chip" aria-pressed={!picked.size} onClick={() => { setPicked(new Set()); reset(); }}>
+          Alle Spieler
+        </button>
+        {order.map((p) => (
+          <button key={p.id} type="button" className="wm-chip" aria-pressed={picked.has(p.i)} title={`${num(p.n)} Positionen`} onClick={() => toggle(p.i)} style={{ borderLeftColor: playerColor(p.i) }}>
+            <Head id={p.id} uuid={p.uuid} name={p.name} size={20} decorative />
+            {p.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
