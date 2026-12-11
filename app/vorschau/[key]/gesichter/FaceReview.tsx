@@ -3,15 +3,14 @@
 import { postJson } from "@/lib/ui/postJson";
 import { numberFmt } from "@/lib/ui/format";
 import { dmTimeFmt, dmFmt } from "@/lib/ui/dateFormats";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FaceExample, FaceLabel, FaceReviewData, FaceGroup } from "@/lib/preview/faceReview";
+import { choiceOf as choiceIn, isDone as doneIn, isFlat } from "@/lib/preview/faceState";
 import { faceUrl } from "@/lib/preview/faceBmp";
 import "./faceReview.css";
 
-/** Zuordnungsliste für /vorschau/<key>/gesichter (Daten: lib/preview/faceReview.ts) */
-const FLAT = 30;
+/** Eine Seite der Zuordnungsliste (Erledigtes bleibt bis zum Blättern stehen) für /vorschau/<key>/gesichter (Daten: lib/preview/faceReview.ts) */
 const OUT: Record<string, string> = { "-": "Kein Kopf", "?": "Fremde Person", skip: "Weiß nicht" };
-type Filter = "open" | "done" | "all";
 
 const rel = (sec: number) => {
   const m = Math.round(Math.abs(sec) / 60);
@@ -19,11 +18,10 @@ const rel = (sec: number) => {
   return sec < 0 ? `${t} davor` : `${t} danach`;
 };
 
-export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData; endpoint: string; thumbBase: string }) {
-  const [labels, setLabels] = useState<Record<string, FaceLabel>>({});
+export function FaceReview({ data, saved, total, tabs, endpoint, thumbBase }: { data: FaceReviewData; saved: Record<string, FaceLabel>; total: { groups: number; done: number; openSightings: number }; tabs: ReactNode; endpoint: string; thumbBase: string }) {
+  const [labels, setLabels] = useState(saved);
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
-  const [filter, setFilter] = useState<Filter>("open");
   const urls = useMemo(() => {
     const m = new Map<string, string>();
     for (const g of data.groups) m.set(g.face, faceUrl(g.face));
@@ -39,11 +37,8 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
       .finally(() => setLoaded(true));
   }, [endpoint]);
 
-  const choiceOf = (g: FaceGroup) => labels[`c${g.id}`]?.choice ?? (g.status !== "open" ? g.player : null);
-  const isDone = (g: FaceGroup) => {
-    const c = choiceOf(g);
-    return !!c && c !== "skip";
-  };
+  const choiceOf = (g: FaceGroup) => choiceIn(g, labels);
+  const isDone = (g: FaceGroup) => doneIn(g, labels);
 
   async function choose(g: FaceGroup, choice: string | null) {
     const key = `c${g.id}`;
@@ -138,29 +133,23 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
     </div>
   );
 
-  const done = data.groups.filter(isDone).length;
-  const openSightings = data.groups.filter((g) => !isDone(g)).reduce((s, g) => s + g.n, 0);
-  // Offene zuerst mit Stimmen, dann nach Gesichts-Kontrast (flache Flächen = wahrscheinlich kein Kopf zuletzt), dann Häufigkeit
-  const flat = (g: FaceGroup) => g.contrast != null && g.contrast < FLAT;
-  const rank = (g: FaceGroup) => (g.cands.length ? 0 : flat(g) ? 2 : 1);
-  const shown = data.groups
-    .filter((g) => filter === "all" || (filter === "done") === isDone(g))
-    .sort((a, b) => rank(a) - rank(b) || b.n - a.n);
+  // Zahlen aller Seiten vom Server, plus was sich hier seit dem Laden geändert hat
+  let done = total.done, openSightings = total.openSightings;
+  for (const g of data.groups) {
+    const change = Number(isDone(g)) - Number(doneIn(g, saved));
+    done += change;
+    openSightings -= change * g.n;
+  }
+  const shown = data.groups;
 
   return (
     <div className="fr">
       <div className="fr-bar">
         <p className="fr-stat">
-          <b>{numberFmt.format(done)}</b> von {numberFmt.format(data.groups.length)} Gruppen erledigt · <b>{numberFmt.format(openSightings)}</b> Sichtungen offen
+          <b>{numberFmt.format(done)}</b> von {numberFmt.format(total.groups)} Gruppen erledigt · <b>{numberFmt.format(openSightings)}</b> Sichtungen offen
           {!loaded && " · lade Auswahl …"}
         </p>
-        <div className="fr-tabs" role="group" aria-label="Filter">
-          {(["open", "done", "all"] as Filter[]).map((f) => (
-            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "open" ? "Offen" : f === "done" ? "Erledigt" : "Alle"}
-            </button>
-          ))}
-        </div>
+        {tabs}
       </div>
       {note && <p className="fr-note" role="status">{note}</p>}
       <datalist id="fr-players">
@@ -169,7 +158,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
         ))}
       </datalist>
       <div className="fr-list">
-        {shown.length === 0 && <p className="fr-empty">{filter === "open" ? "Alles zugeordnet." : "Noch nichts erledigt."}</p>}
+        {shown.length === 0 && <p className="fr-empty">Nichts in dieser Ansicht.</p>}
         {shown.map((g) => {
           const choice = choiceOf(g);
           const cand = (p: string, note: string, title: string) => {
@@ -189,7 +178,7 @@ export function FaceReview({ data, endpoint, thumbBase }: { data: FaceReviewData
                 <span className="fr-id">#{g.id}</span>
               </div>
               <div className="fr-body">
-                {flat(g) && <p className="fr-flat">Flach, wahrscheinlich kein Kopf (Kontrast {g.contrast}; echte Skins meist über 40)</p>}
+                {isFlat(g) && <p className="fr-flat">Flach, wahrscheinlich kein Kopf (Kontrast {g.contrast}; echte Skins meist über 40)</p>}
                 <p className="fr-meta">
                   <b>{numberFmt.format(g.n)}</b> Sichtungen in <b>{numberFmt.format(g.units)}</b> Paketen{from && ` · ${from === to ? from : `${from}–${to}`}`}
                 </p>

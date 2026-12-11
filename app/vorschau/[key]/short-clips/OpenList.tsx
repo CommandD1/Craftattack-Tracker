@@ -3,7 +3,7 @@
 import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import { youtubeUrl } from "@/lib/ui/format";
 import { Decide, ReviewList, useDecisions } from "../ReviewList";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ShortClipOpen } from "@/lib/preview/shortClips";
 import type { ShortReview, ShortReviewStatus } from "@/lib/preview/shortClipReview";
 
@@ -14,8 +14,8 @@ type Saved = { status: ShortReviewStatus; clips: string[] } | null;
 type View = "offen" | ShortReviewStatus;
 const VIEW_LABEL: Record<View, string> = { offen: "Offen", clip: "Clip eingetragen", mehrere: "Mehrere Clips", keiner: "Nicht zuordenbar" };
 
-/** Uploads ohne sicheres Paar, meistgesehene zuerst; Entscheidungen speichern sofort */
-export function OpenList({ items, review, names, endpoint }: { items: ShortClipOpen[]; review: Record<string, ShortReview>; names: Record<string, string>; endpoint: string }) {
+/** Uploads ohne sicheres Paar (eine Seite, meistgesehene zuerst); Entscheidungen speichern sofort, der Eintrag bleibt bis zum Neuladen stehen */
+export function OpenList({ items, review, names, endpoint, tabs }: { tabs: ReactNode; items: ShortClipOpen[]; review: Record<string, ShortReview>; names: Record<string, string>; endpoint: string }) {
   const { state, error, busy, decide } = useDecisions<Saved, { clips?: string[] }>(
     endpoint,
     () => Object.fromEntries(items.map((o) => [o.s.id, review[o.s.id] ? { status: review[o.s.id].status, clips: review[o.s.id].clips } : null])),
@@ -29,7 +29,7 @@ export function OpenList({ items, review, names, endpoint }: { items: ShortClipO
   const links = (id: string) => (input[id] ?? "").split(/[\s,]+/).filter(Boolean);
 
   return (
-    <ReviewList views={VIEW_LABEL} viewOf={(o) => state[o.s.id]?.status ?? "offen"} items={items} error={error} className="sc-list" step={30}>
+    <ReviewList views={VIEW_LABEL} viewOf={(o) => state[o.s.id]?.status ?? "offen"} items={items} error={error} className="sc-list" tabs={tabs}>
       {(o) => {
         const st = state[o.s.id];
         const multi = st?.status === "mehrere";

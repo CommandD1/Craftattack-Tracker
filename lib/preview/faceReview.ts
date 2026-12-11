@@ -1,6 +1,6 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const DATA = join(REVIEW_DIR, "face-review.json");
@@ -53,6 +53,17 @@ export async function loadFaceReview(): Promise<FaceReviewData | null> {
   } catch {
     return null;
   }
+}
+
+let known: { mtime: number; groups: Set<number>; players: Set<string> } | null = null;
+/** Gültige Gruppen und Spieler; die Datei (mehrere MB) wird nur bei einem neuen Stand gelesen */
+export async function faceIds() {
+  const mtime = await stat(DATA).then((s) => s.mtimeMs, () => 0);
+  if (known?.mtime !== mtime) {
+    const d = await loadFaceReview();
+    known = d && { mtime, groups: new Set(d.groups.map((g) => g.id)), players: new Set(Object.keys(d.players)) };
+  }
+  return known;
 }
 
 /** Bildausschnitt <vod>-<seg>-<platz>.png aus FACE_REVIEW_DIR/thumbs (oder null) */
