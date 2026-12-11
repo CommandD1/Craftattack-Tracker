@@ -1,9 +1,8 @@
 /* Interne Seite „Gesichter zuordnen“ (/vorschau/<key>/gesichter) */
 .fr-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 20px }
 .fr-stat { margin: 0; font-variant-numeric: tabular-nums }
-.fr-tabs { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap }
-.fr-tabs button, .fr-act, .fr-cand { font: inherit; font-size: 0.9rem; border: 2px solid var(--line); background: var(--white); color: var(--ink); padding: 4px 10px; cursor: pointer }
-.fr-tabs button[aria-pressed="true"], .fr-act[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.fr-act, .fr-cand { font: inherit; font-size: 0.9rem; border: 2px solid var(--line); background: var(--white); color: var(--ink); padding: 4px 10px; cursor: pointer }
+.fr-act[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
 .fr-note { padding: 10px 14px; border: 2px dashed var(--line); margin: 0 0 16px }
 .fr-list { display: grid; gap: 16px }
 .fr-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; background: var(--white); border: 2px solid var(--line); padding: 16px }

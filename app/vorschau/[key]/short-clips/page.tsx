@@ -12,10 +12,16 @@ import { num, youtubeUrl } from "@/lib/ui/format";
 import { previewGate } from "@/lib/preview/preview";
 import { loadShortClips } from "@/lib/preview/shortClips";
 import { handPairs, loadShortReview } from "@/lib/preview/shortClipReview";
+import { Pager, pageOf, ViewLinks, withQuery } from "../Pager";
 import { OpenList } from "./OpenList";
 import "../../../youtube/youtube.css";
 
 export const metadata: Metadata = { title: "Clip → Short" };
+
+const OPEN_VIEWS = { offen: "Offen", clip: "Clip eingetragen", mehrere: "Mehrere Clips", keiner: "Nicht zuordenbar" };
+type OpenView = keyof typeof OPEN_VIEWS;
+const OPEN_SIZE = 30;
+const PAIR_SIZE = 40;
 
 const gap = (from: string, to: string) => {
   const h = (Date.parse(to) - Date.parse(from)) / 3600_000;
@@ -31,8 +37,20 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
   const byLink = pairs.filter((p) => p.method === "link").length;
   const byTon = pairs.filter((p) => p.method === "ton").length;
   const byHand = hand.length;
+  const sp = await props.searchParams;
   const open = data?.open ?? [];
-  const names = Object.fromEntries([...new Set(open.flatMap((o) => [...o.s.players, ...o.sugg.map((g) => g.player)]))].map((id) => [id, name(id)]));
+  const viewOf = (id: string): OpenView => review[id]?.status ?? "offen";
+  const view: OpenView = typeof sp.ansicht === "string" && sp.ansicht in OPEN_VIEWS ? (sp.ansicht as OpenView) : "offen";
+  const counts = { offen: 0, clip: 0, mehrere: 0, keiner: 0 };
+  for (const o of open) counts[viewOf(o.s.id)]++;
+  const openAt = pageOf(sp.seite, counts[view], OPEN_SIZE);
+  const openPage = open.filter((o) => viewOf(o.s.id) === view).slice(openAt.from, openAt.to);
+  const openReview = Object.fromEntries(openPage.filter((o) => review[o.s.id]).map((o) => [o.s.id, review[o.s.id]]));
+  const pairAt = pageOf(sp.paare, pairs.length, PAIR_SIZE);
+  const base = `${root}/short-clips`;
+  const href = (q: { ansicht?: string; seite?: number; paare?: number }) =>
+    withQuery(base, { ansicht: view === "offen" ? null : view, seite: openAt.page, paare: pairAt.page, ...q });
+  const names = Object.fromEntries([...new Set(openPage.flatMap((o) => [...o.s.players, ...o.sugg.map((g) => g.player)]))].map((id) => [id, name(id)]));
   const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
   return (
     <>
@@ -69,13 +87,21 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                 Upload erscheint dann oben als Paar „Hand“), „Mehrere Clips“ für Zusammenschnitte (Links optional) oder „Nicht zuordenbar“. „Passt“ übernimmt einen
                 Ton-Kandidaten unter der Schwelle. Speichert sofort.
               </p>
-              <OpenList items={open} review={review} names={names} endpoint={`${root}/short-clips/daten`} />
+              <OpenList
+                key={`${view}-${openAt.page}`}
+                items={openPage}
+                review={openReview}
+                names={names}
+                endpoint={`${base}/daten`}
+                tabs={<ViewLinks views={OPEN_VIEWS} counts={counts} view={view} href={(v) => `${href({ ansicht: v, seite: 1 })}#offen`} />}
+              />
+              <Pager label="Uploads ohne Paar" page={openAt.page} pages={openAt.pages} href={(p) => `${href({ seite: p })}#offen`} />
             </Section>
           )}
 
-          <Section tone="paper">
+          <Section tone="paper" title="Paare" anchor="paare">
             <ol className="sc-list">
-              {pairs.map((p) => (
+              {pairs.slice(pairAt.from, pairAt.to).map((p) => (
                 <li key={`${p.short}-${p.clip}`} className="box sc-pair" data-tone="white">
                   <a className="sc-frames" href={youtubeUrl(p.s.id, p.s.format)} target="_blank" rel="noopener noreferrer" title="Upload auf YouTube öffnen">
                     {[1, 2, 3].map((n) => (
@@ -117,6 +143,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                 </li>
               ))}
             </ol>
+            <Pager label="Paare" page={pairAt.page} pages={pairAt.pages} href={(p) => `${href({ paare: p })}#paare`} />
           </Section>
 
           <Section title="Wessen Clips nutzen die Kanäle?" tone="paper">
