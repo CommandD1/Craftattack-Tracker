@@ -50,7 +50,8 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
   // Ein Spieler gewählt (?spieler=…): nur seine Paare, Gruppen und Zeiten, dazu die Zahlen der Spielerseite
   const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
   const [prof, times] = sel ? await Promise.all([getVoiceProfile(sel), getVoicePlayerTimes(sel)]) : [null, null];
-  const myPairs = sel ? pairs.filter(([a, b]) => a === sel || b === sel) : pairs;
+  // Die Übersicht kennt nur die längsten Paare: für einen Spieler alle seine Mitspieler (wie auf der Spielerseite)
+  const myPairs: typeof pairs = sel && prof ? prof.partners.filter(([o]) => state.players[o]).map(([o, sec]) => [sel, o, sec / 3600]) : pairs;
   const myGroups = v.groups.filter((g) => g.ids.every((id) => state.players[id]) && (!sel || g.ids.includes(sel)));
   const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: state.players[p.id]?.uuid }));
 
