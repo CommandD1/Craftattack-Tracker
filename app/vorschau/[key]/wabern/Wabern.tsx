@@ -44,6 +44,10 @@ type Node = {
   phase: number;
   /** Zeitpunkt (s) des letzten Gruppenwechsels: kleiner Hüpfer */
   hop: number;
+  /** Größenfaktor (wer spielt, wird etwas kleiner) */
+  k: number;
+  /** Spielpartner auf dem Ring */
+  buddy?: number;
   /** Ziel (nur für die Debug-Ansicht) */
   aim?: [number, number, string];
 };
@@ -66,7 +70,10 @@ const CANDIDATES = Array.from({ length: 500 }, (_, j) => {
   return [Math.cos(j * 2.39996) * r, Math.sin(j * 2.39996) * r] as const;
 });
 
-export function Wabern({ data }: { data: WabernData }) {
+export function Wabern({ data: fresh }: { data: WabernData }) {
+  // Die Seite holt jede Minute frische Serverdaten; für denselben Tag behalten wir die ersten, sonst finge die
+  // Animation jedes Mal von vorn an
+  const [data] = useState(fresh);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -75,7 +82,7 @@ export function Wabern({ data }: { data: WabernData }) {
   const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0 });
   const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[] } | null>(null);
   // Werte für die Animationsschleife, ohne sie bei jeder Änderung neu zu starten
-  const live = useRef({ playing, speed: Number(speed), minute, scrub: false, jumped: false });
+  const live = useRef({ playing, speed: Number(speed), minute, scrub: false });
   useEffect(() => {
     live.current.playing = playing;
     live.current.speed = Number(speed);
@@ -114,7 +121,7 @@ export function Wabern({ data }: { data: WabernData }) {
       for (const [a, b, g] of list) for (let m = Math.max(0, Math.floor(a)); m < Math.min(1441, Math.ceil(b)); m++) cnt[g][m]++;
     const countAt = (g: number, m: number) => cnt[g]?.[Math.max(0, Math.min(1440, Math.floor(m)))] ?? 0;
 
-    const nodes: Node[] = data.players.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, s: 0, fade: 0, on: false, g: null, phase: (i * 2.399) % (2 * Math.PI), hop: -9 }));
+    const nodes: Node[] = data.players.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, s: 0, fade: 0, on: false, g: null, phase: (i * 2.399) % (2 * Math.PI), hop: -9, k: 1 }));
     const sparks: Spark[] = [];
     const spots = new Map<number, Spot>();
     const slots = new Map<number, Map<number, number>>();
@@ -152,10 +159,7 @@ export function Wabern({ data }: { data: WabernData }) {
       const L = live.current;
       if (L.playing && !L.scrub) {
         L.minute += dt * L.speed;
-        if (L.minute >= 1440) {
-          L.minute = 0;
-          L.jumped = true;
-        }
+        if (L.minute >= 1440) L.minute = 0;
       }
       const t = L.minute;
       const sec = now / 1000;
@@ -172,12 +176,6 @@ export function Wabern({ data }: { data: WabernData }) {
         }
       }
       lastR = R;
-      // Zeit gesprungen (Regler, neuer Durchlauf): geplante Plätze verwerfen, die Köpfe laufen von da aus weiter
-      if (L.jumped) {
-        L.jumped = false;
-        spots.clear();
-        slots.clear();
-      }
       const px = (s: Spot) => ({ x: cx + s.u * R, y: cy + s.v * R, r: bubbleR(s.c, head) });
 
       // Wer ist online, wer in welcher Gruppe (Blase erst ab zwei Köpfen)
@@ -195,7 +193,11 @@ export function Wabern({ data }: { data: WabernData }) {
       }
       for (const [g, m] of groups) if (m.length < 2) groups.delete(g);
 
-      // Platz für eine Gruppe suchen: frei, nicht am Rand und nah an den Köpfen, die hinein wollen
+      // Innen die Gruppen, außen ein Ring, auf dem alle spielen, die gerade nichts vorhaben
+      const Rin = R - head * 2.3;
+      const Rplay = (Rin + R) / 2 + head * 0.2;
+
+      // Platz für eine Gruppe suchen: frei und möglichst nah an den Köpfen, die hinein wollen
       const place = (g: number, from: number) => {
         // alle, die in der nächsten Viertelstunde in die Gruppe kommen und schon auf der Fläche stehen
         const near = nodes.filter(
@@ -225,15 +227,14 @@ export function Wabern({ data }: { data: WabernData }) {
           my /= near.length;
         }
         let best = { x: cx, y: cy, val: -Infinity };
-        const span = Math.max(0, R - r - head * 0.2);
+        const span = Math.max(0, Rin - r);
         for (const [a, b] of CANDIDATES) {
           const x = cx + a * span;
           const y = cy + b * span;
-          let free = R - Math.hypot(x - cx, y - cy) - r;
-          for (const o of others) free = Math.min(free, Math.hypot(x - o.x, y - o.y) - r - o.r - head * 0.9);
-          const pull = near.length ? Math.hypot(x - mx, y - my) : 0;
-          // ohne Köpfe in der Nähe (z. B. beim Start): dort, wo am meisten Platz ist
-          const val = free < 0 ? free * 5 - 1e5 : near.length ? Math.min(free, head * 1.5) - pull : free;
+          let free = Rin - Math.hypot(x - cx, y - cy) - r + head;
+          for (const o of others) free = Math.min(free, Math.hypot(x - o.x, y - o.y) - r - o.r - head * 0.8);
+          const pull = near.length ? Math.hypot(x - mx, y - my) : Math.hypot(x - cx, y - cy) * 0.5;
+          const val = free < 0 ? free * 5 - 1e5 : Math.min(free, head) - pull;
           if (val > best.val) best = { x, y, val };
         }
         const s: Spot = { u: (best.x - cx) / R, v: (best.y - cy) / R, c, until, at: sec };
@@ -262,9 +263,10 @@ export function Wabern({ data }: { data: WabernData }) {
         nd.g = inG;
       }
 
-      // Blick in die Zukunft: wohin geht es als Nächstes, und wann muss man losgehen, um vorher anzukommen
-      const horizon = Math.max(20, Math.min(400, L.speed * 30));
-      const vGo = head * 1.6;
+      // Plan: Jeder kennt seinen nächsten Wechsel und geht so los, dass er vorher ankommt
+      const horizon = Math.max(30, Math.min(400, L.speed * 40));
+      const vGo = head * 2.4;
+      const vMax = head * 4;
       const seek = new Map<Node, { g: number; when: number; w: number }>();
       for (const nd of nodes) {
         if (!nd.on) continue;
@@ -285,8 +287,8 @@ export function Wabern({ data }: { data: WabernData }) {
           const d = Math.hypot(cx + sp.u * R - nd.x, cy + sp.v * R - nd.y);
           const left = (when - t) / Math.max(1, L.speed);
           // Dringlichkeit: 1 heißt „jetzt los, sonst kommt man zu spät“
-          const urgency = (d / vGo + 1.5) / Math.max(0.05, left);
-          const w = Math.min(1, Math.max(0, (urgency - 0.3) / 0.7));
+          const urgency = (d / vGo + 1) / Math.max(0.05, left);
+          const w = Math.min(1, Math.max(0, (urgency - 0.4) / 0.6));
           // aus der alten Gruppe geht man erst, wenn es wirklich Zeit wird
           if (nd.g === null || urgency >= 1) seek.set(nd, { g, when, w });
           break;
@@ -299,35 +301,67 @@ export function Wabern({ data }: { data: WabernData }) {
         if (!groups.has(g) && !sought.has(g) && (!b || b.s < 0.02)) spots.delete(g);
       }
 
-      // Blasen bleiben stehen; nur wenn eine über ihre Reservierung hinauswächst und eine andere berührt, rücken beide
-      // ganz langsam auseinander
-      const act = [...groups.keys()].map((g) => ({ g, s: spots.get(g)!, r: bubbles.get(g)?.r ?? bubbleR(2, head) }));
-      for (const a of act) a.s.c = Math.max(a.s.c, groups.get(a.g)!.length);
-      for (let i = 0; i < act.length; i++)
-        for (let j = i + 1; j < act.length; j++) {
-          const A = act[i];
-          const B = act[j];
+      // Gruppen, zwischen denen bald gewechselt wird, rücken langsam zusammen; dazu ein leichter Zug zur Mitte
+      const links = new Map<string, number>();
+      for (const list of Object.values(voice))
+        for (let k = 1; k < list.length; k++) {
+          const [a0, , g0] = list[k - 1];
+          const [a1, , g1] = list[k];
+          if (g0 === g1 || a1 < t - 10 || a1 > t + 90 || a0 > t + 60 || !spots.has(g0) || !spots.has(g1)) continue;
+          const key = g0 < g1 ? `${g0},${g1}` : `${g1},${g0}`;
+          links.set(key, (links.get(key) ?? 0) + 1);
+        }
+      const rOf = (g: number) => Math.max(bubbles.get(g)?.r ?? 0, px(spots.get(g)!).r);
+      for (const [key, k] of links) {
+        const [ga, gb] = key.split(",").map(Number);
+        const A = spots.get(ga)!;
+        const B = spots.get(gb)!;
+        const dx = (B.u - A.u) * R;
+        const dy = (B.v - A.v) * R;
+        const d = Math.hypot(dx, dy) || 1;
+        const gap = d - rOf(ga) - rOf(gb) - head * 0.9;
+        if (gap <= 0) continue;
+        const step = Math.min(gap / 2, head * 0.5 * Math.min(1, k / 2) * dt) / R;
+        A.u += (dx / d) * step;
+        A.v += (dy / d) * step;
+        B.u -= (dx / d) * step;
+        B.v -= (dy / d) * step;
+      }
+      const all = [...spots].map(([g, s]) => ({ g, s, r: rOf(g) }));
+      for (const a of all) {
+        const d = Math.hypot(a.s.u, a.s.v);
+        if (d * R > head) {
+          const step = Math.min(d * R - head, head * 0.08 * dt) / R;
+          a.s.u -= (a.s.u / d) * step;
+          a.s.v -= (a.s.v / d) * step;
+        }
+      }
+      // berühren sich zwei Blasen, rücken sie auseinander
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++) {
+          const A = all[i];
+          const B = all[j];
           const dx = (B.s.u - A.s.u) * R;
           const dy = (B.s.v - A.s.v) * R;
           const d = Math.hypot(dx, dy) || 1;
-          const over = A.r + B.r + head * 0.4 - d;
+          const over = A.r + B.r + head * 0.6 - d;
           if (over <= 0) continue;
-          const step = Math.min(over / 2, head * 0.3 * dt) / R;
+          const step = Math.min(over / 2, head * 0.8 * dt) / R;
           A.s.u -= (dx / d) * step;
           A.s.v -= (dy / d) * step;
           B.s.u += (dx / d) * step;
           B.s.v += (dy / d) * step;
         }
-      for (const a of act) {
+      for (const a of all) {
         const d = Math.hypot(a.s.u, a.s.v);
-        const max = Math.max(0, 1 - a.r / R);
+        const max = Math.max(0, (Rin - a.r + head) / R);
         if (d > max) {
           a.s.u *= max / d;
           a.s.v *= max / d;
         }
       }
 
-      // Blasen wachsen und schrumpfen an Ort und Stelle
+      // Blase erst, wenn zwei Mitglieder angekommen sind; danach wächst und schrumpft sie an Ort und Stelle
       for (const [g, m] of groups) {
         const sl = slots.get(g)!;
         const target = bubbleR(Math.max(...sl.values()) + 1, head);
@@ -345,29 +379,62 @@ export function Wabern({ data }: { data: WabernData }) {
         if (!groups.has(g) && b.s < 0.02) bubbles.delete(g);
       }
 
+      // Wer nichts vorhat, spielt außen auf dem Ring: zu zweit umeinander kreisen, alle ziehen langsam im Kreis
+      const idle = (nd: Node) => nd.on && nd.g === null && (seek.get(nd)?.w ?? 0) < 0.02;
+      for (const nd of nodes) {
+        if (!idle(nd)) {
+          if (nd.buddy !== undefined) {
+            const o = nodes[nd.buddy];
+            if (o.buddy === nd.i) o.buddy = undefined;
+            nd.buddy = undefined;
+          }
+          continue;
+        }
+        const o = nd.buddy !== undefined ? nodes[nd.buddy] : undefined;
+        if (o && (!idle(o) || Math.hypot(o.x - nd.x, o.y - nd.y) > head * 6)) {
+          if (o.buddy === nd.i) o.buddy = undefined;
+          nd.buddy = undefined;
+        }
+        if (nd.buddy === undefined && Math.hypot(nd.x - cx, nd.y - cy) > Rin) {
+          let best: Node | undefined;
+          let bd = head * 4;
+          for (const x of nodes)
+            if (x !== nd && x.buddy === undefined && idle(x)) {
+              const d = Math.hypot(x.x - nd.x, x.y - nd.y);
+              if (d < bd) {
+                bd = d;
+                best = x;
+              }
+            }
+          if (best) {
+            nd.buddy = best.i;
+            best.buddy = nd.i;
+          }
+        }
+      }
+
       // Bewegung: jeder hat eine Wunschgeschwindigkeit, die Geschwindigkeit folgt ihr weich und ist begrenzt
-      const vWander = head * 0.9;
-      const vMax = head * 3;
       for (const nd of nodes) {
         if (!nd.on) {
-          // Weg: langsam nach außen und dabei verblassen
+          // Weg: nach außen und dabei verblassen
           if (nd.fade <= 0) continue;
           const d = Math.hypot(nd.x - cx, nd.y - cy) || 1;
-          const dx = ((nd.x - cx) / d) * head * 1.6;
-          const dy = ((nd.y - cy) / d) * head * 1.6;
+          const dx = ((nd.x - cx) / d) * head * 2;
+          const dy = ((nd.y - cy) / d) * head * 2;
           nd.vx += (dx - nd.vx) * Math.min(1, dt * 2);
           nd.vy += (dy - nd.vy) * Math.min(1, dt * 2);
           nd.fade = Math.max(0, nd.fade - dt * 0.45);
           continue;
         }
+        const go = seek.get(nd);
         if (nd.s === 0 && nd.fade <= 0.02) {
-          // Auftauchen: wer gleich in eine Gruppe gehört, direkt dort; sonst an einer freien Stelle
-          const goal = nd.g !== null ? nd.g : (seek.get(nd)?.g ?? null);
+          // Auftauchen: wer gleich in eine Gruppe gehört, direkt dort; sonst auf dem Spielring
+          const goal = nd.g !== null ? nd.g : go && go.w > 0 ? go.g : null;
           const gp = goal !== null && spots.has(goal) ? px(spots.get(goal)!) : null;
           let best = { x: cx, y: cy, v: -Infinity };
-          for (let k = 0; k < CANDIDATES.length; k += 3) {
-            const x = cx + CANDIDATES[k][0] * (R - head);
-            const y = cy + CANDIDATES[k][1] * (R - head);
+          for (let k = 0; k < CANDIDATES.length; k += 2) {
+            const x = cx + CANDIDATES[k][0] * R;
+            const y = cy + CANDIDATES[k][1] * R;
             let d = Infinity;
             for (const o of nodes) if (o !== nd && o.on && o.s > 0) d = Math.min(d, Math.hypot(o.x - x, o.y - y) - head * 1.2);
             for (const [g, s] of spots) {
@@ -375,7 +442,9 @@ export function Wabern({ data }: { data: WabernData }) {
               const p = px(s);
               d = Math.min(d, Math.hypot(p.x - x, p.y - y) - p.r - head);
             }
-            const v = gp ? (d > 0 ? 0 : d * 3) - Math.hypot(gp.x - x, gp.y - y) : Math.min(d, head * 4);
+            const v = gp
+              ? (d > 0 ? 0 : d * 3) - Math.hypot(gp.x - x, gp.y - y)
+              : Math.min(d, head * 2) - Math.abs(Math.hypot(x - cx, y - cy) - Rplay) * 2;
             if (v > best.v) best = { x, y, v };
           }
           nd.x = best.x;
@@ -387,105 +456,113 @@ export function Wabern({ data }: { data: WabernData }) {
         nd.fade = 1;
         nd.s += (1 - nd.s) * Math.min(1, dt * 5);
         if (nd.s > 0.995) nd.s = 1;
+        const playing = idle(nd);
+        nd.k += ((playing ? 0.78 : 1) - nd.k) * Math.min(1, dt * 2);
 
         let wx = 0;
         let wy = 0;
-        let cap = vWander;
-        const leaving = nd.g !== null && seek.has(nd);
+        let cap = vGo;
+        const leaving = nd.g !== null && !!go;
         if (nd.g !== null && !leaving) {
           // In der Blase: zum eigenen Platz, dort nur leicht wippen
-          const p = px(spots.get(nd.g)!);
+          const sp = spots.get(nd.g)!;
+          const p = px(sp);
           const k = slots.get(nd.g)!.get(nd.i)!;
-          const a = k * 2.399 + (spots.get(nd.g)!.u * 7) + (reduce ? 0 : Math.sin(sec * 0.15 + nd.g) * 0.12);
+          const a = k * 2.399 + nd.g * 1.7 + (reduce ? 0 : Math.sin(sec * 0.15 + nd.g) * 0.12);
           const rr = slotR(k, head);
           const tx = p.x + Math.cos(a) * rr + (reduce ? 0 : Math.sin(sec * 0.7 + nd.phase) * head * 0.06);
           const ty = p.y + Math.sin(a) * rr + (reduce ? 0 : Math.cos(sec * 0.6 + nd.phase) * head * 0.06);
-          wx = (tx - nd.x) * 1.6;
+          wx = (tx - nd.x) * 2;
+          wy = (ty - nd.y) * 2;
           nd.aim = [tx, ty, "#e00"];
-          wy = (ty - nd.y) * 1.6;
           cap = vMax;
+        } else if (go && go.w > 0) {
+          // Unterwegs zur nächsten Gruppe: erst ein Bogen, je knapper die Zeit, desto gerader und schneller
+          const p = px(spots.get(go.g)!);
+          const dx = p.x - nd.x;
+          const dy = p.y - nd.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const left = Math.max(0.3, (go.when - t) / Math.max(1, L.speed) - 0.4);
+          const w = go.w * go.w * (3 - 2 * go.w);
+          const need = Math.min(vMax, Math.max(vGo * 0.6, (d - p.r * 0.4) / left));
+          const bend = Math.sin(nd.phase * 3) * 0.7 * (1 - w);
+          const ux = (dx / d) * Math.cos(bend) - (dy / d) * Math.sin(bend);
+          const uy = (dx / d) * Math.sin(bend) + (dy / d) * Math.cos(bend);
+          const slow = Math.min(1, d / (head * 1.5));
+          wx = ux * need * (0.4 + 0.6 * w) * slow;
+          wy = uy * need * (0.4 + 0.6 * w) * slow;
+          cap = Math.max(vGo, need);
+          nd.aim = [p.x, p.y, "#06c"];
         } else {
-          // Ziellos schlendern: Richtung dreht sich langsam, manchmal bleibt man fast stehen
-          const th = nd.phase * 5 + Math.sin(sec * 0.11 + nd.phase) * 2.2 + Math.sin(sec * 0.23 + nd.phase * 3) * 1.2;
-          const sp = reduce ? 0.3 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(sec * 0.17 + nd.phase * 2));
-          wx = Math.cos(th) * vWander * sp;
-          wy = Math.sin(th) * vWander * sp;
-          // leichter Zug zur Mitte, damit niemand am Rand klebt
-          wx += ((cx - nd.x) / R) * vWander * 0.35;
-          wy += ((cy - nd.y) / R) * vWander * 0.35;
-          const go = seek.get(nd);
-          if (go) {
-            // bald in einer Gruppe: in einem Bogen hinüber, rechtzeitig, aber ohne Eile
-            const p = px(spots.get(go.g)!);
-            const dx = p.x - nd.x;
-            const dy = p.y - nd.y;
-            const d = Math.hypot(dx, dy) || 1;
-            const left = Math.max(0.3, (go.when - t) / Math.max(1, L.speed) - 0.5);
-            const w = go.w * go.w * (3 - 2 * go.w);
-            const need = Math.min(vMax, Math.max(vGo * 0.7, (d - p.r * 0.5) / left));
-            const bend = Math.sin(nd.phase * 3) * 0.9 * (1 - w);
-            const ux = (dx / d) * Math.cos(bend) - (dy / d) * Math.sin(bend);
-            const uy = (dx / d) * Math.sin(bend) + (dy / d) * Math.cos(bend);
-            wx = wx * (1 - w) + ux * need * w;
-            wy = wy * (1 - w) + uy * need * w;
-            cap = Math.max(vWander, need);
+          // Spielen: auf dem Ring, zu zweit umeinander kreisen, langsam mit allen im Uhrzeigersinn
+          nd.aim = undefined;
+          const o = nd.buddy !== undefined ? nodes[nd.buddy] : undefined;
+          const mx = o ? (nd.x + o.x) / 2 : nd.x;
+          const my = o ? (nd.y + o.y) / 2 : nd.y;
+          const ang = Math.atan2(my - cy, mx - cx) + 0.25;
+          const rad = Rplay + (reduce ? 0 : Math.sin(sec * 0.5 + nd.phase) * head * 0.3);
+          let tx = cx + Math.cos(ang) * rad;
+          let ty = cy + Math.sin(ang) * rad;
+          if (o && !reduce) {
+            const spin = sec * 1.3 + (nd.i < o.i ? 0 : Math.PI);
+            tx += Math.cos(spin) * head * 0.8;
+            ty += Math.sin(spin) * head * 0.8;
           }
-          // Abstand zu Blasen, in die man nicht gehört
+          wx = (tx - nd.x) * 1.5;
+          wy = (ty - nd.y) * 1.5;
+          // Einzelne hüpfen ab und zu
+          if (!o && !reduce && sec - nd.hop > 2.5 + (nd.phase % 2)) nd.hop = sec;
+          // Abstand zu den anderen auf dem Ring
+          for (const x of nodes) {
+            if (x === nd || x === o || !idle(x)) continue;
+            const dx = nd.x - x.x;
+            const dy = nd.y - x.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const min = head * 1.5;
+            if (d < min) {
+              const f = ((min - d) / min) * vGo;
+              wx += (dx / d) * f;
+              wy += (dy / d) * f;
+            }
+          }
+        }
+        if (nd.g === null || leaving) {
+          // Abstand zu Blasen, in die man nicht gehört; wer drinsteht, wird sanft hinausgeschoben
           for (const [g, s] of spots) {
             if (go?.g === g || (!groups.has(g) && !bubbles.has(g))) continue;
             const p = px(s);
-            const r = Math.max(bubbles.get(g)?.r ?? 0, p.r) + head * 1.3;
+            const r = Math.max(bubbles.get(g)?.r ?? 0, p.r) + head * 0.9;
             const dx = nd.x - p.x;
             const dy = nd.y - p.y;
             const d = Math.hypot(dx, dy) || 1;
             if (d < r + head) {
-              const f = ((r + head - d) / head) * vWander * 2.5;
+              const f = ((r + head - d) / head) * vGo;
               wx += (dx / d) * f;
               wy += (dy / d) * f;
-              cap = Math.max(cap, vWander * 2);
             }
-            // wer schon drinsteht, wird sanft hinausgeschoben
             if (!leaving && d < r) {
-              const push = Math.min(r - d, head * 1.2 * dt);
+              const push = Math.min(r - d, head * 1.5 * dt);
               nd.x += (dx / d) * push;
               nd.y += (dy / d) * push;
             }
           }
-          // und zu anderen freien Köpfen
-          for (const o of nodes) {
-            if (o === nd || !o.on || o.g !== null) continue;
-            const dx = nd.x - o.x;
-            const dy = nd.y - o.y;
-            const d = Math.hypot(dx, dy) || 1;
-            const min = head * 1.9;
-            if (d < min) {
-              const f = ((min - d) / min) * vWander * 1.4;
-              wx += (dx / d) * f;
-              wy += (dy / d) * f;
-            }
-          }
           // im Kreis bleiben
           const dc = Math.hypot(nd.x - cx, nd.y - cy) || 1;
-          const edge = R - head * 0.6;
+          const edge = R - head * 0.4;
           if (dc > edge) {
-            wx -= ((nd.x - cx) / dc) * (dc - edge) * 3;
-            wy -= ((nd.y - cy) / dc) * (dc - edge) * 3;
-            cap = Math.max(cap, vWander * 1.5);
+            wx -= ((nd.x - cx) / dc) * (dc - edge) * 4;
+            wy -= ((nd.y - cy) / dc) * (dc - edge) * 4;
           }
-        }
-        if (nd.g === null || leaving) {
-          const go = seek.get(nd);
-          const sp = go ? spots.get(go.g) : undefined;
-          nd.aim = sp ? [cx + sp.u * R, cy + sp.v * R, "#06c"] : undefined;
         }
         const wl = Math.hypot(wx, wy);
         if (wl > cap) {
           wx = (wx / wl) * cap;
           wy = (wy / wl) * cap;
         }
-        nd.vx += (wx - nd.vx) * Math.min(1, dt * 2.2);
-        nd.vy += (wy - nd.vy) * Math.min(1, dt * 2.2);
+        nd.vx += (wx - nd.vx) * Math.min(1, dt * 3);
+        nd.vy += (wy - nd.vy) * Math.min(1, dt * 3);
       }
+
       // Niemand überlappt: sanft auseinanderschieben
       for (let a = 0; a < n; a++) {
         const A = nodes[a];
@@ -594,7 +671,7 @@ export function Wabern({ data }: { data: WabernData }) {
         const bob = reduce ? 0 : Math.sin(sec * 2 + nd.phase) * 1.2;
         // Überschwingen beim Auftauchen, beim Gehen etwas kleiner werden
         const s = nd.on ? nd.s * (1 + 0.25 * Math.sin(Math.min(1, nd.s) * Math.PI)) : 0.6 + 0.4 * nd.fade;
-        const size = head * s;
+        const size = head * s * nd.k;
         const x = nd.x - size / 2;
         const y = nd.y - size / 2 - hop + bob;
         ctx.globalAlpha = alpha;
@@ -702,7 +779,6 @@ export function Wabern({ data }: { data: WabernData }) {
           onChange={(e) => {
             const v = Number(e.target.value);
             live.current.minute = v;
-            live.current.jumped = true;
             setMinute(v);
           }}
         />
