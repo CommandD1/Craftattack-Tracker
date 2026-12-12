@@ -33,13 +33,13 @@ async function Inner(props: PageProps<"/vorschau/[key]/wabern">) {
       <PageHead eyebrow="Vorschau" title="Wabern">
         <p className="lead">
           Der Zeitstrahl als Gewusel: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
-          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, spielt außen auf dem Ring. Alle Wege sind für den
+          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du einem Spieler. Alle Wege sind für den
           ganzen Tag vorausgeplant; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
         </p>
       </PageHead>
       <Section tight>
         {day && <DayPicker hrefs={hrefs} day={day} />}
-        {data ? <Wabern key={data.day} data={data} endpoint={`${root}/wabern/daten`} /> : <p>Noch keine Voicechat-Daten (scripts/chat/export-voice-public.mjs im Videoprojekt).</p>}
+        {data ? <Wabern key={data.day} data={data} endpoint={`${root}/wabern/daten`} spieler={typeof sp.spieler === "string" ? sp.spieler : undefined} /> : <p>Noch keine Voicechat-Daten (scripts/chat/export-voice-public.mjs im Videoprojekt).</p>}
       </Section>
     </>
   );
