@@ -5,7 +5,7 @@ import { Head } from "@/components/Head";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
-import { draw, fitView, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
+import { draw, fitView, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
@@ -31,7 +31,7 @@ const DAY = 86_400;
 const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${Math.floor(s % 60)}s`;
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
-export function WorldMap({ endpoint, n, days, until: last, vods, players, initial }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string }) {
+export function WorldMap({ endpoint, n, days, until: last, vods, players, initial, world }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string; /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */ world?: { one: string[]; eight: string[]; base: string } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.15 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -50,6 +50,11 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   const [hover, setHover] = useState(-1);
   const [cursor, setCursor] = useState<{ x: number; z: number } | null>(null);
   const [sel, setSel] = useState(-1);
+  const [showWorld, setShowWorld] = useState(true);
+  const tiles = useMemo<WorldTiles | null>(
+    () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}` } : null),
+    [world],
+  );
 
   const from = days[d0] ?? 0;
   const until = days[d1 + 1] ?? last + 1;
@@ -82,7 +87,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
     const g = c.getContext("2d");
     if (!g) return;
     g.setTransform(r, 0, 0, r, 0, 0);
-    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint);
+    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null);
   });
   const fit = useCallback(
     (s: Scene) => {
@@ -96,7 +101,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => fit(scene));
@@ -231,6 +236,13 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
           <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
           <button type="button" onClick={() => fit(scene)}>Alles zeigen</button>
         </div>
+        {tiles && dim === 0 && (
+          <div className="gb__seg" role="group" aria-label="Hintergrund">
+            <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)} title="Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams">
+              Landschaft
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="wm-days">
