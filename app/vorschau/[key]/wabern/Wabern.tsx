@@ -48,7 +48,7 @@ type Node = {
   aim?: [number, number, string];
 };
 /** Fester Platz einer Gruppe, in Einheiten des Kreises (Mitte 0/0, Rand 1); `c` = reservierte Größe */
-type Spot = { u: number; v: number; c: number; until: number };
+type Spot = { u: number; v: number; c: number; until: number; at: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; star: boolean };
 
 const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
@@ -213,7 +213,7 @@ export function Wabern({ data }: { data: WabernData }) {
         }
         c = Math.min(c, 14);
         const r = bubbleR(c, head);
-        const others = [...spots.values()].map(px);
+        const others = [...spots].filter(([x]) => x !== g).map(([, o]) => px(o));
         let mx = 0;
         let my = 0;
         for (const nd of near) {
@@ -236,7 +236,7 @@ export function Wabern({ data }: { data: WabernData }) {
           const val = free < 0 ? free * 5 - 1e5 : near.length ? Math.min(free, head * 1.5) - pull : free;
           if (val > best.val) best = { x, y, val };
         }
-        const s: Spot = { u: (best.x - cx) / R, v: (best.y - cy) / R, c, until };
+        const s: Spot = { u: (best.x - cx) / R, v: (best.y - cy) / R, c, until, at: sec };
         spots.set(g, s);
         return s;
       };
@@ -279,7 +279,9 @@ export function Wabern({ data }: { data: WabernData }) {
               break;
             }
           if (when < 0) continue;
-          const sp = spots.get(g) ?? place(g, when);
+          // Noch unsichtbare Gruppen suchen sich laufend den Platz, der für ihre künftigen Mitglieder am nächsten liegt
+          let sp = spots.get(g);
+          if (!sp || (!groups.has(g) && !bubbles.has(g) && sec - sp.at > 0.8)) sp = place(g, when);
           const d = Math.hypot(cx + sp.u * R - nd.x, cy + sp.v * R - nd.y);
           const left = (when - t) / Math.max(1, L.speed);
           // Dringlichkeit: 1 heißt „jetzt los, sonst kommt man zu spät“
