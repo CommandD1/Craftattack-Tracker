@@ -281,8 +281,19 @@ export default function HowItWorks() {
               Aus der Farbe der Minimap (Netherstein, die Leere des End), der Höhe und Portal-Sprüngen (Nether-Koordinaten = Oberwelt ÷ 8), über den ganzen Stream
               hinweg geglättet. Einzelne Punkte können in der falschen Dimension landen.
             </dd>
+            <dt>Landschaft</dt>
+            <dd>
+              Die Oberwelt ist aus den Minimap-Bildern zusammengesetzt: Jedes Bild wird anhand der Koordinaten und der Drehung der Karte an seine Stelle gelegt,
+              je Block zählen die jüngsten Aufnahmen. Waypoints, der Kartenrand, Höhlenansicht und Nachtbilder werden herausgefiltert; an Nahtstellen sieht man
+              trotzdem Kanten.
+            </dd>
+            <dt>Waypoints</dt>
+            <dd>
+              Die farbigen Kästchen auf den Minimaps werden erkannt und je Spieler zu festen Punkten zusammengefasst. Gezeigt wird nur, was in vielen Bildern
+              an derselben Stelle auftaucht; der Buchstabe im Kästchen wird nicht gelesen.
+            </dd>
             <dt>Verzögerung</dt>
-            <dd>Positionen erscheinen erst nach 14 Tagen, damit niemand sieht, wo gerade jemand baut.</dd>
+            <dd>Positionen, Landschaft und Waypoints erscheinen erst nach 14 Tagen, damit niemand sieht, wo gerade jemand baut.</dd>
           </dl>
         </section>
 

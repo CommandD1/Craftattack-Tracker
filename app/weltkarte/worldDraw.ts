@@ -213,6 +213,16 @@ export interface WorldTiles {
   eight: ReadonlySet<string>;
   href: (level: 1 | 8, x: number, z: number) => string;
 }
+/** Waypoint eines Spielers, aus den Minimap-Bildern erkannt (Farbe des Kästchens, erste und letzte Sichtung) */
+export interface Waypoint {
+  p: string;
+  x: number;
+  z: number;
+  n: number;
+  c: string;
+  from: string;
+  to: string;
+}
 const TILE = 512;
 const tileCache = new Map<string, HTMLImageElement>();
 function tileImage(src: string, onLoad: () => void): HTMLImageElement | null {
@@ -251,7 +261,30 @@ function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: number, h
     }
 }
 
-export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null) {
+function waypoints(g: CanvasRenderingContext2D, list: readonly Waypoint[], players: MapPlayer[], s: Scene, v: View, w: number, h: number) {
+  const idx = new Map(players.map((pl, i) => [pl.id, i]));
+  const named = v.k >= 0.6;
+  g.font = "11px ui-monospace, monospace";
+  for (const wp of list) {
+    const pl = idx.get(wp.p);
+    if (pl === undefined || !shown(s, pl)) continue;
+    const x = Math.round((wp.x - v.x) * v.k + w / 2), z = Math.round((wp.z - v.z) * v.k + h / 2);
+    if (x < -20 || z < -20 || x > w + 20 || z > h + 20) continue;
+    g.fillStyle = playerColor(pl);
+    g.fillRect(x - 7, z - 7, 14, 14);
+    g.fillStyle = wp.c;
+    g.fillRect(x - 5, z - 5, 10, 10);
+    if (named) {
+      const t = players[pl].name;
+      g.fillStyle = "rgb(0 0 0 / 0.7)";
+      g.fillRect(x + 9, z - 8, g.measureText(t).width + 6, 16);
+      g.fillStyle = "#fff";
+      g.fillText(t, x + 12, z + 4);
+    }
+  }
+}
+
+export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, wps?: readonly Waypoint[] | null) {
   g.fillStyle = "#14111c";
   g.fillRect(0, 0, w, h);
   const bg = !!tiles && s.dim === 0;
@@ -303,6 +336,7 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
         if (im) g.drawImage(im, x, z, HEAD, HEAD);
       }
   }
+  if (wps?.length && s.dim === 0) waypoints(g, wps, players, s, v, w, h);
   if (hover >= 0 && s.mode !== "lapse") {
     g.strokeStyle = "#fff";
     g.lineWidth = 2;

@@ -364,7 +364,7 @@ export default function Datenschutz() {
                 Aus den öffentlichen <strong>Stream-Aufzeichnungen</strong> der Teilnehmer per Bildauswertung: wann ein
                 Teilnehmer mit wem im Voicechat des Servers war (angezeigt unter „Voicechat“), Nachrichten im Spielchat mit Name, Zeitpunkt und
                 Text (angezeigt unter „Ingame-Chat“, nur gut lesbare; wer eine Nachricht als falsch gelesen meldet, hinterlässt nur deren Kennung) sowie die
-                eingeblendeten Koordinaten (angezeigt unter „Weltkarte“, frühestens 14 Tage später). Ausgewertet werden nur Bildschirminhalte des Spiels,
+                eingeblendeten Koordinaten und die Minimap samt Waypoints (angezeigt unter „Weltkarte“, frühestens 14 Tage später). Ausgewertet werden nur Bildschirminhalte des Spiels,
                 keine Gesichter und kein Ton
               </li>
               <li>
