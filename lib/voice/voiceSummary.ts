@@ -94,3 +94,14 @@ export async function readVoicePublicDay(day: string): Promise<string | null> {
     return null;
   }
 }
+
+/** Tage der Voicechat-Zeitstrahl-Dateien (voice-public/index.json) */
+export type VoicePublicIndex = { made: string; days: { day: string; players: number; groups: number; minutes: number }[] };
+
+export async function loadVoicePublicIndex(): Promise<VoicePublicIndex | null> {
+  try {
+    return JSON.parse(await readFile(join(PUB, "index.json"), "utf8")) as VoicePublicIndex;
+  } catch {
+    return null;
+  }
+}
