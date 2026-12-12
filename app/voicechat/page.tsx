@@ -13,7 +13,14 @@ import { loadTracker } from "@/lib/core/data";
 import { num, hoursText } from "@/lib/ui/format";
 import { compareHref } from "@/lib/ui/compareHref";
 import { loadVoiceSummary } from "@/lib/voice/voiceSummary";
+import { getVoicePlayerTimes, getVoiceProfile } from "@/lib/voice/voiceChat";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMemory } from "@/components/PlayerMemory";
+import { duration } from "@/lib/ui/format";
+import { playerHref } from "@/lib/ui/playerHref";
 import "./voicechat.css";
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" });
 
 export const metadata: Metadata = {
   title: "Voicechat",
@@ -25,8 +32,8 @@ export const metadata: Metadata = {
  * Voicechat (Simple Voice Chat): Gruppen und Paare aus dem VOD-Scan des Videoprojekts (voice-summary.json, lib/voice/voiceSummary.ts).
  * Konflikte und Datenqualität stehen nur auf der versteckten Seite /vorschau/<key>/voicechat.
  */
-async function Voicechat() {
-  const [v, { state }] = await Promise.all([loadVoiceSummary(), loadTracker()]);
+async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat">["searchParams"] }) {
+  const [v, { state }, sp] = await Promise.all([loadVoiceSummary(), loadTracker(), searchParams]);
   if (!v)
     return (
       <Section>
@@ -40,6 +47,12 @@ async function Voicechat() {
   const players = v.players.filter((p) => p.hours > 0 && state.players[p.id]);
   const first = v.days[0]?.day, last = v.days.at(-1)?.day;
   const top = players[0];
+  // Ein Spieler gewählt (?spieler=…): nur seine Paare, Gruppen und Zeiten, dazu die Zahlen der Spielerseite
+  const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  const [prof, times] = sel ? await Promise.all([getVoiceProfile(sel), getVoicePlayerTimes(sel)]) : [null, null];
+  const myPairs = sel ? pairs.filter(([a, b]) => a === sel || b === sel) : pairs;
+  const myGroups = v.groups.filter((g) => g.ids.every((id) => state.players[id]) && (!sel || g.ids.includes(sel)));
+  const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: state.players[p.id]?.uuid }));
 
   return (
     <>
@@ -57,21 +70,40 @@ async function Voicechat() {
       </PageHead>
 
       <Section tone="ink" tight>
+        <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
+        <div className="vc-pick">
+          <PlayerPickNav players={pick} value={sel} base="/voicechat" label="Spieler" />
+          {sel && (
+            <p className="vc-pick__links">
+              <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=voice&spieler=${encodeURIComponent(sel)}`}>Alle Sitzungen</Link> ·{" "}
+              <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(sel)}`}>Zeitstrahl</Link>
+            </p>
+          )}
+        </div>
+        {sel && prof ? (
+          <dl className="grid st-figs">
+            <Fig tone="white" label="Zeit im Voicechat" hint={`In einer Gruppe mit mindestens einem weiteren Spieler${prof.days ? `, an ${num(prof.days)} Tagen` : ""}`}>{duration(Math.round(prof.hours * 3600))}</Fig>
+            <Fig tone="white" label="Sitzungen" hint={prof.longest ? `Längste: ${duration(prof.longest.seconds)} am ${shortDate(prof.longest.at)}` : "ab 10 Minuten"}>{num(prof.sessions)}</Fig>
+            <Fig tone="white" label="Mitspieler" hint="Ab 10 Minuten zusammen">{num(prof.partners.filter(([, x]) => x >= 600).length)}</Fig>
+            <Fig tone="white" label="Spricht" hint={prof.deaf ? `Anteil der Zeit in Gruppen · hört ${prof.deaf} % nicht zu` : "Anteil der Zeit in Gruppen"}>{prof.talk == null ? "–" : `${prof.talk} %`}</Fig>
+          </dl>
+        ) : (
         <dl className="grid st-figs">
           <Fig tone="white" label="Gruppenzeit" hint="Summe der Zeit aller Gruppen mit mindestens 2 erkannten Spielern; jede Gruppe zählt einmal, auch wenn sie mehrere Streamer zeigen">{hoursText(v.totals.groupHours)}</Fig>
           <Fig tone="white" label="Spieler in Gruppen">{num(players.length)}</Fig>
           <Fig tone="white" label="Größte Gruppe" hint={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr: ${v.largest.ids.map(name).join(", ")}` : undefined} unit="Spieler">{num(v.largest?.ids.length ?? 0)}</Fig>
           <Fig tone="white" label="Am meisten im Voicechat" hint={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined} unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</Fig>
         </dl>
+        )}
       </Section>
 
       <Section tone="paper" wrap="vc-cols">
         <div className="box" data-tone="white">
-          <h2 className="t-3">Am längsten zusammen</h2>
+          <h2 className="t-3">{sel ? `Am längsten mit ${name(sel)}` : "Am längsten zusammen"}</h2>
           <p className="vc-note">Zeit in derselben Gruppe · ⇄ vergleicht beide</p>
           <ShowMore height={720} label="Paare">
             <VoicePairs
-              pairs={pairs.slice(0, 60)}
+              pairs={myPairs.slice(0, 60)}
               people={people}
               extra={(a, b) => (
                 <Link className="vc-cmp" href={compareHref(a, b)} title={`${name(a)} und ${name(b)} vergleichen`} aria-label={`${name(a)} und ${name(b)} vergleichen`}>
@@ -86,12 +118,13 @@ async function Voicechat() {
           <p className="vc-note">Genau diese Spieler zusammen in einer Gruppe.</p>
           <ShowMore height={720} label="Gruppen">
             <VoiceGroups
-              groups={v.groups.filter((g) => g.ids.every((id) => state.players[id])).slice(0, 30)}
+              groups={myGroups.slice(0, 30)}
               people={people}
               note={(g) => `${g.ids.map(name).join(", ")} · zwischen ${dmTimeFmt.format(new Date(g.first))} und ${dmTimeFmt.format(new Date(g.last))}`}
             />
           </ShowMore>
-          {v.largest && (
+          {sel && myGroups.length === 0 && <p className="vc-note">Keine wiederkehrende Gruppe mit {name(sel)}.</p>}
+          {!sel && v.largest && (
             <p className="vc-note">
               Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
             </p>
@@ -99,6 +132,7 @@ async function Voicechat() {
         </div>
       </Section>
 
+      {!sel && (
       <Section title="Spieler" tone="white" wrap="stack">
         <p className="vc-note">
           Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler. „Spricht“ = Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv), „hört
@@ -155,17 +189,21 @@ async function Voicechat() {
           </div>
         </ShowMore>
       </Section>
+      )}
 
       <section className="block" data-tone="paper">
         <div className="wrap vc-cols">
           <div className="box" data-tone="white">
-            <h2 className="t-3">Je Tag</h2>
+            <h2 className="t-3">{sel ? `${name(sel)} je Tag` : "Je Tag"}</h2>
             <p className="vc-note">Tag anklicken = Zeitstrahl dieses Tages.</p>
             <ShowMore height={560} label="Tage">
-              <VoiceDays days={v.days} href={(day) => `/zeitstrahl?ansicht=voicechat&tag=${day}`} />
+              <VoiceDays
+                days={times ? times.days : v.days}
+                href={(day) => `/zeitstrahl?ansicht=voicechat&tag=${day}${sel ? `&spieler=${encodeURIComponent(sel)}` : ""}`}
+              />
             </ShowMore>
           </div>
-          <VoiceHours hours={v.hours} />
+          <VoiceHours hours={times ? times.hours : v.hours} />
         </div>
         <div className="wrap">
           <HowLink section="voicechat" />
@@ -175,10 +213,10 @@ async function Voicechat() {
   );
 }
 
-export default function Page() {
+export default function Page(props: PageProps<"/voicechat">) {
   return (
     <Suspense fallback={<PageSkeleton eyebrow="Community" title="Voicechat" />}>
-      <Voicechat />
+      <Voicechat searchParams={props.searchParams} />
     </Suspense>
   );
 }

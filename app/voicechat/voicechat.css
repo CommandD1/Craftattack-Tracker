@@ -30,3 +30,7 @@
   .vc-bars li { grid-template-columns: minmax(0, 1fr) 4.5em }
   .vc-bars .vc-bar { grid-column: 1 / -1; grid-row: 2 }
 }
+.vc-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 20px; }
+.vc-pick > :first-child { flex: 0 1 360px; min-width: 0; }
+.vc-pick__links { margin: 0; color: var(--paper); }
+.vc-pick__links a { color: inherit; }

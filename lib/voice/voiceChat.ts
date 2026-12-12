@@ -169,3 +169,33 @@ export async function getVoiceProfile(id: string): Promise<VoiceProfile | null> 
     made: sum.made,
   };
 }
+
+const berlinHourVoice = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
+
+/** Voicechat-Zeit eines Spielers je Tag (Berlin) und je Uhrzeit, aus seinen Sitzungen (für /voicechat?spieler=…) */
+export async function getVoicePlayerTimes(id: string): Promise<{ days: { day: string; groupHours: number; avgSize: number; players: number }[]; hours: number[] }> {
+  const db = await getDb();
+  const { rows } = await db.query<{ day: string; at: Date; seconds: number; with: string | null }>(
+    `SELECT to_char(at AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day, at, (meta->>'seconds')::int AS seconds, meta->>'with' AS with
+       FROM events WHERE type = 'voice_session' AND player = $1 ORDER BY at`,
+    [id],
+  );
+  const hours = Array<number>(24).fill(0);
+  const per = new Map<string, { sec: number; size: number; who: Set<string> }>();
+  for (const r of rows) {
+    const sec = Number(r.seconds) || 0;
+    const others = (r.with ?? "").split(",").filter(Boolean);
+    const d = per.get(r.day) ?? { sec: 0, size: 0, who: new Set<string>() };
+    d.sec += sec;
+    d.size += sec * (others.length + 1);
+    for (const o of others) d.who.add(o);
+    per.set(r.day, d);
+    // Sitzung minutenweise auf die Stunden verteilen
+    const t0 = r.at.getTime();
+    for (let m = 0; m < sec / 60; m += 5) hours[Number(berlinHourVoice.format(new Date(t0 + m * 60_000)))] += Math.min(5, sec / 60 - m) / 60;
+  }
+  const days = [...per]
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    .map(([day, d]) => ({ day, groupHours: d.sec / 3600, avgSize: d.sec ? Math.round((d.size / d.sec) * 10) / 10 : 0, players: d.who.size + 1 }));
+  return { days, hours };
+}
