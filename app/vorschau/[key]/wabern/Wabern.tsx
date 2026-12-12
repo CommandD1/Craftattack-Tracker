@@ -19,9 +19,9 @@ export interface WabernData {
 
 /** Tempo: Spielminuten je Sekunde */
 const SPEEDS = [
-  { key: "5", label: "Gemütlich" },
-  { key: "20", label: "Normal" },
-  { key: "60", label: "Turbo" },
+  { key: "3", label: "Gemütlich" },
+  { key: "8", label: "Normal" },
+  { key: "20", label: "Turbo" },
 ] as const;
 type Speed = (typeof SPEEDS)[number]["key"];
 
@@ -70,7 +70,7 @@ export function Wabern({ data }: { data: WabernData }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(true);
-  const [speed, setSpeed] = useState<Speed>("20");
+  const [speed, setSpeed] = useState<Speed>("8");
   const [minute, setMinute] = useState(() => firstMinute(data));
   const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0 });
   const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[] } | null>(null);
@@ -93,10 +93,12 @@ export function Wabern({ data }: { data: WabernData }) {
       im.src = headUrl(p.uuid ?? undefined, 32, p.id);
       return im;
     });
+    // Kurze Abstecher (unter 8 Minuten) bilden keine Blase, sonst rennt jemand nur für einen Moment quer über die Fläche
+    const voice = Object.fromEntries(Object.entries(data.voice).map(([id, l]) => [id, l.filter(([a, b]) => b - a >= 8)]));
     // Köpfe je Gruppe und Minute: damit lässt sich in die Zukunft schauen
-    const G = Math.max(0, ...Object.values(data.voice).flatMap((l) => l.map((x) => x[2]))) + 1;
+    const G = Math.max(0, ...Object.values(voice).flatMap((l) => l.map((x) => x[2]))) + 1;
     const cnt = Array.from({ length: G }, () => new Uint8Array(1441));
-    for (const list of Object.values(data.voice))
+    for (const list of Object.values(voice))
       for (const [a, b, g] of list) for (let m = Math.max(0, Math.floor(a)); m < Math.min(1441, Math.ceil(b)); m++) cnt[g][m]++;
     const countAt = (g: number, m: number) => cnt[g]?.[Math.max(0, Math.min(1440, Math.floor(m)))] ?? 0;
 
@@ -171,8 +173,8 @@ export function Wabern({ data }: { data: WabernData }) {
       const groups = new Map<number, Node[]>();
       for (const nd of nodes) {
         const id = data.players[nd.i].id;
-        const v = inside(data.voice[id], t);
-        const on = !!v || !!inside(data.online[id], t);
+        const v = inside(voice[id], t);
+        const on = !!v || !!inside(data.voice[id], t) || !!inside(data.online[id], t);
         if (on && !nd.on && nd.fade <= 0.02) nd.s = 0;
         nd.on = on;
         const g = on && v ? v[2] : null;
@@ -251,7 +253,7 @@ export function Wabern({ data }: { data: WabernData }) {
       const seek = new Map<Node, { g: number; when: number }>();
       for (const nd of nodes) {
         if (!nd.on || nd.g !== null) continue;
-        const list = data.voice[data.players[nd.i].id];
+        const list = voice[data.players[nd.i].id];
         if (!list) continue;
         for (const [a, b, g] of list) {
           if (b <= t || a >= t + horizon) continue;
@@ -320,7 +322,7 @@ export function Wabern({ data }: { data: WabernData }) {
 
       // Bewegung: jeder hat eine Wunschgeschwindigkeit, die Geschwindigkeit folgt ihr weich und ist begrenzt
       const vWander = head * 0.9;
-      const vMax = head * 2.6;
+      const vMax = head * 3;
       for (const nd of nodes) {
         if (!nd.on) {
           // Weg: langsam nach außen und dabei verblassen
@@ -455,7 +457,8 @@ export function Wabern({ data }: { data: WabernData }) {
         if (!A.on || A.s < 0.3) continue;
         for (let b = a + 1; b < n; b++) {
           const B = nodes[b];
-          if (!B.on || B.s < 0.3) continue;
+          // wer zu einer anderen Gruppe gehört, läuft einfach drüber
+          if (!B.on || B.s < 0.3 || A.g !== B.g) continue;
           const dx = B.x - A.x;
           const dy = B.y - A.y;
           const d = Math.hypot(dx, dy) || 0.01;
