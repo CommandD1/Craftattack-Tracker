@@ -20,3 +20,8 @@
 .wb__time input { width: 100%; accent-color: #ff6f9c; }
 .wb__ends { grid-column: 2; display: flex; justify-content: space-between; opacity: .6; }
 .wb__wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--font-display); color: var(--ink); opacity: .7; pointer-events: none; }
+.wb__focus { min-width: min(260px, 100%); }
+.wb__canvas { cursor: pointer; }
+.wb__info { position: absolute; left: 10px; bottom: 10px; right: 10px; margin: 0; padding: 6px 10px; width: fit-content; max-width: calc(100% - 20px); background: rgba(255,255,255,.85); border: 2px solid var(--ink); font-size: .9rem; pointer-events: none; }
+.wb__strip { grid-column: 2; position: relative; height: 10px; background: rgba(43,22,64,.08); border: 1px solid rgba(43,22,64,.2); }
+.wb__strip i { position: absolute; top: 0; bottom: 0; border-right: 1px solid rgba(43,22,64,.15); }
