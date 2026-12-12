@@ -44,6 +44,8 @@ type Node = {
   phase: number;
   /** Zeitpunkt (s) des letzten Gruppenwechsels: kleiner Hüpfer */
   hop: number;
+  /** Ziel (nur für die Debug-Ansicht) */
+  aim?: [number, number, string];
 };
 /** Fester Platz einer Gruppe, in Einheiten des Kreises (Mitte 0/0, Rand 1); `c` = reservierte Größe */
 type Spot = { u: number; v: number; c: number; until: number };
@@ -84,6 +86,7 @@ export function Wabern({ data }: { data: WabernData }) {
     if (!cv) return;
     const ctx = cv.getContext("2d")!;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const debug = new URLSearchParams(window.location.search).has("debug");
     const n = data.players.length;
     const imgs = data.players.map((p) => {
       const im = new Image();
@@ -367,6 +370,7 @@ export function Wabern({ data }: { data: WabernData }) {
           const tx = p.x + Math.cos(a) * rr + (reduce ? 0 : Math.sin(sec * 0.7 + nd.phase) * head * 0.06);
           const ty = p.y + Math.sin(a) * rr + (reduce ? 0 : Math.cos(sec * 0.6 + nd.phase) * head * 0.06);
           wx = (tx - nd.x) * 1.6;
+          nd.aim = [tx, ty, "#e00"];
           wy = (ty - nd.y) * 1.6;
           cap = vMax;
         } else {
@@ -431,6 +435,11 @@ export function Wabern({ data }: { data: WabernData }) {
             wy -= ((nd.y - cy) / dc) * (dc - edge) * 3;
             cap = Math.max(cap, vWander * 1.5);
           }
+        }
+        if (nd.g === null) {
+          const go = seek.get(nd);
+          const sp = go ? spots.get(go.g) : undefined;
+          nd.aim = sp ? [cx + sp.u * R, cy + sp.v * R, "#06c"] : undefined;
         }
         const wl = Math.hypot(wx, wy);
         if (wl > cap) {
@@ -514,6 +523,25 @@ export function Wabern({ data }: { data: WabernData }) {
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
+      }
+
+      if (debug) {
+        ctx.lineWidth = 1;
+        for (const nd of nodes)
+          if (nd.on && nd.aim) {
+            ctx.strokeStyle = nd.aim[2];
+            ctx.beginPath();
+            ctx.moveTo(nd.x, nd.y);
+            ctx.lineTo(nd.aim[0], nd.aim[1]);
+            ctx.stroke();
+          }
+        (window as unknown as Record<string, unknown>).__wb = {
+          t,
+          head,
+          R,
+          nodes: nodes.filter((nd) => nd.on).map((nd) => ({ i: nd.i, x: nd.x, y: nd.y, g: nd.g, v: Math.hypot(nd.vx, nd.vy), aim: nd.aim })),
+          spots: [...spots].map(([g, sp]) => ({ g, x: cx + sp.u * R, y: cy + sp.v * R, c: sp.c, n: groups.get(g)?.length ?? 0 })),
+        };
       }
 
       // Köpfe
