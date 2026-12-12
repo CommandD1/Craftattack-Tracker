@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Seg } from "@/components/Seg";
 import { PlayerSearch } from "@/components/PlayerSearch";
+import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 import { postJson } from "@/lib/ui/postJson";
 import { headUrl } from "@/lib/ui/format";
@@ -21,6 +22,10 @@ export interface WabernData {
   voice: Record<string, [number, number, number][]>;
   /** Farbnummer je Gruppe */
   colors: number[];
+  /** Live-Abschnitte je Spieler (Minuten ab `start`), Aufzeichnung mit Position am Abschnittsanfang (Sekunden) */
+  live: Record<string, { a: number; b: number; vod: { kind: "twitch" | "youtube"; id: string; offset: number } | null; youtube?: boolean }[]>;
+  /** AFK-Abschnitte je Spieler (Minuten ab `start`), Art: Mobs oder Blöcke farmen */
+  afk: Record<string, [number, number, string | null][]>;
 }
 
 /** Tempo: Spielminuten je Sekunde */
@@ -45,8 +50,26 @@ type Day = { data: WabernData; plan: Plan; imgs: HTMLImageElement[]; shown: Show
 const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
+const TWITCH = "#9146ff";
+const YOUTUBE = "#ff0033";
+/** Live-Abschnitt (mit Plattform) bzw. AFK-Art zur Minute t, sonst null */
+const liveAt = (D: WabernData, id: string, t: number) => D.live[id]?.find((x) => x.a <= t && t < x.b) ?? null;
+const afkAt = (D: WabernData, id: string, t: number) => D.afk[id]?.find(([a, b]) => a <= t && t < b) ?? null;
+const AFK_LABEL: Record<string, string> = { mobs: "AFK, farmt Mobs", blocks: "AFK, baut Blöcke ab" };
+/** Zusatz „live“/„AFK“ für Sätze und Tooltips */
+function status(D: WabernData, id: string, t: number) {
+  const l = liveAt(D, id, t);
+  const a = afkAt(D, id, t);
+  return [l ? (l.youtube ? "live auf YouTube" : "live") : "", a ? (a[2] ? AFK_LABEL[a[2]] : "AFK") : ""].filter(Boolean);
+}
+
 /** Was der fokussierte Spieler gerade tut, in einem Satz */
 function describe(P: Plan, D: WabernData, fp: number, k: number): string {
+  const extra = status(D, D.players[fp].id, k * P.dtm);
+  return [doing(P, D, fp, k), ...extra].join(" · ");
+}
+
+function doing(P: Plan, D: WabernData, fp: number, k: number): string {
   const i = fp * P.K + k;
   if (P.vis[i] <= 0) {
     let j = k;
@@ -75,8 +98,8 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
   const [speed, setSpeed] = useState<Speed>("8");
   const [minute, setMinute] = useState(720);
   const [ready, setReady] = useState(false);
-  const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0 });
-  const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[] } | null>(null);
+  const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0, live: 0 });
+  const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[]; note: string } | null>(null);
   // Fokus auf einen Spieler: ?spieler=<id> wählt, ?spieler= (leer) heißt alle, ohne Angabe gilt der zuletzt gewählte
   const [focus, setFocus] = useState<string | null>(spieler || null);
   const [focusInfo, setFocusInfo] = useState("");
@@ -382,6 +405,27 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.setLineDash([]);
       }
 
+      // Live: kleiner Punkt in Twitch- bzw. YouTube-Farbe oben rechts; AFK: „z“ oben links
+      const badge = (sx: number, sy: number, size: number, id: string) => {
+        const l = liveAt(D, id, t);
+        if (l) {
+          const r = Math.max(3, size * 0.17);
+          ctx.beginPath();
+          ctx.arc(sx + size, sy, r, 0, 2 * Math.PI);
+          ctx.fillStyle = l.youtube ? YOUTUBE : TWITCH;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#fff";
+          ctx.stroke();
+        }
+        if (afkAt(D, id, t)) {
+          ctx.font = `700 ${Math.max(9, Math.round(size * 0.4))}px system-ui, sans-serif`;
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = "#2b1640";
+          ctx.fillText("z", sx - 2, sy + 2);
+        }
+      };
+
       // Köpfe
       ctx.imageSmoothingEnabled = false;
       let focusAt: { x: number; y: number; size: number } | null = null;
@@ -430,8 +474,10 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
           }
           continue;
         }
-        // im Fokus treten alle zurück, die nicht in seiner Blase sitzen
-        ctx.globalAlpha = Math.min(1, vis * 1.3) * (fp >= 0 && !(fg >= 0 && grp === fg) ? 0.3 : 1);
+        // im Fokus treten alle zurück, die nicht in seiner Blase sitzen; wer AFK ist, wirkt blass
+        const id = D.players[p].id;
+        const away = afkAt(D, id, t) ? 0.5 : 1;
+        ctx.globalAlpha = Math.min(1, vis * 1.3) * (fp >= 0 && !(fg >= 0 && grp === fg) ? 0.3 : 1) * away;
         ctx.fillStyle = "rgba(43,22,64,.25)";
         ctx.fillRect(sx + 3, sy + 4, size, size);
         ctx.fillStyle = "#fff";
@@ -442,6 +488,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
           ctx.fillStyle = PALETTE[p % PALETTE.length];
           ctx.fillRect(sx, sy, size, size);
         }
+        badge(sx, sy, size, id);
         ctx.globalAlpha = 1;
         if (ptr) {
           const d = Math.hypot(ptr.x - sh.x, ptr.y - sh.y);
@@ -461,6 +508,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.strokeRect(sx - 4.5, sy - 4.5, size + 9, size + 9);
         const im = imgs[fp];
         if (im.complete && im.naturalWidth) ctx.drawImage(im, sx, sy, size, size);
+        badge(sx, sy, size, D.players[fp].id);
         // Name darunter
         const name = D.players[fp].name;
         ctx.font = "600 13px system-ui, sans-serif";
@@ -494,13 +542,15 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
 
       if (now - statsAt > 250) {
         statsAt = now;
-        setStats({ online: P.online[k0], voice: P.inVoice[k0], groups: P.groups[k0] });
+        let lv = 0;
+        for (let q = 0; q < n; q++) if (P.vis[q * P.K + k0] > 0 && liveAt(D, D.players[q].id, t)) lv++;
+        setStats({ online: P.online[k0], voice: P.inVoice[k0], groups: P.groups[k0], live: lv });
         if (!L.scrub) setMinute(Math.floor(t));
         setFocusInfo(fp < 0 ? (L.focus ? "ist an diesem Tag nicht dabei" : "") : describe(P, D, fp, k0));
         if (best) {
           const g = shown[best.p].grp;
           const mates = g >= 0 ? shown.flatMap((s, q) => (q !== best!.p && s.on && s.grp === g ? [D.players[q].name] : [])) : [];
-          setHover({ x: shown[best.p].x, y: shown[best.p].y, name: D.players[best.p].name, with: mates });
+          setHover({ x: shown[best.p].x, y: shown[best.p].y, name: D.players[best.p].name, with: mates, note: status(D, D.players[best.p].id, t).join(" · ") });
         } else setHover(null);
       }
       raf = requestAnimationFrame(frame);
@@ -542,7 +592,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
           />
         </div>
         <p className="wb__stats" aria-live="off">
-          <b>{stats.online}</b> online · <b>{stats.voice}</b> im Voicechat · <b>{stats.groups}</b> Grüppchen
+          <b>{stats.online}</b> online · <b>{stats.live}</b> live · <b>{stats.voice}</b> im Voicechat · <b>{stats.groups}</b> Grüppchen
         </p>
       </div>
       <div className="wb__stage">
@@ -571,6 +621,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         {hover && (
           <div className="wb__tip" style={{ left: hover.x, top: hover.y }}>
             <b>{hover.name}</b>
+            {hover.note && <span>{hover.note}</span>}
             {hover.with.length > 0 && <span>mit {hover.with.join(", ")}</span>}
           </div>
         )}
@@ -598,12 +649,44 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
             {strip.map((x, j) => (
               <i key={j} title={x.label} style={{ left: `${x.l * 100}%`, width: `${x.w * 100}%`, background: x.col }} />
             ))}
+            {focus &&
+              (day.afk[focus] ?? []).map(([a, b, kind], j) => (
+                <i key={`a${j}`} className="wb__afk" data-kind={kind ?? undefined} title={kind ? AFK_LABEL[kind] : "AFK"} style={{ left: `${(a / 1440) * 100}%`, width: `${((b - a) / 1440) * 100}%` }} />
+              ))}
+          </span>
+        )}
+        {focus && (day.live[focus]?.length ?? 0) > 0 && (
+          // Live-Abschnitte wie im Zeitstrahl: Klick öffnet die Aufzeichnung an dieser Stelle
+          <span className="wb__vods">
+            {day.live[focus]!.map((x, j) => {
+              const mid = ((x.a + x.b) / 2 / 1440) * 100;
+              const name = day.players.find((p) => p.id === focus)?.name ?? focus;
+              return (
+                <GanttLiveSegment
+                  key={j}
+                  className={`wb__vod${x.youtube ? " wb__vod--youtube" : ""}`}
+                  vod={x.vod ? { kind: x.vod.kind, id: x.vod.id } : null}
+                  startOffset={x.vod ? x.vod.offset : null}
+                  start={day.start + x.a * 60_000}
+                  end={day.start + x.b * 60_000}
+                  style={{ left: `${(x.a / 1440) * 100}%`, width: `${Math.max(0.3, ((x.b - x.a) / 1440) * 100)}%` }}
+                  edge={mid > 72 ? "right" : mid < 18 ? "left" : undefined}
+                  tip={`${name} · live ${x.youtube ? "auf YouTube " : ""}${clock.format(day.start + x.a * 60_000)}–${clock.format(day.start + x.b * 60_000)}${x.vod ? "" : " · keine Aufzeichnung"}`}
+                />
+              );
+            })}
           </span>
         )}
         <span className="wb__ends">
           <small>6 Uhr</small>
           <small>6 Uhr</small>
         </span>
+        {focus && strip.length > 0 && (
+          <small className="wb__legend">
+            Obere Leiste: Farbe = Gruppe, weiß = ohne Gruppe, schraffiert = AFK. Untere: live (lila Twitch, rot nur YouTube), Klick öffnet die
+            Aufzeichnung an dieser Stelle.
+          </small>
+        )}
       </label>
     </div>
   );

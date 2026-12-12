@@ -2,6 +2,10 @@ import "server-only";
 import { getState } from "@/lib/core/store";
 import { getAllSessions } from "@/lib/players/sessions";
 import { readVoicePublicDay, type VoicePublicDay } from "@/lib/voice/voiceSummary";
+import { getLiveSessions } from "@/lib/players/liveSessions";
+import { clip, getAfkSpans } from "@/lib/players/afk";
+import { findVodAt } from "@/lib/twitch/twitch";
+import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
 import type { WabernData } from "./Wabern";
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
@@ -49,7 +53,45 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
     (id) => players[id],
   );
   ids.sort((a, b) => players[a]!.name.localeCompare(players[b]!.name, "de"));
+
+  // Live (Twitch, sonst YouTube) und AFK wie im Zeitstrahl; Aufzeichnung je Live-Abschnitt mit Position am Anfang
+  const end = Math.min(t0 + 24 * 3_600_000, now);
+  const [lives, afkAll, yt] = await Promise.all([getLiveSessions(), getAfkSpans(t0, end, now), getYoutubeLives()]);
+  const liveAll = clip(lives, t0, end, now);
+  const keep = new Set(ids);
+  const min = (t: number) => Math.round(((t - t0) / 60_000) * 10) / 10;
+  const live: WabernData["live"] = {};
+  const afk: WabernData["afk"] = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      const login = players[id]?.twitchLogin ?? players[id]?.live?.login;
+      const out: WabernData["live"][string] = [];
+      for (const [a, b] of liveAll.get(id) ?? []) {
+        const tw = login ? await findVodAt(login, a).catch(() => null) : null;
+        const y = tw ? null : yt.find((x) => x.player === id && x.start < b && x.end > a);
+        out.push({
+          a: min(a),
+          b: min(b),
+          vod: tw ? { kind: "twitch", id: tw.vodId, offset: tw.offset } : y ? { kind: "youtube", id: y.id, offset: Math.max(0, (a - y.start) / 1000) } : null,
+        });
+      }
+      // nur auf YouTube gestreamt
+      for (const x of yt) {
+        if (x.player !== id || x.start >= end || x.end <= t0) continue;
+        const a = Math.max(x.start, t0);
+        const b = Math.min(x.end, end);
+        if (b > a && !out.some((o) => o.a < min(b) && o.b > min(a))) out.push({ a: min(a), b: min(b), vod: { kind: "youtube", id: x.id, offset: (a - x.start) / 1000 }, youtube: true });
+      }
+      if (out.length) live[id] = out.sort((x, y) => x.a - y.a);
+      const sp = afkAll.get(id);
+      if (sp?.length) afk[id] = sp.map(([a, b, kind]) => [min(a), min(b), kind ?? null]);
+    }),
+  );
+  for (const id of Object.keys(live)) if (!keep.has(id)) delete live[id];
+
   return {
+    live,
+    afk,
     day: file.day,
     next,
     start: t0,
