@@ -93,8 +93,20 @@ export function Wabern({ data }: { data: WabernData }) {
       im.src = headUrl(p.uuid ?? undefined, 32, p.id);
       return im;
     });
-    // Kurze Abstecher (unter 8 Minuten) bilden keine Blase, sonst rennt jemand nur für einen Moment quer über die Fläche
-    const voice = Object.fromEntries(Object.entries(data.voice).map(([id, l]) => [id, l.filter(([a, b]) => b - a >= 8)]));
+    // Man sieht einen Spieler nur, wenn ein Streamer gerade die Voicechat-Anzeige zeigt: Lücken bis 20 Minuten in
+    // derselben Gruppe gelten als drin geblieben. Danach bilden kurze Abstecher (unter 8 Minuten) keine Blase, sonst
+    // rennt jemand nur für einen Moment quer über die Fläche.
+    const voice = Object.fromEntries(
+      Object.entries(data.voice).map(([id, l]) => {
+        const out: [number, number, number][] = [];
+        for (const [a, b, g] of [...l].sort((x, y) => x[0] - y[0])) {
+          const back = out.findLast((x) => x[2] === g);
+          if (back && a - back[1] <= 20 && out.every((x) => x === back || x[1] <= back[1] || x[1] - x[0] < 8)) back[1] = Math.max(back[1], b);
+          else out.push([a, b, g]);
+        }
+        return [id, out.filter(([a, b]) => b - a >= 8)];
+      }),
+    );
     // Köpfe je Gruppe und Minute: damit lässt sich in die Zukunft schauen
     const G = Math.max(0, ...Object.values(voice).flatMap((l) => l.map((x) => x[2]))) + 1;
     const cnt = Array.from({ length: G }, () => new Uint8Array(1441));
