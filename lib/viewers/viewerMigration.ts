@@ -562,6 +562,8 @@ export interface PlayerDay {
   vods: VodSpan[];
   /** Tage, an denen der Spieler live war, neueste zuerst */
   days: string[];
+  /** Ende des angezeigten Abschnitts (ms): Mitternacht oder das Ende des letzten an diesem Tag begonnenen Streams */
+  end: number;
 }
 
 /** Zugewanderte Zuschauer erscheinen im Verlauf ab so vielen */
@@ -685,25 +687,35 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
   const [base, flows, caDays] = await Promise.all([getBase(), getFlows(ca), ca === "alle" ? null : getCaDays()]);
   const s = base.series.get(id);
   if (!s || s.t.length === 0) return null;
-  let daySet = new Set<string>();
-  for (let i = 0; i < s.t.length; i += 10) daySet.add(dayOf(s.t[i] * 60_000));
-  daySet.add(dayOf(s.t[s.t.length - 1] * 60_000));
-  if (caDays) daySet = new Set(caDays.live[id] ?? []);
+  // Ein Stream gehört zum Tag, an dem er begann: Was nach Mitternacht weiterläuft, ist kein eigener Tag
+  // (mit Filter: wenn er während des Streams vor oder nach Mitternacht auf CraftAttack live war)
+  const caSet = caDays ? new Set(caDays.live[id] ?? []) : null;
+  const daySet = new Set<string>();
+  for (let i = 0; i < s.t.length; i++) {
+    if (i > 0 && s.sess[i] === s.sess[i - 1]) continue;
+    const d = dayOf(s.sess[i] * 60_000);
+    if (!caSet || caSet.has(d) || caSet.has(dayOf(s.send[i] * 60_000))) daySet.add(d);
+  }
   if (!daySet.size) return null;
   const days = [...daySet].sort().reverse();
   const day = wanted && daySet.has(wanted) ? wanted : days[0];
-  const [a, b] = dayBounds(day);
+  const [a, midnight] = dayBounds(day);
   const t0 = a / 60_000;
-  const t1 = b / 60_000;
+  const tMid = midnight / 60_000;
   const points: [number, number][] = [];
-  for (let i = lowerBound(s.t, t0); i < s.t.length && s.t[i] < t1; i++) points.push([s.t[i] * 60_000, s.v[i]]);
+  const i0 = lowerBound(s.t, t0);
+  let i1 = i0;
+  for (; i1 < s.t.length && s.sess[i1] < tMid; i1++) if (s.sess[i1] >= t0) points.push([s.t[i1] * 60_000, s.v[i1]]);
+  const t1 = Math.max(tMid, points.length ? points[points.length - 1][0] / 60_000 + 1 : tMid);
+  const b = t1 * 60_000;
 
   // Ereignisse auch 30 Min vor/nach dem Tag sammeln: Sie erklären Änderungen kurz vor Mitternacht; angezeigt
   // werden am Ende nur die des Tages
   const markers: ChartMarker[] = [];
   const inDay = (x: number) => x >= t0 - 30 && x < t1 + 30;
   for (const st of base.starts) if (st.b === id && inDay(st.t0)) markers.push({ at: st.t0 * 60_000, kind: "own_start" });
-  for (let i = lowerBound(s.t, t0); i < s.t.length && s.t[i] < t1; i++) {
+  for (let i = i0; i < i1; i++) {
+    if (s.sess[i] < t0) continue;
     if (s.send[i] === s.t[i] && covered(base, s.t[i], s.t[i] + 15)) markers.push({ at: s.t[i] * 60_000, kind: "own_end" });
   }
   for (const r of base.raids) {
@@ -865,8 +877,10 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
   const vods: VodSpan[] = login
     ? (await Promise.race([vodsBetween(login, a, b).catch(() => []), new Promise<[]>((r) => setTimeout(() => r([]), 4000))])).map((v) => ({ from: v.start, to: v.end, vodId: v.id, vodStart: v.start }))
     : [];
-  const shown = markers.filter((m) => m.at >= a && m.at < b);
-  return { id, day, points, trend, noise: Math.round(noise), competition, markers: shown, anomalies, vods, days };
+  // Ohne den Rest des Vortags-Streams nach Mitternacht: erst ab kurz vor dem ersten eigenen Punkt
+  const shownFrom = Math.max(a, (points[0]?.[0] ?? a) - 30 * 60_000);
+  const shown = markers.filter((m) => m.at >= shownFrom && m.at < b);
+  return { id, day, points, trend, noise: Math.round(noise), competition, markers: shown, anomalies, vods, days, end: b };
 }
 
 /* ------------------------------------------------------------------ Zwischenspeicher */
@@ -1046,7 +1060,8 @@ export async function getStreamerSeason(id: string, caOnly = false): Promise<Str
   const per = new Map<string, { v: number; n: number; share: number; others: number; first: number; last: number }>();
   for (let i = 0; i < s.t.length; i++) {
     if (s.t[i] - s.sess[i] < 30) continue;
-    const d = dayOf(s.t[i] * 60_000);
+    // Tag des Streambeginns: Was nach Mitternacht weiterläuft, zählt zum Vortag
+    const d = dayOf(s.sess[i] * 60_000);
     const k = Math.floor(s.t[i] / 5);
     const total = tot.get(k) ?? 0;
     const c = per.get(d) ?? { v: 0, n: 0, share: 0, others: 0, first: s.t[i], last: s.t[i] };
