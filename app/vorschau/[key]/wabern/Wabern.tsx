@@ -113,6 +113,8 @@ export function Wabern({ data: fresh, endpoint }: { data: WabernData; endpoint: 
       cur = to;
       before = [...bubbles.values()];
       bubbles = new Map();
+      // Tag und Uhrzeit zusammen setzen, sonst zeigt die Uhr kurz den neuen Tag mit der alten Zeit
+      setMinute(Math.floor(live.current.minute));
       setDay(to.data);
       prepare(to);
     };
