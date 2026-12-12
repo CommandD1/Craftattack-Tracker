@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Seg } from "@/components/Seg";
+import { postJson } from "@/lib/ui/postJson";
 import { headUrl } from "@/lib/ui/format";
 import { H, makePlan, type Plan } from "./plan";
 
 export interface WabernData {
   day: string;
+  /** folgender Tag mit Daten (für den nahtlosen Übergang) oder null */
+  next: string | null;
   /** Beginn des Spieltags (06:00 Berlin) in ms */
   start: number;
   players: { id: string; name: string; uuid: string | null }[];
@@ -31,14 +34,20 @@ const PALETTE = ["#ff8fab", "#7bdff2", "#b2f7a5", "#ffd166", "#c3a6ff", "#ff9f6e
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; star: boolean };
 /** Was auf dem Bildschirm steht (gleitet weich zum Plan) */
-type Shown = { x: number; y: number; on: boolean; grp: number; hop: number };
+type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
+/** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
+type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
+type Day = { data: WabernData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[] };
 
 const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
-export function Wabern({ data: fresh }: { data: WabernData }) {
+export function Wabern({ data: fresh, endpoint }: { data: WabernData; endpoint: string }) {
   // Die Seite holt jede Minute frische Serverdaten; für denselben Tag behalten wir die ersten, sonst finge die
   // Animation jedes Mal von vorn an
   const [data] = useState(fresh);
+  // Der gerade gezeigte Tag (nach dem Übergang der nächste)
+  const [day, setDay] = useState(fresh);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -59,15 +68,57 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
     if (!cv) return;
     const ctx = cv.getContext("2d")!;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const n = data.players.length;
-    const imgs = data.players.map((p) => {
-      const im = new Image();
-      im.src = headUrl(p.uuid ?? undefined, 32, p.id);
+    const heads = new Map<string, HTMLImageElement>();
+    const head0 = (p: WabernData["players"][number]) => {
+      let im = heads.get(p.id);
+      if (!im) {
+        im = new Image();
+        im.src = headUrl(p.uuid ?? undefined, 32, p.id);
+        heads.set(p.id, im);
+      }
       return im;
-    });
-    let plan: Plan | null = null;
-    const shown: Shown[] = data.players.map(() => ({ x: 0, y: 0, on: false, grp: -1, hop: -9 }));
-    const bubbles = new Map<number, { x: number; y: number; r: number; s: number; live: boolean }>();
+    };
+    const blank = (): Shown => ({ x: 0, y: 0, on: false, grp: -1, lastGrp: -1, hop: -9 });
+    let cur: Day | null = null;
+    // nächster Tag: undefined = wird noch geholt und geplant, null = keiner da
+    let next: Day | null | undefined = undefined;
+    let stopped = false;
+    // Den Folgetag gleich im Voraus holen und ab dem Endzustand des aktuellen Tages planen
+    const prepare = (from: Day) => {
+      next = undefined;
+      if (!from.data.next) {
+        next = null;
+        return;
+      }
+      postJson<{ data: WabernData }>(endpoint, { day: from.data.next })
+        .then(({ data: d }) => {
+          if (stopped) return;
+          setTimeout(() => {
+            if (stopped) return;
+            const plan = makePlan({ ids: d.players.map((p) => p.id), online: d.online, voice: d.voice, carry: from.plan.carry });
+            next = { data: d, plan, imgs: d.players.map(head0), shown: d.players.map(blank) };
+          }, 0);
+        })
+        .catch(() => {
+          next = null;
+        });
+    };
+    // Übergang: dieselben Köpfe behalten ihre angezeigte Position, nur die Gruppennummern beginnen neu
+    const advance = (to: Day, from: Day) => {
+      const old = new Map(from.data.players.map((p, i) => [p.id, from.shown[i]]));
+      to.data.players.forEach((p, i) => {
+        const o = old.get(p.id);
+        if (o) to.shown[i] = { ...o, grp: -2, lastGrp: -2 };
+      });
+      cur = to;
+      before = [...bubbles.values()];
+      bubbles = new Map();
+      setDay(to.data);
+      prepare(to);
+    };
+    let bubbles = new Map<number, Bubble>();
+    // Blasen des Vortags: bleibt eine über 6 Uhr stehen, übernimmt die neue Nummer sie ohne Neuerscheinen
+    let before: Bubble[] = [];
     const sparks: Spark[] = [];
     let W = 0;
     let Hh = 0;
@@ -117,15 +168,25 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
       ctx.strokeStyle = "rgba(255,255,255,.6)";
       ctx.stroke();
       ctx.restore();
-      if (!plan) {
+      if (!cur) {
         raf = requestAnimationFrame(frame);
         return;
       }
-      const P = plan;
       if (L.playing && !L.scrub) {
         L.minute += dt * L.speed;
-        if (L.minute >= 1440) L.minute = 0;
+        if (L.minute >= 1440) {
+          if (next) {
+            L.minute -= 1440;
+            advance(next, cur);
+          } else {
+            // Folgetag noch nicht fertig: am Tagesende warten; gibt es keinen, anhalten
+            L.minute = 1440 - 1e-3;
+            if (next === null) setPlaying(false);
+          }
+        }
       }
+      const { plan: P, data: D, imgs, shown } = cur;
+      const n = D.players.length;
       const t = L.minute;
       const kf = Math.min(P.K - 1, t / P.dtm);
       const k0 = Math.floor(kf);
@@ -145,19 +206,30 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
         const y = Y(b0.y * (1 - f) + b1.y * f);
         const r = (b0.r * (1 - f) + b1.r * f) * R;
         const b = bubbles.get(g);
-        if (!b) {
-          bubbles.set(g, { x, y, r, s: 0, live: true });
-          burst(x, y, PALETTE[(data.colors[g] ?? g) % PALETTE.length], 7, true);
+        const kept = b ? -1 : before.findIndex((o) => Math.hypot(o.x - x, o.y - y) < 3);
+        if (kept >= 0) {
+          bubbles.set(g, { ...before[kept], x, y, r, live: true });
+          before.splice(kept, 1);
+        } else if (!b) {
+          // Farbe bleibt an der Blase, auch wenn sie über den Tageswechsel eine neue Nummer bekommt
+          const col = PALETTE[(D.colors[g] ?? g) % PALETTE.length];
+          bubbles.set(g, { x, y, r, s: 0, live: true, col });
+          burst(x, y, col, 7, true);
         } else Object.assign(b, { x, y, r, live: true });
+      }
+      // nicht übernommene Blasen des Vortags blenden aus
+      for (const [j, o] of [...before.entries()].reverse()) {
+        o.s -= o.s * Math.min(1, dt * 3);
+        if (o.s < 0.02) before.splice(j, 1);
       }
       for (const [g, b] of bubbles) {
         b.s += ((b.live ? 1 : 0) - b.s) * Math.min(1, dt * 3);
         if (!b.live && b.s < 0.02) bubbles.delete(g);
       }
-      for (const [g, b] of bubbles) {
+      for (const [g, b] of [...before.map((o) => [-1, o] as const), ...bubbles]) {
         const r = b.r * (0.5 + 0.5 * b.s) + head * 0.1;
         ctx.globalAlpha = Math.min(1, b.s * 1.2);
-        const col = PALETTE[(data.colors[g] ?? g) % PALETTE.length];
+        const col = b.col;
         ctx.beginPath();
         for (let k = 0; k <= 48; k++) {
           const a = (k / 48) * 2 * Math.PI;
@@ -196,17 +268,8 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
           sh.on = false;
           continue;
         }
-        let x = X(at(P.x, p));
-        let y = Y(at(P.y, p));
-        // Spielpartner kreisen umeinander
-        const b = P.buddy[p * P.K + k0];
-        if (b >= 0 && P.buddy[b * P.K + k0] === p && !reduce) {
-          const mx = (x + X(at(P.x, b))) / 2;
-          const my = (y + Y(at(P.y, b))) / 2;
-          const spin = sec * 1.2 + (p < b ? 0 : Math.PI);
-          x = mx + Math.cos(spin) * head * 0.75;
-          y = my + Math.sin(spin) * head * 0.75;
-        }
+        const x = X(at(P.x, p));
+        const y = Y(at(P.y, p));
         const grp = P.grp[p * P.K + k0];
         if (!sh.on || Math.hypot(sh.x - x, sh.y - y) > R * 0.3) {
           // neu oder weit gesprungen (Regler): direkt hin
@@ -218,15 +281,17 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
           sh.x += (x - sh.x) * glide;
           sh.y += (y - sh.y) * glide;
         }
-        if (grp !== sh.grp && grp >= 0) sh.hop = sec;
+        // Hüpfer beim Ankommen in einer neuen Gruppe (nicht bei kurzem Flackern, nicht beim Tageswechsel)
+        if (sh.lastGrp === -2) sh.lastGrp = grp;
+        else if (grp >= 0 && grp !== sh.lastGrp) sh.hop = sec;
+        if (grp >= 0) sh.lastGrp = grp;
         sh.grp = grp;
         sh.on = true;
         const size0 = at(P.size, p);
-        // Einzelne auf dem Spielring hüpfen ab und zu
-        if (!reduce && size0 < 0.95 && b < 0 && sec - sh.hop > 2.5 + ((p * 0.37) % 2)) sh.hop = sec;
         const hopT = sec - sh.hop;
         const hop = !reduce && hopT < 0.7 ? Math.sin((hopT / 0.7) * Math.PI) * head * 0.3 : 0;
-        const bob = reduce ? 0 : Math.sin(sec * 2 + p) * 1.2;
+        // leichtes Wippen nur in der Blase; wer frei herumläuft, soll nicht auffallen
+        const bob = reduce || grp < 0 ? 0 : Math.sin(sec * 2 + p) * 1.2;
         const pop = vis < 1 && P.vis[p * P.K + k1] >= P.vis[p * P.K + k0] ? vis * (1 + 0.25 * Math.sin(vis * Math.PI)) : 0.6 + 0.4 * vis;
         const size = head * size0 * Math.min(1.25, pop);
         const sx = sh.x - size / 2;
@@ -276,8 +341,8 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
         if (!L.scrub) setMinute(Math.floor(t));
         if (best) {
           const g = shown[best.p].grp;
-          const mates = g >= 0 ? shown.flatMap((s, q) => (q !== best!.p && s.on && s.grp === g ? [data.players[q].name] : [])) : [];
-          setHover({ x: shown[best.p].x, y: shown[best.p].y, name: data.players[best.p].name, with: mates });
+          const mates = g >= 0 ? shown.flatMap((s, q) => (q !== best!.p && s.on && s.grp === g ? [D.players[q].name] : [])) : [];
+          setHover({ x: shown[best.p].x, y: shown[best.p].y, name: D.players[best.p].name, with: mates });
         } else setHover(null);
       }
       raf = requestAnimationFrame(frame);
@@ -285,17 +350,20 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
     raf = requestAnimationFrame(frame);
     // Den ganzen Tag vorab planen; kurz warten, damit die Seite vorher gezeichnet wird
     const timer = setTimeout(() => {
-      plan = makePlan({ ids: data.players.map((p) => p.id), online: data.online, voice: data.voice });
+      const plan = makePlan({ ids: data.players.map((p) => p.id), online: data.online, voice: data.voice });
+      cur = { data, plan, imgs: data.players.map(head0), shown: data.players.map(blank) };
       setReady(true);
+      prepare(cur);
     }, 30);
     return () => {
+      stopped = true;
       cancelAnimationFrame(raf);
       clearTimeout(timer);
       ro.disconnect();
     };
-  }, [data]);
+  }, [data, endpoint]);
 
-  const at = data.start + minute * 60_000;
+  const at = day.start + minute * 60_000;
 
   return (
     <div className="wb">
@@ -329,7 +397,9 @@ export function Wabern({ data: fresh }: { data: WabernData }) {
         )}
       </div>
       <label className="wb__time">
-        <span>{clock.format(at)} Uhr</span>
+        <span>
+          {dateFmt.format(at)}, {clock.format(at)} Uhr
+        </span>
         <input
           type="range"
           min={0}

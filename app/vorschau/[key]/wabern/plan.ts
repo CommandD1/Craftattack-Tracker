@@ -11,7 +11,15 @@ export type PlanInput = {
   ids: string[];
   online: Record<string, [number, number][]>;
   voice: Record<string, [number, number, number][]>;
+  /** Endzustand des Vortags: der Plan beginnt dort, wo der alte aufgehört hat */
+  carry?: Carry;
 };
+
+/** Zustand am Tagesende je Spieler-ID (Gruppe = deren Blase, damit sie über 6 Uhr hinweg stehen bleibt) */
+export type Carry = Record<
+  string,
+  { x: number; y: number; vis: number; size: number; buddy: string | null; grp: { id: number; x: number; y: number; r: number; shown: boolean } | null }
+>;
 
 export interface Plan {
   /** Schritte und Spielminuten je Schritt */
@@ -34,6 +42,8 @@ export interface Plan {
   online: Int16Array;
   inVoice: Int16Array;
   groups: Int16Array;
+  /** Endzustand für den nächsten Tag */
+  carry: Carry;
 }
 
 /** Kopfgröße relativ zum Kreis */
@@ -73,15 +83,17 @@ export function cleanVoice(list: [number, number, number][]) {
 type Group = { x: number; y: number; r: number; shown: boolean; slots: Map<number, number> };
 type Goal = "off" | "member" | "go" | "exit" | "play";
 
-export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
+export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
   const n = ids.length;
+  // K Schritte werden geplant; die Daten reichen eine Stunde weiter (KH), damit Abgänge nach 6 Uhr vorbereitet sind
   const K = Math.round(1440 / DT) + 1;
-  const idx = (p: number, k: number) => p * K + k;
-  const kOf = (m: number) => Math.max(0, Math.min(K, Math.ceil(m / DT)));
+  const KH = Math.round(1500 / DT) + 1;
+  const idx = (p: number, k: number) => p * KH + k;
+  const kOf = (m: number) => Math.max(0, Math.min(KH, Math.ceil(m / DT)));
 
   // Wer ist wann online, in welcher Gruppe
-  const on = new Uint8Array(n * K);
-  const vg = new Int16Array(n * K).fill(-1);
+  const on = new Uint8Array(n * KH);
+  const vg = new Int16Array(n * KH).fill(-1);
   let G = 0;
   ids.forEach((id, p) => {
     for (const [a, b] of [...(online[id] ?? []), ...(raw[id] ?? [])]) for (let k = kOf(a); k < kOf(b); k++) on[idx(p, k)] = 1;
@@ -96,27 +108,27 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
   // kurze Offline-Lücken (bis 10 Minuten) füllen: sonst ginge jemand nach außen und käme gleich wieder
   for (let p = 0; p < n; p++) {
     let last = -1;
-    for (let k = 0; k < K; k++)
+    for (let k = 0; k < KH; k++)
       if (on[idx(p, k)]) {
         if (last >= 0 && k - last > 1 && (k - last) * DT <= 10) for (let j = last + 1; j < k; j++) on[idx(p, j)] = 1;
         last = k;
       }
   }
-  const cnt = new Uint8Array(G * K);
-  for (let p = 0; p < n; p++) for (let k = 0; k < K; k++) if (vg[idx(p, k)] >= 0) cnt[vg[idx(p, k)] * K + k]++;
+  const cnt = new Uint8Array(G * KH);
+  for (let p = 0; p < n; p++) for (let k = 0; k < KH; k++) if (vg[idx(p, k)] >= 0) cnt[vg[idx(p, k)] * KH + k]++;
   // Mitglied einer bestehenden Gruppe (ab zwei Köpfen)
-  const mem = new Int16Array(n * K).fill(-1);
-  for (let i = 0; i < n * K; i++) if (vg[i] >= 0 && cnt[vg[i] * K + (i % K)] >= 2) mem[i] = vg[i];
+  const mem = new Int16Array(n * KH).fill(-1);
+  for (let i = 0; i < n * KH; i++) if (vg[i] >= 0 && cnt[vg[i] * KH + (i % KH)] >= 2) mem[i] = vg[i];
 
   // Vorausschau, rückwärts berechnet: nächster Gruppenbeginn (Schritt und Gruppe), nächstes Offline
-  const nextK = new Int32Array(n * K).fill(-1);
-  const nextG = new Int16Array(n * K).fill(-1);
-  const offK = new Int32Array(n * K);
+  const nextK = new Int32Array(n * KH).fill(-1);
+  const nextG = new Int16Array(n * KH).fill(-1);
+  const offK = new Int32Array(n * KH);
   for (let p = 0; p < n; p++) {
     let nk = -1;
     let ng = -1;
-    let off = K;
-    for (let k = K - 1; k >= 0; k--) {
+    let off = KH;
+    for (let k = KH - 1; k >= 0; k--) {
       const i = idx(p, k);
       if (!on[i]) off = k;
       offK[i] = off;
@@ -143,6 +155,7 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
     online: new Int16Array(K),
     inVoice: new Int16Array(K),
     groups: new Int16Array(K),
+    carry: {},
   };
 
   const px = new Float64Array(n);
@@ -151,8 +164,32 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
   const buddy = new Int16Array(n).fill(-1);
   const goal: Goal[] = Array(n).fill("off");
   const target = new Int16Array(n).fill(-1);
+  const wentTo = new Int16Array(n).fill(-1);
   const groups = new Map<number, Group>();
   const phase = (p: number) => (p * 2.399) % (2 * Math.PI);
+  // Größe gleitet (spielen = klein), damit niemand pulsiert
+  const size = new Float64Array(n).fill(1);
+
+  // Übergabe vom Vortag: Köpfe stehen, wo sie waren; Blasen, deren Leute um 6 Uhr zusammenbleiben, bleiben stehen
+  if (carry) {
+    const pos = new Map(ids.map((id, p) => [id, p]));
+    const taken = new Set<number>();
+    ids.forEach((id, p) => {
+      const c = carry[id];
+      if (!c || !on[idx(p, 0)]) return;
+      px[p] = c.x;
+      py[p] = c.y;
+      vis[p] = c.vis;
+      size[p] = c.size;
+      const b = c.buddy ? pos.get(c.buddy) : undefined;
+      if (b !== undefined && carry[ids[b]]?.buddy === id) buddy[p] = b;
+      const g = mem[idx(p, 0)];
+      if (c.grp && g >= 0 && !groups.has(g) && !taken.has(c.grp.id)) {
+        taken.add(c.grp.id);
+        groups.set(g, { x: c.grp.x, y: c.grp.y, r: c.grp.r, shown: c.grp.shown, slots: new Map() });
+      }
+    });
+  }
 
   // Neue Gruppe am Durchschnittsort ihrer Teilnehmer (schon sichtbare zählen, sonst ihr Einstiegspunkt am Rand)
   const spawnGroup = (g: number, k: number) => {
@@ -187,7 +224,7 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
         continue;
       }
       const d0 = Math.hypot(px[p], py[p]);
-      const offIn = offK[i] < K ? (offK[i] - k) * DT : Infinity;
+      const offIn = offK[i] < KH ? (offK[i] - k) * DT : Infinity;
       if (vis[p] > 0 && offIn <= (1 - d0) / V + 1.5) {
         goal[p] = "exit";
         continue;
@@ -197,9 +234,11 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
       if (gj >= 0 && gj !== mem[i] && (nextK[i] - k) * DT <= LEAD) {
         const gr = groups.get(gj) ?? spawnGroup(gj, k);
         const d = vis[p] > 0 ? Math.hypot(gr.x - px[p], gr.y - py[p]) : 1;
-        go = (nextK[i] - k) * DT <= (d / V) * 1.3 + 1.5;
+        // einmal losgegangen, bleibt es dabei (sonst kippt der Kopf zwischen Gehen und Spielen hin und her)
+        go = wentTo[p] === gj || (nextK[i] - k) * DT <= (d / V) * 1.3 + 1.5;
         if (go) target[p] = gj;
       }
+      wentTo[p] = go ? gj : -1;
       if (go) goal[p] = "go";
       else if (mem[i] >= 0) {
         goal[p] = "member";
@@ -210,7 +249,7 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
     // 2. Gruppen: anlegen, Plätze vergeben, zum Durchschnitt der Teilnehmer ziehen
     for (let p = 0; p < n; p++) if (goal[p] === "member" && !groups.has(target[p])) spawnGroup(target[p], k);
     for (const [g, gr] of groups) {
-      const active = cnt[g * K + k] >= 2;
+      const active = cnt[g * KH + k] >= 2;
       let sx = 0;
       let sy = 0;
       let c = 0;
@@ -334,11 +373,16 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
         tx = (px[p] / d) * 1.1;
         ty = (py[p] / d) * 1.1;
       } else {
-        // spielen: auf dem Ring, alle ziehen langsam im Uhrzeigersinn
-        const a = Math.atan2(py[p], px[p]) + 0.004 * DT;
-        tx = Math.cos(a) * RPLAY;
-        ty = Math.sin(a) * RPLAY;
-        v = V * 0.8;
+        // frei: gemächlich auf dem äußeren Ring umherschlendern, mal hin, mal zurück, mal etwas weiter innen;
+        // Spielpartner teilen sich die Laune und laufen nebeneinander
+        const seed = buddy[p] >= 0 ? Math.min(p, buddy[p]) : p;
+        const t = k * DT;
+        const w = Math.sin(t * 0.05 + seed * 1.3) + 0.6 * Math.sin(t * 0.023 + seed * 2.1);
+        const a = Math.atan2(py[p], px[p]) + 0.03 * w;
+        const rr = RPLAY - H * 0.8 * (0.5 + 0.5 * Math.sin(t * 0.04 + seed * 0.7));
+        tx = Math.cos(a) * rr;
+        ty = Math.sin(a) * rr;
+        v = V * 0.3 * Math.min(1, Math.abs(w) * 1.5 + 0.3);
       }
       let dx = tx - px[p];
       let dy = ty - py[p];
@@ -358,7 +402,7 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
       if (gl !== "member") {
         // um fremde Blasen herum
         for (const [g, o] of groups) {
-          if (g === target[p] || g === mem[idx(p, k)] || !(o.shown || cnt[g * K + k] >= 2)) continue;
+          if (g === target[p] || g === mem[idx(p, k)] || !(o.shown || cnt[g * KH + k] >= 2)) continue;
           const ex = px[p] - o.x;
           const ey = py[p] - o.y;
           const e = Math.hypot(ex, ey) || 1e-6;
@@ -434,7 +478,7 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
     }
     // Blase erscheint, wenn zwei Mitglieder angekommen sind
     for (const [g, gr] of groups) {
-      if (gr.shown || cnt[g * K + k] < 2) continue;
+      if (gr.shown || cnt[g * KH + k] < 2) continue;
       let here = 0;
       for (const p of gr.slots.keys()) if (Math.hypot(px[p] - gr.x, py[p] - gr.y) < gr.r + H * 0.3) here++;
       if (here >= 2) gr.shown = true;
@@ -444,21 +488,25 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
     let onl = 0;
     let inV = 0;
     for (let p = 0; p < n; p++) {
-      const i = idx(p, k);
+      const i = p * K + k;
+      // klein nur, wer länger spielt; wer gleich wieder in eine Gruppe geht oder hinausläuft, behält seine Größe
+      const soon = nextK[idx(p, k)] >= 0 && (nextK[idx(p, k)] - k) * DT <= 10;
+      const want = goal[p] === "exit" ? size[p] : goal[p] === "play" && !soon ? 0.8 : 1;
+      size[p] += Math.max(-DT / 2, Math.min(DT / 2, want - size[p]));
       plan.x[i] = px[p];
       plan.y[i] = py[p];
       plan.vis[i] = vis[p];
-      plan.size[i] = goal[p] === "play" ? 0.8 : 1;
+      plan.size[i] = size[p];
       plan.buddy[i] = buddy[p];
       const gr = goal[p] === "member" ? groups.get(target[p]) : undefined;
       plan.grp[i] = gr?.shown ? target[p] : -1;
-      if (on[i]) onl++;
-      if (mem[i] >= 0) inV++;
+      if (on[idx(p, k)]) onl++;
+      if (mem[idx(p, k)] >= 0) inV++;
     }
     const bub: Plan["bub"][number] = [];
     let active = 0;
     for (const [g, gr] of groups) {
-      if (cnt[g * K + k] >= 2) active++;
+      if (cnt[g * KH + k] >= 2) active++;
       if (gr.shown) bub.push({ g, x: gr.x, y: gr.y, r: gr.r });
     }
     plan.bub.push(bub);
@@ -466,5 +514,18 @@ export function makePlan({ ids, online, voice: raw }: PlanInput): Plan {
     plan.inVoice[k] = inV;
     plan.groups[k] = active;
   }
+  ids.forEach((id, p) => {
+    if (vis[p] <= 0) return;
+    const g = goal[p] === "member" ? target[p] : -1;
+    const gr = g >= 0 ? groups.get(g) : undefined;
+    plan.carry[id] = {
+      x: px[p],
+      y: py[p],
+      vis: vis[p],
+      size: size[p],
+      buddy: buddy[p] >= 0 ? ids[buddy[p]] : null,
+      grp: gr ? { id: g, x: gr.x, y: gr.y, r: gr.r, shown: gr.shown } : null,
+    };
+  });
   return plan;
 }
