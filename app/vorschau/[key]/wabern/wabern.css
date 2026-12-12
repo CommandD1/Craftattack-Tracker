@@ -12,7 +12,8 @@
     radial-gradient(circle at 85% 80%, #c9f2ff 0, transparent 45%),
     linear-gradient(160deg, #e9ddff, #d6f5e6);
 }
-.wb__canvas { display: block; width: 100%; height: min(78vh, 760px); min-height: 360px; touch-action: none; }
+.wb__canvas { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 80vh; min-height: 340px; touch-action: none; }
+@media (width <= 640px) { .wb__canvas { aspect-ratio: 1 / 1.1; } }
 .wb__tip { position: absolute; transform: translate(-50%, calc(-100% - 22px)); padding: 4px 8px; background: var(--ink); color: var(--paper); font-size: .85rem; pointer-events: none; white-space: nowrap; display: grid; }
 .wb__tip span { opacity: .8; font-size: .78rem; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
 .wb__time { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; }
