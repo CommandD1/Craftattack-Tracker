@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Wabern" };
 const nowMs = () => Date.now();
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
-const GAP = 3;
+const GAP = 5;
 
 /**
  * Zeitstrahl als Gewusel: Köpfe erscheinen auf einem Kreis, solange der Spieler online ist, und finden sich zu
@@ -42,6 +42,15 @@ async function Inner(props: PageProps<"/vorschau/[key]/wabern">) {
       const b = s.end ? Date.parse(s.end) : now;
       if (b <= t0 || a >= t1) continue;
       (online[s.player] ??= []).push([Math.max(0, Math.floor((a - t0) / 60_000)), Math.min(1440, Math.ceil((b - t0) / 60_000))]);
+    }
+    // Kurze Lücken zwischen zwei Sitzungen schließen, sonst blinken Köpfe bei schnellem Abspielen
+    for (const list of Object.values(online)) {
+      list.sort((x, y) => x[0] - y[0]);
+      for (let k = list.length - 1; k > 0; k--)
+        if (list[k][0] - list[k - 1][1] <= GAP) {
+          list[k - 1][1] = Math.max(list[k - 1][1], list[k][1]);
+          list.splice(k, 1);
+        }
     }
     const voice: WabernData["voice"] = {};
     for (const [p, list] of Object.entries(file.rows)) {

@@ -77,6 +77,7 @@ export function Wabern({ data }: { data: WabernData }) {
     });
     const nodes: Node[] = data.players.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, s: 0, on: false, g: null, phase: (i * 2.399) % (2 * Math.PI), hop: -9 }));
     const sparks: Spark[] = [];
+    const bubbles = new Map<number, { x: number; y: number; r: number; s: number }>();
     let W = 0;
     let H = 0;
     let dpr = 1;
@@ -91,6 +92,9 @@ export function Wabern({ data }: { data: WabernData }) {
     const ro = new ResizeObserver(resize);
     ro.observe(cv);
 
+    const css = getComputedStyle(document.body);
+    const fontDisplay = css.getPropertyValue("--font-display").trim() || "monospace";
+    const fontBody = css.getPropertyValue("--font-body").trim() || "sans-serif";
     let last = performance.now();
     let statsAt = 0;
     let raf = 0;
@@ -136,48 +140,54 @@ export function Wabern({ data }: { data: WabernData }) {
       const groups = new Map<number, Node[]>();
       for (const nd of nodes) if (nd.on && nd.g !== null) (groups.get(nd.g) ?? groups.set(nd.g, []).get(nd.g)!).push(nd);
       for (const [g, m] of groups) if (m.length < 2) groups.delete(g);
-      // Plätze auf dem Kreis: alle Anwesenden in fester Reihenfolge, gleichmäßig verteilt
-      const ring = nodes.filter((nd) => nd.on);
-      const angle = new Map<Node, number>();
-      ring.forEach((nd, k) => angle.set(nd, -Math.PI / 2 + (k / Math.max(1, ring.length)) * 2 * Math.PI));
-      // Gruppenmitte: mittlere Richtung der Mitglieder, ein Stück nach innen
-      const centers = new Map<number, { x: number; y: number; r: number }>();
+      // Plätze auf dem Kreis: jede Gruppe bekommt einen zusammenhängenden Bogen (so groß wie ihre Blase), Einzelne je
+      // einen Platz; Reihenfolge fest nach dem ersten Mitglied, damit nichts wild umspringt
+      const grouped = new Set<Node>();
+      for (const m of groups.values()) for (const nd of m) grouped.add(nd);
+      type Item = { first: number; len: number; g: number | null; nd?: Node; r: number };
+      const items: Item[] = [];
       for (const [g, m] of groups) {
-        let sx = 0;
-        let sy = 0;
-        for (const nd of m) {
-          sx += Math.cos(angle.get(nd)!);
-          sy += Math.sin(angle.get(nd)!);
-        }
-        const a = Math.atan2(sy, sx);
-        const depth = R * (0.5 - Math.min(0.25, m.length * 0.02));
         const r = head * (0.55 + 0.42 * Math.sqrt(m.length));
-        centers.set(g, { x: cx + Math.cos(a) * depth + Math.sin(sec * 0.4 + g) * 6, y: cy + Math.sin(a) * depth + Math.cos(sec * 0.33 + g) * 6, r });
+        items.push({ first: Math.min(...m.map((x) => x.i)), len: 2 * r + head * 0.9, g, r });
       }
-      // Gruppen-Mitten auseinanderschieben, damit Blasen sich nicht überdecken
-      const cl = [...centers.values()];
-      for (let k = 0; k < 3; k++)
-        for (let a = 0; a < cl.length; a++)
-          for (let b = a + 1; b < cl.length; b++) {
-            const dx = cl[b].x - cl[a].x;
-            const dy = cl[b].y - cl[a].y;
-            const d = Math.hypot(dx, dy) || 1;
-            const want = cl[a].r + cl[b].r + head * 0.6;
-            if (d < want) {
-              const push = (want - d) / 2;
-              cl[a].x -= (dx / d) * push;
-              cl[a].y -= (dy / d) * push;
-              cl[b].x += (dx / d) * push;
-              cl[b].y += (dy / d) * push;
-            }
-          }
+      for (const nd of nodes) if (nd.on && !grouped.has(nd)) items.push({ first: nd.i, len: head * 1.3, g: null, nd, r: 0 });
+      items.sort((a, b) => a.first - b.first);
+      const total = items.reduce((x, it) => x + it.len, 0);
+      const scale = (2 * Math.PI) / Math.max(1, total);
+      const angle = new Map<Node, number>();
+      const centers = new Map<number, { x: number; y: number; r: number }>();
+      let acc = -Math.PI / 2;
+      for (const it of items) {
+        const mid = acc + (it.len * scale) / 2;
+        acc += it.len * scale;
+        if (it.nd) angle.set(it.nd, mid);
+        else {
+          const depth = Math.max(R * 0.5, R - it.r * 0.85);
+          centers.set(it.g!, { x: cx + Math.cos(mid) * depth + Math.sin(sec * 0.4 + it.g!) * 5, y: cy + Math.sin(mid) * depth + Math.cos(sec * 0.33 + it.g!) * 5, r: it.r });
+          for (const nd of groups.get(it.g!)!) angle.set(nd, mid);
+        }
+      }
+      // Blasen gleiten weich zu ihrem Platz und wachsen beim Entstehen
+      for (const [g, c] of centers) {
+        const b = bubbles.get(g);
+        if (!b) bubbles.set(g, { x: c.x, y: c.y, r: c.r, s: 0 });
+        else {
+          b.x += (c.x - b.x) * Math.min(1, dt * 3);
+          b.y += (c.y - b.y) * Math.min(1, dt * 3);
+          b.r += (c.r - b.r) * Math.min(1, dt * 3);
+        }
+      }
+      for (const [g, b] of bubbles) {
+        b.s += ((centers.has(g) ? 1 : 0) - b.s) * Math.min(1, dt * 4);
+        if (!centers.has(g) && b.s < 0.02) bubbles.delete(g);
+      }
 
       // Bewegung: Feder zum Ziel, Dämpfung, Wabern, Abstand halten
       for (const nd of nodes) {
         const a = angle.get(nd);
         let tx: number;
         let ty: number;
-        const c = nd.g !== null ? centers.get(nd.g) : undefined;
+        const c = nd.g !== null && centers.has(nd.g) ? bubbles.get(nd.g) : undefined;
         if (c) {
           const m = groups.get(nd.g!)!;
           const k = m.indexOf(nd);
@@ -260,26 +270,19 @@ export function Wabern({ data }: { data: WabernData }) {
       // Uhr in der Mitte
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(43,22,64,.85)";
-      ctx.font = `${Math.round(Math.min(W, H) / 9)}px var(--font-display, monospace)`;
+      ctx.font = `${Math.round(Math.min(W, H) / 9)}px ${fontDisplay}`;
       const at = data.start + t * 60_000;
       ctx.fillText(clock.format(at), cx, cy + Math.min(W, H) / 30);
-      ctx.font = `${Math.round(Math.max(12, Math.min(W, H) / 40))}px var(--font-body, sans-serif)`;
+      ctx.font = `${Math.round(Math.max(12, Math.min(W, H) / 40))}px ${fontBody}`;
       ctx.fillStyle = "rgba(43,22,64,.6)";
       ctx.fillText(dayFmt.format(at), cx, cy + Math.min(W, H) / 30 + Math.max(18, Math.min(W, H) / 22));
 
       // Blasen der Gruppen (wabernder Rand)
-      for (const [g, m] of groups) {
-        let mx = 0;
-        let my = 0;
-        for (const nd of m) {
-          mx += nd.x;
-          my += nd.y;
-        }
-        mx /= m.length;
-        my /= m.length;
-        let r = 0;
-        for (const nd of m) r = Math.max(r, Math.hypot(nd.x - mx, nd.y - my));
-        r += head * 0.95;
+      for (const [g, bb] of bubbles) {
+        const mx = bb.x;
+        const my = bb.y;
+        const r = (bb.r + head * 0.45) * (0.3 + 0.7 * bb.s);
+        ctx.globalAlpha = Math.min(1, bb.s * 1.2);
         const col = PALETTE[(data.colors[g] ?? g) % PALETTE.length];
         ctx.beginPath();
         for (let k = 0; k <= 48; k++) {
@@ -305,6 +308,7 @@ export function Wabern({ data }: { data: WabernData }) {
           ctx.lineWidth = 2;
           ctx.stroke();
         }
+        ctx.globalAlpha = 1;
       }
 
       // Köpfe
@@ -438,9 +442,8 @@ export function Wabern({ data }: { data: WabernData }) {
   );
 }
 
-/** Start beim ersten Voicechat des Tages (ein wenig vorher), sonst 18 Uhr */
+/** Start um 18 Uhr (Minute 720 ab 6 Uhr): abends ist am meisten los */
 function firstMinute(d: WabernData) {
-  let m = Infinity;
-  for (const l of Object.values(d.voice)) for (const [a] of l) m = Math.min(m, a);
-  return Number.isFinite(m) ? Math.max(0, m - 20) : 720;
+  void d;
+  return 720;
 }
