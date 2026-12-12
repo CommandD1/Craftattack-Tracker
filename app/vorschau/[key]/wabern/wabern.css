@@ -1,0 +1,21 @@
+/* Wabern: Zeitstrahl als Gewusel (Vorschau) */
+.wb { display: grid; gap: 12px; margin-top: 16px; }
+.wb__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wb__play { min-height: 40px; padding: 6px 16px; border: 0; background: var(--ink); color: var(--paper); font-family: var(--font-display); cursor: pointer; box-shadow: 3px 3px 0 #ff8fab; }
+.wb__play[aria-pressed="false"] { background: #ff8fab; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.wb__stats { margin: 0; }
+.wb__stats b { font-family: var(--font-display); }
+.wb__stage { position: relative; border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, #fff7d6 0 18%, transparent 19%),
+    radial-gradient(circle at 20% 15%, #ffd6e7 0, transparent 40%),
+    radial-gradient(circle at 85% 80%, #c9f2ff 0, transparent 45%),
+    linear-gradient(160deg, #e9ddff, #d6f5e6);
+}
+.wb__canvas { display: block; width: 100%; height: min(78vh, 760px); min-height: 360px; touch-action: none; }
+.wb__tip { position: absolute; transform: translate(-50%, calc(-100% - 22px)); padding: 4px 8px; background: var(--ink); color: var(--paper); font-size: .85rem; pointer-events: none; white-space: nowrap; display: grid; }
+.wb__tip span { opacity: .8; font-size: .78rem; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+.wb__time { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; }
+.wb__time > span:first-child { font-family: var(--font-display); min-width: 6.5em; }
+.wb__time input { width: 100%; accent-color: #ff6f9c; }
+.wb__ends { grid-column: 2; display: flex; justify-content: space-between; opacity: .6; }
