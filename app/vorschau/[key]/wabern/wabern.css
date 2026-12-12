@@ -26,3 +26,9 @@
 .wb__strip { grid-column: 2; position: relative; height: 10px; background: rgba(43,22,64,.08); border: 1px solid rgba(43,22,64,.2); }
 .wb__strip i { position: absolute; top: 0; bottom: 0; border-right: 1px solid rgba(43,22,64,.15); }
 @media (width <= 640px) { .wb__info { position: static; max-width: none; width: auto; border: 0; border-top: 2px solid var(--ink); } }
+.wb__strip .wb__afk { top: 2px; bottom: 2px; background: repeating-linear-gradient(135deg, rgba(43,22,64,.55) 0 2px, transparent 2px 5px); border: 0; }
+.wb__vods { grid-column: 2; position: relative; height: 12px; margin-top: 2px; }
+.wb__vod { position: absolute; top: 0; height: 100%; background: var(--twitch); cursor: pointer; }
+.wb__vod--youtube { background: var(--youtube); }
+.wb__vod .gantt__live-cursor { top: -2px; height: 16px; }
+.wb__legend { grid-column: 2; opacity: .7; }
