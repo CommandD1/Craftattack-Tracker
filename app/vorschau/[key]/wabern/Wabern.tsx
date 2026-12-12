@@ -34,20 +34,35 @@ type Node = {
   y: number;
   vx: number;
   vy: number;
-  /** Größe 0…1 (Auftauchen/Verschwinden) */
+  /** Größe 0…1 (Auftauchen) */
   s: number;
+  /** Deckkraft beim Weggehen */
+  fade: number;
   on: boolean;
+  /** Gruppe, in deren Blase der Kopf gerade sitzt */
   g: number | null;
   phase: number;
   /** Zeitpunkt (s) des letzten Gruppenwechsels: kleiner Hüpfer */
   hop: number;
 };
+/** Fester Platz einer Gruppe, in Einheiten des Kreises (Mitte 0/0, Rand 1); `c` = reservierte Größe */
+type Spot = { u: number; v: number; c: number; until: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; star: boolean };
 
 const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
 
 const inside = (list: [number, number, ...number[]][] | undefined, t: number) => list?.find(([a, b]) => t >= a && t < b);
+
+/** Abstand eines Platzes in der Blase von ihrer Mitte (Sonnenblumen-Anordnung) */
+const slotR = (k: number, head: number) => head * 0.72 * Math.sqrt(k + 0.5);
+/** Radius einer Blase für c Köpfe */
+const bubbleR = (c: number, head: number) => slotR(Math.max(0, c - 1), head) + head * 0.8;
+
+/** Kandidaten für neue Gruppenplätze: gleichmäßig über die Kreisfläche */
+const CANDIDATES = Array.from({ length: 500 }, (_, j) => {
+  const r = Math.sqrt((j + 0.5) / 500);
+  return [Math.cos(j * 2.39996) * r, Math.sin(j * 2.39996) * r] as const;
+});
 
 export function Wabern({ data }: { data: WabernData }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -58,7 +73,7 @@ export function Wabern({ data }: { data: WabernData }) {
   const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0 });
   const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[] } | null>(null);
   // Werte für die Animationsschleife, ohne sie bei jeder Änderung neu zu starten
-  const live = useRef({ playing, speed: Number(speed), minute, scrub: false });
+  const live = useRef({ playing, speed: Number(speed), minute, scrub: false, jumped: false });
   useEffect(() => {
     live.current.playing = playing;
     live.current.speed = Number(speed);
@@ -75,9 +90,18 @@ export function Wabern({ data }: { data: WabernData }) {
       im.src = headUrl(p.uuid ?? undefined, 32, p.id);
       return im;
     });
-    const nodes: Node[] = data.players.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, s: 0, on: false, g: null, phase: (i * 2.399) % (2 * Math.PI), hop: -9 }));
+    // Köpfe je Gruppe und Minute: damit lässt sich in die Zukunft schauen
+    const G = Math.max(0, ...Object.values(data.voice).flatMap((l) => l.map((x) => x[2]))) + 1;
+    const cnt = Array.from({ length: G }, () => new Uint8Array(1441));
+    for (const list of Object.values(data.voice))
+      for (const [a, b, g] of list) for (let m = Math.max(0, Math.floor(a)); m < Math.min(1441, Math.ceil(b)); m++) cnt[g][m]++;
+    const countAt = (g: number, m: number) => cnt[g]?.[Math.max(0, Math.min(1440, Math.floor(m)))] ?? 0;
+
+    const nodes: Node[] = data.players.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, s: 0, fade: 0, on: false, g: null, phase: (i * 2.399) % (2 * Math.PI), hop: -9 }));
     const sparks: Spark[] = [];
-    const bubbles = new Map<number, { x: number; y: number; r: number; s: number }>();
+    const spots = new Map<number, Spot>();
+    const slots = new Map<number, Map<number, number>>();
+    const bubbles = new Map<number, { r: number; s: number }>();
     let W = 0;
     let H = 0;
     let dpr = 1;
@@ -92,18 +116,16 @@ export function Wabern({ data }: { data: WabernData }) {
     const ro = new ResizeObserver(resize);
     ro.observe(cv);
 
-    const css = getComputedStyle(document.body);
-    const fontDisplay = css.getPropertyValue("--font-display").trim() || "monospace";
-    const fontBody = css.getPropertyValue("--font-body").trim() || "sans-serif";
     let last = performance.now();
     let statsAt = 0;
     let raf = 0;
+    let lastR = 0;
     const burst = (x: number, y: number, color: string, k: number, star: boolean) => {
       if (reduce) return;
       for (let j = 0; j < k; j++) {
         const a = Math.random() * 2 * Math.PI;
-        const v = 40 + Math.random() * 90;
-        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 1, color, star });
+        const v = 30 + Math.random() * 60;
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 1, color, star });
       }
     };
 
@@ -113,133 +135,297 @@ export function Wabern({ data }: { data: WabernData }) {
       const L = live.current;
       if (L.playing && !L.scrub) {
         L.minute += dt * L.speed;
-        if (L.minute >= 1440) L.minute = 0;
+        if (L.minute >= 1440) {
+          L.minute = 0;
+          L.jumped = true;
+        }
       }
       const t = L.minute;
       const sec = now / 1000;
-      const head = Math.max(22, Math.min(34, Math.min(W, H) / 22));
+      const head = Math.max(20, Math.min(32, Math.min(W, H) / 24));
       const cx = W / 2;
       const cy = H / 2;
-      const R = Math.min(W, H) / 2 - head * 1.3;
+      const R = Math.min(W, H) / 2 - head * 0.9;
+      // Größe geändert: alles mitskalieren
+      if (lastR && R !== lastR) {
+        const f = R / lastR;
+        for (const nd of nodes) {
+          nd.x = cx + (nd.x - cx) * f;
+          nd.y = cy + (nd.y - cy) * f;
+        }
+      }
+      lastR = R;
+      // Zeit gesprungen (Regler, neuer Durchlauf): geplante Plätze verwerfen, die Köpfe laufen von da aus weiter
+      if (L.jumped) {
+        L.jumped = false;
+        spots.clear();
+        slots.clear();
+      }
+      const px = (s: Spot) => ({ x: cx + s.u * R, y: cy + s.v * R, r: bubbleR(s.c, head) });
 
-      // Wer ist online, wer in welcher Gruppe
+      // Wer ist online, wer in welcher Gruppe (Blase erst ab zwei Köpfen)
+      const want = new Map<Node, number | null>();
+      const groups = new Map<number, Node[]>();
       for (const nd of nodes) {
         const id = data.players[nd.i].id;
         const v = inside(data.voice[id], t);
         const on = !!v || !!inside(data.online[id], t);
-        const g = v ? v[2] : null;
-        if (on && !nd.on && nd.s < 0.05) {
-          nd.s = 0;
-          nd.hop = sec;
-        }
-        if (g !== nd.g && on) nd.hop = sec;
+        if (on && !nd.on && nd.fade <= 0.02) nd.s = 0;
         nd.on = on;
-        nd.g = on ? g : null;
+        const g = on && v ? v[2] : null;
+        want.set(nd, g);
+        if (g !== null) (groups.get(g) ?? groups.set(g, []).get(g)!).push(nd);
       }
-      // Gruppen mit mindestens zwei Anwesenden; Einzelne in einer „Gruppe“ bleiben auf dem Kreis
-      const groups = new Map<number, Node[]>();
-      for (const nd of nodes) if (nd.on && nd.g !== null) (groups.get(nd.g) ?? groups.set(nd.g, []).get(nd.g)!).push(nd);
       for (const [g, m] of groups) if (m.length < 2) groups.delete(g);
-      // Plätze auf dem Kreis: jede Gruppe bekommt einen zusammenhängenden Bogen (so groß wie ihre Blase), Einzelne je
-      // einen Platz; Reihenfolge fest nach dem ersten Mitglied, damit nichts wild umspringt
-      const grouped = new Set<Node>();
-      for (const m of groups.values()) for (const nd of m) grouped.add(nd);
-      type Item = { first: number; len: number; g: number | null; nd?: Node; r: number };
-      const items: Item[] = [];
+
+      // Platz für eine Gruppe suchen: frei, nicht am Rand und nah an den Köpfen, die hinein wollen
+      const place = (g: number, from: number, near: Node[]) => {
+        let until = from;
+        let c = 2;
+        for (let m = Math.floor(from), miss = 0; m <= 1440 && m < from + 240; m++) {
+          const k = countAt(g, m);
+          if (k >= 2) {
+            until = m + 1;
+            c = Math.max(c, k);
+            miss = 0;
+          } else if (++miss > 5) break;
+        }
+        c = Math.min(c, 14);
+        const r = bubbleR(c, head);
+        const others = [...spots.values()].map(px);
+        let mx = 0;
+        let my = 0;
+        for (const nd of near) {
+          mx += nd.x;
+          my += nd.y;
+        }
+        if (near.length) {
+          mx /= near.length;
+          my /= near.length;
+        }
+        let best = { x: cx, y: cy, val: -Infinity };
+        const span = Math.max(0, R - r - head * 0.2);
+        for (const [a, b] of CANDIDATES) {
+          const x = cx + a * span;
+          const y = cy + b * span;
+          let free = R - Math.hypot(x - cx, y - cy) - r;
+          for (const o of others) free = Math.min(free, Math.hypot(x - o.x, y - o.y) - r - o.r - head * 1.4);
+          const pull = near.length ? Math.hypot(x - mx, y - my) : 0;
+          const val = free >= 0 ? Math.min(free, head * 2) - pull * 0.35 : free * 5 - 1e5;
+          if (val > best.val) best = { x, y, val };
+        }
+        const s: Spot = { u: (best.x - cx) / R, v: (best.y - cy) / R, c, until };
+        spots.set(g, s);
+        return s;
+      };
+      for (const [g, m] of groups) if (!spots.has(g)) place(g, t, m);
+
+      // Plätze in der Blase: wer neu dazukommt, nimmt den kleinsten freien; die anderen bleiben, wo sie sind
       for (const [g, m] of groups) {
-        const r = head * (0.55 + 0.42 * Math.sqrt(m.length));
-        items.push({ first: Math.min(...m.map((x) => x.i)), len: 2 * r + head * 0.9, g, r });
+        const sl = slots.get(g) ?? slots.set(g, new Map()).get(g)!;
+        for (const k of sl.keys()) if (!m.some((nd) => nd.i === k)) sl.delete(k);
+        for (const nd of m)
+          if (!sl.has(nd.i)) {
+            const used = new Set(sl.values());
+            let k = 0;
+            while (used.has(k)) k++;
+            sl.set(nd.i, k);
+          }
       }
-      for (const nd of nodes) if (nd.on && !grouped.has(nd)) items.push({ first: nd.i, len: head * 1.3, g: null, nd, r: 0 });
-      items.sort((a, b) => a.first - b.first);
-      const total = items.reduce((x, it) => x + it.len, 0);
-      const scale = (2 * Math.PI) / Math.max(1, total);
-      const angle = new Map<Node, number>();
-      const centers = new Map<number, { x: number; y: number; r: number }>();
-      let acc = -Math.PI / 2;
-      for (const it of items) {
-        const mid = acc + (it.len * scale) / 2;
-        acc += it.len * scale;
-        if (it.nd) angle.set(it.nd, mid);
-        else {
-          const depth = Math.max(R * 0.5, R - it.r * 0.85);
-          centers.set(it.g!, { x: cx + Math.cos(mid) * depth + Math.sin(sec * 0.4 + it.g!) * 5, y: cy + Math.sin(mid) * depth + Math.cos(sec * 0.33 + it.g!) * 5, r: it.r });
-          for (const nd of groups.get(it.g!)!) angle.set(nd, mid);
-        }
-      }
-      // Blasen gleiten weich zu ihrem Platz und wachsen beim Entstehen
-      for (const [g, c] of centers) {
-        const b = bubbles.get(g);
-        if (!b) bubbles.set(g, { x: c.x, y: c.y, r: c.r, s: 0 });
-        else {
-          b.x += (c.x - b.x) * Math.min(1, dt * 3);
-          b.y += (c.y - b.y) * Math.min(1, dt * 3);
-          b.r += (c.r - b.r) * Math.min(1, dt * 3);
-        }
-      }
-      for (const [g, b] of bubbles) {
-        b.s += ((centers.has(g) ? 1 : 0) - b.s) * Math.min(1, dt * 4);
-        if (!centers.has(g) && b.s < 0.02) bubbles.delete(g);
+      for (const g of slots.keys()) if (!groups.has(g)) slots.delete(g);
+      for (const nd of nodes) {
+        const g = want.get(nd)!;
+        const inG = g !== null && groups.has(g) ? g : null;
+        if (inG !== nd.g && nd.on) nd.hop = sec;
+        nd.g = inG;
       }
 
-      // Bewegung: Feder zum Ziel, Dämpfung, Wabern, Abstand halten
+      // Blick in die Zukunft: Wer frei ist und bald in eine Gruppe kommt, schlendert schon langsam hin
+      const horizon = Math.max(10, Math.min(150, L.speed * 7));
+      const seek = new Map<Node, { g: number; when: number }>();
       for (const nd of nodes) {
-        const a = angle.get(nd);
-        let tx: number;
-        let ty: number;
-        const c = nd.g !== null && centers.has(nd.g) ? bubbles.get(nd.g) : undefined;
-        if (c) {
-          const m = groups.get(nd.g!)!;
-          const k = m.indexOf(nd);
-          const ga = k * 2.399 + sec * 0.25;
-          const rr = m.length === 1 ? 0 : head * 0.62 * Math.sqrt(k + 0.6);
-          tx = c.x + Math.cos(ga) * rr;
-          ty = c.y + Math.sin(ga) * rr;
-        } else if (a !== undefined) {
-          const wob = reduce ? 0 : Math.sin(sec * 1.1 + nd.phase) * head * 0.18;
-          tx = cx + Math.cos(a) * (R + wob);
-          ty = cy + Math.sin(a) * (R + wob);
-        } else {
-          // Weg: nach außen treiben
-          const d = Math.hypot(nd.x - cx, nd.y - cy) || 1;
-          tx = nd.x + ((nd.x - cx) / d) * 40;
-          ty = nd.y + ((nd.y - cy) / d) * 40;
+        if (!nd.on || nd.g !== null) continue;
+        const list = data.voice[data.players[nd.i].id];
+        if (!list) continue;
+        for (const [a, b, g] of list) {
+          if (b <= t || a >= t + horizon) continue;
+          let when = -1;
+          for (let m = Math.max(a, t); m < Math.min(b, t + horizon); m += 1)
+            if (countAt(g, m) >= 2) {
+              when = m;
+              break;
+            }
+          if (when < 0) continue;
+          if (!spots.has(g)) place(g, when, [nd]);
+          seek.set(nd, { g, when });
+          break;
         }
-        if (nd.on && nd.s === 0 && a !== undefined) {
-          // Auftauchen direkt auf dem eigenen Platz, mit Konfetti
-          nd.x = tx;
-          nd.y = ty;
-          nd.vx = nd.vy = 0;
-          burst(tx, ty, PALETTE[nd.i % PALETTE.length], 10, false);
-        }
-        const k = c ? 18 : 10;
-        nd.vx += ((tx - nd.x) * k - nd.vx * 5.5) * dt;
-        nd.vy += ((ty - nd.y) * k - nd.vy * 5.5) * dt;
-        if (!reduce) {
-          nd.vx += Math.sin(sec * 0.9 + nd.phase * 3) * 8 * dt;
-          nd.vy += Math.cos(sec * 0.8 + nd.phase * 2) * 8 * dt;
-        }
-        // Auftauchen mit Überschwingen, Verschwinden schrumpfend
-        const goal = nd.on ? 1 : 0;
-        nd.s += (goal - nd.s) * Math.min(1, dt * (nd.on ? 7 : 4));
-        if (!nd.on && nd.s < 0.02) nd.s = 0;
       }
+      // Plätze aufräumen, die niemand mehr braucht
+      const sought = new Set([...seek.values()].map((x) => x.g));
+      for (const g of spots.keys()) {
+        const b = bubbles.get(g);
+        if (!groups.has(g) && !sought.has(g) && (!b || b.s < 0.02)) spots.delete(g);
+      }
+
+      // Blasen wachsen und schrumpfen an Ort und Stelle
+      for (const g of groups.keys()) {
+        const sl = slots.get(g)!;
+        const target = bubbleR(Math.max(...sl.values()) + 1, head);
+        const b = bubbles.get(g);
+        if (!b) {
+          bubbles.set(g, { r: target, s: 0 });
+          const p = px(spots.get(g)!);
+          burst(p.x, p.y, PALETTE[(data.colors[g] ?? g) % PALETTE.length], 7, true);
+        } else b.r += (target - b.r) * Math.min(1, dt * 1.5);
+      }
+      for (const [g, b] of bubbles) {
+        b.s += ((groups.has(g) ? 1 : 0) - b.s) * Math.min(1, dt * 1.6);
+        if (!groups.has(g) && b.s < 0.02) bubbles.delete(g);
+      }
+
+      // Bewegung: jeder hat eine Wunschgeschwindigkeit, die Geschwindigkeit folgt ihr weich und ist begrenzt
+      const vWander = head * 0.9;
+      const vMax = head * 2.6;
+      for (const nd of nodes) {
+        if (!nd.on) {
+          // Weg: langsam nach außen und dabei verblassen
+          if (nd.fade <= 0) continue;
+          const d = Math.hypot(nd.x - cx, nd.y - cy) || 1;
+          const dx = ((nd.x - cx) / d) * head * 1.6;
+          const dy = ((nd.y - cy) / d) * head * 1.6;
+          nd.vx += (dx - nd.vx) * Math.min(1, dt * 2);
+          nd.vy += (dy - nd.vy) * Math.min(1, dt * 2);
+          nd.fade = Math.max(0, nd.fade - dt * 0.45);
+          continue;
+        }
+        if (nd.s === 0 && nd.fade <= 0.02) {
+          // Auftauchen am Rand, dort wo am meisten Platz ist
+          let best = { x: cx, y: cy, d: -1 };
+          for (let k = 0; k < 16; k++) {
+            const a = nd.phase + (k / 16) * 2 * Math.PI;
+            const x = cx + Math.cos(a) * R * 0.86;
+            const y = cy + Math.sin(a) * R * 0.86;
+            let d = Infinity;
+            for (const o of nodes) if (o !== nd && o.on && o.s > 0) d = Math.min(d, Math.hypot(o.x - x, o.y - y));
+            for (const s of spots.values()) {
+              const p = px(s);
+              d = Math.min(d, Math.hypot(p.x - x, p.y - y) - p.r);
+            }
+            if (d > best.d) best = { x, y, d };
+          }
+          nd.x = best.x;
+          nd.y = best.y;
+          nd.vx = nd.vy = 0;
+          nd.hop = sec;
+          burst(nd.x, nd.y, PALETTE[nd.i % PALETTE.length], 10, false);
+        }
+        nd.fade = 1;
+        nd.s += (1 - nd.s) * Math.min(1, dt * 5);
+        if (nd.s > 0.995) nd.s = 1;
+
+        let wx = 0;
+        let wy = 0;
+        let cap = vWander;
+        if (nd.g !== null) {
+          // In der Blase: zum eigenen Platz, dort nur leicht wippen
+          const p = px(spots.get(nd.g)!);
+          const k = slots.get(nd.g)!.get(nd.i)!;
+          const a = k * 2.399 + (spots.get(nd.g)!.u * 7) + (reduce ? 0 : Math.sin(sec * 0.15 + nd.g) * 0.12);
+          const rr = slotR(k, head);
+          const tx = p.x + Math.cos(a) * rr + (reduce ? 0 : Math.sin(sec * 0.7 + nd.phase) * head * 0.06);
+          const ty = p.y + Math.sin(a) * rr + (reduce ? 0 : Math.cos(sec * 0.6 + nd.phase) * head * 0.06);
+          wx = (tx - nd.x) * 1.6;
+          wy = (ty - nd.y) * 1.6;
+          cap = vMax;
+        } else {
+          // Ziellos schlendern: Richtung dreht sich langsam, manchmal bleibt man fast stehen
+          const th = nd.phase * 5 + Math.sin(sec * 0.11 + nd.phase) * 2.2 + Math.sin(sec * 0.23 + nd.phase * 3) * 1.2;
+          const sp = reduce ? 0.3 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(sec * 0.17 + nd.phase * 2));
+          wx = Math.cos(th) * vWander * sp;
+          wy = Math.sin(th) * vWander * sp;
+          // leichter Zug zur Mitte, damit niemand am Rand klebt
+          wx += ((cx - nd.x) / R) * vWander * 0.35;
+          wy += ((cy - nd.y) / R) * vWander * 0.35;
+          const go = seek.get(nd);
+          if (go) {
+            // bald in einer Gruppe: in einem Bogen hinüber, rechtzeitig, aber ohne Eile
+            const p = px(spots.get(go.g)!);
+            const dx = p.x - nd.x;
+            const dy = p.y - nd.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const left = Math.max(0.4, (go.when - t) / Math.max(1, L.speed));
+            const w = Math.min(1, Math.max(0.15, 1 - (go.when - t) / horizon));
+            const need = Math.min(vMax, Math.max(vWander * 0.6, (d - p.r * 0.5) / left));
+            const bend = Math.sin(nd.phase * 3) * 0.9 * (1 - w);
+            const ux = (dx / d) * Math.cos(bend) - (dy / d) * Math.sin(bend);
+            const uy = (dx / d) * Math.sin(bend) + (dy / d) * Math.cos(bend);
+            wx = wx * (1 - w) + ux * need * w;
+            wy = wy * (1 - w) + uy * need * w;
+            cap = Math.max(vWander, need);
+          }
+          // Abstand zu Blasen, in die man nicht gehört
+          for (const [g, s] of spots) {
+            if (go?.g === g || !bubbles.has(g)) continue;
+            const p = px(s);
+            const r = (bubbles.get(g)?.r ?? p.r) + head * 1.1;
+            const dx = nd.x - p.x;
+            const dy = nd.y - p.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d < r + head) {
+              const f = ((r + head - d) / head) * vWander * 1.6;
+              wx += (dx / d) * f;
+              wy += (dy / d) * f;
+              cap = Math.max(cap, vWander * 1.6);
+            }
+          }
+          // und zu anderen freien Köpfen
+          for (const o of nodes) {
+            if (o === nd || !o.on || o.g !== null) continue;
+            const dx = nd.x - o.x;
+            const dy = nd.y - o.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const min = head * 1.9;
+            if (d < min) {
+              const f = ((min - d) / min) * vWander * 1.4;
+              wx += (dx / d) * f;
+              wy += (dy / d) * f;
+            }
+          }
+          // im Kreis bleiben
+          const dc = Math.hypot(nd.x - cx, nd.y - cy) || 1;
+          const edge = R - head * 0.6;
+          if (dc > edge) {
+            wx -= ((nd.x - cx) / dc) * (dc - edge) * 3;
+            wy -= ((nd.y - cy) / dc) * (dc - edge) * 3;
+            cap = Math.max(cap, vWander * 1.5);
+          }
+        }
+        const wl = Math.hypot(wx, wy);
+        if (wl > cap) {
+          wx = (wx / wl) * cap;
+          wy = (wy / wl) * cap;
+        }
+        nd.vx += (wx - nd.vx) * Math.min(1, dt * 2.2);
+        nd.vy += (wy - nd.vy) * Math.min(1, dt * 2.2);
+      }
+      // Niemand überlappt: sanft auseinanderschieben
       for (let a = 0; a < n; a++) {
         const A = nodes[a];
-        if (A.s < 0.1) continue;
+        if (!A.on || A.s < 0.3) continue;
         for (let b = a + 1; b < n; b++) {
           const B = nodes[b];
-          if (B.s < 0.1) continue;
+          if (!B.on || B.s < 0.3) continue;
           const dx = B.x - A.x;
           const dy = B.y - A.y;
           const d = Math.hypot(dx, dy) || 0.01;
-          const min = head * 0.98;
+          const min = head * 1.08;
           if (d < min) {
-            const f = ((min - d) / d) * 14;
-            A.vx -= dx * f * dt;
-            A.vy -= dy * f * dt;
-            B.vx += dx * f * dt;
-            B.vy += dy * f * dt;
+            const push = Math.min((min - d) * 0.5, head * 1.5 * dt);
+            A.x -= (dx / d) * push;
+            A.y -= (dy / d) * push;
+            B.x += (dx / d) * push;
+            B.y += (dy / d) * push;
           }
         }
       }
@@ -247,49 +433,37 @@ export function Wabern({ data }: { data: WabernData }) {
         nd.x += nd.vx * dt;
         nd.y += nd.vy * dt;
       }
-      // Neue Gruppe gebildet: Sternchen
-      for (const [g, m] of groups) {
-        const fresh = m.filter((nd) => sec - nd.hop < 0.02);
-        const c = centers.get(g)!;
-        if (fresh.length) burst(c.x, c.y, PALETTE[(data.colors[g] ?? g) % PALETTE.length], 6, true);
-      }
 
       // Zeichnen
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      // Kreis, auf dem die Köpfe sitzen
+      // Die Kreisfläche, auf der alles passiert
       ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R + head * 0.6, 0, 2 * Math.PI);
+      ctx.fillStyle = "rgba(255,255,255,.18)";
+      ctx.fill();
       ctx.setLineDash([2, 10]);
       ctx.lineCap = "round";
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(255,255,255,.55)";
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+      ctx.strokeStyle = "rgba(255,255,255,.6)";
       ctx.stroke();
       ctx.restore();
-      // Uhr in der Mitte
-      ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(43,22,64,.85)";
-      ctx.font = `${Math.round(Math.min(W, H) / 9)}px ${fontDisplay}`;
-      const at = data.start + t * 60_000;
-      ctx.fillText(clock.format(at), cx, cy + Math.min(W, H) / 30);
-      ctx.font = `${Math.round(Math.max(12, Math.min(W, H) / 40))}px ${fontBody}`;
-      ctx.fillStyle = "rgba(43,22,64,.6)";
-      ctx.fillText(dayFmt.format(at), cx, cy + Math.min(W, H) / 30 + Math.max(18, Math.min(W, H) / 22));
 
       // Blasen der Gruppen (wabernder Rand)
       for (const [g, bb] of bubbles) {
-        const mx = bb.x;
-        const my = bb.y;
-        const r = (bb.r + head * 0.45) * (0.3 + 0.7 * bb.s);
+        const s = spots.get(g);
+        if (!s) continue;
+        const p = px(s);
+        const r = (bb.r + head * 0.1) * (0.4 + 0.6 * bb.s);
         ctx.globalAlpha = Math.min(1, bb.s * 1.2);
         const col = PALETTE[(data.colors[g] ?? g) % PALETTE.length];
         ctx.beginPath();
         for (let k = 0; k <= 48; k++) {
           const a = (k / 48) * 2 * Math.PI;
-          const rr = r * (1 + (reduce ? 0 : 0.06 * Math.sin(a * 3 + sec * 2 + g) + 0.04 * Math.sin(a * 5 - sec * 1.3)));
-          const x = mx + Math.cos(a) * rr;
-          const y = my + Math.sin(a) * rr;
+          const rr = r * (1 + (reduce ? 0 : 0.05 * Math.sin(a * 3 + sec * 1.4 + g) + 0.035 * Math.sin(a * 5 - sec)));
+          const x = p.x + Math.cos(a) * rr;
+          const y = p.y + Math.sin(a) * rr;
           if (k === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -299,12 +473,12 @@ export function Wabern({ data }: { data: WabernData }) {
         ctx.lineWidth = 3;
         ctx.strokeStyle = col;
         ctx.stroke();
-        // kleine Schallwellen über der Blase
+        // kleine Schallwellen um die Blase
         if (!reduce) {
-          const ph = (sec * 0.8 + g * 0.37) % 1;
+          const ph = (sec * 0.5 + g * 0.37) % 1;
           ctx.beginPath();
-          ctx.arc(mx, my, r + 4 + ph * head * 0.8, 0, 2 * Math.PI);
-          ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - ph)})`;
+          ctx.arc(p.x, p.y, r + 4 + ph * head * 0.7, 0, 2 * Math.PI);
+          ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ph)})`;
           ctx.lineWidth = 2;
           ctx.stroke();
         }
@@ -316,16 +490,17 @@ export function Wabern({ data }: { data: WabernData }) {
       let best: { nd: Node; d: number } | null = null;
       const ptr = pointer.current;
       for (const nd of nodes) {
-        if (nd.s <= 0) continue;
+        const alpha = nd.on ? Math.min(1, nd.s * 1.4) : nd.fade;
+        if (alpha <= 0.01) continue;
         const hopT = sec - nd.hop;
-        const hop = !reduce && hopT < 0.6 ? Math.sin((hopT / 0.6) * Math.PI) * head * 0.35 : 0;
-        const bob = reduce ? 0 : Math.sin(sec * 2.2 + nd.phase) * 1.5;
-        // Überschwingen beim Auftauchen
-        const s = nd.on ? nd.s * (1 + 0.25 * Math.sin(Math.min(1, nd.s) * Math.PI)) : nd.s;
+        const hop = !reduce && hopT < 0.7 ? Math.sin((hopT / 0.7) * Math.PI) * head * 0.3 : 0;
+        const bob = reduce ? 0 : Math.sin(sec * 2 + nd.phase) * 1.2;
+        // Überschwingen beim Auftauchen, beim Gehen etwas kleiner werden
+        const s = nd.on ? nd.s * (1 + 0.25 * Math.sin(Math.min(1, nd.s) * Math.PI)) : 0.6 + 0.4 * nd.fade;
         const size = head * s;
         const x = nd.x - size / 2;
         const y = nd.y - size / 2 - hop + bob;
-        ctx.globalAlpha = Math.min(1, nd.s * 1.4);
+        ctx.globalAlpha = alpha;
         ctx.fillStyle = "rgba(43,22,64,.25)";
         ctx.fillRect(x + 3, y + 4, size, size);
         ctx.fillStyle = "#fff";
@@ -337,7 +512,7 @@ export function Wabern({ data }: { data: WabernData }) {
           ctx.fillRect(x, y, size, size);
         }
         ctx.globalAlpha = 1;
-        if (ptr) {
+        if (ptr && nd.on) {
           const d = Math.hypot(ptr.x - nd.x, ptr.y - nd.y);
           if (d < head * 0.8 && (!best || d < best.d)) best = { nd, d };
         }
@@ -346,12 +521,12 @@ export function Wabern({ data }: { data: WabernData }) {
       // Funken
       for (let k = sparks.length - 1; k >= 0; k--) {
         const p = sparks[k];
-        p.life -= dt * 1.4;
+        p.life -= dt * 1.2;
         if (p.life <= 0) {
           sparks.splice(k, 1);
           continue;
         }
-        p.vy += 120 * dt;
+        p.vy += 80 * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         ctx.globalAlpha = p.life;
@@ -430,6 +605,7 @@ export function Wabern({ data }: { data: WabernData }) {
           onChange={(e) => {
             const v = Number(e.target.value);
             live.current.minute = v;
+            live.current.jumped = true;
             setMinute(v);
           }}
         />
