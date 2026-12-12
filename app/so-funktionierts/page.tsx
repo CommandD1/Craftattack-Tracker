@@ -256,7 +256,7 @@ export default function HowItWorks() {
             </dd>
             <dt>„liege wie“</dt>
             <dd>
-              Gezählt mit allen Lesefehlern („liege uie“, „leige wie“) und „lay like“. Eine Welle sind Nachrichten mit höchstens drei Minuten Abstand. Abgänge kommen
+              Die Bitte im Chat, sich ins Bett zu legen, damit die Nacht übersprungen werden kann. Gezählt mit allen Lesefehlern („liege uie“, „leige wie“) und „lay like“. Eine Welle sind Nachrichten mit höchstens drei Minuten Abstand. Abgänge kommen
               vom Tracker.
             </dd>
             <dt>VOD-Links</dt>

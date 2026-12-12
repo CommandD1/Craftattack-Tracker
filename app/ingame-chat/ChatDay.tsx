@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
+import { PlayerMulti } from "@/components/PlayerSearch";
 import { Seg } from "@/components/Seg";
 import type { ChatEntry } from "@/lib/chat/ingameChat";
 import { hourFmt, timeFmt } from "@/lib/ui/dateFormats";
@@ -24,11 +25,20 @@ const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "h
 const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
-export function ChatDay({ day, endpoint, hours, people, adv, initialWho = "" }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string }) {
+export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [] }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string[] }) {
   const [entries, setEntries] = useState<ChatEntry[] | null>(null);
   const [error, setError] = useState("");
   const [show, setShow] = useState<Show>("all");
-  const [who, setWho] = useState(initialWho);
+  const [who, setWhoState] = useState<string[]>(initialWho);
+  // Auswahl auch in der Adresse (teilen, neu laden), ohne die Seite neu zu laden
+  const setWho = (ids: string[]) => {
+    setWhoState(ids);
+    const u = new URL(window.location.href);
+    if (ids.length) u.searchParams.set("spieler", ids.join(","));
+    else u.searchParams.delete("spieler");
+    u.searchParams.set("tag", day);
+    window.history.replaceState(window.history.state, "", u);
+  };
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const name = (id: string) => people[id]?.name ?? id;
@@ -52,7 +62,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = "" }: 
   const groups = useMemo(() => {
     const out: { hour: number; key: number; items: ChatEntry[] }[] = [];
     for (const e of entries ?? []) {
-      if ((who && e.p !== who) || (show !== "all" && (e.k === "c") !== (show === "c"))) continue;
+      if ((who.length > 0 && !who.includes(e.p)) || (show !== "all" && (e.k === "c") !== (show === "c"))) continue;
       const hour = hourOf(e.t);
       if (out.at(-1)?.hour !== hour) out.push({ hour, key: e.t, items: [] });
       out.at(-1)!.items.push(e);
@@ -81,17 +91,16 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = "" }: 
     <div className="ic-day">
       <div className="ic-tools">
         <Seg label="Anzeigen" items={SHOW} value={show} onPick={setShow} />
-        <label>
-          <span className="ic-vh">Spieler</span>
-          <select value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Alle Spieler</option>
-            {writers.map((id) => (
-              <option key={id} value={id}>
-                {name(id)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="ic-who">
+          <PlayerMulti
+            players={writers.map((id) => ({ id, name: name(id), uuid: people[id]?.uuid ?? undefined }))}
+            selected={who}
+            onAdd={(id) => setWho([...who, id])}
+            onRemove={(id) => setWho(who.filter((x) => x !== id))}
+            onClear={() => setWho([])}
+            allLabel="Alle Spieler"
+          />
+        </div>
       </div>
       <div className="ic-hours" role="group" aria-label="Zur Uhrzeit springen">
         {hours.map((n, h) => (

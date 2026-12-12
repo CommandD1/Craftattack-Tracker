@@ -64,6 +64,7 @@
 .ic-day { margin-top: 32px; display: grid; gap: 20px; }
 .ic-tools { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; color: var(--ink); }
 .ic-tools select { padding: 8px 10px; background: var(--white); color: var(--ink); border: 0; box-shadow: var(--outline); max-width: 100%; }
+.ic-who { flex: 1 1 320px; min-width: 0; }
 .ic-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ic-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 84px; }
 .ic-hours button { display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }

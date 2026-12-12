@@ -36,8 +36,9 @@ async function Inner(props: PageProps<"/ingame-chat">) {
   const people = Object.fromEntries(Object.values(state.players).map((p) => [p.id, { name: p.name, uuid: p.uuid ?? null }]));
   const name = (id: string) => people[id]?.name ?? id;
   const head = (id: string, size = 24) => <Head id={id} uuid={people[id]?.uuid} name={name(id)} size={size} src={48} decorative />;
-  const who = typeof sp.spieler === "string" && people[sp.spieler] ? sp.spieler : "";
-  const hrefs = Object.fromEntries(days.map((d) => [d.day, `/ingame-chat?tag=${d.day}${who ? `&spieler=${encodeURIComponent(who)}` : ""}#chat`]));
+  // Ein oder mehrere Spieler: `spieler=a,b`
+  const who = (typeof sp.spieler === "string" ? sp.spieler.split(",") : []).filter((id) => people[id]);
+  const hrefs = Object.fromEntries(days.map((d) => [d.day, `/ingame-chat?tag=${d.day}${who.length ? `&spieler=${who.map(encodeURIComponent).join(",")}` : ""}#chat`]));
   const waveLinks = await vodLinks(l.biggest.map((w) => w.v));
 
   const dayBars = l.byDay.filter((d) => d.all >= 50);
@@ -68,7 +69,8 @@ async function Inner(props: PageProps<"/ingame-chat">) {
               <span>mal</span>
             </p>
             <p className="ic-hero__t">
-              schrieben {num(l.players)} Spieler „liege wie“, also: geh schlafen. Das ist jede {num(Math.round(1 / l.share))}. Nachricht im Chat. Mitgezählt ist
+              schrieben {num(l.players)} Spieler „liege wie“: die Bitte, sich ins Bett zu legen, damit die Nacht übersprungen wird. Schlafen
+              genug Spieler gleichzeitig, wird es in Minecraft sofort Tag. Das ist jede {num(Math.round(1 / l.share))}. Nachricht im Chat. Mitgezählt ist
               auch „lay like“.
             </p>
           </div>
@@ -206,7 +208,7 @@ async function Inner(props: PageProps<"/ingame-chat">) {
           <Fig tone="white" label="Tode">{num(day.deaths)}</Fig>
           <Fig tone="white" label="Fortschritte">{num(day.advs)}</Fig>
         </dl>
-        <ChatDay key={`${day.day}-${who}`} day={day.day} initialWho={who} endpoint="/ingame-chat/daten" hours={day.hours} people={people} adv={adv} />
+        <ChatDay key={day.day} day={day.day} initialWho={who} endpoint="/ingame-chat/daten" hours={day.hours} people={people} adv={adv} />
       </Section>
     </div>
   );
