@@ -5,7 +5,7 @@ import { Head } from "@/components/Head";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
-import { draw, fitView, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
+import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
@@ -31,7 +31,7 @@ const DAY = 86_400;
 const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${Math.floor(s % 60)}s`;
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
-export function WorldMap({ endpoint, n, days, until: last, vods, players, initial, world }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string; /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */ world?: { one: string[]; eight: string[]; base: string } | null }) {
+export function WorldMap({ endpoint, n, days, until: last, vods, players, initial, world }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string; /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */ world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.15 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -51,6 +51,8 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   const [cursor, setCursor] = useState<{ x: number; z: number } | null>(null);
   const [sel, setSel] = useState(-1);
   const [showWorld, setShowWorld] = useState(true);
+  const [showWp, setShowWp] = useState(true);
+  const wps = useMemo(() => world?.waypoints ?? [], [world]);
   const tiles = useMemo<WorldTiles | null>(
     () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}` } : null),
     [world],
@@ -87,7 +89,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
     const g = c.getContext("2d");
     if (!g) return;
     g.setTransform(r, 0, 0, r, 0, 0);
-    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null);
+    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null);
   });
   const fit = useCallback(
     (s: Scene) => {
@@ -101,7 +103,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => fit(scene));
@@ -243,6 +245,13 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
             </button>
           </div>
         )}
+        {wps.length > 0 && dim === 0 && (
+          <div className="gb__seg" role="group" aria-label="Waypoints">
+            <button type="button" aria-pressed={showWp} onClick={() => setShowWp(!showWp)} title="Waypoints der Spieler, erkannt auf ihren Minimaps">
+              Waypoints
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="wm-days">
@@ -295,6 +304,10 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
         )}
       </p>
 
+      {showWp && dim === 0 && picked.size > 0 && picked.size <= 3 && (
+        <WaypointList list={wps.filter((w) => order.some((p) => picked.has(p.i) && p.id === w.p))} players={players} onPick={(w) => { view.current = { x: w.x, z: w.z, k: Math.max(view.current.k, 1) }; repaint(); }} />
+      )}
+
       <div className="wm-players">
         <button type="button" className="wm-chip" aria-pressed={!picked.size} onClick={() => { setPicked(new Set()); reset(); }}>
           Alle Spieler
@@ -306,6 +319,30 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
+/** Waypoints der gewählten Spieler; ein Klick zeigt die Stelle auf der Karte */
+function WaypointList({ list, players, onPick }: { list: Waypoint[]; players: MapPlayer[]; onPick: (w: Waypoint) => void }) {
+  if (!list.length) return <p className="wm-wps__none">Für diese Spieler sind keine Waypoints erkannt.</p>;
+  const name = new Map(players.map((p) => [p.id, p.name]));
+  const day = (d: string) => dayFmt.format(new Date(`${d}T12:00:00Z`));
+  return (
+    <div className="wm-wps">
+      <h3 className="wm-wps__h">Waypoints</h3>
+      <ul>
+        {list.map((w) => (
+          <li key={`${w.p}${w.x},${w.z}`}>
+            <button type="button" onClick={() => onPick(w)}>
+              <span className="wm-wps__dot" style={{ background: w.c }} aria-hidden />
+              {name.get(w.p) ?? w.p}: x {w.x}, z {w.z}
+              <span className="wm-wps__when">{w.from === w.to ? `gesehen am ${day(w.from)}` : `gesehen ${day(w.from)} bis ${day(w.to)}`}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
