@@ -500,7 +500,9 @@ async function StreamerView({
 }
 
 function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<ReturnType<typeof getPlayerDay>>>; names: Names; name: string; dayHref: (d: string) => string }) {
-  const [dayStart, dayEnd] = dayBounds(pd.day);
+  const [dayStart] = dayBounds(pd.day);
+  // Ein Stream nach Mitternacht läuft bis zu seinem Ende weiter (pd.end), nicht nur bis 24 Uhr
+  const dayEnd = pd.end;
   const first = pd.points[0]?.[0] ?? dayStart;
   const last = pd.points.at(-1)?.[0] ?? dayEnd;
   const from = Math.max(dayStart, first - 30 * 60_000);

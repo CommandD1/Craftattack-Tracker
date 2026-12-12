@@ -295,7 +295,7 @@ export function PairTable({ rows, names, dir, streamerHref }: { rows: PairFlow[]
               ⇄
             </Link>
             <span className="muted">
-              {r.beta > 0 && <>{pct(r.beta)} je Ende{unsure ? " (unsicher)" : ""}</>}
+              {r.beta > 0 && <>{r.beta < 0.005 ? "unter 1 %" : pct(r.beta)} je Ende{unsure ? " (unsicher)" : ""}</>}
               {r.raid > 0 && <>{r.beta > 0 ? " · " : ""}Raid {num(r.raid)}</>}
               {r.start > 0 && <>{r.beta > 0 || r.raid > 0 ? " · " : ""}beim Start {num(r.start)}</>}
               {r.stay !== null && <> · bleiben {pct(r.stay)}</>}
