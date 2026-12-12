@@ -203,10 +203,64 @@ function headImage(p: MapPlayer, onLoad: () => void): HTMLImageElement | null {
   return im.complete && im.naturalWidth ? im : null;
 }
 
-export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void) {
+/**
+ * Rekonstruierte Oberwelt aus den Minimap-Bildern (~/craftattack-stats/scripts/chat/welt-job.mjs): Kacheln mit 1 Pixel
+ * je Block (512 × 512 Blöcke) und eine Übersicht mit 1 Pixel je 8 Blöcke (4096 × 4096 Blöcke je Kachel).
+ */
+export interface WorldTiles {
+  /** vorhandene Kacheln je Stufe als "x_z" */
+  one: ReadonlySet<string>;
+  eight: ReadonlySet<string>;
+  href: (level: 1 | 8, x: number, z: number) => string;
+}
+const TILE = 512;
+const tileCache = new Map<string, HTMLImageElement>();
+function tileImage(src: string, onLoad: () => void): HTMLImageElement | null {
+  let im = tileCache.get(src);
+  if (im) {
+    tileCache.delete(src); // zuletzt benutzt nach hinten
+    tileCache.set(src, im);
+  } else {
+    im = new Image();
+    im.onload = onLoad;
+    im.src = src;
+    tileCache.set(src, im);
+    // höchstens 120 Kacheln im Speicher
+    for (const k of tileCache.keys()) {
+      if (tileCache.size <= 120) break;
+      tileCache.delete(k);
+    }
+  }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: number, h: number, redraw: () => void) {
+  // Unter 1 Bildpunkt je 2 Blöcke reicht die Übersicht
+  const level: 1 | 8 = v.k < 0.5 && t.eight.size ? 8 : 1;
+  const span = TILE * level, have = level === 8 ? t.eight : t.one;
+  const x0 = Math.floor((v.x - w / 2 / v.k) / span), x1 = Math.floor((v.x + w / 2 / v.k) / span);
+  const z0 = Math.floor((v.z - h / 2 / v.k) / span), z1 = Math.floor((v.z + h / 2 / v.k) / span);
+  if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) return;
+  g.imageSmoothingEnabled = v.k < 2;
+  for (let tz = z0; tz <= z1; tz++)
+    for (let tx = x0; tx <= x1; tx++) {
+      if (!have.has(`${tx}_${tz}`)) continue;
+      const im = tileImage(t.href(level, tx, tz), redraw);
+      if (!im) continue;
+      const sx = (tx * span - v.x) * v.k + w / 2, sz = (tz * span - v.z) * v.k + h / 2;
+      g.drawImage(im, Math.floor(sx), Math.floor(sz), Math.ceil(span * v.k) + 1, Math.ceil(span * v.k) + 1);
+    }
+}
+
+export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null) {
   g.fillStyle = "#14111c";
   g.fillRect(0, 0, w, h);
-  if (s.mode === "heat") heat(g, p, s, v, w, h);
+  const bg = !!tiles && s.dim === 0;
+  if (bg) world(g, tiles, v, w, h, redraw);
+  if (s.mode === "heat") {
+    g.globalAlpha = bg ? 0.6 : 1;
+    heat(g, p, s, v, w, h);
+    g.globalAlpha = 1;
+  }
   grid(g, v, w, h);
   const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
 

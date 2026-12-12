@@ -10,6 +10,7 @@ import { dayKey, dayStart, shiftDay } from "@/lib/core/days";
 import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { PUBLIC_DELAY_DAYS, publicWorld } from "@/lib/world/worldMap";
+import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
 
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
-  const [w, { state }, sp] = await Promise.all([publicWorld(), loadTracker(), searchParams]);
+  const [w, { state }, sp, tiles] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles()]);
   const index = w?.index;
   const days: number[] = [];
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) days.push(dayStart(d) / 1000);
@@ -48,7 +49,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               <Fig label="davon im Nether">{num(index.perDim[1])}</Fig>
               <Fig label="davon im End">{num(index.perDim[2])}</Fig>
             </dl>
-            <WorldMap key={initial} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} />
+            <WorldMap key={initial} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} />
           </>
         )}
       </Section>
