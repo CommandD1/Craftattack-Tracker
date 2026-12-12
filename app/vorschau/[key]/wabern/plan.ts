@@ -80,7 +80,7 @@ export function cleanVoice(list: [number, number, number][]) {
   return out.filter(([a, b]) => b - a >= 8);
 }
 
-type Group = { x: number; y: number; r: number; shown: boolean; slots: Map<number, number> };
+type Group = { x: number; y: number; r: number; shown: boolean; slots: Map<number, number>; vx: number; vy: number };
 type Goal = "off" | "member" | "go" | "exit" | "play";
 
 export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
@@ -114,11 +114,75 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
         last = k;
       }
   }
-  const cnt = new Uint8Array(G * KH);
-  for (let p = 0; p < n; p++) for (let k = 0; k < KH; k++) if (vg[idx(p, k)] >= 0) cnt[vg[idx(p, k)] * KH + k]++;
-  // Mitglied einer bestehenden Gruppe (ab zwei Köpfen)
+  const count = () => {
+    const c = new Uint8Array(G * KH);
+    for (let p = 0; p < n; p++) for (let k = 0; k < KH; k++) if (vg[idx(p, k)] >= 0) c[vg[idx(p, k)] * KH + k]++;
+    return c;
+  };
+  let cnt = count();
+
+  // Die Texterkennung vergibt eine neue Gruppennummer, sobald jemand dazukommt oder geht. Beginnt eine Gruppe, kurz
+  // nachdem eine andere mit größtenteils denselben Leuten endete, ist es für uns dieselbe Blase (gleicher Ort, gleiche Farbe).
+  const life = Array.from({ length: G }, () => ({ a: -1, b: -1, who: new Set<number>() }));
+  for (let g = 0; g < G; g++)
+    for (let k = 0; k < KH; k++)
+      if (cnt[g * KH + k] >= 2) {
+        if (life[g].a < 0) life[g].a = k;
+        life[g].b = k;
+      }
+  for (let p = 0; p < n; p++)
+    for (let k = 0; k < KH; k++) {
+      const g = vg[idx(p, k)];
+      if (g >= 0 && cnt[g * KH + k] >= 2) life[g].who.add(p);
+    }
+  const alias = Array.from({ length: G }, (_, g) => g);
+  const taken = new Set<number>();
+  const order = life.map((l, g) => g).filter((g) => life[g].a >= 0).sort((x, y) => life[x].a - life[y].a);
+  for (const g of order) {
+    let best = -1;
+    let most = 0;
+    for (const h of order) {
+      if (h === g || taken.has(h) || life[h].a >= life[g].a) continue;
+      // h endet höchstens 30 Minuten vor dem Beginn von g und läuft höchstens 2 Minuten parallel
+      if (life[h].b < life[g].a - 30 / DT || life[h].b > life[g].a + 2 / DT) continue;
+      const both = [...life[g].who].filter((p) => life[h].who.has(p)).length;
+      if (both >= 2 && both >= 0.5 * Math.min(life[g].who.size, life[h].who.size) && both > most) {
+        most = both;
+        best = h;
+      }
+    }
+    if (best >= 0) {
+      taken.add(best);
+      alias[g] = alias[best];
+    }
+  }
+  for (let i = 0; i < n * KH; i++) if (vg[i] >= 0) vg[i] = alias[vg[i]];
+  // Lücken bis 20 Minuten ohne Gruppe zwischen zwei Abschnitten derselben Blase überbrücken
+  for (let p = 0; p < n; p++) {
+    let last = -1;
+    for (let k = 0; k < KH; k++) {
+      const g = vg[idx(p, k)];
+      if (g < 0) continue;
+      if (last >= 0 && k - last > 1 && (k - last) * DT <= 20 && vg[idx(p, last)] === g && on[idx(p, Math.floor((last + k) / 2))])
+        for (let j = last + 1; j < k; j++) vg[idx(p, j)] = g;
+      last = k;
+    }
+  }
+  cnt = count();
+  // Blase gilt als aktiv ab zwei Köpfen; kurze Pausen (bis 30 Minuten) derselben Blase zählen mit, damit sie stehen bleibt
+  const act = new Uint8Array(G * KH);
+  for (let g = 0; g < G; g++) {
+    let last = -1;
+    for (let k = 0; k < KH; k++)
+      if (cnt[g * KH + k] >= 2) {
+        if (last >= 0 && k - last > 1 && (k - last) * DT <= 30) for (let j = last + 1; j < k; j++) act[g * KH + j] = 1;
+        act[g * KH + k] = 1;
+        last = k;
+      }
+  }
+  // Mitglied einer aktiven Blase
   const mem = new Int16Array(n * KH).fill(-1);
-  for (let i = 0; i < n * KH; i++) if (vg[i] >= 0 && cnt[vg[i] * KH + (i % KH)] >= 2) mem[i] = vg[i];
+  for (let i = 0; i < n * KH; i++) if (vg[i] >= 0 && act[vg[i] * KH + (i % KH)]) mem[i] = vg[i];
 
   // Vorausschau, rückwärts berechnet: nächster Gruppenbeginn (Schritt und Gruppe), nächstes Offline
   const nextK = new Int32Array(n * KH).fill(-1);
@@ -165,6 +229,9 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
   const goal: Goal[] = Array(n).fill("off");
   const target = new Int16Array(n).fill(-1);
   const wentTo = new Int16Array(n).fill(-1);
+  // Tempo je Kopf (Kreisradien je Schritt) für die Trägheit
+  const hvx = new Float64Array(n);
+  const hvy = new Float64Array(n);
   const groups = new Map<number, Group>();
   const phase = (p: number) => (p * 2.399) % (2 * Math.PI);
   // Größe gleitet (spielen = klein), damit niemand pulsiert
@@ -186,7 +253,7 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
       const g = mem[idx(p, 0)];
       if (c.grp && g >= 0 && !groups.has(g) && !taken.has(c.grp.id)) {
         taken.add(c.grp.id);
-        groups.set(g, { x: c.grp.x, y: c.grp.y, r: c.grp.r, shown: c.grp.shown, slots: new Map() });
+        groups.set(g, { x: c.grp.x, y: c.grp.y, r: c.grp.r, shown: c.grp.shown, slots: new Map(), vx: 0, vy: 0 });
       }
     });
   }
@@ -209,7 +276,7 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
       }
       c++;
     }
-    const gr: Group = { x: c ? sx / c : 0, y: c ? sy / c : 0, r: bubbleR(2), shown: false, slots: new Map() };
+    const gr: Group = { x: c ? sx / c : 0, y: c ? sy / c : 0, r: bubbleR(2), shown: false, slots: new Map(), vx: 0, vy: 0 };
     groups.set(g, gr);
     return gr;
   };
@@ -247,9 +314,10 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
     }
 
     // 2. Gruppen: anlegen, Plätze vergeben, zum Durchschnitt der Teilnehmer ziehen
+    const gStart = new Map([...groups].map(([g, gr]) => [g, [gr.x, gr.y] as const]));
     for (let p = 0; p < n; p++) if (goal[p] === "member" && !groups.has(target[p])) spawnGroup(target[p], k);
     for (const [g, gr] of groups) {
-      const active = cnt[g * KH + k] >= 2;
+      const active = act[g * KH + k] === 1;
       let sx = 0;
       let sy = 0;
       let c = 0;
@@ -285,10 +353,12 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
         }
       }
       const want = bubbleR(Math.max(2, gr.slots.size ? Math.max(...gr.slots.values()) + 1 : 2));
-      gr.r += (want - gr.r) * 0.25;
+      // Wachsen und Schrumpfen langsam, damit Nachbarn sanft Platz machen
+      gr.r += Math.max(-0.004, Math.min(0.004, want - gr.r));
       if (!active) gr.shown = false;
     }
-    // nie überlappen; sichtbare Blasen weichen weniger als geplante
+    // nie überlappen: früh und sanft Abstand halten (Wunschabstand mit großem Polster, langsam), hart geschoben wird
+    // nur, wenn sich zwei Blasen sonst wirklich berühren würden; sichtbare Blasen weichen weniger als geplante
     const list = [...groups.values()];
     for (let it = 0; it < 6; it++) {
       for (let a = 0; a < list.length; a++)
@@ -298,10 +368,12 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
           const dx = B.x - A.x;
           const dy = B.y - A.y;
           const d = Math.hypot(dx, dy) || 1e-6;
-          const need = A.r + B.r + H * 0.5;
-          if (d >= need) continue;
+          const hard = A.r + B.r + H * 0.2;
+          const soft = A.r + B.r + H * 1.2;
+          if (d >= soft) continue;
           const wa = A.shown && !B.shown ? 0.2 : !A.shown && B.shown ? 0.8 : 0.5;
-          const o = need - d;
+          const o = Math.max(hard - d, it === 0 ? Math.min(soft - d, VG * DT * 1.5) : 0);
+          if (o <= 0) continue;
           A.x -= (dx / d) * o * wa;
           A.y -= (dy / d) * o * wa;
           B.x += (dx / d) * o * (1 - wa);
@@ -316,6 +388,37 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
         }
       }
     }
+
+    // Trägheit: Blasen ändern ihr Tempo nur allmählich; danach nur noch harte Berührungen auflösen
+    for (const [g, gr] of groups) {
+      const st = gStart.get(g);
+      if (!st) continue;
+      const A = VG * DT * 0.25;
+      const ax = gr.x - st[0] - gr.vx;
+      const ay = gr.y - st[1] - gr.vy;
+      const a = Math.hypot(ax, ay);
+      const f = a > A ? A / a : 1;
+      gr.vx += ax * f;
+      gr.vy += ay * f;
+      gr.x = st[0] + gr.vx;
+      gr.y = st[1] + gr.vy;
+    }
+    for (let it = 0; it < 4; it++)
+      for (let a = 0; a < list.length; a++)
+        for (let b = a + 1; b < list.length; b++) {
+          const A = list[a];
+          const B = list[b];
+          const dx = B.x - A.x;
+          const dy = B.y - A.y;
+          const d = Math.hypot(dx, dy) || 1e-6;
+          const o = A.r + B.r + H * 0.2 - d;
+          if (o <= 0) continue;
+          const wa = A.shown && !B.shown ? 0.2 : !A.shown && B.shown ? 0.8 : 0.5;
+          A.x -= (dx / d) * o * wa;
+          A.y -= (dy / d) * o * wa;
+          B.x += (dx / d) * o * (1 - wa);
+          B.y += (dy / d) * o * (1 - wa);
+        }
 
     // 3. Köpfe bewegen
     const ox = Float64Array.from(px);
@@ -372,6 +475,9 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
         const d = Math.hypot(px[p], py[p]) || 1;
         tx = (px[p] / d) * 1.1;
         ty = (py[p] / d) * 1.1;
+        // so schnell, dass der Rand vor dem Offline-Gehen erreicht ist (höchstens doppeltes Gehtempo)
+        const left = (offK[idx(p, k)] - k) * DT;
+        v = Math.min(V * 2, Math.max(V, (1.05 - d) / Math.max(0.5, left - 1)));
       } else {
         // frei: gemächlich auf dem äußeren Ring umherschlendern, mal hin, mal zurück, mal etwas weiter innen;
         // Spielpartner teilen sich die Laune und laufen nebeneinander
@@ -402,14 +508,17 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
       if (gl !== "member") {
         // um fremde Blasen herum
         for (const [g, o] of groups) {
-          if (g === target[p] || g === mem[idx(p, k)] || !(o.shown || cnt[g * KH + k] >= 2)) continue;
+          if (g === target[p] || g === mem[idx(p, k)] || !(o.shown || act[g * KH + k])) continue;
           const ex = px[p] - o.x;
           const ey = py[p] - o.y;
           const e = Math.hypot(ex, ey) || 1e-6;
+          // sanft hinausschieben, nur wer schon im Rand steckt, wird direkt herausgesetzt
           const min = o.r + H * 0.7;
+          const hard = o.r + H * 0.15;
           if (e < min) {
-            px[p] = o.x + (ex / e) * min;
-            py[p] = o.y + (ey / e) * min;
+            const to = Math.max(hard, Math.min(min, e + V * DT * 0.8));
+            px[p] = o.x + (ex / e) * to;
+            py[p] = o.y + (ey / e) * to;
           }
         }
         if (gl !== "exit") {
@@ -432,24 +541,39 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
           const d = Math.hypot(dx, dy) || 1e-6;
           const min = H * 1.2;
           if (d >= min) continue;
-          const o = (min - d) / 2;
+          // nur ein Teil je Schritt: Köpfe weichen einander langsam aus
+          const o = Math.min((min - d) / 2, V * DT * 0.3);
           px[a] -= (dx / d) * o;
           py[a] -= (dy / d) * o;
           px[b] += (dx / d) * o;
           py[b] += (dy / d) * o;
         }
       }
-    // niemand springt: höchstens doppeltes Gehtempo je Schritt
+    // Trägheit: niemand springt oder ruckt; das Tempo ändert sich nur allmählich, höchstens doppeltes Gehtempo
     for (let p = 0; p < n; p++) {
-      if (goal[p] === "off" || vis[p] <= DT / 1.5 + 0.002) continue;
-      const dx = px[p] - ox[p];
-      const dy = py[p] - oy[p];
-      const d = Math.hypot(dx, dy);
+      if (goal[p] === "off" || vis[p] <= DT / 1.5 + 0.002) {
+        hvx[p] = 0;
+        hvy[p] = 0;
+        continue;
+      }
+      const A = V * DT * 0.3;
+      let ax = px[p] - ox[p] - hvx[p];
+      let ay = py[p] - oy[p] - hvy[p];
+      const a = Math.hypot(ax, ay);
+      if (a > A) {
+        ax *= A / a;
+        ay *= A / a;
+      }
+      hvx[p] += ax;
+      hvy[p] += ay;
+      const d = Math.hypot(hvx[p], hvy[p]);
       const max = V * 2 * DT;
       if (d > max) {
-        px[p] = ox[p] + (dx / d) * max;
-        py[p] = oy[p] + (dy / d) * max;
+        hvx[p] *= max / d;
+        hvy[p] *= max / d;
       }
+      px[p] = ox[p] + hvx[p];
+      py[p] = oy[p] + hvy[p];
     }
     // Spielpartner auf dem Ring
     for (let p = 0; p < n; p++) {
@@ -478,7 +602,7 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
     }
     // Blase erscheint, wenn zwei Mitglieder angekommen sind
     for (const [g, gr] of groups) {
-      if (gr.shown || cnt[g * KH + k] < 2) continue;
+      if (gr.shown || !act[g * KH + k]) continue;
       let here = 0;
       for (const p of gr.slots.keys()) if (Math.hypot(px[p] - gr.x, py[p] - gr.y) < gr.r + H * 0.3) here++;
       if (here >= 2) gr.shown = true;
@@ -506,7 +630,7 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
     const bub: Plan["bub"][number] = [];
     let active = 0;
     for (const [g, gr] of groups) {
-      if (cnt[g * KH + k] >= 2) active++;
+      if (act[g * KH + k]) active++;
       if (gr.shown) bub.push({ g, x: gr.x, y: gr.y, r: gr.r });
     }
     plan.bub.push(bub);
