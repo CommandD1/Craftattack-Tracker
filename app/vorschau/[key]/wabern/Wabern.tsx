@@ -184,9 +184,11 @@ export function Wabern({ data }: { data: WabernData }) {
       for (const [g, m] of groups) if (m.length < 2) groups.delete(g);
 
       // Platz für eine Gruppe suchen: frei, nicht am Rand und nah an den Köpfen, die hinein wollen
-      const place = (g: number, from: number, all: Node[]) => {
-        // nur Köpfe, die schon auf der Fläche stehen
-        const near = all.filter((nd) => nd.s > 0);
+      const place = (g: number, from: number) => {
+        // alle, die in der nächsten Viertelstunde in die Gruppe kommen und schon auf der Fläche stehen
+        const near = nodes.filter(
+          (nd) => nd.on && nd.s > 0 && voice[data.players[nd.i].id]?.some(([a, b, x]) => x === g && a < from + 15 && b > from),
+        );
         let until = from;
         let c = 2;
         for (let m = Math.floor(from), miss = 0; m <= 1440 && m < from + 60; m++) {
@@ -219,14 +221,14 @@ export function Wabern({ data }: { data: WabernData }) {
           for (const o of others) free = Math.min(free, Math.hypot(x - o.x, y - o.y) - r - o.r - head * 0.9);
           const pull = near.length ? Math.hypot(x - mx, y - my) : 0;
           // ohne Köpfe in der Nähe (z. B. beim Start): dort, wo am meisten Platz ist
-          const val = free < 0 ? free * 5 - 1e5 : near.length ? Math.min(free, head * 2) - pull * 0.35 : free;
+          const val = free < 0 ? free * 5 - 1e5 : near.length ? Math.min(free, head * 1.5) - pull : free;
           if (val > best.val) best = { x, y, val };
         }
         const s: Spot = { u: (best.x - cx) / R, v: (best.y - cy) / R, c, until };
         spots.set(g, s);
         return s;
       };
-      for (const [g, m] of groups) if (!spots.has(g)) place(g, t, m);
+      for (const g of groups.keys()) if (!spots.has(g)) place(g, t);
 
       // Plätze in der Blase: wer neu dazukommt, nimmt den kleinsten freien; die anderen bleiben, wo sie sind
       for (const [g, m] of groups) {
@@ -248,15 +250,16 @@ export function Wabern({ data }: { data: WabernData }) {
         nd.g = inG;
       }
 
-      // Blick in die Zukunft: Wer frei ist und bald in eine Gruppe kommt, schlendert schon langsam hin
-      const horizon = Math.max(10, Math.min(150, L.speed * 7));
-      const seek = new Map<Node, { g: number; when: number }>();
+      // Blick in die Zukunft: wohin geht es als Nächstes, und wann muss man losgehen, um vorher anzukommen
+      const horizon = Math.max(20, Math.min(400, L.speed * 30));
+      const vGo = head * 1.6;
+      const seek = new Map<Node, { g: number; when: number; w: number }>();
       for (const nd of nodes) {
-        if (!nd.on || nd.g !== null) continue;
+        if (!nd.on) continue;
         const list = voice[data.players[nd.i].id];
         if (!list) continue;
         for (const [a, b, g] of list) {
-          if (b <= t || a >= t + horizon) continue;
+          if (b <= t || a >= t + horizon || g === nd.g) continue;
           let when = -1;
           for (let m = Math.max(a, t); m < Math.min(b, t + horizon); m += 1)
             if (countAt(g, m) >= 2) {
@@ -264,8 +267,14 @@ export function Wabern({ data }: { data: WabernData }) {
               break;
             }
           if (when < 0) continue;
-          if (!spots.has(g)) place(g, when, [nd]);
-          seek.set(nd, { g, when });
+          const sp = spots.get(g) ?? place(g, when);
+          const d = Math.hypot(cx + sp.u * R - nd.x, cy + sp.v * R - nd.y);
+          const left = (when - t) / Math.max(1, L.speed);
+          // Dringlichkeit: 1 heißt „jetzt los, sonst kommt man zu spät“
+          const urgency = (d / vGo + 1.5) / Math.max(0.05, left);
+          const w = Math.min(1, Math.max(0, (urgency - 0.3) / 0.7));
+          // aus der alten Gruppe geht man erst, wenn es wirklich Zeit wird
+          if (nd.g === null || urgency >= 1) seek.set(nd, { g, when, w });
           break;
         }
       }
@@ -305,13 +314,15 @@ export function Wabern({ data }: { data: WabernData }) {
       }
 
       // Blasen wachsen und schrumpfen an Ort und Stelle
-      for (const g of groups.keys()) {
+      for (const [g, m] of groups) {
         const sl = slots.get(g)!;
         const target = bubbleR(Math.max(...sl.values()) + 1, head);
         const b = bubbles.get(g);
         if (!b) {
-          bubbles.set(g, { r: target, s: 0 });
           const p = px(spots.get(g)!);
+          const here = m.filter((nd) => nd.s > 0.5 && Math.hypot(nd.x - p.x, nd.y - p.y) < target + head * 0.4).length;
+          if (here < 2) continue;
+          bubbles.set(g, { r: target, s: 0 });
           burst(p.x, p.y, PALETTE[(data.colors[g] ?? g) % PALETTE.length], 7, true);
         } else b.r += (target - b.r) * Math.min(1, dt * 1.5);
       }
@@ -336,19 +347,22 @@ export function Wabern({ data }: { data: WabernData }) {
           continue;
         }
         if (nd.s === 0 && nd.fade <= 0.02) {
-          // Auftauchen am Rand, dort wo am meisten Platz ist
-          let best = { x: cx, y: cy, d: -1 };
-          for (let k = 0; k < 16; k++) {
-            const a = nd.phase + (k / 16) * 2 * Math.PI;
-            const x = cx + Math.cos(a) * R * 0.86;
-            const y = cy + Math.sin(a) * R * 0.86;
+          // Auftauchen: wer gleich in eine Gruppe gehört, direkt dort; sonst an einer freien Stelle
+          const goal = nd.g !== null ? nd.g : (seek.get(nd)?.g ?? null);
+          const gp = goal !== null && spots.has(goal) ? px(spots.get(goal)!) : null;
+          let best = { x: cx, y: cy, v: -Infinity };
+          for (let k = 0; k < CANDIDATES.length; k += 3) {
+            const x = cx + CANDIDATES[k][0] * (R - head);
+            const y = cy + CANDIDATES[k][1] * (R - head);
             let d = Infinity;
-            for (const o of nodes) if (o !== nd && o.on && o.s > 0) d = Math.min(d, Math.hypot(o.x - x, o.y - y));
-            for (const s of spots.values()) {
+            for (const o of nodes) if (o !== nd && o.on && o.s > 0) d = Math.min(d, Math.hypot(o.x - x, o.y - y) - head * 1.2);
+            for (const [g, s] of spots) {
+              if (g === goal) continue;
               const p = px(s);
-              d = Math.min(d, Math.hypot(p.x - x, p.y - y) - p.r);
+              d = Math.min(d, Math.hypot(p.x - x, p.y - y) - p.r - head);
             }
-            if (d > best.d) best = { x, y, d };
+            const v = gp ? (d > 0 ? 0 : d * 3) - Math.hypot(gp.x - x, gp.y - y) : Math.min(d, head * 4);
+            if (v > best.v) best = { x, y, v };
           }
           nd.x = best.x;
           nd.y = best.y;
@@ -363,7 +377,8 @@ export function Wabern({ data }: { data: WabernData }) {
         let wx = 0;
         let wy = 0;
         let cap = vWander;
-        if (nd.g !== null) {
+        const leaving = nd.g !== null && seek.has(nd);
+        if (nd.g !== null && !leaving) {
           // In der Blase: zum eigenen Platz, dort nur leicht wippen
           const p = px(spots.get(nd.g)!);
           const k = slots.get(nd.g)!.get(nd.i)!;
@@ -391,9 +406,9 @@ export function Wabern({ data }: { data: WabernData }) {
             const dx = p.x - nd.x;
             const dy = p.y - nd.y;
             const d = Math.hypot(dx, dy) || 1;
-            const left = Math.max(0.4, (go.when - t) / Math.max(1, L.speed));
-            const w = Math.min(1, Math.max(0.15, 1 - (go.when - t) / horizon));
-            const need = Math.min(vMax, Math.max(vWander * 0.6, (d - p.r * 0.5) / left));
+            const left = Math.max(0.3, (go.when - t) / Math.max(1, L.speed) - 0.5);
+            const w = go.w * go.w * (3 - 2 * go.w);
+            const need = Math.min(vMax, Math.max(vGo * 0.7, (d - p.r * 0.5) / left));
             const bend = Math.sin(nd.phase * 3) * 0.9 * (1 - w);
             const ux = (dx / d) * Math.cos(bend) - (dy / d) * Math.sin(bend);
             const uy = (dx / d) * Math.sin(bend) + (dy / d) * Math.cos(bend);
@@ -403,17 +418,23 @@ export function Wabern({ data }: { data: WabernData }) {
           }
           // Abstand zu Blasen, in die man nicht gehört
           for (const [g, s] of spots) {
-            if (go?.g === g || !bubbles.has(g)) continue;
+            if (go?.g === g || (!groups.has(g) && !bubbles.has(g))) continue;
             const p = px(s);
-            const r = (bubbles.get(g)?.r ?? p.r) + head * 1.1;
+            const r = Math.max(bubbles.get(g)?.r ?? 0, p.r) + head * 1.3;
             const dx = nd.x - p.x;
             const dy = nd.y - p.y;
             const d = Math.hypot(dx, dy) || 1;
             if (d < r + head) {
-              const f = ((r + head - d) / head) * vWander * 1.6;
+              const f = ((r + head - d) / head) * vWander * 2.5;
               wx += (dx / d) * f;
               wy += (dy / d) * f;
-              cap = Math.max(cap, vWander * 1.6);
+              cap = Math.max(cap, vWander * 2);
+            }
+            // wer schon drinsteht, wird sanft hinausgeschoben
+            if (!leaving && d < r) {
+              const push = Math.min(r - d, head * 1.2 * dt);
+              nd.x += (dx / d) * push;
+              nd.y += (dy / d) * push;
             }
           }
           // und zu anderen freien Köpfen
@@ -438,7 +459,7 @@ export function Wabern({ data }: { data: WabernData }) {
             cap = Math.max(cap, vWander * 1.5);
           }
         }
-        if (nd.g === null) {
+        if (nd.g === null || leaving) {
           const go = seek.get(nd);
           const sp = go ? spots.get(go.g) : undefined;
           nd.aim = sp ? [cx + sp.u * R, cy + sp.v * R, "#06c"] : undefined;
