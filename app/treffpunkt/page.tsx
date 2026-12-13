@@ -30,6 +30,7 @@ async function Inner(props: PageProps<"/treffpunkt">) {
   const next = days[days.findIndex((d) => d.day === day) + 1]?.day ?? null;
   const data = day ? await loadTreffpunktDay(day, next) : null;
   const spieler = typeof sp.spieler === "string" ? sp.spieler : undefined;
+  const zeit = typeof sp.zeit === "string" ? sp.zeit : undefined;
   const hrefs = Object.fromEntries(days.map((d) => [d.day, `/treffpunkt?tag=${d.day}${spieler ? `&spieler=${encodeURIComponent(spieler)}` : ""}`]));
 
   return (
@@ -38,13 +39,14 @@ async function Inner(props: PageProps<"/treffpunkt">) {
         <p className="lead">
           Ein Tag auf CraftAttack zum Zuschauen: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
           Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen;
-          schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du
+          schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm; was im Ingame-Chat steht, erscheint in einer
+          grünen Blase, und bei einem Raid fliegen die Zuschauer als lila Punkte hinüber. Die Marken unter der Zeitleiste springen zu den Höhepunkten des Tages. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du
           einem Spieler; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
         </p>
       </PageHead>
       <Section tight>
         {day && <DayPicker hrefs={hrefs} day={day} />}
-        {data ? <Treffpunkt key={data.day} data={data} endpoint="/treffpunkt/daten" spieler={spieler} /> : <p>Noch keine Voicechat-Daten.</p>}
+        {data ? <Treffpunkt key={data.day} data={data} endpoint="/treffpunkt/daten" spieler={spieler} zeit={zeit} /> : <p>Noch keine Voicechat-Daten.</p>}
         <HowLink section="treffpunkt" />
       </Section>
     </>

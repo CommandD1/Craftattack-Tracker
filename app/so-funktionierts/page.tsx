@@ -286,6 +286,20 @@ export default function HowItWorks() {
               Zuschauern; Erwähnungen von Zuschauern werden entfernt, Raid- und Abo-Meldungen, Befehle, Links und Beleidigungen fallen weg. Zu sehen nur, wenn beide
               gerade auf dem Server sind. Quelle sind die Chat-Aufzeichnungen der VODs, neue Tage kommen täglich dazu.
             </dd>
+            <dt>Ingame-Chat</dt>
+            <dd>
+              Grüne Blase über dem Kopf: dieselben Nachrichten wie unter <a href="/ingame-chat">Ingame-Chat</a>, aus den Streams gelesen. Höchstens fünf Blasen zugleich.
+            </dd>
+            <dt>Raids</dt>
+            <dd>
+              Raidet ein Streamer einen Spieler, der gerade online ist, fliegen lila Punkte zu dessen Kopf (mehr Zuschauer, mehr Punkte). Ist der Raidende selbst auf dem
+              Server, läuft er mit; sonst kommen die Punkte vom Rand.
+            </dd>
+            <dt>Höhepunkte</dt>
+            <dd>
+              Die Marken unter der Zeitleiste zeigen nur das Wichtigste: größte Runde im Voicechat, meiste Spieler online, die größten Raids und die längsten Gespräche
+              im Twitch-Chat. Ein Klick springt kurz davor. „Link zu diesem Moment“ kopiert einen Link mit Tag, Uhrzeit und gewähltem Spieler.
+            </dd>
             <dt>Leisten im Fokus</dt>
             <dd>Oben die Gruppen des Spielers (schraffiert = AFK), darunter seine Live-Zeit; ein Klick öffnet das VOD an dieser Stelle, sonst den YouTube-Livestream.</dd>
           </dl>

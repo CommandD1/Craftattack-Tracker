@@ -33,3 +33,11 @@
 .wb__vod .gantt__live-cursor { top: -2px; height: 16px; }
 .wb__legend { grid-column: 2; opacity: .7; }
 @media (width <= 640px) { .wb__time { grid-template-columns: 1fr; } .wb__strip, .wb__vods, .wb__ends, .wb__legend { grid-column: 1; } }
+/* Höhepunkte des Tages auf der Zeitleiste: Klick springt kurz davor */
+.wb__marks { grid-column: 2; position: relative; height: 22px; }
+.wb__mark { position: absolute; top: 0; transform: translateX(-50%); width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 2px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; }
+.wb__mark[data-kind="raid"], .wb__mark[data-kind="chats"] { background: var(--twitch); color: #fff; }
+.wb__mark[data-kind="users"] { background: #ffd166; }
+.wb__mark:hover, .wb__mark:focus-visible { transform: translateX(-50%) translateY(-2px); box-shadow: 2px 2px 0 var(--ink); }
+.wb__share { min-height: 40px; padding: 6px 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }
+@media (width <= 640px) { .wb__marks { grid-column: 1; } }

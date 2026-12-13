@@ -7,6 +7,7 @@ import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 import { postJson } from "@/lib/ui/postJson";
 import { headUrl } from "@/lib/ui/format";
+import { Icon } from "@/components/Icons";
 import { H, makePlan, type Plan } from "./plan";
 
 export interface TreffpunktData {
@@ -28,6 +29,10 @@ export interface TreffpunktData {
   afk: Record<string, [number, number, string | null][]>;
   /** Nachrichten von Spielern im Twitch-Chat anderer Spieler: [Minute ab `start`, von, an, Text] */
   chat: [number, string, string, string][];
+  /** Ingame-Chat: [Minute ab `start`, Spieler, Text] */
+  ingame: [number, string, string][];
+  /** Raids auf Spieler des Tages: [Minute, Raidender (Spieler-ID, falls an dem Tag dabei, sonst null), Name, Ziel, Zuschauer] */
+  raids: [number, string | null, string, string, number][];
 }
 
 /** Tempo: Spielminuten je Sekunde */
@@ -47,7 +52,7 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; color
 type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
 /** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
 type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
-type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] } };
+type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] }; raidFx?: RaidFx[]; idx?: Map<string, number> };
 /** Besuch eines Kopfes bei einem anderen, um ihm Twitch-Nachrichten zu sagen (alles in Spielminuten) */
 type Visit = { p: number; q: number; a: number; b: number; ramp: number; msgs: { t: number; e: number; text: string }[] };
 
@@ -127,6 +132,62 @@ function planVisits(D: TreffpunktData, P: Plan, speed: number): Visit[] {
   }
   return out;
 }
+/** Raid als Animation: Punkte (Zuschauer) fliegen vom Raidenden zum Ziel; ist der Raidende im Bild, läuft er mit */
+type RaidFx = { t: number; p: number; name: string; q: number; viewers: number };
+/** Wie lange (Spielminuten) ein Raid bzw. eine Ingame-Nachricht zu sehen ist: etwa drei bzw. zwei Sekunden bei jedem Tempo */
+const raidDur = (speed: number) => Math.min(60, Math.max(4, speed * 3));
+const sayDur = (speed: number) => Math.min(40, Math.max(3, speed * 2));
+const INGAME = "#2fa84f";
+
+/** Marke auf der Zeitleiste */
+type Mark = { m: number; icon: "users" | "raid" | "chats" | "login"; label: string };
+/** Nur das Wichtigste des Tages: größte Runde, meiste online, Raids (die größten), längste Gespräche im Twitch-Chat */
+function highlights(D: TreffpunktData, P: Plan): Mark[] {
+  const out: Mark[] = [];
+  const name = (id: string) => D.players.find((p) => p.id === id)?.name ?? id;
+  let big = { k: -1, n: 0 };
+  let top = { k: -1, n: 0 };
+  const lastK = Math.min(P.K - 1, Math.floor(1440 / P.dtm));
+  for (let k = 0; k <= lastK; k++) {
+    if (P.online[k] > top.n) top = { k, n: P.online[k] };
+    const size = new Map<number, number>();
+    for (let p = 0; p < P.n; p++) {
+      const g = P.grp[p * P.K + k];
+      if (g >= 0) size.set(g, (size.get(g) ?? 0) + 1);
+    }
+    for (const n of size.values()) if (n > big.n) big = { k, n };
+  }
+  if (big.n >= 3) out.push({ m: big.k * P.dtm, icon: "users", label: `Größte Runde: ${big.n} Spieler zusammen im Voicechat` });
+  if (top.n > 0) out.push({ m: top.k * P.dtm, icon: "login", label: `Meiste online: ${top.n} Spieler` });
+  for (const [m, , from, to, v] of [...D.raids].sort((a, b) => b[4] - a[4]).slice(0, 5))
+    out.push({ m, icon: "raid", label: `Raid: ${from} → ${name(to)}${v ? ` mit ${v.toLocaleString("de-DE")} Zuschauern` : ""}` });
+  // Gespräche: Nachrichten zwischen demselben Paar (beide Richtungen) mit höchstens 10 Min Pause
+  const talks: { a: string; b: string; m: number; e: number; n: number }[] = [];
+  const open = new Map<string, (typeof talks)[number]>();
+  for (const [m, from, to] of D.chat) {
+    const key = [from, to].sort().join("|");
+    const o = open.get(key);
+    if (o && m - o.e <= 10) {
+      o.e = m;
+      o.n++;
+    } else {
+      const nt = { a: from, b: to, m, e: m, n: 1 };
+      open.set(key, nt);
+      talks.push(nt);
+    }
+  }
+  for (const x of talks.filter((x) => x.n >= 3).sort((a, b) => b.n - a.n).slice(0, 2))
+    out.push({ m: x.m, icon: "chats", label: `Gespräch im Twitch-Chat: ${name(x.a)} und ${name(x.b)} (${x.n} Nachrichten)` });
+  return out.sort((a, b) => a.m - b.m);
+}
+
+/** „HH:MM“ (Berlin) in Minuten ab 6 Uhr, sonst null */
+function zeitToMinute(z: string | undefined): number | null {
+  const m = z?.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return (Number(m[1]) * 60 + Number(m[2]) - 360 + 1440) % 1440;
+}
+
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 /** Wie weit der Besucher bei seinem Ziel ist (0 = auf eigenem Weg, 1 = dort) */
 const visitAt = (v: Visit, t: number) => (t < v.a + v.ramp ? smooth((t - v.a) / v.ramp) : t <= v.b ? 1 : smooth((v.b + v.ramp - t) / v.ramp));
@@ -157,7 +218,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: n
 /** Abschnitt der Tagesleiste des fokussierten Spielers (Anteile 0…1, Farbe der Blase, weiß = frei) */
 type Strip = { l: number; w: number; col: string; label: string }[];
 
-export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: TreffpunktData; endpoint: string; spieler?: string }) {
+export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: TreffpunktData; endpoint: string; spieler?: string; zeit?: string }) {
+  const start = zeitToMinute(zeit) ?? 720;
   // Die Seite holt jede Minute frische Serverdaten; für denselben Tag behalten wir die ersten, sonst finge die
   // Animation jedes Mal von vorn an
   const [data] = useState(fresh);
@@ -167,7 +229,9 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<Speed>("8");
-  const [minute, setMinute] = useState(720);
+  const [minute, setMinute] = useState(start);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
   const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0, live: 0 });
   const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[]; note: string } | null>(null);
@@ -179,7 +243,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
   // Kopf unter einem Klick (Spieler-ID oder null), von der Animationsschleife bereitgestellt
   const clickRef = useRef<(x: number, y: number) => string | null>(() => null);
   // Werte für die Animationsschleife, ohne sie bei jeder Änderung neu zu starten
-  const live = useRef({ playing, speed: Number(speed), minute: 720, scrub: false, focus: spieler || null });
+  const live = useRef({ playing, speed: Number(speed), minute: start, scrub: false, focus: spieler || null });
   useEffect(() => {
     live.current.playing = playing;
     live.current.speed = Number(speed);
@@ -197,6 +261,33 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
     const url = new URL(window.location.href);
     url.searchParams.set("spieler", id ?? "");
     window.history.replaceState(null, "", url);
+  };
+  // Höhepunkte des gezeigten Tages
+  useEffect(() => {
+    const c = curRef.current;
+    setTimeout(() => setMarks(c ? highlights(c.data, c.plan) : []), 0);
+  }, [day, ready]);
+  /** Zu einer Minute springen (etwas davor, damit man es kommen sieht) und abspielen */
+  const jump = (m: number) => {
+    const v = Math.max(0, Math.min(1439, m - live.current.speed * 1.5));
+    live.current.minute = v;
+    setMinute(Math.floor(v));
+    setPlaying(true);
+  };
+  /** Link auf diesen Moment: Tag, Uhrzeit, Fokus */
+  const share = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tag", day.day);
+    url.searchParams.set("zeit", clock.format(day.start + Math.floor(live.current.minute) * 60_000));
+    url.searchParams.set("spieler", focus ?? "");
+    window.history.replaceState(null, "", url);
+    navigator.clipboard?.writeText(url.toString()).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => {},
+    );
   };
   // Tagesleiste des fokussierten Spielers aus dem Plan
   useEffect(() => {
@@ -307,6 +398,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
     // Blasen des Vortags: bleibt eine über 6 Uhr stehen, übernimmt die neue Nummer sie ohne Neuerscheinen
     let before: Bubble[] = [];
     const sparks: Spark[] = [];
+    // Raids, deren Funken schon gesprüht haben
+    const raidFired = new Set<string>();
     let W = 0;
     let Hh = 0;
     let dpr = 1;
@@ -499,6 +592,16 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
       if (cur.visits?.speed !== L.speed) cur.visits = { speed: L.speed, list: planVisits(D, P, L.speed) };
       const going = new Map<number, Visit>();
       for (const v of cur.visits.list) if (v.a <= t && t <= v.b + v.ramp) going.set(v.p, v);
+      const idx = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
+      cur.raidFx ??= D.raids.flatMap(([m, from, name, to, viewers]) => {
+        const q = idx.get(to);
+        return q === undefined ? [] : [{ t: m, p: from ? (idx.get(from) ?? -1) : -1, name, q, viewers }];
+      });
+      // Raids: wer im Bild ist, läuft mit seinen Zuschauern zum Ziel (ein Besuch ohne Worte)
+      const rd = raidDur(L.speed);
+      const raiding = cur.raidFx.filter((r) => t >= r.t - rd * 0.3 && t <= r.t + rd);
+      for (const r of raiding)
+        if (r.p >= 0 && !going.has(r.p) && at(P.vis, r.p) > 0.3) going.set(r.p, { p: r.p, q: r.q, a: r.t - rd * 0.3, b: r.t + rd * 0.6, ramp: rd * 0.3, msgs: [] });
       for (let p = 0; p < n; p++) {
         const sh = shown[p];
         const vis = at(P.vis, p);
@@ -603,26 +706,67 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
         ctx.globalAlpha = 1;
       }
 
-      // Sprechblasen: was der Besucher gerade sagt, über seinem Kopf
-      ctx.font = "500 12px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-      for (const v of going.values()) {
-        const m = v.msgs.find((x) => x.t <= t && t < x.e);
-        const sh = shown[v.p];
-        if (!m || !sh.on) continue;
-        const fade = Math.min(1, (t - m.t) / (v.ramp * 0.15), (m.e - t) / (v.ramp * 0.15));
-        ctx.globalAlpha = Math.max(0, fade) * (fp >= 0 && fp !== v.p && fp !== v.q ? 0.3 : 1);
-        const lines = wrap(ctx, m.text, Math.min(190, W * 0.42), 2);
-        const to = `an ${D.players[v.q].name}`;
+      // Raids: Zuschauer-Punkte fliegen zum Ziel, darüber ein Schild; beim Ankommen Funken
+      for (const r of raiding) {
+        const dst = shown[r.q];
+        if (!dst.on) continue;
+        const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : null;
+        let ang = 0;
+        for (const ch of r.name) ang = (ang * 31 + ch.charCodeAt(0)) % 6283;
+        const sx0 = from ? from.x : cx + Math.cos(ang / 1000) * R * 1.12;
+        const sy0 = from ? from.y : cy + Math.sin(ang / 1000) * R * 1.12;
+        const u0 = (t - r.t) / rd;
+        const dx = dst.x - sx0;
+        const dy = dst.y - sy0;
+        const len = Math.hypot(dx, dy) || 1;
+        const N = Math.min(28, Math.max(6, Math.round(Math.log2(r.viewers + 2) * 2.5)));
+        const dim = fp >= 0 && fp !== r.p && fp !== r.q ? 0.3 : 1;
+        ctx.fillStyle = TWITCH;
+        if (!reduce)
+          for (let j = 0; j < N; j++) {
+            const u = (u0 - (j / N) * 0.45) / 0.5;
+            if (u <= 0 || u >= 1) continue;
+            const e = smooth(u);
+            const wob = Math.sin(u * Math.PI) * R * 0.07 * (((j * 7) % 5) / 2 - 1);
+            ctx.globalAlpha = dim * (u > 0.85 ? (1 - u) / 0.15 : 1);
+            ctx.fillRect(sx0 + dx * e - (dy / len) * wob - 2.5, sy0 + dy * e + (dx / len) * wob - 2.5, 5, 5);
+          }
+        const key = `${r.t}|${r.q}`;
+        if (u0 >= 0.5 && u0 < 0.7 && !raidFired.has(key)) {
+          raidFired.add(key);
+          burst(dst.x, dst.y, TWITCH, 14);
+        }
+        if (u0 >= 0 && u0 <= 1) {
+          const label = `Raid von ${r.name}${r.viewers ? ` · ${r.viewers.toLocaleString("de-DE")}` : ""}`;
+          ctx.font = "700 11px system-ui, sans-serif";
+          const lw = ctx.measureText(label).width + 14;
+          const lx = Math.min(W - lw - 4, Math.max(4, dst.x - lw / 2));
+          const ly = Math.min(Hh - 24, dst.y + head * 0.75 + 8);
+          ctx.globalAlpha = dim * Math.min(1, u0 / 0.1, (1 - u0) / 0.1);
+          ctx.fillStyle = TWITCH;
+          ctx.fillRect(lx, ly, lw, 18);
+          ctx.fillStyle = "#fff";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, lx + 7, ly + 9.5);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /** Sprechblase über einem Kopf: Kopfzeile in Farbe `col`, Text in höchstens zwei Zeilen */
+      const say = (sh: Shown, top: string, col: string, text: string, alpha: number) => {
+        ctx.globalAlpha = alpha;
+        ctx.font = "500 12px system-ui, sans-serif";
+        ctx.textBaseline = "middle";
+        const lines = wrap(ctx, text, Math.min(190, W * 0.42), 2);
         ctx.font = "600 10px system-ui, sans-serif";
-        const toW = ctx.measureText(to).width;
+        const toW = ctx.measureText(top).width;
         ctx.font = "500 12px system-ui, sans-serif";
         const bw = Math.max(toW, ...lines.map((l) => ctx.measureText(l).width)) + 16;
         const bh = 14 + lines.length * 15 + 6;
         const bx = Math.min(W - bw - 4, Math.max(4, sh.x - bw / 2));
         const by = Math.max(4, sh.y - head * 0.75 - 10 - bh);
         ctx.fillStyle = "#fff";
-        ctx.strokeStyle = TWITCH;
+        ctx.strokeStyle = col;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(bx, by, bw, bh, 8);
@@ -634,11 +778,37 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
         // Spitze ohne Strich an der Kante
         ctx.fillRect(sh.x - 5, by + bh - 2, 10, 3);
         ctx.font = "600 10px system-ui, sans-serif";
-        ctx.fillStyle = TWITCH;
-        ctx.fillText(to, bx + 8, by + 11);
+        ctx.fillStyle = col;
+        ctx.fillText(top, bx + 8, by + 11);
         ctx.font = "500 12px system-ui, sans-serif";
         ctx.fillStyle = "#2b1640";
         lines.forEach((l, i) => ctx.fillText(l, bx + 8, by + 26 + i * 15));
+        ctx.globalAlpha = 1;
+      };
+
+      // Ingame-Chat: grüne Blase über dem Kopf (nicht, während er gerade im Twitch-Chat etwas sagt); höchstens fünf zugleich
+      const talking = new Set<number>();
+      for (const v of going.values()) if (v.msgs.some((x) => x.t <= t && t < x.e)) talking.add(v.p);
+      const sd = sayDur(L.speed);
+      const says = new Map<number, [number, string]>();
+      for (const [m, id, text] of D.ingame) {
+        if (m > t) break;
+        if (t >= m + sd) continue;
+        const p = idx.get(id);
+        if (p !== undefined && shown[p].on && !talking.has(p)) says.set(p, [m, text]);
+      }
+      for (const [p, [m, text]] of [...says].sort((a, b) => b[1][0] - a[1][0]).slice(0, 5)) {
+        const fade = Math.min(1, (t - m) / (sd * 0.12), (m + sd - t) / (sd * 0.12));
+        say(shown[p], "im Ingame-Chat", INGAME, text, Math.max(0, fade) * (fp >= 0 && fp !== p ? 0.3 : 1));
+      }
+
+      // Sprechblasen: was der Besucher gerade sagt, über seinem Kopf
+      for (const v of going.values()) {
+        const m = v.msgs.find((x) => x.t <= t && t < x.e);
+        const sh = shown[v.p];
+        if (!m || !sh.on) continue;
+        const fade = Math.min(1, (t - m.t) / (v.ramp * 0.15), (m.e - t) / (v.ramp * 0.15));
+        say(sh, `an ${D.players[v.q].name}`, TWITCH, m.text, Math.max(0, fade) * (fp >= 0 && fp !== v.p && fp !== v.q ? 0.3 : 1));
       }
       ctx.globalAlpha = 1;
 
@@ -711,6 +881,9 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
             onChange={(id) => choose(id || null)}
           />
         </div>
+        <button type="button" className="wb__share" onClick={share} title="Link auf diesen Tag, diese Uhrzeit und den gewählten Spieler kopieren">
+          {copied ? "Link kopiert" : "Link zu diesem Moment"}
+        </button>
         <p className="wb__stats" aria-live="off">
           <b>{stats.online}</b> online · <b>{stats.live}</b> live · <b>{stats.voice}</b> im Voicechat · <b>{stats.groups}</b> Grüppchen
         </p>
@@ -764,6 +937,27 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
             setMinute(v);
           }}
         />
+        {marks.length > 0 && (
+          <span className="wb__marks">
+            {marks.map((x, j) => {
+              const I = Icon[x.icon];
+              return (
+                <button
+                  key={j}
+                  type="button"
+                  className="wb__mark"
+                  data-kind={x.icon}
+                  style={{ left: `${(x.m / 1440) * 100}%` }}
+                  title={`${clock.format(day.start + x.m * 60_000)} Uhr · ${x.label}`}
+                  aria-label={`${clock.format(day.start + x.m * 60_000)} Uhr: ${x.label}`}
+                  onClick={() => jump(x.m)}
+                >
+                  <I width={13} height={13} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </span>
+        )}
         {strip.length > 0 && (
           <span className="wb__strip" aria-hidden="true">
             {strip.map((x, j) => (
@@ -804,7 +998,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: Treffpunk
         {focus && strip.length > 0 && (
           <small className="wb__legend">
             Obere Leiste: Farbe = Gruppe, weiß = ohne Gruppe, schraffiert = AFK. Untere: live (lila Twitch, rot nur YouTube), Klick öffnet die
-            Aufzeichnung an dieser Stelle. Im Bild: lila Rahmen = live, Sprechblase = Nachricht im Twitch-Chat eines anderen Spielers.
+            Aufzeichnung an dieser Stelle. Im Bild: lila Rahmen = live, lila Sprechblase = Nachricht im Twitch-Chat eines anderen Spielers, grüne = Ingame-Chat, lila Punkte = Raid.
           </small>
         )}
       </label>
