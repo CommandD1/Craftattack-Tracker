@@ -297,13 +297,13 @@ export default function HowItWorks() {
             </dd>
             <dt>Äußerer Ring</dt>
             <dd>
-              Spieler, die live sind (Twitch oder YouTube), aber gerade nicht auf dem Server: kleiner Kopf mit lila bzw. rotem Rahmen, jeder auf einem festen Platz.
+              Spieler, die live sind (Twitch oder YouTube), aber gerade nicht auf dem Server: kleiner Kopf mit lila bzw. rotem Rahmen. Er steht dort, wo er den Server verlassen hat (oder später betritt), und wandert vor einem Raid auf dem Ring zu dem, den er raidet.
               Lücken unter vier Minuten, etwa beim Neuverbinden, zählen nicht.
             </dd>
             <dt>Höhepunkte</dt>
             <dd>
               Die Marken unter der Zeitleiste zeigen nur das Wichtigste: größte Runde im Voicechat, meiste Spieler online, die größten Raids und die längsten Gespräche
-              im Twitch-Chat. Ein Klick springt kurz davor. „Link zu diesem Moment“ kopiert einen Link mit Tag, Uhrzeit und gewähltem Spieler.
+              im Twitch-Chat. Ein Klick springt kurz davor. Angehalten steht der Moment (Tag, Uhrzeit, gewählter Spieler) in der Adresszeile und lässt sich so teilen.
             </dd>
             <dt>Leisten im Fokus</dt>
             <dd>Oben die Gruppen des Spielers (schraffiert = AFK), darunter seine Live-Zeit; ein Klick öffnet das VOD an dieser Stelle, sonst den YouTube-Livestream.</dd>

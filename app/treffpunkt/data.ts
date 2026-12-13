@@ -57,7 +57,7 @@ async function loadIngame(day: string, t0: number, keep: Set<string>): Promise<T
 }
 
 /** Raids des Tages, bei denen das Ziel an diesem Tag online war (der Raidende muss nicht auf dem Server sein) */
-async function loadRaids(t0: number, keep: Set<string>, raiders: Set<string>, names: Record<string, { name: string }>): Promise<TreffpunktData["raids"]> {
+async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { name: string }>): Promise<TreffpunktData["raids"]> {
   const r = await (await getDb()).query<{ at: Date; player: string | null; value: number | null; target: string | null; login: string | null }>(
     `SELECT at, player, value, meta->>'raidTargetPlayerId' AS target, meta->>'raidLogin' AS login FROM events
       WHERE type = 'raid' AND at >= $1 AND at < $2 ORDER BY at`,
@@ -65,7 +65,7 @@ async function loadRaids(t0: number, keep: Set<string>, raiders: Set<string>, na
   );
   return r.rows.flatMap((e) =>
     e.target && keep.has(e.target)
-      ? [[Math.round(((e.at.getTime() - t0) / 60_000) * 100) / 100, e.player && raiders.has(e.player) ? e.player : null, (e.player && names[e.player]?.name) || e.login || "?", e.target, e.value ?? 0] as TreffpunktData["raids"][number]]
+      ? [[Math.round(((e.at.getTime() - t0) / 60_000) * 100) / 100, e.player && names[e.player] ? e.player : null, (e.player && names[e.player]?.name) || e.login || "?", e.target, e.value ?? 0] as TreffpunktData["raids"][number]]
       : [],
   );
 }
@@ -233,10 +233,22 @@ export async function loadTreffpunktDay(day: string, next: string | null): Promi
     const out = minus(spans, online[id] ?? []).filter(([a, b]) => b - a >= MIN_RING);
     if (out.length) ring.push({ id, name: pl.name, uuid: pl.uuid ?? null, spans: out.sort((x, y) => x[0] - y[0]) });
   }
+  const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, players)]);
+  // Wer raidet und dabei nicht auf dem Server ist, steht rund um den Raid auf dem Außenring (der Stream endet oft
+  // schon vor dem Raid-Ereignis), damit die Punkte von ihm ausgehen
+  for (const [m, from] of raids) {
+    if (!from || (online[from] ?? []).some(([a, b]) => a <= m && m < b)) continue;
+    let r = ring.find((x) => x.id === from);
+    if (!r) ring.push((r = { id: from, name: players[from]!.name, uuid: players[from]!.uuid ?? null, spans: [] }));
+    const all = [...r.spans, ...minus([[Math.max(0, m - 8), Math.min(1440, m + 6), 0]], online[from] ?? [])].sort((x, y) => x[0] - y[0]);
+    r.spans = [];
+    for (const sp of all) {
+      const last = r.spans.at(-1);
+      if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]);
+      else r.spans.push([...sp]);
+    }
+  }
   ring.sort((x, y) => x.name.localeCompare(y.name, "de"));
-  const raiders = new Set([...keep, ...ring.map((r) => r.id)]);
-
-  const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, raiders, players)]);
 
   return {
     chat,
