@@ -30,6 +30,7 @@ export const HUBS: Hub[] = [
       { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
       { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"] },
       { href: "/graph", label: "Graph" },
+      { href: "/rueckblick", label: "Rückblick" },
     ],
   },
   {

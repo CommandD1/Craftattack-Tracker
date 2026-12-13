@@ -129,6 +129,11 @@ function Kopf({ v }: { v: DashboardView }) {
           Wer ist drauf, wer streamt, wer stirbt – und <strong>wann</strong> genau. Der Tracker merkt sich
           jede Änderung der offiziellen Stats und macht daraus eine Chronik.
         </p>
+        <p>
+          <Link className="btn btn--small" data-tone="white" href="/rueckblick">
+            Staffel-Rückblick: CraftAttack 14 in Zahlen →
+          </Link>
+        </p>
         <StatusLine state={state} />
         {s && !s.serverOnline && (
           <div className="box st-banner" data-tone="redstone" role="status">
