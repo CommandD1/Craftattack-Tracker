@@ -38,7 +38,7 @@ async function Inner(props: PageProps<"/treffpunkt">) {
       <PageHead eyebrow="Community" title="Treffpunkt">
         <p className="lead">
           Ein Tag auf CraftAttack zum Zuschauen: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
-          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen;
+          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen; wer streamt, aber nicht auf dem Server ist, steht klein auf dem äußeren Ring;
           schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm; was im Ingame-Chat steht, erscheint in einer
           grünen Blase, und bei einem Raid fliegen die Zuschauer als lila Punkte hinüber. Die Marken unter der Zeitleiste springen zu den Höhepunkten des Tages. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du
           einem Spieler; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
