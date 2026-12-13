@@ -159,8 +159,16 @@ function highlights(D: TreffpunktData, P: Plan): Mark[] {
   }
   if (big.n >= 3) out.push({ m: big.k * P.dtm, icon: "users", label: `Größte Runde: ${big.n} Spieler zusammen im Voicechat` });
   if (top.n > 0) out.push({ m: top.k * P.dtm, icon: "login", label: `Meiste online: ${top.n} Spieler` });
-  for (const [m, , from, to, v] of [...D.raids].sort((a, b) => b[4] - a[4]).slice(0, 5))
-    out.push({ m, icon: "raid", label: `Raid: ${from} → ${name(to)}${v ? ` mit ${v.toLocaleString("de-DE")} Zuschauern` : ""}` });
+  // Ein Raid auf mehrere Spieler (gemeinsamer Stream) ist eine Marke
+  const raids = new Map<string, { m: number; from: string; to: string[]; v: number }>();
+  for (const [m, , from, to, v] of D.raids) {
+    const key = `${from}|${Math.round(m)}`;
+    const r = raids.get(key);
+    if (r) r.to.push(name(to));
+    else raids.set(key, { m, from, to: [name(to)], v });
+  }
+  for (const r of [...raids.values()].sort((a, b) => b.v - a.v).slice(0, 5))
+    out.push({ m: r.m, icon: "raid", label: `Raid: ${r.from} → ${r.to.join(" und ")}${r.v ? ` mit ${r.v.toLocaleString("de-DE")} Zuschauern` : ""}` });
   // Gespräche: Nachrichten zwischen demselben Paar (beide Richtungen) mit höchstens 10 Min Pause
   const talks: { a: string; b: string; m: number; e: number; n: number }[] = [];
   const open = new Map<string, (typeof talks)[number]>();
@@ -227,7 +235,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
   const [day, setDay] = useState(fresh);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const [playing, setPlaying] = useState(true);
+  // Mit ?zeit= erst pausiert, damit der geteilte Moment beim Öffnen auch zu sehen ist
+  const [playing, setPlaying] = useState(zeitToMinute(zeit) === null);
   const [speed, setSpeed] = useState<Speed>("8");
   const [minute, setMinute] = useState(start);
   const [marks, setMarks] = useState<Mark[]>([]);
