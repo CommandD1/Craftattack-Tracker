@@ -1,0 +1,21 @@
+/* Raid-Netz (Vorschau): alle Raids auf einer zoombaren Zeitleiste */
+.rn { margin: 12px calc(var(--px) * 2) calc(var(--px) * 2) var(--px); background: var(--white); box-shadow: var(--outline), var(--drop); color: var(--ink); }
+.rn__bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.rn__bar button { font: inherit; padding: 3px 10px; background: var(--white); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
+.rn__bar button:hover { border-color: var(--ink); }
+.rn__range { margin-left: 6px; opacity: .7; font-variant-numeric: tabular-nums; }
+.rn__bar .rn__focus { margin-left: auto; border-width: 2px; font-weight: 600; }
+.rn__box { position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.rn__box:active { cursor: grabbing; }
+.rn__box svg { display: block; }
+.rn__head { fill: var(--white); }
+.rn__day { fill: currentColor; fill-opacity: .035; }
+.rn__tick { stroke: currentColor; stroke-opacity: .1; }
+.rn__ticklabel { fill: currentColor; font-size: 11px; opacity: .75; }
+.rn__lane { stroke: currentColor; stroke-opacity: .06; }
+.rn__name { font-size: 11px; cursor: pointer; }
+.rn__raid path { fill: none; stroke: var(--twitch); }
+.rn__raid:hover path { stroke-opacity: 1 !important; }
+.rn__node { cursor: pointer; stroke-width: 1; stroke: var(--white); }
+.rn__node--from { fill: var(--white); stroke-width: 2; }
+.rn__node:hover { stroke: var(--ink); stroke-width: 2; }

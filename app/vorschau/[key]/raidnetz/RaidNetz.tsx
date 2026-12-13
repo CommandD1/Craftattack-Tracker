@@ -1,0 +1,345 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { num } from "@/lib/ui/format";
+
+export type RaidNetzData = {
+  lanes: { id: string; name: string; color: string; player: boolean }[];
+  /** [Zeit ms, Zeile, Stream-Nr. (-1 = unbekannt)] */
+  nodes: [number, number, number][];
+  /** [Knoten Raider, Knoten Geraideter, Zuschauer] */
+  raids: [number, number, number][];
+  /** Knoten desselben Streams, der Zeit nach */
+  links: [number, number][];
+};
+
+const tz = "Europe/Berlin";
+const fmtDay = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: tz });
+const fmtClock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+const fmtFull = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: tz });
+const fmtKey = new Intl.DateTimeFormat("sv-SE", { timeZone: tz });
+
+const GUTTER = 120;
+const TOP = 34;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Mindestens so viel Zeit bleibt sichtbar */
+const MIN_SPAN = 20 * 60_000;
+/** Raster-Schritte, vom feinsten zum gröbsten */
+const STEPS = [15 * 60_000, 30 * 60_000, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY];
+
+const fmtWall = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: tz });
+const wall = (t: number) => {
+  const [h, m, sec] = fmtWall.format(new Date(t)).split(":").map(Number);
+  return ((h * 60 + m) * 60 + sec) * 1000 + (t % 1000);
+};
+
+/** Mitternacht Berlin vor/bei t (an Tagen mit Zeitumstellung eine Stunde nachgezogen) */
+function berlinMidnight(t: number): number {
+  let g = t - wall(t);
+  const w = wall(g);
+  if (w > 12 * HOUR) g += DAY - w;
+  else g -= w;
+  return g;
+}
+
+function treffpunktHref(t: number, player: string): string {
+  const d = new Date(t);
+  return `/treffpunkt?tag=${fmtKey.format(d)}&zeit=${fmtClock.format(d)}&spieler=${encodeURIComponent(player)}`;
+}
+
+export function RaidNetz({ data }: { data: RaidNetzData }) {
+  const { lanes, nodes, raids, links } = data;
+  const [t0, t1] = useMemo(() => {
+    const ts = nodes.map((n) => n[0]);
+    const a = berlinMidnight(Math.min(...ts));
+    return [a, berlinMidnight(Math.max(...ts)) + DAY];
+  }, [nodes]);
+  const peak = useMemo(() => Math.max(1, ...raids.map((r) => r[2])), [raids]);
+
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(1000);
+  const [view, setView] = useState({ a: t0, b: t1 });
+  const [rowH, setRowH] = useState(14);
+  const [scrollY, setScrollY] = useState(0);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const height = 640;
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const plotW = Math.max(200, width - GUTTER - 12);
+  const contentH = lanes.length * rowH + 20;
+  const maxScroll = Math.max(0, contentH - (height - TOP));
+  const X = useCallback((t: number) => GUTTER + ((t - view.a) / (view.b - view.a)) * plotW, [view, plotW]);
+  const Y = (l: number) => TOP + 10 + l * rowH + rowH / 2 - Math.min(scrollY, maxScroll);
+
+  const clampView = useCallback(
+    (a: number, b: number) => {
+      let span = Math.min(t1 - t0, Math.max(MIN_SPAN, b - a));
+      a = Math.max(t0, Math.min(t1 - span, a));
+      span = Math.min(span, t1 - a);
+      return { a, b: a + span };
+    },
+    [t0, t1],
+  );
+  const zoomAt = useCallback(
+    (px: number, f: number) => {
+      setView((v) => {
+        const at = v.a + ((px - GUTTER) / plotW) * (v.b - v.a);
+        return clampView(at - (at - v.a) * f, at + (v.b - at) * f);
+      });
+    },
+    [plotW, clampView],
+  );
+  const zoomRows = useCallback((f: number) => setRowH((h) => Math.max(6, Math.min(40, h * f))), []);
+
+  // Mausrad: Zeit zoomen, mit Umschalt die Zeilenhöhe (nicht passiv, damit die Seite nicht scrollt)
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const f = Math.exp((e.deltaY || e.deltaX) * 0.0015);
+      if (e.shiftKey) zoomRows(1 / f);
+      else zoomAt(e.clientX - el.getBoundingClientRect().left, f);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt, zoomRows]);
+
+  // Ziehen verschiebt, zwei Finger zoomen die Zeit
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(0);
+  const onDown = (e: React.PointerEvent) => {
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    moved.current = 0;
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const p = pts.current.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (pts.current.size === 2) {
+      const [o] = [...pts.current].filter(([id]) => id !== e.pointerId).map(([, v]) => v);
+      const before = Math.abs(p.x - o.x);
+      const after = Math.abs(e.clientX - o.x);
+      if (before > 20 && after > 20) zoomAt((e.clientX + o.x) / 2 - box.current!.getBoundingClientRect().left, before / after);
+    } else {
+      setView((v) => {
+        const dt = (-dx / plotW) * (v.b - v.a);
+        return clampView(v.a + dt, v.b + dt);
+      });
+      setScrollY((s) => Math.max(0, Math.min(maxScroll, s) - dy));
+    }
+    moved.current += Math.abs(dx) + Math.abs(dy);
+    // erst beim Ziehen festhalten, sonst kämen Klicks auf Knoten und Raids nicht an
+    if (moved.current > 6 && !e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  const onUp = (e: React.PointerEvent) => {
+    pts.current.delete(e.pointerId);
+  };
+
+  const active = hover ?? focus;
+  const span = view.b - view.a;
+  const pad = span * 0.02;
+  const inView = (t: number) => t >= view.a - pad && t <= view.b + pad;
+  const ry = (l: number) => Y(l) > TOP - 20 && Y(l) < height + 20;
+  const r0 = Math.max(2, Math.min(6, rowH * 0.28));
+
+  // Raster
+  const step = STEPS.find((s) => (s / span) * plotW >= 70) ?? STEPS.at(-1)!;
+  const ticks: number[] = [];
+  if (step >= DAY) {
+    for (let t = berlinMidnight(view.a); t <= view.b; t = berlinMidnight(t + step + 3 * HOUR)) if (t >= view.a) ticks.push(t);
+  } else {
+    for (let d = berlinMidnight(view.a); d <= view.b; d = berlinMidnight(d + DAY + 3 * HOUR))
+      for (let t = d; t < d + DAY && t <= view.b; t += step) if (t >= view.a) ticks.push(t);
+  }
+  const days: number[] = [];
+  for (let d = berlinMidnight(view.a); d <= view.b; d = berlinMidnight(d + DAY + 3 * HOUR)) days.push(d);
+
+  const dim = (l: number[]) => (active === null || l.includes(active) ? 1 : 0.12);
+  const raidW = (v: number) => 1 + Math.sqrt(v / peak) * Math.max(3, rowH * 0.6);
+
+  const counts = useMemo(() => {
+    const c = lanes.map(() => [0, 0, 0, 0]);
+    for (const [a, b, v] of raids) {
+      c[nodes[a][1]][0]++;
+      c[nodes[a][1]][2] += v;
+      c[nodes[b][1]][1]++;
+      c[nodes[b][1]][3] += v;
+    }
+    return c;
+  }, [lanes, nodes, raids]);
+
+  return (
+    <div className="rn">
+      <div className="rn__bar">
+        <button type="button" onClick={() => zoomAt(GUTTER + plotW / 2, 0.5)}>Zeit +</button>
+        <button type="button" onClick={() => zoomAt(GUTTER + plotW / 2, 2)}>Zeit −</button>
+        <button type="button" onClick={() => zoomRows(1.3)}>Zeilen +</button>
+        <button type="button" onClick={() => zoomRows(1 / 1.3)}>Zeilen −</button>
+        <button type="button" onClick={() => (setView({ a: t0, b: t1 }), setRowH(14), setScrollY(0))}>Alles</button>
+        <span className="rn__range">
+          {fmtFull.format(view.a)} – {fmtFull.format(view.b)}
+        </span>
+        {focus !== null && (
+          <button type="button" className="rn__focus" onClick={() => setFocus(null)} style={{ borderColor: lanes[focus].color }}>
+            {lanes[focus].name} · {counts[focus][0]} Raids raus ({num(counts[focus][2])}), {counts[focus][1]} rein ({num(counts[focus][3])}) ✕
+          </button>
+        )}
+      </div>
+      <div
+        ref={box}
+        className="rn__box"
+        style={{ height }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        <svg width={width} height={height} role="img" aria-label={`Raid-Netz: ${raids.length} Raids zwischen ${lanes.length} Streamern`}>
+          <defs>
+            <clipPath id="rn-plot">
+              <rect x={GUTTER} y={TOP} width={plotW + 12} height={height - TOP} />
+            </clipPath>
+          </defs>
+          {/* Tage abwechselnd hinterlegt */}
+          <g clipPath="url(#rn-plot)">
+            {days
+              .filter((d) => Math.round((d - t0) / DAY) % 2)
+              .map((d) => (
+                <rect key={d} className="rn__day" x={X(d)} y={TOP} width={X(d + DAY) - X(d)} height={height - TOP} />
+              ))}
+            {ticks.map((t) => (
+              <line key={t} className="rn__tick" x1={X(t)} x2={X(t)} y1={TOP} y2={height} />
+            ))}
+            {lanes.map((l, i) =>
+              ry(i) ? <line key={l.id} className="rn__lane" x1={GUTTER} x2={GUTTER + plotW} y1={Y(i)} y2={Y(i)} opacity={dim([i])} /> : null,
+            )}
+            {/* Stream-Kanten */}
+            {links.map(([a, b], k) => {
+              const [ta, l] = nodes[a];
+              const tb = nodes[b][0];
+              if (tb < view.a - pad || ta > view.b + pad || !ry(l)) return null;
+              return (
+                <line
+                  key={k}
+                  x1={X(ta)}
+                  x2={X(tb)}
+                  y1={Y(l)}
+                  y2={Y(l)}
+                  stroke={lanes[l].color}
+                  strokeWidth={Math.max(1.5, r0 * 0.7)}
+                  strokeOpacity={0.75 * dim([l])}
+                />
+              );
+            })}
+            {/* Raid-Kanten */}
+            {raids.map(([a, b, v], k) => {
+              const [t, la] = nodes[a];
+              const lb = nodes[b][1];
+              if (!inView(t) || (!ry(la) && !ry(lb) && Math.sign(Y(la) - TOP) === Math.sign(Y(lb) - TOP))) return null;
+              const x = X(t);
+              const ya = Y(la);
+              const yb = Y(lb);
+              const bend = Math.min(60, Math.abs(yb - ya) * 0.25);
+              return (
+                <a key={k} href={treffpunktHref(t, lanes[lb].id)} className="rn__raid" onClick={(e) => moved.current > 6 && e.preventDefault()}>
+                  <title>{`${fmtFull.format(t)} Uhr · ${lanes[la].name} → ${lanes[lb].name} · ${num(v)} Zuschauer · Klick: Treffpunkt`}</title>
+                  <path
+                    d={`M${x},${ya} Q${x + bend},${(ya + yb) / 2} ${x},${yb}`}
+                    strokeWidth={raidW(v)}
+                    strokeOpacity={0.6 * dim([la, lb])}
+                  />
+                </a>
+              );
+            })}
+            {/* Knoten: Raider als Ring, Geraideter als Punkt */}
+            {raids.map(([a, b, v], k) => {
+              const [t, la] = nodes[a];
+              const lb = nodes[b][1];
+              if (!inView(t)) return null;
+              const x = X(t);
+              return (
+                <g key={k} opacity={dim([la, lb])}>
+                  {ry(la) && (
+                    <circle
+                      className="rn__node rn__node--from"
+                      cx={x}
+                      cy={Y(la)}
+                      r={r0}
+                      stroke={lanes[la].color}
+                      onPointerEnter={() => setHover(la)}
+                      onPointerLeave={() => setHover(null)}
+                      onClick={() => moved.current <= 6 && setFocus((f) => (f === la ? null : la))}
+                    >
+                      <title>{`${lanes[la].name} raidet ${lanes[lb].name} · ${fmtFull.format(t)} Uhr · ${num(v)} Zuschauer`}</title>
+                    </circle>
+                  )}
+                  {ry(lb) && (
+                    <circle
+                      className="rn__node"
+                      cx={x}
+                      cy={Y(lb)}
+                      r={r0}
+                      fill={lanes[lb].color}
+                      onPointerEnter={() => setHover(lb)}
+                      onPointerLeave={() => setHover(null)}
+                      onClick={() => moved.current <= 6 && setFocus((f) => (f === lb ? null : lb))}
+                    >
+                      <title>{`${lanes[lb].name} bekommt Raid von ${lanes[la].name} · ${fmtFull.format(t)} Uhr · ${num(v)} Zuschauer`}</title>
+                    </circle>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+          {/* Achse oben */}
+          <rect className="rn__head" x={0} y={0} width={width} height={TOP} />
+          {ticks.map((t) => {
+            const x = X(t);
+            if (x < GUTTER || x > GUTTER + plotW) return null;
+            const midnight = berlinMidnight(t) === t;
+            return (
+              <text key={t} className="rn__ticklabel" x={x + 3} y={TOP - 10} fontWeight={midnight ? 700 : 400}>
+                {midnight ? fmtDay.format(t) : fmtClock.format(t)}
+              </text>
+            );
+          })}
+          {/* Namen links */}
+          <rect className="rn__head" x={0} y={TOP} width={GUTTER - 4} height={height - TOP} />
+          {lanes.map((l, i) =>
+            ry(i) && rowH >= 9 ? (
+              <text
+                key={l.id}
+                className="rn__name"
+                x={GUTTER - 8}
+                y={Y(i) + 4}
+                textAnchor="end"
+                fill={l.color}
+                opacity={dim([i])}
+                fontWeight={active === i ? 700 : 500}
+                onPointerEnter={() => setHover(i)}
+                onPointerLeave={() => setHover(null)}
+                onClick={() => setFocus((f) => (f === i ? null : i))}
+              >
+                {l.name}
+                <title>{`${l.name} · ${counts[i][0]} Raids raus, ${counts[i][1]} rein`}</title>
+              </text>
+            ) : null,
+          )}
+        </svg>
+      </div>
+    </div>
+  );
+}
