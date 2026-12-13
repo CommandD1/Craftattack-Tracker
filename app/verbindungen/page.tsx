@@ -40,7 +40,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
       <PageHead eyebrow="Community" title="Verbindungen" tone="amethyst">
         <p>
           Wer wen raidet, gemeinsam im geteilten Chat oder im Voicechat ist, im Titel nennt oder im Chat des anderen schreibt: als Netz oder nach Distanz, für alle oder für
-          einen ausgewählten Spieler, auf Wunsch mit Gruppen.{" "}
+          einen ausgewählten Spieler, eingeteilt in Gruppen.{" "}
           <Explain>
             Alle Einstellungen gelten für beide Ansichten, ein ausgewählter Spieler bleibt beim Wechsel ausgewählt. <b>Verbindungen</b>: je enger die
             Verbindung, desto dicker die Linie und desto näher die Köpfe; mit Spieler seine Verbindungen. <b>Distanz</b>: wer allen am nächsten steht; mit Spieler
