@@ -31,7 +31,7 @@ export interface TreffpunktData {
   chat: [number, string, string, string][];
   /** Ingame-Chat: [Minute ab `start`, Spieler, Text] */
   ingame: [number, string, string][];
-  /** Raids auf Spieler des Tages: [Minute, Raidender (Spieler-ID, falls an dem Tag dabei, sonst null), Name, Ziel, Zuschauer] */
+  /** Raids auf Spieler des Tages: [Minute, Raidender (Spieler-ID, falls Teilnehmer, sonst null), Name, Ziel, Zuschauer] */
   raids: [number, string | null, string, string, number][];
   /** Live, aber nicht auf dem Server (äußerer Ring): Abschnitte [von, bis, 0 = Twitch / 1 = nur YouTube] */
   ring: { id: string; name: string; uuid: string | null; spans: [number, number, number][] }[];
@@ -54,7 +54,14 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; color
 type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
 /** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
 type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
-type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] }; raidFx?: RaidFx[]; idx?: Map<string, number>; ringImgs?: HTMLImageElement[]; ringA?: Float64Array };
+type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] }; raidFx?: RaidFx[]; idx?: Map<string, number>; ringImgs?: HTMLImageElement[]; ring?: RingState };
+/** Außenring: Sichtbarkeit und Winkel je Kopf (Echtzeit), Heimatwinkel je Live-Abschnitt, eigene Raids */
+type RingState = { a: Float64Array; ang: Float64Array; home: (number | null)[][]; raids: { t: number; q: number }[][]; lastT: number };
+/** so weit voraus (Spielminuten) wandert ein Kopf auf dem Außenring schon zu dem, den er gleich raidet */
+const RAID_LOOK = 90;
+/** Wandertempo auf dem Außenring in Bogenmaß je Spielminute (etwa Gehtempo) */
+const RING_V = 0.045;
+const wrapAng = (d: number) => ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 /** Besuch eines Kopfes bei einem anderen, um ihm Twitch-Nachrichten zu sagen (alles in Spielminuten) */
 type Visit = { p: number; q: number; a: number; b: number; ramp: number; msgs: { t: number; e: number; text: string }[] };
 
@@ -140,6 +147,9 @@ type RaidFx = { t: number; p: number; id: string | null; name: string; q: number
 const raidDur = (speed: number) => Math.min(60, Math.max(4, speed * 3));
 const sayDur = (speed: number) => Math.min(40, Math.max(3, speed * 2));
 const INGAME = "#2fa84f";
+/** Zeichenfarben je Design (die Bühne hat keinen bunten Hintergrund, nur die Seitenfarbe) */
+const LIGHT = { area: "rgba(43,22,64,.035)", rim: "rgba(43,22,64,.22)", halo: "43,22,64", path: "43,22,64", shadow: "rgba(43,22,64,.22)", ink: "#2b1640", inkFg: "#fff" };
+const DARK = { area: "rgba(255,255,255,.04)", rim: "rgba(242,233,216,.3)", halo: "242,233,216", path: "242,233,216", shadow: "rgba(0,0,0,.5)", ink: "#f2e9d8", inkFg: "#1b1714" };
 
 /** Marke auf der Zeitleiste */
 type Mark = { m: number; icon: "users" | "raid" | "chats" | "login"; label: string };
@@ -242,7 +252,6 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
   const [speed, setSpeed] = useState<Speed>("8");
   const [minute, setMinute] = useState(start);
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
   const [stats, setStats] = useState({ online: 0, voice: 0, groups: 0, live: 0, away: 0 });
   const [hover, setHover] = useState<{ x: number; y: number; name: string; with: string[]; note: string } | null>(null);
@@ -286,20 +295,16 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
     setPlaying(true);
   };
   /** Link auf diesen Moment: Tag, Uhrzeit, Fokus */
-  const share = () => {
+  // Angehalten steht der Moment in der Adresszeile (Tag, Uhrzeit, Fokus), so lässt er sich einfach teilen
+  useEffect(() => {
+    if (playing) return;
     const url = new URL(window.location.href);
     url.searchParams.set("tag", day.day);
-    url.searchParams.set("zeit", clock.format(day.start + Math.floor(live.current.minute) * 60_000));
-    url.searchParams.set("spieler", focus ?? "");
-    window.history.replaceState(null, "", url);
-    navigator.clipboard?.writeText(url.toString()).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      },
-      () => {},
-    );
-  };
+    url.searchParams.set("zeit", clock.format(day.start + minute * 60_000));
+    if (focus) url.searchParams.set("spieler", focus);
+    else url.searchParams.delete("spieler");
+    window.history.replaceState(window.history.state, "", url);
+  }, [playing, minute, focus, day]);
   // Tagesleiste des fokussierten Spielers aus dem Plan
   useEffect(() => {
     const c = curRef.current;
@@ -445,6 +450,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       ctx.clearRect(0, 0, W, Hh);
       // Platz für den äußeren Ring (live, aber nicht auf dem Server)
       const R = Math.min(W, Hh) / 2 / (1 + H * 3.4);
+      const T = document.documentElement.dataset.theme === "dark" ? DARK : LIGHT;
       const head = R * H;
       lastHead = head;
       const cx = W / 2;
@@ -453,12 +459,12 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, R * (1 + H * 0.7), 0, 2 * Math.PI);
-      ctx.fillStyle = "rgba(255,255,255,.18)";
+      ctx.fillStyle = T.area;
       ctx.fill();
       ctx.setLineDash([2, 10]);
       ctx.lineCap = "round";
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(255,255,255,.6)";
+      ctx.strokeStyle = T.rim;
       ctx.stroke();
       ctx.restore();
       if (!cur) {
@@ -491,7 +497,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       const X = (u: number) => cx + u * R;
       const Y = (v: number) => cy + v * R;
 
-      // Äußerer Ring: live, aber nicht auf dem Server; jeder hat einen festen Platz, damit niemand herumspringt
+      // Äußerer Ring: live, aber nicht auf dem Server. Jeder steht dort, wo er den Server verlassen hat (oder später
+      // betritt); vor einem Raid wandert er auf dem Ring zu dem, den er raidet. Köpfe weichen einander aus.
       const ringR = R * (1 + H * 2.45);
       const ringPos = new Map<string, { x: number; y: number; a: number; size: number }>();
       let away = 0;
@@ -507,21 +514,83 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         ctx.stroke();
         ctx.restore();
         const rimgs = (cur.ringImgs ??= D.ring.map(head0));
-        const ra = (cur.ringA ??= new Float64Array(D.ring.length));
+        const idx0 = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
+        const angAt = (p: number, k: number) => Math.atan2(P.y[p * P.K + k], P.x[p * P.K + k]);
+        const RS = (cur.ring ??= {
+          a: new Float64Array(D.ring.length),
+          ang: new Float64Array(D.ring.length),
+          // Heimat: letzter Ort im Kreis bis 30 Minuten vor dem Abschnitt, sonst erster danach
+          home: D.ring.map((r) => {
+            const p = idx0.get(r.id);
+            return r.spans.map(([a, b]) => {
+              if (p === undefined) return null;
+              const span = Math.round(30 / P.dtm);
+              const ka = Math.min(P.K - 1, Math.round(a / P.dtm));
+              for (let k = ka; k >= Math.max(0, ka - span); k--) if (P.vis[p * P.K + k] > 0.2) return angAt(p, k);
+              const kb = Math.min(P.K - 1, Math.round(b / P.dtm));
+              for (let k = kb; k <= Math.min(P.K - 1, kb + span); k++) if (P.vis[p * P.K + k] > 0.2) return angAt(p, k);
+              return null;
+            });
+          }),
+          raids: D.ring.map((r) => D.raids.flatMap(([m, from, , to]) => (from === r.id && idx0.has(to) ? [{ t: m, q: idx0.get(to)! }] : []))),
+          lastT: t,
+        });
         const rs = head * 0.78;
         const N = Math.max(D.ring.length, 12);
+        const rdr = raidDur(L.speed);
+        // nach Sprung (Regler, Marke, Link) sofort am Ziel statt quer über den Ring zu laufen
+        const snap = L.scrub || Math.abs(t - RS.lastT) > 5;
+        RS.lastT = t;
+        const act: number[] = [];
+        const spOf: (TreffpunktData["ring"][number]["spans"][number] | undefined)[] = [];
         D.ring.forEach((r, i) => {
-          const sp = r.spans.find(([a, b]) => a <= t && t < b);
+          const si = r.spans.findIndex(([a, b]) => a <= t && t < b);
+          const sp = si >= 0 ? r.spans[si] : undefined;
+          spOf[i] = sp;
           if (sp) away++;
-          ra[i] += ((sp ? 1 : 0) - ra[i]) * Math.min(1, dt * (L.scrub ? 30 : 5));
-          if (ra[i] < 0.02) return;
-          const ang = -Math.PI / 2 + (2 * Math.PI * i) / N;
-          const x = cx + Math.cos(ang) * ringR;
-          const y = cy + Math.sin(ang) * ringR;
-          const size = rs * (0.6 + 0.4 * ra[i]);
-          ringPos.set(r.id, { x, y, a: ra[i], size });
+          const was = RS.a[i];
+          RS.a[i] += ((sp ? 1 : 0) - RS.a[i]) * Math.min(1, dt * (L.scrub ? 30 : 5));
+          if (RS.a[i] < 0.02) return;
+          // Ziel: wen er demnächst raidet (dessen Ort im Kreis), sonst seine Heimat, sonst ein fester Platz
+          const raid = RS.raids[i].find((x) => x.t >= t - rdr && x.t <= t + RAID_LOOK);
+          let goal = si >= 0 ? RS.home[i][si] : null;
+          if (raid) {
+            const kq = at(P.vis, raid.q) > 0.2 ? k0 : Math.min(P.K - 1, Math.round(raid.t / P.dtm));
+            goal = angAt(raid.q, kq);
+          }
+          goal ??= -Math.PI / 2 + (2 * Math.PI * i) / N;
+          if (snap || was < 0.02) RS.ang[i] = goal;
+          else {
+            const d = wrapAng(goal - RS.ang[i]);
+            const step = RING_V * L.speed * dt * (L.playing ? 1 : 0);
+            RS.ang[i] += Math.abs(d) <= step ? d : Math.sign(d) * step;
+          }
+          act.push(i);
+        });
+        // Ausweichen: Nachbarn auf dem Ring mindestens einen Kopf weit auseinander schieben
+        const sep = ((rs + 8) / ringR) * Math.min(1, (2 * Math.PI) / Math.max(1, act.length) / ((rs + 8) / ringR));
+        for (let it = 0; it < 4 && act.length > 1; it++) {
+          act.sort((x, y) => wrapAng(RS.ang[x]) - wrapAng(RS.ang[y]));
+          for (let j = 0; j < act.length; j++) {
+            const u = act[j];
+            const v = act[(j + 1) % act.length];
+            const gap = wrapAng(RS.ang[v] - RS.ang[u]);
+            if (gap >= 0 && gap < sep) {
+              const push = (sep - gap) / 2;
+              RS.ang[u] -= push;
+              RS.ang[v] += push;
+            }
+          }
+        }
+        for (const i of act) {
+          const r = D.ring[i];
+          const sp = spOf[i];
+          const x = cx + Math.cos(RS.ang[i]) * ringR;
+          const y = cy + Math.sin(RS.ang[i]) * ringR;
+          const size = rs * (0.6 + 0.4 * RS.a[i]);
+          ringPos.set(r.id, { x, y, a: RS.a[i], size });
           const yt = sp?.[2] === 1;
-          ctx.globalAlpha = ra[i] * (fp >= 0 && r.id !== L.focus ? 0.35 : 0.9);
+          ctx.globalAlpha = RS.a[i] * (fp >= 0 && r.id !== L.focus ? 0.35 : 0.9);
           ctx.fillStyle = yt ? YOUTUBE : TWITCH;
           ctx.fillRect(x - size / 2 - 2.5, y - size / 2 - 2.5, size + 5, size + 5);
           const im = rimgs[i];
@@ -536,7 +605,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
             const d = Math.hypot(ptr.x - x, ptr.y - y);
             if (d < size * 0.8 && (!ringBest || d < ringBest.d)) ringBest = { id: r.id, d, x, y, yt };
           }
-        });
+        }
       }
 
       // Blasen: Plan gibt Ort und Größe, Ein- und Ausblenden in Echtzeit
@@ -593,7 +662,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
           const ph = (sec * 0.5 + g * 0.37) % 1;
           ctx.beginPath();
           ctx.arc(b.x, b.y, r + 4 + ph * head * 0.7, 0, 2 * Math.PI);
-          ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ph)})`;
+          ctx.strokeStyle = `rgba(${T.halo},${0.5 * (1 - ph)})`;
           ctx.lineWidth = 2;
           ctx.stroke();
         }
@@ -620,7 +689,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
           ctx.setLineDash(dash);
           ctx.lineWidth = 2.5;
           ctx.lineCap = "round";
-          ctx.strokeStyle = `rgba(43,22,64,${alpha})`;
+          ctx.strokeStyle = `rgba(${T.path},${alpha})`;
           ctx.stroke();
         };
         const span = Math.round(1 / P.dtm);
@@ -638,7 +707,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         if (afkAt(D, id, t)) {
           ctx.font = `700 ${Math.max(9, Math.round(size * 0.4))}px system-ui, sans-serif`;
           ctx.textBaseline = "bottom";
-          ctx.fillStyle = "#2b1640";
+          ctx.fillStyle = T.ink;
           ctx.fillText("z", sx - 2, sy + 2);
         }
       };
@@ -720,7 +789,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         const id = D.players[p].id;
         const away = afkAt(D, id, t) ? 0.5 : 1;
         ctx.globalAlpha = Math.min(1, vis * 1.3) * (fp >= 0 && !(fg >= 0 && grp === fg) ? 0.3 : 1) * away;
-        ctx.fillStyle = "rgba(43,22,64,.25)";
+        ctx.fillStyle = T.shadow;
         ctx.fillRect(sx + 3, sy + 4, size, size);
         const fr = frameOf(id);
         ctx.fillStyle = fr.col;
@@ -742,13 +811,13 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       if (focusAt && fp >= 0) {
         const { x: sx, y: sy, size } = focusAt;
         ctx.globalAlpha = Math.min(1, at(P.vis, fp) * 1.3);
-        ctx.fillStyle = "rgba(43,22,64,.3)";
+        ctx.fillStyle = T.shadow;
         ctx.fillRect(sx + 4, sy + 5, size, size);
         const fr = frameOf(D.players[fp].id);
         ctx.fillStyle = fr.col;
         ctx.fillRect(sx - 3, sy - 3, size + 6, size + 6);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "#2b1640";
+        ctx.strokeStyle = T.ink;
         ctx.strokeRect(sx - 4.5, sy - 4.5, size + 9, size + 9);
         const im = imgs[fp];
         if (im.complete && im.naturalWidth) ctx.drawImage(im, sx, sy, size, size);
@@ -758,9 +827,9 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         ctx.font = "600 13px system-ui, sans-serif";
         const tw = ctx.measureText(name).width;
         const ty = sy + size + 10;
-        ctx.fillStyle = "#2b1640";
+        ctx.fillStyle = T.ink;
         ctx.fillRect(sx + size / 2 - tw / 2 - 6, ty, tw + 12, 20);
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = T.inkFg;
         ctx.textBaseline = "middle";
         ctx.fillText(name, sx + size / 2 - tw / 2, ty + 10.5);
         ctx.globalAlpha = 1;
@@ -944,9 +1013,6 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
             onChange={(id) => choose(id || null)}
           />
         </div>
-        <button type="button" className="wb__share" onClick={share} title="Link auf diesen Tag, diese Uhrzeit und den gewählten Spieler kopieren">
-          {copied ? "Link kopiert" : "Link zu diesem Moment"}
-        </button>
         <p className="wb__stats" aria-live="off">
           <b>{stats.online}</b> online · <b>{stats.live}</b> live · <b>{stats.away}</b> live woanders · <b>{stats.voice}</b> im Voicechat · <b>{stats.groups}</b> Grüppchen
         </p>
