@@ -385,3 +385,15 @@ a.st-board__mvlink:focus-visible {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
+/* Graphen-Symbol hinter verlinkten Werten (auch im unsichtbaren Platzhalter, damit die Breite stimmt) */
+.st-board__gmark {
+  flex: none;
+  margin-left: 6px;
+  vertical-align: -1px;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+.st-board__vallink:hover .st-board__gmark,
+.st-board__vallink:focus-visible .st-board__gmark {
+  opacity: 1;
+}

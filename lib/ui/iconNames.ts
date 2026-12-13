@@ -80,6 +80,7 @@ export const ICON_NAMES = [
   "flag",
   "bolt",
   "tag",
+  "chart",
   // Marken
   "discord",
   "github",

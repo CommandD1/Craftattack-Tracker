@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
+  ChartLine,
   Apple,
   ArrowDownToDot,
   ArrowDownToLine,
@@ -140,6 +141,7 @@ export const Icon: Record<IconName, (p: P) => ReactNode> = {
   flag: lucide(Flag),
   bolt: lucide(Zap),
   tag: lucide(Tag),
+  chart: lucide(ChartLine),
   // Eigene Zeichnungen: Totem (gibt es bei Lucide nicht) und Markenlogos
   // YouTube: Short = Hochformat mit Play, Live an = Sendewellen, Live aus = Sendewellen durchgestrichen
   ytShort: (p: P) => (

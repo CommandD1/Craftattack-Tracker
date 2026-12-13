@@ -47,6 +47,11 @@ export function Board({ id, tone, icon, title, name, href, sub, full, empty, chi
   );
 }
 
+/** Kleines Graphen-Symbol hinter dem Wert: zeigt, dass der Wert zum Verlauf im Graphen führt */
+function GraphMark() {
+  return <Icon.chart className="st-board__gmark" width={14} height={14} aria-hidden="true" />;
+}
+
 /**
  * Ein Platz: Zeile führt zum Profil, der Wert mit `graph` in den Graphen. Wert und Pfeil (`move`) liegen als eigene
  * Links über der Zeile, darin stehen nur Platzhalter.
@@ -76,12 +81,14 @@ export function BoardPlace({ rank, player, value, valueLink, graph, meta, full, 
         {full && <span className="st-board__meta">{meta}</span>}
         <span className="st-board__val num" data-linked={graph ? true : undefined} aria-hidden={graph ? true : undefined}>
           {value}
+          {graph && <GraphMark />}
         </span>
         {gap && <span className="st-board__mv" aria-hidden="true" />}
       </Link>
       {graph && (
         <BoardValLink href={graph} name={player.name}>
           {valueLink ?? value}
+          <GraphMark />
         </BoardValLink>
       )}
       {move}
