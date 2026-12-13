@@ -1,5 +1,5 @@
-/* Raid-Netz (Vorschau): alle Raids auf einer zoombaren Zeitleiste */
-.rn { margin: 12px calc(var(--px) * 2) calc(var(--px) * 2) var(--px); background: var(--white); box-shadow: var(--outline), var(--drop); color: var(--ink); }
+/* Raid-Netz auf /raids: alle Raids auf einer zoombaren Zeitleiste */
+.rn { margin-top: 8px; border: 1px solid var(--line); background: var(--white); color: var(--ink); }
 .rn__bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .rn__bar button { font: inherit; padding: 3px 10px; background: var(--white); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
 .rn__bar button:hover { border-color: var(--ink); }
@@ -22,4 +22,4 @@
 .rn__node { cursor: pointer; stroke-width: 1; stroke: var(--white); }
 .rn__node--from { fill: var(--white); stroke-width: 2; }
 .rn__node:hover { stroke: var(--ink); stroke-width: 2; }
-.rn__note { margin: 0 calc(var(--px) * 2) 0 var(--px); font-size: 13px; opacity: .7; }
+.rn__note { margin-top: 6px; font-size: 13px; opacity: .7; }
