@@ -19,8 +19,8 @@ const GAP = 5;
 export const AFTER = 60;
 /** Kürzere Live-Stücke außerhalb des Servers (meist nur Lücken beim Ein- und Ausloggen) zeigt der Außenring nicht */
 const MIN_RING = 4;
-/** so viele Minuten nach dem Verlassen des Servers gilt ein Raid noch als „vom letzten Platz im Kreis“ (wie RAID_RECENT in Treffpunkt.tsx) */
-const RAID_RECENT = 30;
+/** Raid höchstens so viele Minuten nach dem Ausloggen: „dieselbe Minute“, Punkte vom letzten Platz im Kreis (wie RAID_RECENT in Treffpunkt.tsx) */
+const RAID_RECENT = 1;
 
 /** Abschnitte [von, bis, Art] ohne die Zeiten in `holes` */
 function minus(spans: [number, number, number][], holes: [number, number][]): [number, number, number][] {
@@ -237,7 +237,7 @@ export async function loadTreffpunktDay(day: string, next: string | null): Promi
   }
   const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, players)]);
   // Wer raidet und dabei nicht auf dem Server ist, steht rund um den Raid auf dem Außenring (der Stream endet oft
-  // schon vor dem Raid-Ereignis), damit die Punkte von ihm ausgehen. War er kurz davor noch auf dem Server, gehen
+  // schon vor dem Raid-Ereignis), damit die Punkte von ihm ausgehen. Hat er in derselben Minute ausgeloggt, gehen
   // die Punkte von seinem letzten Platz im Kreis aus (Treffpunkt.tsx), dann braucht es den Außenring nicht.
   for (const [m, from] of raids) {
     if (!from || (online[from] ?? []).some(([a, b]) => a <= m && m < b + RAID_RECENT)) continue;
