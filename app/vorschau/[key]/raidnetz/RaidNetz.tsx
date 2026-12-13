@@ -55,18 +55,17 @@ function treffpunktHref(t: number, player: string): string {
 type Tip = { x: number; y: number; player: number | null; text: string };
 
 export function RaidNetz({ data }: { data: RaidNetzData }) {
-  const { players, pieces, rows, nodes, raids, links } = data;
+  const { players, pieces, nodes, raids, links } = data;
   const [t0, t1] = useMemo(() => {
     const ts = nodes.map((n) => n[0]);
     return [berlinMidnight(Math.min(...ts)), berlinMidnight(Math.max(...ts)) + DAY];
   }, [nodes]);
   const peak = useMemo(() => Math.max(1, ...raids.map((r) => r[2])), [raids]);
-  const fitH = Math.max(8, Math.min(40, (HEIGHT - TOP - 20) / rows));
 
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1000);
   const [view, setView] = useState({ a: t0, b: t1 });
-  const [rowH, setRowH] = useState(fitH);
+  const [rowZoom, setRowZoom] = useState(1);
   const [scrollY, setScrollY] = useState(0);
   const [focus, setFocus] = useState<number | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
@@ -80,9 +79,25 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   }, []);
 
   const plotW = Math.max(200, width - LEFT * 2);
-  const maxScroll = Math.max(0, rows * rowH + 20 - (HEIGHT - TOP));
+  const span = view.b - view.a;
+  const pad = span * 0.02;
+  // Zeitspanne je Stück (für Namen am Stream und um leere Zeilen auszublenden)
+  const spans = useMemo(() => {
+    const out: [number, number][] = pieces.map(() => [Infinity, -Infinity]);
+    for (const [t, p] of nodes) out[p] = [Math.min(out[p][0], t), Math.max(out[p][1], t)];
+    return out;
+  }, [pieces, nodes]);
+  // Nur Zeilen, auf denen im gezeigten Zeitraum etwas liegt; die Reihenfolge bleibt, also entstehen keine Kreuzungen
+  const shown = useMemo(() => {
+    const used = new Set<number>();
+    spans.forEach(([a, b], p) => b >= view.a - pad && a <= view.b + pad && used.add(pieces[p][0]));
+    const list = [...used].sort((x, y) => x - y);
+    return { n: Math.max(1, list.length), at: new Map(list.map((r, i) => [r, i])) };
+  }, [spans, pieces, view, pad]);
+  const rowH = Math.max(6, Math.min(60, Math.min(40, Math.max(8, (HEIGHT - TOP - 20) / shown.n)) * rowZoom));
+  const maxScroll = Math.max(0, shown.n * rowH + 20 - (HEIGHT - TOP));
   const X = useCallback((t: number) => LEFT + ((t - view.a) / (view.b - view.a)) * plotW, [view, plotW]);
-  const Y = (r: number) => TOP + 10 + r * rowH + rowH / 2 - Math.min(scrollY, maxScroll);
+  const Y = (r: number) => TOP + 10 + (shown.at.get(r) ?? -10) * rowH + rowH / 2 - Math.min(scrollY, maxScroll);
 
   const clampView = useCallback(
     (a: number, b: number) => {
@@ -102,7 +117,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
     },
     [plotW, clampView],
   );
-  const zoomRows = useCallback((f: number) => setRowH((h) => Math.max(6, Math.min(60, h * f))), []);
+  const zoomRows = useCallback((f: number) => setRowZoom((z) => Math.max(0.3, Math.min(6, z * f))), []);
 
   // Mausrad: Zeit zoomen, mit Umschalt die Zeilenhöhe (nicht passiv, damit die Seite nicht scrollt)
   useEffect(() => {
@@ -159,8 +174,6 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   const hideTip = () => setTip(null);
 
   const active = tip?.player ?? focus;
-  const span = view.b - view.a;
-  const pad = span * 0.02;
   const inView = (t: number) => t >= view.a - pad && t <= view.b + pad;
   const ry = (r: number) => Y(r) > TOP - 20 && Y(r) < HEIGHT + 20;
   // Knoten wachsen mit dem Zoom: in der Übersicht klein, damit sie nicht zu Klumpen verschmelzen
@@ -198,16 +211,6 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   }, [players, pieces, nodes, raids]);
   const pick = (p: number) => moved.current <= 6 && setFocus((f) => (f === p ? null : p));
 
-  // Zeitspanne je Stück, für Namen direkt am Stream, wenn genug Platz ist
-  const labels = useMemo(() => {
-    const span = new Map<number, [number, number]>();
-    for (const [t, p] of nodes) {
-      const s = span.get(p);
-      span.set(p, s ? [Math.min(s[0], t), Math.max(s[1], t)] : [t, t]);
-    }
-    return [...span].map(([piece, [a, b]]) => ({ piece, a, b }));
-  }, [nodes]);
-
   return (
     <div className="rn">
       <div className="rn__bar">
@@ -215,7 +218,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
         <button type="button" onClick={() => zoomAt(LEFT + plotW / 2, 2)}>Zeit −</button>
         <button type="button" onClick={() => zoomRows(1.3)}>Zeilen +</button>
         <button type="button" onClick={() => zoomRows(1 / 1.3)}>Zeilen −</button>
-        <button type="button" onClick={() => (setView({ a: t0, b: t1 }), setRowH(fitH), setScrollY(0))}>Alles</button>
+        <button type="button" onClick={() => (setView({ a: t0, b: t1 }), setRowZoom(1), setScrollY(0))}>Alles</button>
         <span className="rn__range">
           {fmtFull.format(view.a)} – {fmtFull.format(view.b)}
         </span>
@@ -300,7 +303,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
             })}
             {/* Namen am Stream, wenn Platz ist */}
             {rowH >= 14 &&
-              labels.map(({ piece, a, b }) => {
+              spans.map(([a, b], piece) => {
                 const [r, p] = pieces[piece];
                 if (!ry(r) || X(b) - X(a) < 110 || b < view.a || a > view.b) return null;
                 return (
