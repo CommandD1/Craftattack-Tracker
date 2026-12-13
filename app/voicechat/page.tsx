@@ -66,7 +66,8 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
         <p className="muted">
           Stand {dmTimeFmt.format(new Date(v.made))} Uhr ·{" "}
           <Link href="/ereignisse?g=voice">Alle Voicechat-Sitzungen</Link> ·{" "}
-          <Link href="/zeitstrahl?ansicht=voicechat">Gruppen je Tag im Zeitstrahl</Link>
+          <Link href="/zeitstrahl?ansicht=voicechat">Gruppen je Tag im Zeitstrahl</Link> ·{" "}
+          <Link href="/treffpunkt">Als Animation im Treffpunkt</Link>
         </p>
       </PageHead>
 

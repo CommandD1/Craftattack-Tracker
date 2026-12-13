@@ -72,6 +72,7 @@ export const HUBS: Hub[] = [
       { href: "/verbindungen", label: "Verbindungen", also: ["/gruppen"] },
       { href: "/voicechat", label: "Voicechat" },
       { href: "/ingame-chat", label: "Ingame-Chat" },
+      { href: "/treffpunkt", label: "Treffpunkt" },
     ],
   },
 ];

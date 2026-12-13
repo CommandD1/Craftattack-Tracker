@@ -362,14 +362,14 @@ export default function Datenschutz() {
               </li>
               <li>
                 Aus den öffentlichen <strong>Stream-Aufzeichnungen</strong> der Teilnehmer per Bildauswertung: wann ein
-                Teilnehmer mit wem im Voicechat des Servers war (angezeigt unter „Voicechat“), Nachrichten im Spielchat mit Name, Zeitpunkt und
+                Teilnehmer mit wem im Voicechat des Servers war (angezeigt unter „Voicechat“ und „Treffpunkt“), Nachrichten im Spielchat mit Name, Zeitpunkt und
                 Text (angezeigt unter „Ingame-Chat“, nur gut lesbare; wer eine Nachricht als falsch gelesen meldet, hinterlässt nur deren Kennung) sowie die
                 eingeblendeten Koordinaten und die Minimap samt Waypoints (angezeigt unter „Weltkarte“, frühestens 14 Tage später). Ausgewertet werden nur Bildschirminhalte des Spiels,
                 keine Gesichter und kein Ton
               </li>
               <li>
                 Aus den öffentlichen <strong>Twitch-Chats</strong> der Teilnehmer: Nachrichten, die ein Teilnehmer im Chat eines
-                anderen Teilnehmers schreibt; bei Cheers (Bits) und Abo-Meldungen der Twitch-Name des Absenders und der Umfang
+                anderen Teilnehmers schreibt (Inhalt angezeigt unter „Treffpunkt“); bei Cheers (Bits) und Abo-Meldungen der Twitch-Name des Absenders und der Umfang
                 der Unterstützung; bei Clips der Twitch-Name des Erstellers. Unter „Clips“ zeigen wir, wer wie viele Clips
                 erstellt hat, mit diesem öffentlichen Twitch-Namen
               </li>
@@ -385,7 +385,7 @@ export default function Datenschutz() {
               </li>
               <li>
                 Getrennt davon sichern wir den öffentlichen Twitch-Chat der Stream-Aufnahmen der Teilnehmer (Twitch-Name, Zeitpunkt, Nachricht), bevor
-                Twitch die Aufnahmen löscht. Dieses Archiv dient nur eigenen Auswertungen und wird nicht veröffentlicht
+                Twitch die Aufnahmen löscht. Dieses Archiv dient eigenen Auswertungen und wird nicht veröffentlicht; einzige Ausnahme sind Nachrichten, die ein Teilnehmer im Chat eines anderen Teilnehmers geschrieben hat (unter „Treffpunkt“, ohne Namen anderer Zuschauer)
               </li>
             </ul>
             <h3>Zweck und Rechtsgrundlage</h3>

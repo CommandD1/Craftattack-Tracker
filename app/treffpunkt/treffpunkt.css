@@ -1,4 +1,4 @@
-/* Wabern: Zeitstrahl als Gewusel (Vorschau) */
+/* Treffpunkt: ein Spieltag als Gewusel (Community) */
 .wb { display: grid; gap: 12px; margin-top: 16px; }
 .wb__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .wb__play { min-height: 40px; padding: 6px 16px; border: 0; background: var(--ink); color: var(--paper); font-family: var(--font-display); cursor: pointer; box-shadow: 3px 3px 0 #ff8fab; }
