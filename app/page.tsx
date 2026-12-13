@@ -407,7 +407,7 @@ function DauergastListe({ v }: { v: DashboardView }) {
   return (
     <Board id="b-tracked" tone={METRIC_TONE.tracked} icon="users" title="Dauergäste" href={boardHref("tracked")} sub="Online-Zeit laut Tracker, alle Spieler" empty="Noch keiner.">
       {v.trackedTime.map((p, i) => (
-        <BoardPlace key={p.id} rank={i + 1} player={p} value={duration(p.seconds)} />
+        <BoardPlace key={p.id} rank={i + 1} player={p} value={duration(p.seconds)} graph={graphHref("trackedSeconds", [p.id])} />
       ))}
     </Board>
   );

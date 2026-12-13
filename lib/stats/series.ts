@@ -33,6 +33,8 @@ const BASE_SERIES_METRICS = [
   "afkSeconds",
   "afkMobsSeconds",
   "afkBlocksSeconds",
+  "trackedSeconds",
+  "streamSeconds",
 ] as const;
 export type SeriesMetric = (typeof BASE_SERIES_METRICS)[number] | ExtraMetric;
 export const SERIES_METRICS: readonly SeriesMetric[] = [...BASE_SERIES_METRICS, ...EXTRA_METRICS];

@@ -6,7 +6,7 @@ import { LEADERBOARDS, isTopCategory, topCategoryLabel, type TopCategory } from 
 
 /* ---------- Konfiguration ---------- */
 
-type BaseMetric = "onlineCount" | "liveCount" | "viewers" | "playtimeSeconds" | "afkSeconds" | "afkMobsSeconds" | "afkBlocksSeconds" | "deaths" | "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "damageDealt" | "totemsUsed" | "foodEaten" | "followers" | "twitchSubs" | "twitchBits" | "twitchEarnings" | "online";
+type BaseMetric = "onlineCount" | "liveCount" | "viewers" | "playtimeSeconds" | "afkSeconds" | "afkMobsSeconds" | "afkBlocksSeconds" | "deaths" | "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "damageDealt" | "totemsUsed" | "foodEaten" | "followers" | "twitchSubs" | "twitchBits" | "twitchEarnings" | "online" | "trackedSeconds" | "streamSeconds";
 /** Liste, deren Rang-Verlauf es gibt (Hauptlisten und Zusatzwerte) */
 export type RankKey = BoardKey | ExtraStatKey;
 /** Platz eines Spielers in einer Bestenliste über die Zeit */
@@ -53,6 +53,8 @@ const BASE_METRICS: Record<BaseMetric, MetricMeta> = {
   onlineCount: { label: "Spieler online", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.onlineCount, icon: "users", group: "server", unit: "spieler" },
   liveCount: { label: "Streams live", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.liveCount, icon: "twitch", group: "server", unit: "streams" },
   playtimeSeconds: { label: "Spielzeit", perPlayer: true, counter: true, format: hours, tone: METRIC_TONE.playtimeSeconds, icon: "clock", group: "allgemein", unit: "zeit" },
+  trackedSeconds: { label: "Online-Zeit (Tracker)", perPlayer: true, counter: true, format: hours, hint: "Vom Tracker gemessene Online-Zeit aus Join und Leave (Dauergäste), auch ohne API-Spielzeit", tone: METRIC_TONE.tracked, icon: "users", group: "allgemein", unit: "zeit" },
+  streamSeconds: { label: "Stream-Zeit auf dem Server", perPlayer: true, counter: true, format: hours, hint: "Zeit live auf Twitch, während der Streamer auf dem Server war (Dauersender); Tracker-Lücken aus VODs ergänzt, stundenweise", tone: LEADERBOARDS.streamHours.tone, icon: "video", group: "allgemein", unit: "zeit" },
   online: { label: "Online (ja/nein)", perPlayer: true, counter: false, format: (v) => (v >= 1 ? "online" : "offline"), hint: "Ohne Spieler: Anzahl online", tone: METRIC_TONE.online, icon: "login", group: "allgemein", unit: "online" },
   viewers: { label: "Zuschauer", perPlayer: true, counter: false, format: num, hint: "Ohne Spieler: Summe aller Streams", tone: METRIC_TONE.viewers, icon: "eye", group: "allgemein", unit: "zuschauer" },
   followers: { label: "Follower", perPlayer: true, counter: true, format: num, hint: "Kumulierte neue Twitch-Follower während aufeinanderfolgender Messungen auf dem Server", tone: METRIC_TONE.followers, icon: "userPlus", group: "allgemein", unit: "follower" },
