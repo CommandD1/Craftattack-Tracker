@@ -56,6 +56,36 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidnetz">) {
     const key = (id: string) => sum.get(id)![0] / sum.get(id)![1];
     order = [...order].sort((x, y) => key(x) - key(y));
   }
+  // danach Nachbarn tauschen, solange die gewichtete Länge aller Raid-Kanten sinkt
+  const idx = new Map(order.map((id, i) => [id, i]));
+  const wt = new Map<string, number>();
+  for (const r of raids) {
+    const [x, y] = [idx.get(r.from)!, idx.get(r.to)!].sort((p, q) => p - q);
+    wt.set(`${x}|${y}`, (wt.get(`${x}|${y}`) ?? 0) + 1 + Math.sqrt(r.viewers) / 30);
+  }
+  const pairs = [...wt].map(([k, w]) => [...k.split("|").map(Number), w]);
+  const near: [number, number][][] = order.map(() => []);
+  for (const [x, y, w] of pairs) {
+    near[x].push([y, w]);
+    near[y].push([x, w]);
+  }
+  const at = order.map((_, i) => i); // Knoten → Platz
+  const cost = (v: number) => near[v].reduce((s, [u, w]) => s + w * Math.abs(at[v] - at[u]), 0);
+  const slot = order.map((_, i) => i); // Platz → Knoten
+  for (let pass = 0; pass < 200; pass++) {
+    let better = false;
+    for (let p = 0; p + 1 < slot.length; p++) {
+      const [u, v] = [slot[p], slot[p + 1]];
+      const before = cost(u) + cost(v);
+      [at[u], at[v]] = [p + 1, p];
+      if (cost(u) + cost(v) < before - 1e-9) {
+        [slot[p], slot[p + 1]] = [v, u];
+        better = true;
+      } else [at[u], at[v]] = [p, p + 1];
+    }
+    if (!better) break;
+  }
+  order = slot.map((i) => order[i]);
   const lane = new Map(order.map((id, i) => [id, i]));
 
   // Streams je Spieler, damit Knoten desselben Streams verbunden werden können
