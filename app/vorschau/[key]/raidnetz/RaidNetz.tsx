@@ -163,7 +163,9 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   const pad = span * 0.02;
   const inView = (t: number) => t >= view.a - pad && t <= view.b + pad;
   const ry = (r: number) => Y(r) > TOP - 20 && Y(r) < HEIGHT + 20;
-  const r0 = Math.max(2.5, Math.min(7, rowH * 0.26));
+  // Knoten wachsen mit dem Zoom: in der Übersicht klein, damit sie nicht zu Klumpen verschmelzen
+  const zoomR = span > 14 * DAY ? 2.5 : span > 4 * DAY ? 3.5 : span > DAY * 1.5 ? 5 : 7;
+  const r0 = Math.max(2, Math.min(zoomR, rowH * 0.26));
 
   // Raster
   const step = STEPS.find((s) => (s / span) * plotW >= 70) ?? STEPS.at(-1)!;
