@@ -416,6 +416,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
     const sparks: Spark[] = [];
     // Raids, deren Funken schon gesprüht haben
     const raidFired = new Set<string>();
+    // Start und Ziel laufender Raids: verschwindet ein Kopf, bleibt der Strahl dort, wo er zuletzt war
+    const raidAt = new Map<string, { sx: number; sy: number; dx: number; dy: number }>();
     let W = 0;
     let Hh = 0;
     let dpr = 1;
@@ -836,17 +838,23 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       }
 
       // Raids: Zuschauer-Punkte fliegen zum Ziel, darüber ein Schild; beim Ankommen Funken
+      // vorbei oder weggesprungen: gemerkte Orte vergessen
+      for (const k of raidAt.keys()) if (!raiding.some((r) => `${r.t}|${r.q}` === k)) raidAt.delete(k);
       for (const r of raiding) {
-        // Ziel im Kreis, sonst auf dem Außenring (streamt gerade, ist aber nicht auf dem Server)
-        const dst = shown[r.q].on ? shown[r.q] : ringPos.get(D.players[r.q].id);
+        const key = `${r.t}|${r.q}`;
+        const memo = raidAt.get(key);
+        // Ziel im Kreis, sonst auf dem Außenring (streamt gerade, ist aber nicht auf dem Server), sonst wo es zuletzt war
+        const dstNow = shown[r.q].on ? shown[r.q] : ringPos.get(D.players[r.q].id);
+        const dst = dstNow ?? (memo ? { x: memo.dx, y: memo.dy } : null);
         if (!dst) continue;
-        // vom Kopf im Kreis, sonst vom Platz auf dem Außenring, sonst von irgendwo jenseits davon
+        // vom Kopf im Kreis, sonst vom Platz auf dem Außenring, sonst wo er zuletzt stand, sonst von jenseits des Rings
         const rp = r.id ? ringPos.get(r.id) : undefined;
-        const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : rp && rp.a > 0.3 ? rp : null;
+        const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : (rp ?? null);
         let ang = 0;
         for (const ch of r.name) ang = (ang * 31 + ch.charCodeAt(0)) % 6283;
-        const sx0 = from ? from.x : cx + Math.cos(ang / 1000) * R * (1 + H * 3.4);
-        const sy0 = from ? from.y : cy + Math.sin(ang / 1000) * R * (1 + H * 3.4);
+        const sx0 = from ? from.x : memo ? memo.sx : cx + Math.cos(ang / 1000) * R * (1 + H * 3.4);
+        const sy0 = from ? from.y : memo ? memo.sy : cy + Math.sin(ang / 1000) * R * (1 + H * 3.4);
+        raidAt.set(key, { sx: sx0, sy: sy0, dx: dst.x, dy: dst.y });
         const u0 = (t - r.t) / rd;
         const dx = dst.x - sx0;
         const dy = dst.y - sy0;
@@ -863,7 +871,6 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
             ctx.globalAlpha = dim * (u > 0.85 ? (1 - u) / 0.15 : 1);
             ctx.fillRect(sx0 + dx * e - (dy / len) * wob - 2.5, sy0 + dy * e + (dx / len) * wob - 2.5, 5, 5);
           }
-        const key = `${r.t}|${r.q}`;
         if (u0 >= 0.5 && u0 < 0.7 && !raidFired.has(key)) {
           raidFired.add(key);
           burst(dst.x, dst.y, TWITCH, 14);
