@@ -293,7 +293,12 @@ export default function HowItWorks() {
             <dt>Raids</dt>
             <dd>
               Raidet ein Streamer einen Spieler, der gerade online ist, fliegen lila Punkte zu dessen Kopf (mehr Zuschauer, mehr Punkte). Ist der Raidende selbst auf dem
-              Server, läuft er mit; sonst kommen die Punkte vom Rand.
+              Server, läuft er mit; streamt er woanders, kommen die Punkte von seinem Platz auf dem äußeren Ring, sonst vom Rand.
+            </dd>
+            <dt>Äußerer Ring</dt>
+            <dd>
+              Spieler, die live sind (Twitch oder YouTube), aber gerade nicht auf dem Server: kleiner Kopf mit lila bzw. rotem Rahmen, jeder auf einem festen Platz.
+              Lücken unter vier Minuten, etwa beim Neuverbinden, zählen nicht.
             </dd>
             <dt>Höhepunkte</dt>
             <dd>

@@ -17,6 +17,18 @@ import type { TreffpunktData } from "./Treffpunkt";
 const GAP = 5;
 /** Online-Zeiten reichen so weit in den nächsten Tag, damit der Plan Abgänge kurz nach Mitternacht vorbereiten kann */
 export const AFTER = 60;
+/** Kürzere Live-Stücke außerhalb des Servers (meist nur Lücken beim Ein- und Ausloggen) zeigt der Außenring nicht */
+const MIN_RING = 4;
+
+/** Abschnitte [von, bis, Art] ohne die Zeiten in `holes` */
+function minus(spans: [number, number, number][], holes: [number, number][]): [number, number, number][] {
+  let out = spans;
+  for (const [h0, h1] of holes)
+    out = out.flatMap(([a, b, k]): [number, number, number][] =>
+      h1 <= a || h0 >= b ? [[a, b, k]] : [...(h0 > a ? [[a, h0, k] as [number, number, number]] : []), ...(h1 < b ? [[h1, b, k] as [number, number, number]] : [])],
+    );
+  return out;
+}
 
 type P2P = [number, string, string, string];
 let p2pCache: { mtime: number; msgs: P2P[] } | null = null;
@@ -45,7 +57,7 @@ async function loadIngame(day: string, t0: number, keep: Set<string>): Promise<T
 }
 
 /** Raids des Tages, bei denen das Ziel an diesem Tag online war (der Raidende muss nicht auf dem Server sein) */
-async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { name: string }>): Promise<TreffpunktData["raids"]> {
+async function loadRaids(t0: number, keep: Set<string>, raiders: Set<string>, names: Record<string, { name: string }>): Promise<TreffpunktData["raids"]> {
   const r = await (await getDb()).query<{ at: Date; player: string | null; value: number | null; target: string | null; login: string | null }>(
     `SELECT at, player, value, meta->>'raidTargetPlayerId' AS target, meta->>'raidLogin' AS login FROM events
       WHERE type = 'raid' AND at >= $1 AND at < $2 ORDER BY at`,
@@ -53,7 +65,7 @@ async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { 
   );
   return r.rows.flatMap((e) =>
     e.target && keep.has(e.target)
-      ? [[Math.round(((e.at.getTime() - t0) / 60_000) * 100) / 100, e.player && keep.has(e.player) ? e.player : null, (e.player && names[e.player]?.name) || e.login || "?", e.target, e.value ?? 0] as TreffpunktData["raids"][number]]
+      ? [[Math.round(((e.at.getTime() - t0) / 60_000) * 100) / 100, e.player && raiders.has(e.player) ? e.player : null, (e.player && names[e.player]?.name) || e.login || "?", e.target, e.value ?? 0] as TreffpunktData["raids"][number]]
       : [],
   );
 }
@@ -208,12 +220,29 @@ export async function loadTreffpunktDay(day: string, next: string | null): Promi
   for (const [ms, from, to, text] of p2p)
     if (ms >= t0 && ms < t0 + 1440 * 60_000 && keep.has(from) && keep.has(to)) chat.push([Math.round(((ms - t0) / 60_000) * 100) / 100, from, to, text]);
 
-  const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, players)]);
+  // Live, aber nicht auf dem Server: äußerer Ring (auch Spieler, die an dem Tag gar nicht online waren)
+  const ring: TreffpunktData["ring"] = [];
+  const offIds = new Set([...liveAll.keys(), ...yt.filter((x) => x.start < end && x.end > t0).map((x) => x.player)]);
+  for (const id of offIds) {
+    const pl = players[id];
+    if (!pl) continue;
+    const spans: [number, number, number][] = (liveAll.get(id) ?? []).map(([a, b]) => [min(a), min(b), 0]);
+    for (const x of yt)
+      if (x.player === id && x.start < end && x.end > t0 && !spans.some(([a, b]) => a < min(x.end) && b > min(x.start)))
+        spans.push([min(Math.max(x.start, t0)), min(Math.min(x.end, end)), 1]);
+    const out = minus(spans, online[id] ?? []).filter(([a, b]) => b - a >= MIN_RING);
+    if (out.length) ring.push({ id, name: pl.name, uuid: pl.uuid ?? null, spans: out.sort((x, y) => x[0] - y[0]) });
+  }
+  ring.sort((x, y) => x.name.localeCompare(y.name, "de"));
+  const raiders = new Set([...keep, ...ring.map((r) => r.id)]);
+
+  const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, raiders, players)]);
 
   return {
     chat,
     ingame,
     raids,
+    ring,
     live,
     afk,
     day: file.day,
