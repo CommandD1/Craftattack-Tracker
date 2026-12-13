@@ -528,3 +528,44 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 @media (width <= 380px) {
   .head-tools__ext { display: none; }
 }
+/* Suchfeld auf dem Handy über die ganze Breite, sonst ragte es links aus dem Bild */
+@media (width <= 760px) {
+  .hsearch { position: static; }
+  .site-head__in { position: relative; }
+  .hsearch__panel { left: var(--gutter); right: var(--gutter); top: 100%; width: auto; }
+}
+
+/* Hinweis „Neue Version“ (components/layout/AutoRefresh.tsx) */
+.newver {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--outline), var(--drop);
+  font-size: 0.875rem;
+}
+.newver button { font: inherit; font-weight: 700; padding: 6px 12px; min-height: 36px; border: 0; cursor: pointer; background: var(--gold); color: var(--on-tone); }
+.newver .newver__x { background: transparent; color: inherit; padding: 6px 8px; }
+
+/* Finger-Bedienung: kleine Knöpfe und Symbol-Links bekommen eine unsichtbar größere Trefferfläche (mind. ~40 px),
+   ohne dass sich das Layout ändert; Schieberegler werden höher */
+@media (pointer: coarse) {
+  :is(.tile__link, .explain__btn, .pnet__cmp, .rankmore__now, .more__all, .fold__btn, .hsearch__btn, .theme-btn) {
+    position: relative;
+  }
+  :is(.tile__link, .explain__btn, .pnet__cmp, .rankmore__now, .more__all, .fold__btn, .wb__mark)::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+  input[type="range"] { min-height: 32px; }
+}

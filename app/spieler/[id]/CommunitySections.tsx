@@ -241,9 +241,7 @@ export async function VoiceSection({ params }: { params: Params }) {
                   </span>
                 )}
               </dt>
-              <dd>
-                <FigValue>{t.value}</FigValue>
-              </dd>
+              <FigValue>{t.value}</FigValue>
             </div>
           ))}
         </dl>
