@@ -143,7 +143,7 @@ async function loadSeason() {
 
   /* ---- Community ---- */
   const voiceMin = (voice?.days ?? []).reduce((s, d) => s + d.minutes, 0);
-  const voiceTop = (voice?.days ?? []).reduce<{ day: string; groups: number } | null>((a, d) => (!a || d.groups > a.groups ? d : a), null);
+  const voiceTop = (voice?.days ?? []).reduce<{ day: string; minutes: number } | null>((a, d) => (!a || d.minutes > a.minutes ? d : a), null);
   const chatN = (chat?.days ?? []).reduce((s, d) => s + d.n, 0);
 
   return {
@@ -234,9 +234,7 @@ function VerlaufKarte({ v }: { v: SeasonView }) {
       <svg className="wr-days" viewBox={`0 0 ${W} 100`} preserveAspectRatio="none" role="img" aria-label={`Online-Stunden je Tag, am meisten am ${dayLabel(top.day)}`}>
         {dayList.map((d, i) => (
           <rect key={d.day} x={i + 0.1} width={0.8} y={100 - (d.h / max) * 96} height={(d.h / max) * 96} data-top={d.day === top.day ? true : undefined} data-late={half && d.day >= half ? true : undefined}>
-            <title>
-              {shortDay(d.day)}: {num(Math.round(d.h))} Std
-            </title>
+            <title>{`${shortDay(d.day)}: ${num(Math.round(d.h))} Std`}</title>
           </rect>
         ))}
       </svg>
@@ -331,7 +329,7 @@ function CommunityKarte({ v }: { v: SeasonView }) {
       <ul className="wr-facts">
         {v.voiceTop && (
           <li>
-            Die meisten Gruppen: <b>{num(v.voiceTop.groups)}</b> am <Link href={`/treffpunkt?tag=${v.voiceTop.day}`}>{dayLabel(v.voiceTop.day)}</Link>
+            Am meisten im Voicechat: <Link href={`/treffpunkt?tag=${v.voiceTop.day}`}>{dayLabel(v.voiceTop.day)}</Link> mit {num(Math.round(v.voiceTop.minutes / 60))} Std
           </li>
         )}
         <li>
