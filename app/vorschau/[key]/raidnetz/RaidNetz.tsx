@@ -259,7 +259,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
                   <path
                     d={`M${x},${ya} Q${x + bend},${(ya + yb) / 2} ${x},${yb}`}
                     strokeWidth={raidW(v)}
-                    strokeOpacity={0.6 * dim([la, lb])}
+                    strokeOpacity={(span > 7 * DAY ? 0.35 : 0.6) * dim([la, lb])}
                   />
                 </a>
               );
@@ -278,7 +278,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
                       cx={x}
                       cy={Y(la)}
                       r={r0}
-                      stroke={lanes[la].color}
+                      style={{ stroke: lanes[la].color }}
                       onPointerEnter={() => setHover(la)}
                       onPointerLeave={() => setHover(null)}
                       onClick={() => moved.current <= 6 && setFocus((f) => (f === la ? null : la))}
