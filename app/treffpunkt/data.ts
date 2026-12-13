@@ -19,8 +19,6 @@ const GAP = 5;
 export const AFTER = 60;
 /** Kürzere Live-Stücke außerhalb des Servers (meist nur Lücken beim Ein- und Ausloggen) zeigt der Außenring nicht */
 const MIN_RING = 4;
-/** Raid höchstens so viele Minuten nach dem Ausloggen: „dieselbe Minute“, Punkte vom letzten Platz im Kreis (wie RAID_RECENT in Treffpunkt.tsx) */
-const RAID_RECENT = 1;
 
 /** Abschnitte [von, bis, Art] ohne die Zeiten in `holes` */
 function minus(spans: [number, number, number][], holes: [number, number][]): [number, number, number][] {
@@ -237,13 +235,13 @@ export async function loadTreffpunktDay(day: string, next: string | null): Promi
   }
   const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, players)]);
   // Wer raidet und dabei nicht auf dem Server ist, steht rund um den Raid auf dem Außenring (der Stream endet oft
-  // schon vor dem Raid-Ereignis), damit die Punkte von ihm ausgehen. Hat er in derselben Minute ausgeloggt, gehen
-  // die Punkte von seinem letzten Platz im Kreis aus (Treffpunkt.tsx), dann braucht es den Außenring nicht.
+  // schon vor dem Raid-Ereignis), damit die Punkte von ihm ausgehen. Wer beim Raid-Beginn noch im Kreis
+  // steht, bleibt dort bis zum Ende des Raids (Treffpunkt.tsx), der Außenring blendet ihn dann nicht ein.
   for (const [m, from] of raids) {
-    if (!from || (online[from] ?? []).some(([a, b]) => a <= m && m < b + RAID_RECENT)) continue;
+    if (!from || (online[from] ?? []).some(([a, b]) => a <= m && m < b)) continue;
     let r = ring.find((x) => x.id === from);
     if (!r) ring.push((r = { id: from, name: players[from]!.name, uuid: players[from]!.uuid ?? null, spans: [] }));
-    const all = [...r.spans, ...minus([[Math.max(0, m - 8), Math.min(1440, m + 6), 0]], online[from] ?? [])].sort((x, y) => x[0] - y[0]);
+    const all = [...r.spans, ...minus([[Math.max(0, m - 8), Math.min(1440, m + 1), 0]], online[from] ?? [])].sort((x, y) => x[0] - y[0]);
     r.spans = [];
     for (const sp of all) {
       const last = r.spans.at(-1);
