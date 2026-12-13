@@ -1156,3 +1156,26 @@ export async function getStreamerSeason(id: string, caOnly = false): Promise<Str
     lessCompetition,
   };
 }
+
+/** Zuschauer aller Streamer eines Tages in 5-Minuten-Abschnitten (für den Raid-Flussgraphen unter /vorschau/<key>/raidfluss) */
+export async function getDayLanes(day: string): Promise<{ times: number[]; lanes: { id: string; values: number[]; hours: number }[] }> {
+  const base = await getBase();
+  const [a, b] = dayBounds(day);
+  const t0 = a / 60_000;
+  const bins = Math.round((b - a) / 60_000 / BIN_MIN);
+  const times = Array.from({ length: bins }, (_, i) => (t0 + i * BIN_MIN) * 60_000);
+  const lanes: { id: string; values: number[]; hours: number }[] = [];
+  for (const [id, s] of base.series) {
+    const values = new Array<number>(bins).fill(0);
+    let minutes = 0;
+    for (let i = 0; i < bins; i++) {
+      const m = avg(s, t0 + i * BIN_MIN, t0 + (i + 1) * BIN_MIN - 1e-6);
+      const k = lowerBound(s.t, t0 + i * BIN_MIN);
+      const single = k < s.t.length && s.t[k] < t0 + (i + 1) * BIN_MIN ? s.v[k] : 0;
+      values[i] = Math.round(m ?? single);
+      minutes += values[i] * BIN_MIN;
+    }
+    if (minutes > 0) lanes.push({ id, values, hours: minutes / 60 });
+  }
+  return { times, lanes };
+}
