@@ -50,7 +50,9 @@ export function listMetric(key: ListKey | "top", item: ListItem | null): Metric 
   if (key === "top") return itemMetric(item!.category, item!.key);
   if (isExtraKey(key)) return EXTRA_STATS[key].metric as Metric;
   if (isAfkKey(key)) return key === "afk" ? "afkSeconds" : key === "afkmobs" ? "afkMobsSeconds" : "afkBlocksSeconds";
-  return key === "tracked" || isRestKey(key) || NO_HISTORY_KEYS.includes(key as SpecialKey) ? null : (key as Metric);
+  if (key === "tracked") return "trackedSeconds";
+  if (key === "streamHours") return "streamSeconds";
+  return isRestKey(key) || NO_HISTORY_KEYS.includes(key as SpecialKey) ? null : (key as Metric);
 }
 
 const rowOf = (p: PlayerState, value: number, at: string | null = null): ListRow => ({ id: p.id, name: p.name, uuid: p.uuid, value, at, online: p.online });

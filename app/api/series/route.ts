@@ -1,6 +1,6 @@
 import { NextResponse, connection } from "next/server";
 import { getItemSeries, getSeries, SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
-import { getAfkSeries } from "@/lib/players/afk";
+import { getAnySeries } from "@/lib/stats/spanSeries";
 import { getRankSeries } from "@/lib/stats/rankHistory";
 import { parseItemMetric, rankKeyOf } from "@/lib/stats/graphQuery";
 
@@ -29,11 +29,9 @@ export async function GET(req: Request) {
   if (item) return NextResponse.json(await getItemSeries({ ...base, category: item.category, key: item.key }), { headers });
   const metric = raw as SeriesMetric;
   if (!SERIES_METRICS.includes(metric)) return NextResponse.json({ error: "unbekannte Kennzahl" }, { status: 400 });
-  // AFK-Zeit kommt nicht aus einer Spalte, sondern aus den rückwirkend berechneten AFK-Phasen
-  if (metric === "afkSeconds" || metric === "afkMobsSeconds" || metric === "afkBlocksSeconds") {
-    const kind = metric === "afkMobsSeconds" ? ("mobs" as const) : metric === "afkBlocksSeconds" ? ("blocks" as const) : undefined;
-    return NextResponse.json(await getAfkSeries({ ...base, kind }), { headers: { "cache-control": "private, max-age=30" } });
-  }
+  // AFK-, Online- und Stream-Zeit kommen nicht aus einer Spalte, sondern aus aufsummierten Abschnitten
+  if (metric === "afkSeconds" || metric === "afkMobsSeconds" || metric === "afkBlocksSeconds" || metric === "trackedSeconds" || metric === "streamSeconds")
+    return NextResponse.json(await getAnySeries(metric, base), { headers });
   const data = await getSeries({
     metric,
     players,

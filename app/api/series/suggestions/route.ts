@@ -1,7 +1,7 @@
 import { NextResponse, connection } from "next/server";
-import { getAfkSeries } from "@/lib/players/afk";
+import { getAnySeries } from "@/lib/stats/spanSeries";
 import { METRICS } from "@/lib/stats/graphQuery";
-import { getSeries, SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
+import { SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
 import { getState } from "@/lib/core/store";
 
 const BUCKETS = new Set([1, 5, 15, 30, 60, 180, 360, 720, 1440]);
@@ -27,17 +27,7 @@ export async function GET(req: Request) {
   const players = Object.keys((await getState()).players);
   if (!players.length) return NextResponse.json({ scores: {} });
 
-  const series =
-    metric === "afkSeconds" || metric === "afkMobsSeconds" || metric === "afkBlocksSeconds"
-      ? await getAfkSeries({
-          players,
-          from,
-          to,
-          bucketMinutes,
-          mode,
-          kind: metric === "afkMobsSeconds" ? "mobs" : metric === "afkBlocksSeconds" ? "blocks" : undefined,
-        })
-      : await getSeries({ metric, players, from, to, bucketMinutes, mode });
+  const series = await getAnySeries(metric, { players, from, to, bucketMinutes, mode });
 
   const scores = Object.fromEntries(
     series.series.map(({ id, points }) => [
