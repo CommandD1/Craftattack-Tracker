@@ -18,12 +18,14 @@ const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-dig
 
 /* Maße des Graphen (viewBox) */
 const W = 1400;
-const LEFT = 150;
+const LEFT = 24;
 const RIGHT = 20;
 const TOP = 40;
-const GAP = 34;
+const GAP = 40;
 /** Bänder ohne Raid erst ab so vielen Zuschauerstunden am Tag */
-const MIN_HOURS = 40;
+const MIN_HOURS = 100;
+/** Zwei Streams teilen sich eine Zeile, wenn so viele 5-Minuten-Abschnitte dazwischen frei sind (1 Stunde) */
+const ROW_PAD = 12;
 
 type Raid = { at: number; from: string | null; login: string; to: string; viewers: number };
 
@@ -57,25 +59,54 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidfluss">) {
   const [{ times, lanes: all }, raids] = await Promise.all([getDayLanes(day), loadRaids(a, b)]);
   const name = (id: string) => state.players[id]?.name ?? id;
   const involved = new Set(raids.flatMap((r) => (r.from ? [r.from, r.to] : [r.to])));
-  // Reihenfolge: wer zuerst live geht, steht oben (Raids laufen dann meist nach unten)
   const first = (v: number[]) => v.findIndex((x) => x > 0);
-  const lanes = all
+  const last = (v: number[]) => v.length - 1 - [...v].reverse().findIndex((x) => x > 0);
+  let lanes = all
     .filter((l) => state.players[l.id] && (l.hours >= MIN_HOURS || involved.has(l.id)))
     .sort((x, y) => first(x.values) - first(y.values) || y.hours - x.hours);
-  const row = new Map(lanes.map((l, i) => [l.id, i]));
+  // Reihenfolge: wer sich raidet, rückt zusammen (Schwerpunkt der Raid-Partner, gewichtet nach Zuschauern), damit die
+  // Raid-Bänder kurz bleiben; Start ist die Reihenfolge des Live-Gehens
+  const ids = new Set(lanes.map((l) => l.id));
+  const links = raids.filter((r) => r.from && ids.has(r.from) && ids.has(r.to) && r.from !== r.to);
+  for (let it = 0; it < 40; it++) {
+    const pos = new Map(lanes.map((l, i) => [l.id, i]));
+    const score = new Map(lanes.map((l, i) => [l.id, [i, 1]]));
+    for (const r of links) {
+      const w = Math.sqrt(r.viewers) / 10;
+      const f = score.get(r.from!)!;
+      const t = score.get(r.to)!;
+      f[0] += pos.get(r.to)! * w;
+      f[1] += w;
+      t[0] += pos.get(r.from!)! * w;
+      t[1] += w;
+    }
+    const key = (id: string) => score.get(id)![0] / score.get(id)![1];
+    lanes = [...lanes].sort((x, y) => key(x.id) - key(y.id));
+  }
+  // Zeilen teilen: in dieser Reihenfolge in die erste Zeile, in der zeitlich Platz ist
+  const rowsUsed: [number, number][][] = [];
+  const row = new Map<string, number>();
+  for (const l of lanes) {
+    const a0 = first(l.values) - ROW_PAD;
+    const b0 = last(l.values) + ROW_PAD;
+    let r = rowsUsed.findIndex((list) => list.every(([x, y]) => b0 < x || a0 > y));
+    if (r < 0) r = rowsUsed.push([]) - 1;
+    rowsUsed[r].push([first(l.values), last(l.values)]);
+    row.set(l.id, r);
+  }
   const shown = raids.filter((r) => row.has(r.to));
   const outside = shown.some((r) => !r.from || !row.has(r.from));
   const y0 = TOP + (outside ? GAP * 1.4 : 0);
   const laneY = (i: number) => y0 + i * GAP + GAP / 2;
-  const H = y0 + lanes.length * GAP + 30;
+  const H = y0 + rowsUsed.length * GAP + 30;
   const X = (t: number) => LEFT + ((t - a) / (b - a)) * (W - LEFT - RIGHT);
   const peak = Math.max(1, ...lanes.flatMap((l) => l.values), ...shown.map((r) => r.viewers));
   const K = (GAP * 2.2) / Math.sqrt(peak);
   const thick = (v: number) => K * Math.sqrt(Math.max(0, v));
   const step = times.length > 1 ? times[1] - times[0] : 300_000;
 
-  const band = (l: (typeof lanes)[number], i: number) => {
-    const y = laneY(i);
+  const band = (l: (typeof lanes)[number]) => {
+    const y = laneY(row.get(l.id)!);
     const parts: string[] = [];
     let run: [number, number][] = [];
     const flush = () => {
@@ -104,7 +135,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidfluss">) {
       <PageHead eyebrow="Vorschau" title="Raid-Fluss">
         <p className="lead">
           Ein Tag Twitch als Fluss: Jeder Streamer ist ein Band, so dick wie seine Zuschauer gerade (Wurzel, damit auch kleine Streams zu sehen sind).
-          Jeder Raid fließt als lila Band von einem Stream in den anderen, so dick wie die Zuschauer, die er mitbringt. Raids von außerhalb kommen von oben.
+          Jeder Raid fließt als lila Band von einem Stream in den anderen, so dick wie die Zuschauer, die er mitbringt. Raids von außerhalb kommen von oben. Wer sich raidet, steht nah beieinander; Streams, die sich zeitlich nicht überschneiden, teilen sich eine Zeile.
         </p>
       </PageHead>
       <Section tight>
@@ -123,18 +154,24 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidfluss">) {
                 </g>
               ))}
               {outside && (
-                <text className="rf__label rf__label--out" x={LEFT - 10} y={TOP + GAP * 0.6} textAnchor="end">
+                <text className="rf__label rf__label--out" x={LEFT} y={TOP + GAP * 0.2}>
                   von außerhalb
                 </text>
               )}
+              {rowsUsed.map((_, r) => (
+                <line key={r} className="rf__lane" x1={LEFT} x2={W - RIGHT} y1={laneY(r)} y2={laneY(r)} />
+              ))}
               {lanes.map((l, i) => {
                 const col = VOICE_COLORS[i % VOICE_COLORS.length];
+                const k = first(l.values);
+                const y = laneY(row.get(l.id)!);
+                // Name am Anfang des Bands, darüber
+                const h = Math.max(...l.values.slice(k, k + 6).map(thick));
                 return (
                   <g key={l.id}>
                     <title>{`${name(l.id)} · Spitze ${num(peakOf(l))} Zuschauer · ${num(l.hours)} Zuschauerstunden`}</title>
-                    <line className="rf__lane" x1={LEFT} x2={W - RIGHT} y1={laneY(i)} y2={laneY(i)} />
-                    <path d={band(l, i)} fill={col} fillOpacity={0.55} stroke={col} strokeWidth={1} />
-                    <text className="rf__label" x={LEFT - 10} y={laneY(i) + 4} textAnchor="end">
+                    <path d={band(l)} fill={col} fillOpacity={0.55} stroke={col} strokeWidth={1} />
+                    <text className="rf__label" x={X(times[k]) + 2} y={y - Math.min(h / 2, GAP * 0.9) - 4}>
                       {name(l.id)}
                     </text>
                   </g>
