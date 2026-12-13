@@ -9,6 +9,7 @@ import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { REVIEW_DIR } from "@/lib/core/reviewDir";
+import { getDb } from "@/lib/core/db";
 import type { TreffpunktData } from "./Treffpunkt";
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
@@ -28,6 +29,37 @@ async function loadP2P(): Promise<P2P[]> {
   } catch {
     return [];
   }
+}
+
+/** Ingame-Chat (öffentlich wie /ingame-chat, ~/craftattack-stats/scripts/chat/export-ingame-chat.mjs; Dateien je Kalendertag) */
+async function loadIngame(day: string, t0: number, keep: Set<string>): Promise<TreffpunktData["ingame"]> {
+  const nextDay = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const files = await Promise.all(
+    [day, nextDay].map((d) =>
+      readFile(join(REVIEW_DIR, "ingame-chat", `${d}.json`), "utf8").then(
+        (s) => JSON.parse(s) as { t: number; p: string; k: string; x: string }[],
+        () => [],
+      ),
+    ),
+  );
+  const out: TreffpunktData["ingame"] = [];
+  for (const e of files.flat())
+    if (e.k === "c" && e.t >= t0 && e.t < t0 + 1440 * 60_000 && keep.has(e.p)) out.push([Math.round(((e.t - t0) / 60_000) * 100) / 100, e.p, e.x.slice(0, 140)]);
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/** Raids des Tages, bei denen das Ziel an diesem Tag online war (der Raidende muss nicht auf dem Server sein) */
+async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { name: string }>): Promise<TreffpunktData["raids"]> {
+  const r = await (await getDb()).query<{ at: Date; player: string | null; value: number | null; target: string | null; login: string | null }>(
+    `SELECT at, player, value, meta->>'raidTargetPlayerId' AS target, meta->>'raidLogin' AS login FROM events
+      WHERE type = 'raid' AND at >= $1 AND at < $2 ORDER BY at`,
+    [new Date(t0), new Date(t0 + 1440 * 60_000)],
+  );
+  return r.rows.flatMap((e) =>
+    e.target && keep.has(e.target)
+      ? [[Math.round(((e.at.getTime() - t0) / 60_000) * 100) / 100, e.player && keep.has(e.player) ? e.player : null, (e.player && names[e.player]?.name) || e.login || "?", e.target, e.value ?? 0] as TreffpunktData["raids"][number]]
+      : [],
+  );
 }
 
 /** Daten eines Spieltags (06:00–06:00) für den Treffpunkt; `next` = folgender Tag mit Voicechat-Daten */
@@ -111,8 +143,12 @@ export async function loadTreffpunktDay(day: string, next: string | null): Promi
   for (const [ms, from, to, text] of p2p)
     if (ms >= t0 && ms < t0 + 1440 * 60_000 && keep.has(from) && keep.has(to)) chat.push([Math.round(((ms - t0) / 60_000) * 100) / 100, from, to, text]);
 
+  const [ingame, raids] = await Promise.all([loadIngame(file.day, t0, keep), loadRaids(t0, keep, players)]);
+
   return {
     chat,
+    ingame,
+    raids,
     live,
     afk,
     day: file.day,

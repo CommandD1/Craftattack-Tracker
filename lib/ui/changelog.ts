@@ -14,7 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "13.12.",
     title: "Treffpunkt",
-    text: "Ein Tag auf CraftAttack zum Zuschauen: Köpfe kommen online, finden sich im Voicechat zu Blasen zusammen und laufen hinüber, wenn sie einem anderen Spieler in seinen Twitch-Chat schreiben. Lila Rahmen = live, blass = AFK. Mit Fokus auf einen Spieler, seiner Tagesleiste und Sprung ins VOD; am Tagesende geht es nahtlos weiter.",
+    text: "Ein Tag auf CraftAttack zum Zuschauen: Köpfe kommen online, finden sich im Voicechat zu Blasen zusammen und laufen hinüber, wenn sie einem anderen Spieler in seinen Twitch-Chat schreiben. Lila Rahmen = live, blass = AFK. Mit Fokus auf einen Spieler, seiner Tagesleiste und Sprung ins VOD; am Tagesende geht es nahtlos weiter. Dazu Ingame-Chat als grüne Blasen, Raids als fliegende Zuschauer, Marken für die Höhepunkte des Tages und Links auf einen bestimmten Moment.",
     href: "/treffpunkt",
   },
   {
