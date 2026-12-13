@@ -1,0 +1,14 @@
+/* Raid-Fluss (Vorschau): Streams als Bänder, Raids als Bänder dazwischen */
+.rf { overflow-x: auto; margin-top: 12px; background: var(--white); box-shadow: var(--outline), var(--drop); margin: 12px calc(var(--px) * 2) calc(var(--px) * 2) var(--px); padding: 8px 0; }
+.rf__svg { width: 100%; min-width: 960px; height: auto; display: block; color: var(--ink); }
+.rf__tick line { stroke: currentColor; stroke-opacity: .12; }
+.rf__tick text { fill: currentColor; font-size: 12px; opacity: .7; }
+.rf__lane { stroke: currentColor; stroke-opacity: .07; }
+.rf__label { fill: currentColor; font-size: 13px; }
+.rf__label--out { font-style: italic; opacity: .7; }
+.rf__raid path { fill: none; stroke: var(--twitch); stroke-opacity: .55; }
+.rf__raid:hover path { stroke-opacity: .9; }
+.rf__ext { fill: var(--twitch); font-size: 11px; font-weight: 700; }
+.rf__table { margin-top: 20px; border-collapse: collapse; }
+.rf__table th, .rf__table td { padding: 4px 12px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
+.rf__table .num { text-align: right; font-variant-numeric: tabular-nums; }
