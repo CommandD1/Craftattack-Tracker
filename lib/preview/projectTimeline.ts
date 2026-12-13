@@ -192,4 +192,5 @@ export const PROJECT_MILESTONES: ProjectMilestone[] = [
   { at: "2026-11-29T12:00", title: "Zeitstrahl öffentlich", text: "Voicechat-Gruppen je Spieltag für alle, Farbe je Gruppe, Sprung ins VOD; Overlay-Fehlkalibrierungen einzelner VODs erkannt und neu gelesen.", area: "video" },
   { at: "2026-11-29T21:00", title: "Voicechat im Zeitstrahl", text: "Die Voicechat-Gruppen werden eine Ansicht des normalen Zeitstrahls (0–24 Uhr, Online-Zeit im Hintergrund, Klick ins VOD); der gewählte Spieler bleibt seitenübergreifend ausgewählt.", area: "tracker" },
   { at: "2026-12-13T08:30", title: "Treffpunkt", text: "Ein Spieltag als Animation: Köpfe auf einem Ring, Voicechat-Gruppen als Blasen, ganzer Tag vorausgeplant, live und AFK, Nachrichten im Twitch-Chat anderer Spieler als Besuch mit Sprechblase; nach Vorschau als „Wabern“ öffentlich unter Community.", area: "tracker" },
+  { at: "2026-12-13T16:00", title: "Staffel-Rückblick", text: "CraftAttack 14 in Zahlen für alle unter /rueckblick; Treffpunkt mit Ingame-Chat, Raids und Höhepunkten; Dauergäste und Dauersender als Graph; Zuschauerchat-Archiv alle 6 Stunden.", area: "tracker" },
 ];
