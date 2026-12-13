@@ -2,19 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { num } from "@/lib/ui/format";
+import type { RaidNetzData } from "@/lib/community/raidNetwork";
+import "./raidnetz.css";
 
-export type RaidNetzData = {
-  players: { id: string; name: string; color: string }[];
-  /** Stück = ein Stream eines Streamers: [Zeile, Streamer] */
-  pieces: [number, number][];
-  rows: number;
-  /** [Zeit ms, Stück] */
-  nodes: [number, number][];
-  /** [Knoten Raider, Knoten Geraideter, Zuschauer] */
-  raids: [number, number, number][];
-  /** Knoten desselben Streams, der Zeit nach */
-  links: [number, number][];
-};
 
 const tz = "Europe/Berlin";
 const fmtDay = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: tz });

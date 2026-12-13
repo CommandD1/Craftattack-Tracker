@@ -16,6 +16,7 @@ import { caModeOf, caParam } from "@/lib/players/onlineSpans";
 import { CaFilter } from "@/components/CaFilter";
 import { RaidScatter } from "@/app/raids/RaidScatter";
 import { RaidHours } from "@/app/raids/RaidHours";
+import { RaidNetzBox } from "@/app/raids/RaidNetzBox";
 import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = {
@@ -146,6 +147,10 @@ async function Raids(props: PageProps<"/raids">) {
             />
           </div>
         </div>
+
+        <Suspense fallback={<div className="box" data-tone="white" style={{ minHeight: 720 }} />}>
+          <RaidNetzBox />
+        </Suspense>
 
         <div className="box" data-tone="white" id="tabelle">
           <h3 className="t-3">Alle Spieler</h3>
