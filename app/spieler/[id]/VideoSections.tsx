@@ -70,9 +70,7 @@ export async function YoutubeSection({ params }: { params: Params }) {
                   </span>
                 )}
               </dt>
-              <dd>
-                <FigValue>{num(t.value)}</FigValue>
-              </dd>
+              <FigValue>{num(t.value)}</FigValue>
             </div>
           ))}
         </dl>

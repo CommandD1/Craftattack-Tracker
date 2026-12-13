@@ -17,9 +17,7 @@ function Tile({ label, sub, value, tone = "white" }: { label: string; sub?: stri
         {label}
         {sub && <span className="st-fig__sub muted">{sub}</span>}
       </dt>
-      <dd>
-        <FigValue>{value}</FigValue>
-      </dd>
+      <FigValue>{value}</FigValue>
     </div>
   );
 }
