@@ -7,7 +7,8 @@ import { REVIEW_DIR } from "../core/reviewDir";
 export type AudioHit = [number, number, number];
 export type AudioUploads = Record<string, { vods: { vod: string; hits: AudioHit[] }[] }>;
 
-const FILE = join(REVIEW_DIR, "youtube-vods.json");
+export const AUDIO_FILE = join(REVIEW_DIR, "youtube-vods.json");
+const FILE = AUDIO_FILE;
 let cached: { mtime: number; uploads: AudioUploads } | null = null;
 
 /** Uploads, deren Ton zu Twitch-VODs passt (~/craftattack-stats, scripts/youtube/vod-fp.mjs --result); leer ohne Datei */
