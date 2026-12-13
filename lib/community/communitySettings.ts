@@ -41,7 +41,7 @@ export const SETTINGS_DEFAULTS: CommunitySettings = {
   mutual: false,
   dir: "von",
   count: 6,
-  groups: false,
+  groups: true,
   groupMap: false,
   scale: "naehe",
   maxNodes: 0,
@@ -49,6 +49,8 @@ export const SETTINGS_DEFAULTS: CommunitySettings = {
 };
 
 const KEY = "ac.verbindungen.v2";
+/** Stand der Gruppen-Einstellung im Speicher (siehe parseSettings) */
+const GROUPS_V = 2;
 
 export const sameWeights = (a: Weights, b: Weights) => LINK_KINDS.every((k) => a[k] === b[k]);
 
@@ -74,7 +76,9 @@ export function parseSettings(raw: Record<string, unknown> | null): CommunitySet
     dir: pick(raw.dir, ["von", "zu", "gegenseitig"] as const, d.dir),
     // Früher gab es auch „Feinheit“; wer die nutzte, startet mit der Standard-Anzahl
     count: raw.groupMode === "feinheit" ? d.count : Math.round(range(raw.count, 2, 40, d.count)),
-    groups: raw.groups === true,
+    // Gruppen sind seit 13.12. Standard. Ältere Speicherstände (ohne groupsV) hatten „aus“ nur als alten Standard
+    // gespeichert, nicht als Wahl: dort einmal auf den neuen Standard setzen.
+    groups: raw.groupsV === GROUPS_V ? raw.groups === true : d.groups,
     groupMap: raw.groupMap === true,
     scale: pick(raw.scale, ["naehe", "schritte"] as const, d.scale),
     maxNodes: Math.round(range(raw.maxNodes, 0, 500, d.maxNodes)),
@@ -97,7 +101,7 @@ export function loadSettings(): CommunitySettings | null {
 
 export function saveSettings(s: CommunitySettings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, groupsV: GROUPS_V }));
   } catch {
     /* Speicher gesperrt: gilt nur bis zum Neuladen */
   }

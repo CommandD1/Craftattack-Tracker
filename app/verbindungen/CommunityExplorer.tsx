@@ -58,7 +58,7 @@ type ExplorerProps = {
   initialView: CommunityView;
   initialCa: CaMode;
   initialFocus: string;
-  /** Aus der Adresse (?gruppen=1); sonst gilt die gespeicherte Einstellung */
+  /** Aus der Adresse (?gruppen=1 / ?gruppen=0); sonst gilt die gespeicherte Einstellung */
   initialGroups: boolean | null;
 };
 
@@ -110,7 +110,8 @@ function useSavedState({ nodes, initialView, initialCa, initialFocus, initialGro
     u.searchParams.delete("server");
     put("ca", caParam(ca));
     put("spieler", focus);
-    if (loaded) put("gruppen", s.groups ? "1" : "");
+    // Gruppen sind Standard: nur das Abschalten steht in der Adresse
+    if (loaded) put("gruppen", s.groups ? "" : "0");
     // Mit null, damit Next.js die Adresse übernimmt (sonst setzt die Minuten-Aktualisierung sie zurück)
     window.history.replaceState(null, "", u);
   }, [view, ca, focus, s.groups, loaded]);
@@ -244,7 +245,7 @@ function useExplorer({
 type ExplorerView = ReturnType<typeof useExplorer>;
 
 /**
- * Verbindungen: Netz und Distanz (Gruppen zuschaltbar) sind nur verschiedene Blicke auf dieselben Daten. Alle Einstellungen
+ * Verbindungen: Netz und Distanz (Gruppen abschaltbar) sind nur verschiedene Blicke auf dieselben Daten. Alle Einstellungen
  * (Zeitraum, Verteilung, Filter, Gruppen) gelten für jede Ansicht; ein gewählter Spieler bleibt beim Wechsel
  * gewählt und macht jede Ansicht spielerspezifisch. Ansicht, Filter und Spieler stehen in der Adresse, die übrigen
  * Einstellungen bleiben im Browser gespeichert.
