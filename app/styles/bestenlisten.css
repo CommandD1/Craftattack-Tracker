@@ -260,8 +260,8 @@ a.st-chip-in[data-live="true"] {
   grid-column: 1;
   grid-row: 1 / span 3;
   position: sticky;
-  top: 84px;
-  max-height: calc(100dvh - 100px);
+  top: calc(var(--head-h) + 12px);
+  max-height: calc(100dvh - var(--head-h) - 24px);
   overflow-y: auto;
   padding-right: 4px;
 }

@@ -418,3 +418,113 @@
 .subnav[data-src] a[aria-current="page"] { border-bottom-color: var(--src); }
 /* Spielerauswahl im Seitenkopf (?spieler=) */
 .page-pick { max-width: 420px; margin-top: 16px; }
+
+/* ---------- Kopf (13.12.2026): feste Höhe, Werkzeuge rechts, Handy ohne Abschneiden ---------- */
+/* Höhe des klebenden Kopfs; components/layout/HeadHeight.tsx misst sie genau, das hier gilt bis dahin */
+:root { --head-h: 108px; }
+@media (width <= 1100px) and (width > 760px) { :root { --head-h: 138px; } }
+html { scroll-padding-top: calc(var(--head-h) + 12px); }
+/* Reiterleiste von Anfang an so hoch wie mit Reitern: sie erscheint erst im Browser und schob sonst die Seite */
+.subbar__in { min-height: 38px; }
+.site-head__in > .logo { order: 1; }
+.site-head__in > nav { order: 2; margin-left: auto; }
+.head-tools { order: 3; display: flex; align-items: center; gap: 4px; }
+.head-tools .theme-btn { margin-left: 0; }
+.head-tools__ext {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 8px 8px;
+  text-decoration: none;
+  background: var(--gold);
+  color: var(--on-tone);
+  box-shadow: inset 0 0 0 3px var(--on-tone);
+  white-space: nowrap;
+}
+/* Suche im Kopf */
+.hsearch { position: relative; }
+.hsearch__btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+  color: var(--fg, inherit);
+  border: 0;
+  box-shadow: inset 0 0 0 3px currentColor;
+  cursor: pointer;
+}
+.hsearch__btn:hover,
+.hsearch__btn[aria-expanded="true"] { background: var(--gold); color: var(--on-tone); }
+.hsearch__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--outline), var(--drop);
+  padding: 8px;
+}
+.hsearch__input {
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+.hsearch__list { list-style: none; margin: 6px 0 0; padding: 0; }
+.hsearch__list a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  text-decoration: none;
+  color: inherit;
+}
+.hsearch__list [aria-selected="true"] a { background: color-mix(in srgb, var(--gold) 45%, transparent); }
+.hsearch__list img { image-rendering: pixelated; flex: none; }
+.hsearch__on { margin-left: auto; font-size: 0.75rem; color: var(--grass, #3a9d23); font-weight: 700; }
+.hsearch__none { padding: 8px; opacity: 0.7; font-size: 0.875rem; }
+
+@media (width <= 760px) {
+  /* Auf dem Handy klebt der Kopf nicht: er nahm sonst ein Sechstel des Bildschirms */
+  :root { --head-h: 0px; }
+  .site-head { position: relative; }
+  .site-head__in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "logo tools" "nav nav";
+    align-items: center;
+  }
+  .site-head__in > .logo { grid-area: logo; min-width: 0; font-size: 1.25rem; gap: 8px; }
+  .site-head__in > .logo .logo__mark { height: 30px; }
+  .head-tools { grid-area: tools; padding: 6px var(--gutter) 2px 0; }
+  .head-tools__ext { font-size: 0.6875rem; padding: 7px 6px; }
+  .site-head__in > nav { grid-area: nav; margin-left: 0; }
+  /* sechs Bereiche passen nebeneinander, nichts wird abgeschnitten */
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    justify-content: space-between;
+    overflow: visible;
+    padding: 0 calc(var(--gutter) - 6px) 6px;
+    gap: 0;
+  }
+  .nav a { padding: 8px 5px; font-size: clamp(0.625rem, 2.9vw, 0.8125rem); letter-spacing: 0; text-align: center; }
+  /* Reiter umbrechen statt seitlich zu laufen, der Datenstand rutscht dann in eine eigene Zeile */
+  .subbar__in { flex-wrap: wrap; gap: 0 12px; }
+  .subbar .subnav__in { flex-wrap: wrap; overflow: visible; }
+  .subnav a { padding: 8px 10px 6px; }
+  .subbar__in > .data-age { padding: 2px 0 6px; }
+}
+@media (width <= 380px) {
+  .head-tools__ext { display: none; }
+}
