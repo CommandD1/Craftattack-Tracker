@@ -51,7 +51,7 @@ const PALETTE = ["#ff8fab", "#7bdff2", "#b2f7a5", "#ffd166", "#c3a6ff", "#ff9f6e
 /** Sternchen, wenn eine Blase entsteht */
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string };
 /** Was auf dem Bildschirm steht (gleitet weich zum Plan) */
-type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
+type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number; ev: number };
 /** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
 type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
 type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] }; raidFx?: RaidFx[]; idx?: Map<string, number>; ringImgs?: HTMLImageElement[]; ring?: RingState };
@@ -142,30 +142,7 @@ function planVisits(D: TreffpunktData, P: Plan, speed: number): Visit[] {
   return out;
 }
 /** Raid als Animation: Punkte (Zuschauer) fliegen vom Raidenden zum Ziel; ist der Raidende im Bild, läuft er mit */
-/** anchor = letzter ruhiger Platz im Kreis (Kreiskoordinaten), wenn der Raidende in derselben Minute ausgeloggt hat */
-type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number; anchor: [number, number] | null };
-/** Ausloggen höchstens so viele Minuten vor dem Raid zählt als „dieselbe Minute“ (wie in data.ts) */
-const RAID_RECENT = 1;
-
-/**
- * Hat der Raidende in derselben Minute den Server verlassen: wo stand er, bevor er zum Ausloggen nach außen lief?
- * Sonst null (noch da: Punkte vom Kopf; länger weg: vom Außenring).
- */
-function raidAnchor(D: TreffpunktData, P: Plan, p: number, t: number): [number, number] | null {
-  if (p < 0) return null;
-  const off = D.online[D.players[p].id]?.find(([, b]) => b <= t + RAID_RECENT && b >= t - RAID_RECENT);
-  if (!off || D.online[D.players[p].id]!.some(([a, b]) => a <= t && t < b - RAID_RECENT)) return null;
-  const v = (k: number) => P.vis[p * P.K + k];
-  const rad = (k: number) => Math.hypot(P.x[p * P.K + k], P.y[p * P.K + k]);
-  let k = Math.min(P.K - 1, Math.round(off[1] / P.dtm));
-  const lo = Math.max(0, k - Math.round(30 / P.dtm));
-  while (k > lo && v(k) <= 0.5) k--;
-  if (v(k) <= 0.5) return null;
-  // zurück bis dorthin, wo der Weg nach außen begann
-  const lo2 = Math.max(0, k - Math.round(25 / P.dtm));
-  while (k > lo2 && rad(k - 1) < rad(k) - 1e-4) k--;
-  return [P.x[p * P.K + k], P.y[p * P.K + k]];
-}
+type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number };
 /** Wie lange (Spielminuten) ein Raid bzw. eine Ingame-Nachricht zu sehen ist: etwa drei bzw. zwei Sekunden bei jedem Tempo */
 const raidDur = (speed: number) => Math.min(60, Math.max(4, speed * 3));
 const sayDur = (speed: number) => Math.min(40, Math.max(3, speed * 2));
@@ -392,7 +369,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       });
       return best >= 0 ? c.data.players[best].id : null;
     };
-    const blank = (): Shown => ({ x: 0, y: 0, on: false, grp: -1, lastGrp: -1, hop: -9 });
+    const blank = (): Shown => ({ x: 0, y: 0, on: false, grp: -1, lastGrp: -1, hop: -9, ev: 0 });
     let cur: Day | null = null;
     // nächster Tag: undefined = wird noch geholt und geplant, null = keiner da
     let next: Day | null | undefined = undefined;
@@ -522,6 +499,23 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       const X = (u: number) => cx + u * R;
       const Y = (v: number) => cy + v * R;
 
+      // Laufende Raids. Wer zu Beginn des Raids im Bild war, bleibt bis zu dessen Ende sichtbar und blendet langsam aus
+      // (statt zu verschwinden, während seine Zuschauer noch fliegen); hold = Sichtbarkeit je Kopf
+      const idx = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
+      cur.raidFx ??= D.raids.flatMap(([m, from, name, to, viewers]) => {
+        const q = idx.get(to);
+        return q === undefined ? [] : [{ t: m, p: from ? (idx.get(from) ?? -1) : -1, id: from, name, q, viewers }];
+      });
+      const rd = raidDur(L.speed);
+      const raiding = cur.raidFx.filter((r) => t >= r.t - rd * 0.3 && t <= r.t + rd);
+      const holdA = (r: RaidFx) => (t < r.t ? 1 : Math.max(0, 1 - (t - r.t) / rd));
+      const hold = new Map<number, number>();
+      for (const r of raiding) {
+        if (r.p < 0) continue;
+        const k = Math.max(0, Math.min(P.K - 1, Math.round((r.t - rd * 0.3) / P.dtm)));
+        if (P.vis[r.p * P.K + k] > 0.3) hold.set(r.p, Math.max(hold.get(r.p) ?? 0, holdA(r)));
+      }
+
       // Äußerer Ring: live, aber nicht auf dem Server. Jeder steht dort, wo er den Server verlassen hat (oder später
       // betritt); vor einem Raid wandert er auf dem Ring zu dem, den er raidet. Köpfe weichen einander aus.
       const ringR = R * (1 + H * 2.45);
@@ -574,7 +568,13 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
           spOf[i] = sp;
           if (sp) away++;
           const was = RS.a[i];
-          RS.a[i] += ((sp ? 1 : 0) - RS.a[i]) * Math.min(1, dt * (L.scrub ? 30 : 5));
+          // eigener Raid läuft: sichtbar bleiben und mit dem Raid ausblenden; steht er dabei noch im Kreis, nur dort
+          const pi = idx0.get(r.id);
+          const inner = pi !== undefined && hold.has(pi) && shown[pi].on;
+          let hA = 0;
+          for (const x of RS.raids[i]) if (t >= x.t - rdr * 0.3 && t <= x.t + rdr) hA = Math.max(hA, t < x.t ? 1 : 1 - (t - x.t) / rdr);
+          const goalA = inner ? 0 : sp ? 1 : hA > 0 && was > 0.05 ? Math.min(was, hA) : 0;
+          RS.a[i] += (goalA - RS.a[i]) * Math.min(1, dt * (L.scrub ? 30 : 5));
           if (RS.a[i] < 0.02) return;
           // Ziel: wen er demnächst raidet (dessen Ort im Kreis), sonst seine Heimat, sonst ein fester Platz
           const raid = RS.raids[i].find((x) => x.t >= t - rdr && x.t <= t + RAID_LOOK);
@@ -746,22 +746,30 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       if (cur.visits?.speed !== L.speed) cur.visits = { speed: L.speed, list: planVisits(D, P, L.speed) };
       const going = new Map<number, Visit>();
       for (const v of cur.visits.list) if (v.a <= t && t <= v.b + v.ramp) going.set(v.p, v);
-      const idx = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
-      cur.raidFx ??= D.raids.flatMap(([m, from, name, to, viewers]) => {
-        const q = idx.get(to);
-        const p = from ? (idx.get(from) ?? -1) : -1;
-        return q === undefined ? [] : [{ t: m, p, id: from, name, q, viewers, anchor: raidAnchor(D, P, p, m) }];
-      });
       // Raids: wer im Bild ist, läuft mit seinen Zuschauern zum Ziel (ein Besuch ohne Worte)
-      const rd = raidDur(L.speed);
-      const raiding = cur.raidFx.filter((r) => t >= r.t - rd * 0.3 && t <= r.t + rd);
       for (const r of raiding)
         if (r.p >= 0 && !going.has(r.p) && at(P.vis, r.p) > 0.3) going.set(r.p, { p: r.p, q: r.q, a: r.t - rd * 0.3, b: r.t + rd * 0.6, ramp: rd * 0.3, msgs: [] });
       for (let p = 0; p < n; p++) {
         const sh = shown[p];
-        const vis = at(P.vis, p);
+        const pv = at(P.vis, p);
+        const hv = hold.get(p);
+        // beim Raid: nicht unter das fallen, was schon zu sehen war, aber mit dem Raid ausblenden
+        const vis = hv !== undefined && sh.on ? Math.max(pv, Math.min(sh.ev, hv)) : pv;
+        sh.ev = vis;
         if (vis <= 0.001) {
           sh.on = false;
+          continue;
+        }
+        if (pv <= 0.001) {
+          // schon ausgeloggt, Raid läuft noch: bleibt, wo er zuletzt stand, und wird blasser
+          const size = head * (0.6 + 0.4 * vis);
+          ctx.globalAlpha = Math.min(1, vis * 1.3) * (fp >= 0 && p !== fp ? 0.3 : 1);
+          const fr = frameOf(D.players[p].id);
+          ctx.fillStyle = fr.col;
+          ctx.fillRect(sh.x - size / 2 - fr.w, sh.y - size / 2 - fr.w, size + 2 * fr.w, size + 2 * fr.w);
+          const im = imgs[p];
+          if (im.complete && im.naturalWidth) ctx.drawImage(im, sh.x - size / 2, sh.y - size / 2, size, size);
+          ctx.globalAlpha = 1;
           continue;
         }
         let ux = at(P.x, p);
@@ -873,8 +881,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         if (!dst) continue;
         // vom Kopf im Kreis, sonst vom Platz auf dem Außenring, sonst wo er zuletzt stand, sonst von jenseits des Rings
         const rp = r.id ? ringPos.get(r.id) : undefined;
-        // kurz vorher noch auf dem Server: von seinem letzten Platz im Kreis, nicht vom Rand, wohin er hinausgelaufen ist
-        const from = r.anchor ? { x: X(r.anchor[0]), y: Y(r.anchor[1]) } : r.p >= 0 && shown[r.p].on ? shown[r.p] : (rp ?? null);
+        const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : (rp ?? null);
         let ang = 0;
         for (const ch of r.name) ang = (ang * 31 + ch.charCodeAt(0)) % 6283;
         const sx0 = from ? from.x : memo ? memo.sx : cx + Math.cos(ang / 1000) * R * (1 + H * 3.4);
