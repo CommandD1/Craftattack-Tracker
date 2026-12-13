@@ -13,7 +13,10 @@
 .rn__tick { stroke: currentColor; stroke-opacity: .1; }
 .rn__ticklabel { fill: currentColor; font-size: 11px; opacity: .75; }
 .rn__lane { stroke: currentColor; stroke-opacity: .06; }
-.rn__name { font-size: 11px; cursor: pointer; }
+.rn__name { font-size: 11px; font-weight: 600; pointer-events: none; paint-order: stroke; stroke: var(--white); stroke-width: 3px; stroke-linejoin: round; }
+.rn__stream { cursor: pointer; stroke-linecap: round; }
+.rn__tip { position: absolute; pointer-events: none; max-width: 250px; padding: 5px 9px; background: var(--white); color: var(--ink); border: 2px solid var(--twitch); box-shadow: var(--drop); font-size: 12px; line-height: 1.35; white-space: nowrap; z-index: 2; }
+.rn__tip-head { font-weight: 700; }
 .rn__raid path { fill: none; stroke: var(--twitch); }
 .rn__raid:hover path { stroke-opacity: 1 !important; }
 .rn__node { cursor: pointer; stroke-width: 1; stroke: var(--white); }
