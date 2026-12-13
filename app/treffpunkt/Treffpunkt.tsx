@@ -142,7 +142,30 @@ function planVisits(D: TreffpunktData, P: Plan, speed: number): Visit[] {
   return out;
 }
 /** Raid als Animation: Punkte (Zuschauer) fliegen vom Raidenden zum Ziel; ist der Raidende im Bild, läuft er mit */
-type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number };
+/** anchor = letzter ruhiger Platz im Kreis (Kreiskoordinaten), wenn der Raidende den Server kurz vor dem Raid verlassen hat */
+type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number; anchor: [number, number] | null };
+/** so viele Minuten nach dem Verlassen des Servers gehen Raid-Punkte noch vom letzten Platz im Kreis aus (wie in data.ts) */
+const RAID_RECENT = 30;
+
+/**
+ * Wo stand der Raidende zuletzt im Kreis, bevor er zum Ausloggen nach außen lief? null, wenn er beim Raid noch da
+ * ist oder seit mehr als RAID_RECENT Minuten weg.
+ */
+function raidAnchor(P: Plan, p: number, t: number): [number, number] | null {
+  if (p < 0) return null;
+  const v = (k: number) => P.vis[p * P.K + k];
+  const rad = (k: number) => Math.hypot(P.x[p * P.K + k], P.y[p * P.K + k]);
+  const kt = Math.min(P.K - 1, Math.round(t / P.dtm));
+  if (v(kt) > 0.9) return null;
+  let k = kt;
+  const lo = Math.max(0, kt - Math.round(RAID_RECENT / P.dtm));
+  while (k > lo && v(k) <= 0.5) k--;
+  if (v(k) <= 0.5) return null;
+  // zurück bis dorthin, wo der Weg nach außen begann
+  const lo2 = Math.max(0, k - Math.round(25 / P.dtm));
+  while (k > lo2 && rad(k - 1) < rad(k) - 1e-4) k--;
+  return [P.x[p * P.K + k], P.y[p * P.K + k]];
+}
 /** Wie lange (Spielminuten) ein Raid bzw. eine Ingame-Nachricht zu sehen ist: etwa drei bzw. zwei Sekunden bei jedem Tempo */
 const raidDur = (speed: number) => Math.min(60, Math.max(4, speed * 3));
 const sayDur = (speed: number) => Math.min(40, Math.max(3, speed * 2));
@@ -726,7 +749,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       const idx = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
       cur.raidFx ??= D.raids.flatMap(([m, from, name, to, viewers]) => {
         const q = idx.get(to);
-        return q === undefined ? [] : [{ t: m, p: from ? (idx.get(from) ?? -1) : -1, id: from, name, q, viewers }];
+        const p = from ? (idx.get(from) ?? -1) : -1;
+        return q === undefined ? [] : [{ t: m, p, id: from, name, q, viewers, anchor: raidAnchor(P, p, m) }];
       });
       // Raids: wer im Bild ist, läuft mit seinen Zuschauern zum Ziel (ein Besuch ohne Worte)
       const rd = raidDur(L.speed);
@@ -849,7 +873,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         if (!dst) continue;
         // vom Kopf im Kreis, sonst vom Platz auf dem Außenring, sonst wo er zuletzt stand, sonst von jenseits des Rings
         const rp = r.id ? ringPos.get(r.id) : undefined;
-        const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : (rp ?? null);
+        // kurz vorher noch auf dem Server: von seinem letzten Platz im Kreis, nicht vom Rand, wohin er hinausgelaufen ist
+        const from = r.anchor ? { x: X(r.anchor[0]), y: Y(r.anchor[1]) } : r.p >= 0 && shown[r.p].on ? shown[r.p] : (rp ?? null);
         let ang = 0;
         for (const ch of r.name) ang = (ang * 31 + ch.charCodeAt(0)) % 6283;
         const sx0 = from ? from.x : memo ? memo.sx : cx + Math.cos(ang / 1000) * R * (1 + H * 3.4);
