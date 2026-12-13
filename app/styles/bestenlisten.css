@@ -387,6 +387,7 @@ a.st-board__mvlink:focus-visible {
 }
 /* Graphen-Symbol hinter verlinkten Werten (auch im unsichtbaren Platzhalter, damit die Breite stimmt) */
 .st-board__gmark {
+  display: inline-block;
   flex: none;
   margin-left: 6px;
   vertical-align: -1px;
