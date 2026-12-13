@@ -9,6 +9,7 @@ import type { EventType, TrackerEvent } from "../core/types";
 import { youtubeMomentUrl } from "./youtubeLive";
 import { YOUTUBE_CHANNELS } from "./youtubeChannels";
 import { matchYoutubeVods, vodHint } from "./youtubeVods";
+import { AUDIO_FILE } from "./youtubeAudio";
 
 /**
  * YouTube-Uploads der Teilnehmer über die offizielle YouTube Data API v3 (nur Kanäle aus lib/youtube/youtubeChannels.ts, also
@@ -379,22 +380,30 @@ export function startYoutubeSync() {
   };
   setTimeout(run, 4 * 60_000).unref();
   setInterval(run, SYNC_MS).unref();
-  // Handprüfung (/vorschau/<key>/youtube) ohne API sofort übernehmen: Datei alle 2 Minuten auf Änderung prüfen
-  let seen = 0;
+  // Handprüfung (/vorschau/<key>/youtube) und neue Ton-Zuordnung (vod-fp.mjs --result) ohne API sofort übernehmen:
+  // Dateien alle 2 Minuten auf Änderung prüfen. So wirken sie auch, wenn das API-Kontingent des Tages aufgebraucht ist.
+  const seen = { review: 0, audio: 0 };
   setInterval(async () => {
     if (running) return;
-    const m = await stat(CA_REVIEW_FILE).then((s) => s.mtimeMs, () => 0);
-    if (!m || m === seen) return;
-    const first = seen === 0;
-    seen = m;
-    if (first) return; // beim Start übernimmt der erste Abgleich die Datei
+    const [review, audio] = await Promise.all([CA_REVIEW_FILE, AUDIO_FILE].map((f) => stat(f).then((s) => s.mtimeMs, () => 0)));
+    const changed = { review: !!review && review !== seen.review, audio: !!audio && audio !== seen.audio };
+    Object.assign(seen, { review, audio });
+    // auch nach einem Neustart, denn der API-Abgleich scheitert, wenn das Kontingent aufgebraucht ist
+    if (!changed.review && !changed.audio) return;
     running = true;
     try {
-      const n = await applyExtraCa();
+      if (changed.review) {
+        const n = await applyExtraCa();
+        console.log(`[youtube] Handprüfung übernommen: ${n} Uploads geändert`);
+      }
+      if (changed.audio) {
+        const v = await matchYoutubeVods();
+        console.log(`[youtube] Ton-Zuordnung übernommen: ${v.matched} Uploads einem Twitch-VOD zugeordnet`);
+      }
       const e = await rebuildYoutubeEvents();
-      console.log(`[youtube] Handprüfung übernommen: ${n} Uploads geändert, ${e} neue Ereignisse`);
+      if (e) console.log(`[youtube] ${e} neue Ereignisse`);
     } catch (err) {
-      console.warn("[youtube] Handprüfung nicht übernommen:", err instanceof Error ? err.message : err);
+      console.warn("[youtube] Dateien nicht übernommen:", err instanceof Error ? err.message : err);
     } finally {
       running = false;
     }
