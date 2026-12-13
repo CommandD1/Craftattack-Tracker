@@ -1,5 +1,5 @@
 /**
- * Wabern: der ganze Spieltag wird vorab in kleinen Schritten durchgerechnet. Jeder Kopf kennt dabei die Zukunft:
+ * Treffpunkt: der ganze Spieltag wird vorab in kleinen Schritten durchgerechnet. Jeder Kopf kennt dabei die Zukunft:
  * wann er online kommt (er erscheint am Rand), wann er in welche Gruppe wechselt (er geht rechtzeitig los) und wann
  * er offline geht (er läuft vorher nach außen). Gruppen entstehen am Durchschnittsort ihrer Teilnehmer, folgen ihnen
  * langsam und überlappen sich nie. Die Anzeige spielt den Plan nur noch ab.

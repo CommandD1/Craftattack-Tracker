@@ -179,6 +179,7 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
         links={[
           { href: `/verbindungen?spieler=${q}`, label: "Verbindungen" },
           { href: "/voicechat", label: "Voicechat" },
+          { href: `/treffpunkt?spieler=${q}`, label: "Treffpunkt" },
           { href: compareHref(id), label: "Vergleichen" },
         ]}
       />

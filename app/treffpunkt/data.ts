@@ -9,7 +9,7 @@ import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { REVIEW_DIR } from "@/lib/core/reviewDir";
-import type { WabernData } from "./Wabern";
+import type { TreffpunktData } from "./Treffpunkt";
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
 const GAP = 5;
@@ -30,8 +30,8 @@ async function loadP2P(): Promise<P2P[]> {
   }
 }
 
-/** Daten eines Spieltags (06:00–06:00) für Wabern; `next` = folgender Tag mit Voicechat-Daten */
-export async function loadWabernDay(day: string, next: string | null): Promise<WabernData | null> {
+/** Daten eines Spieltags (06:00–06:00) für den Treffpunkt; `next` = folgender Tag mit Voicechat-Daten */
+export async function loadTreffpunktDay(day: string, next: string | null): Promise<TreffpunktData | null> {
   const [raw, sessions] = await Promise.all([readVoicePublicDay(day), getAllSessions()]);
   const file = raw ? (JSON.parse(raw) as VoicePublicDay) : null;
   if (!file) return null;
@@ -39,7 +39,7 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
   const t0 = file.start * 1000;
   const t1 = t0 + (24 * 60 + AFTER) * 60_000;
   const now = Date.now();
-  const online: WabernData["online"] = {};
+  const online: TreffpunktData["online"] = {};
   for (const s of sessions) {
     const a = Date.parse(s.start);
     const b = s.end ? Date.parse(s.end) : now;
@@ -55,7 +55,7 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
         list.splice(k, 1);
       }
   }
-  const voice: WabernData["voice"] = {};
+  const voice: TreffpunktData["voice"] = {};
   for (const [p, list] of Object.entries(file.rows)) {
     const out: [number, number, number][] = [];
     for (const [a, b, g] of [...list].sort((x, y) => x[0] - y[0])) {
@@ -77,12 +77,12 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
   const liveAll = clip(lives, t0, end, now);
   const keep = new Set(ids);
   const min = (t: number) => Math.round(((t - t0) / 60_000) * 10) / 10;
-  const live: WabernData["live"] = {};
-  const afk: WabernData["afk"] = {};
+  const live: TreffpunktData["live"] = {};
+  const afk: TreffpunktData["afk"] = {};
   await Promise.all(
     ids.map(async (id) => {
       const login = players[id]?.twitchLogin ?? players[id]?.live?.login;
-      const out: WabernData["live"][string] = [];
+      const out: TreffpunktData["live"][string] = [];
       for (const [a, b] of liveAll.get(id) ?? []) {
         const tw = login ? await findVodAt(login, a).catch(() => null) : null;
         const y = tw ? null : yt.find((x) => x.player === id && x.start < b && x.end > a);
@@ -107,7 +107,7 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
   for (const id of Object.keys(live)) if (!keep.has(id)) delete live[id];
 
   // Twitch-Chat zwischen Spielern des Tages
-  const chat: WabernData["chat"] = [];
+  const chat: TreffpunktData["chat"] = [];
   for (const [ms, from, to, text] of p2p)
     if (ms >= t0 && ms < t0 + 1440 * 60_000 && keep.has(from) && keep.has(to)) chat.push([Math.round(((ms - t0) / 60_000) * 100) / 100, from, to, text]);
 

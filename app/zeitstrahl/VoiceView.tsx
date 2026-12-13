@@ -134,7 +134,8 @@ export async function VoiceView({
       )}
       <p className="muted" style={{ fontSize: "0.875rem", marginTop: 8 }}>
         Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte, und nur Zeit, in der der Spieler laut Tracker auf dem Server war (bei Tracker-Aussetzern lässt sich das nicht prüfen). Klick auf einen Balken öffnet das VOD an dieser Stelle.{" "}
-        <Link href="/voicechat">Mehr zum Voicechat</Link>
+        <Link href="/voicechat">Mehr zum Voicechat</Link> ·{" "}
+        <Link href={`/treffpunkt?tag=${nav.day}${player ? `&spieler=${encodeURIComponent(player)}` : ""}`}>Diesen Tag im Treffpunkt abspielen</Link>
       </p>
     </div>
   );

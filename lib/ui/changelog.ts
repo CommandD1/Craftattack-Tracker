@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "13.12.",
+    title: "Treffpunkt",
+    text: "Ein Tag auf CraftAttack zum Zuschauen: Köpfe kommen online, finden sich im Voicechat zu Blasen zusammen und laufen hinüber, wenn sie einem anderen Spieler in seinen Twitch-Chat schreiben. Lila Rahmen = live, blass = AFK. Mit Fokus auf einen Spieler, seiner Tagesleiste und Sprung ins VOD; am Tagesende geht es nahtlos weiter.",
+    href: "/treffpunkt",
+  },
+  {
     date: "11.12.",
     title: "Weltkarte",
     text: "Wo auf CraftAttack gespielt wurde: Heatmap, Wege und Zeitraffer für Oberwelt, Nether und End, gelesen aus den Koordinaten unter der Minimap in den Streams. Positionen erscheinen erst nach 14 Tagen. Auf jeder Spielerseite führt ein Knopf zu seinen Wegen.",

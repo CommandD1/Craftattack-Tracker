@@ -1,0 +1,60 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
+import { PageSkeleton } from "@/components/Skeletons";
+import { DayPicker } from "@/components/DayPicker";
+import { HowLink } from "@/components/HowLink";
+import { loadTracker } from "@/lib/core/data";
+import { loadVoicePublicIndex } from "@/lib/voice/voiceSummary";
+import { loadTreffpunktDay } from "./data";
+import { Treffpunkt } from "./Treffpunkt";
+import "./treffpunkt.css";
+
+export const metadata: Metadata = {
+  title: "Treffpunkt",
+  description: "Ein Tag auf Craft Attack 14 zum Zuschauen: Wer ist online, wer sitzt mit wem im Voicechat, wer ist live, und wer schreibt wem im Twitch-Chat.",
+};
+
+/**
+ * Ein Spieltag (06:00–06:00) als Gewusel: Köpfe erscheinen auf einem Kreis, solange der Spieler online ist, und finden
+ * sich zu Blasen zusammen, solange sie in derselben Voicechat-Gruppe sind (voice-public). Dazu live, AFK und Nachrichten
+ * im Twitch-Chat anderer Spieler.
+ */
+async function Inner(props: PageProps<"/treffpunkt">) {
+  // loadTracker: nur für connection(), die Spielerliste liest loadTreffpunktDay
+  const [sp, index] = await Promise.all([props.searchParams, loadVoicePublicIndex(), loadTracker()]);
+  const days = [...(index?.days ?? [])].sort((a, b) => a.day.localeCompare(b.day));
+  // Ohne Wahl: der Tag mit den meisten Gruppen
+  const day = days.find((d) => d.day === sp.tag)?.day ?? days.reduce<(typeof days)[number] | null>((a, b) => (!a || b.groups > a.groups ? b : a), null)?.day;
+  const next = days[days.findIndex((d) => d.day === day) + 1]?.day ?? null;
+  const data = day ? await loadTreffpunktDay(day, next) : null;
+  const spieler = typeof sp.spieler === "string" ? sp.spieler : undefined;
+  const hrefs = Object.fromEntries(days.map((d) => [d.day, `/treffpunkt?tag=${d.day}${spieler ? `&spieler=${encodeURIComponent(spieler)}` : ""}`]));
+
+  return (
+    <>
+      <PageHead eyebrow="Community" title="Treffpunkt">
+        <p className="lead">
+          Ein Tag auf CraftAttack zum Zuschauen: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
+          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen;
+          schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du
+          einem Spieler; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
+        </p>
+      </PageHead>
+      <Section tight>
+        {day && <DayPicker hrefs={hrefs} day={day} />}
+        {data ? <Treffpunkt key={data.day} data={data} endpoint="/treffpunkt/daten" spieler={spieler} /> : <p>Noch keine Voicechat-Daten.</p>}
+        <HowLink section="treffpunkt" />
+      </Section>
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/treffpunkt">) {
+  return (
+    <Suspense fallback={<PageSkeleton eyebrow="Community" title="Treffpunkt" />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}

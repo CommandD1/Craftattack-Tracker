@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: "twitch", title: "Twitch" },
   { id: "voicechat", title: "Voicechat" },
   { id: "ingame-chat", title: "Ingame-Chat" },
+  { id: "treffpunkt", title: "Treffpunkt" },
   { id: "weltkarte", title: "Weltkarte" },
   { id: "zeitstrahl", title: "Zeitstrahl und Statistik" },
   { id: "grenzen", title: "Grenzen" },
@@ -263,6 +264,31 @@ export default function HowItWorks() {
             <dd>Zuerst der Stream des Absenders, sonst ein anderer. Twitch löscht Aufnahmen nach etwa 60 Tagen; dann fällt der Link weg.</dd>
           </dl>
           <p className="how__note">Fehlt eine Nachricht, war sie in keinem gelesenen Stream zu sehen oder zu schlecht lesbar. Falsch gelesene lassen sich mit der Fahne melden.</p>
+        </section>
+
+        <section className="box how__section" data-tone="white" id="treffpunkt" aria-labelledby="treffpunkt-h">
+          <h2 className="t-3" id="treffpunkt-h">
+            Treffpunkt
+          </h2>
+          <p>
+            Ein Spieltag von 6 bis 6 Uhr als Animation. Online-Zeiten kommen vom Tracker, die Gruppen aus der <a href="#voicechat">Voicechat</a>-Auswertung (dieselben
+            Gruppen und Farben wie im Zeitstrahl), live und AFK wie im <a href="#zeitstrahl">Zeitstrahl</a>.
+          </p>
+          <dl className="how__facts">
+            <dt>Wege</dt>
+            <dd>
+              Der ganze Tag wird beim Öffnen im Browser vorausberechnet: Jeder Kopf weiß, wann seine nächste Gruppe beginnt, und macht sich rechtzeitig auf den Weg.
+              Kurze Lücken in einer Gruppe (bis 30 Minuten) werden überbrückt, damit Blasen nicht flackern. Wo ein Kopf steht, hat sonst keine Bedeutung.
+            </dd>
+            <dt>Twitch-Chat</dt>
+            <dd>
+              Schreibt ein Spieler im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und zeigt die Nachricht. Nur Nachrichten von Spielern, nie von anderen
+              Zuschauern; Erwähnungen von Zuschauern werden entfernt, Raid- und Abo-Meldungen, Befehle, Links und Beleidigungen fallen weg. Zu sehen nur, wenn beide
+              gerade auf dem Server sind. Quelle sind die Chat-Aufzeichnungen der VODs, neue Tage kommen täglich dazu.
+            </dd>
+            <dt>Leisten im Fokus</dt>
+            <dd>Oben die Gruppen des Spielers (schraffiert = AFK), darunter seine Live-Zeit; ein Klick öffnet das VOD an dieser Stelle, sonst den YouTube-Livestream.</dd>
+          </dl>
         </section>
 
         <section className="box how__section" data-tone="white" id="weltkarte" aria-labelledby="weltkarte-h">

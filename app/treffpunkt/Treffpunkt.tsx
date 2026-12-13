@@ -9,7 +9,7 @@ import { postJson } from "@/lib/ui/postJson";
 import { headUrl } from "@/lib/ui/format";
 import { H, makePlan, type Plan } from "./plan";
 
-export interface WabernData {
+export interface TreffpunktData {
   day: string;
   /** folgender Tag mit Daten (für den nahtlosen Übergang) oder null */
   next: string | null;
@@ -47,7 +47,7 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; color
 type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
 /** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
 type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
-type Day = { data: WabernData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] } };
+type Day = { data: TreffpunktData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] } };
 /** Besuch eines Kopfes bei einem anderen, um ihm Twitch-Nachrichten zu sagen (alles in Spielminuten) */
 type Visit = { p: number; q: number; a: number; b: number; ramp: number; msgs: { t: number; e: number; text: string }[] };
 
@@ -57,23 +57,23 @@ const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numer
 const TWITCH = "#9146ff";
 const YOUTUBE = "#ff0033";
 /** Live-Abschnitt (mit Plattform) bzw. AFK-Art zur Minute t, sonst null */
-const liveAt = (D: WabernData, id: string, t: number) => D.live[id]?.find((x) => x.a <= t && t < x.b) ?? null;
-const afkAt = (D: WabernData, id: string, t: number) => D.afk[id]?.find(([a, b]) => a <= t && t < b) ?? null;
+const liveAt = (D: TreffpunktData, id: string, t: number) => D.live[id]?.find((x) => x.a <= t && t < x.b) ?? null;
+const afkAt = (D: TreffpunktData, id: string, t: number) => D.afk[id]?.find(([a, b]) => a <= t && t < b) ?? null;
 const AFK_LABEL: Record<string, string> = { mobs: "AFK, farmt Mobs", blocks: "AFK, baut Blöcke ab" };
 /** Zusatz „live“/„AFK“ für Sätze und Tooltips */
-function status(D: WabernData, id: string, t: number) {
+function status(D: TreffpunktData, id: string, t: number) {
   const l = liveAt(D, id, t);
   const a = afkAt(D, id, t);
   return [l ? (l.youtube ? "live auf YouTube" : "live") : "", a ? (a[2] ? AFK_LABEL[a[2]] : "AFK") : ""].filter(Boolean);
 }
 
 /** Was der fokussierte Spieler gerade tut, in einem Satz */
-function describe(P: Plan, D: WabernData, fp: number, k: number): string {
+function describe(P: Plan, D: TreffpunktData, fp: number, k: number): string {
   const extra = status(D, D.players[fp].id, k * P.dtm);
   return [doing(P, D, fp, k), ...extra].join(" · ");
 }
 
-function doing(P: Plan, D: WabernData, fp: number, k: number): string {
+function doing(P: Plan, D: TreffpunktData, fp: number, k: number): string {
   const i = fp * P.K + k;
   if (P.vis[i] <= 0) {
     let j = k;
@@ -92,7 +92,7 @@ function doing(P: Plan, D: WabernData, fp: number, k: number): string {
  * letzten Nachricht an den Empfänger stehen und geht dann zurück auf seinen geplanten Weg. Beides wächst mit dem Tempo, damit
  * die Sprechblase auch bei „Turbo“ lesbar bleibt. Folgen mehrere Nachrichten an denselben, bleibt der Kopf dort.
  */
-function planVisits(D: WabernData, P: Plan, speed: number): Visit[] {
+function planVisits(D: TreffpunktData, P: Plan, speed: number): Visit[] {
   const hold = Math.min(30, Math.max(4, speed * 2.5));
   const ramp = Math.min(8, Math.max(1.5, speed * 0.6));
   const idx = new Map(D.players.map((pl, i) => [pl.id, i]));
@@ -157,7 +157,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: n
 /** Abschnitt der Tagesleiste des fokussierten Spielers (Anteile 0…1, Farbe der Blase, weiß = frei) */
 type Strip = { l: number; w: number; col: string; label: string }[];
 
-export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; endpoint: string; spieler?: string }) {
+export function Treffpunkt({ data: fresh, endpoint, spieler }: { data: TreffpunktData; endpoint: string; spieler?: string }) {
   // Die Seite holt jede Minute frische Serverdaten; für denselben Tag behalten wir die ersten, sonst finge die
   // Animation jedes Mal von vorn an
   const [data] = useState(fresh);
@@ -238,7 +238,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
     const ctx = cv.getContext("2d")!;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const heads = new Map<string, HTMLImageElement>();
-    const head0 = (p: WabernData["players"][number]) => {
+    const head0 = (p: TreffpunktData["players"][number]) => {
       let im = heads.get(p.id);
       if (!im) {
         im = new Image();
@@ -274,7 +274,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         next = null;
         return;
       }
-      postJson<{ data: WabernData }>(endpoint, { day: from.data.next })
+      postJson<{ data: TreffpunktData }>(endpoint, { day: from.data.next })
         .then(({ data: d }) => {
           if (stopped) return;
           setTimeout(() => {
