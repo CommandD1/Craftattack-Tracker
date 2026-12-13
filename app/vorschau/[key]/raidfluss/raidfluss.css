@@ -4,7 +4,7 @@
 .rf__tick line { stroke: currentColor; stroke-opacity: .12; }
 .rf__tick text { fill: currentColor; font-size: 12px; opacity: .7; }
 .rf__lane { stroke: currentColor; stroke-opacity: .07; }
-.rf__label { fill: currentColor; font-size: 13px; }
+.rf__label { fill: currentColor; font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--white); stroke-width: 3px; stroke-linejoin: round; }
 .rf__label--out { font-style: italic; opacity: .7; }
 .rf__raid path { fill: none; stroke: var(--twitch); stroke-opacity: .55; }
 .rf__raid:hover path { stroke-opacity: .9; }
