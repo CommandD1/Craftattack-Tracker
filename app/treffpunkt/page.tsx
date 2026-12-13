@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Ein Spieltag (06:00–06:00) als Gewusel: Köpfe erscheinen auf einem Kreis, solange der Spieler online ist, und finden
+ * Ein Tag (00–24 Uhr) als Gewusel: Köpfe erscheinen auf einem Kreis, solange der Spieler online ist, und finden
  * sich zu Blasen zusammen, solange sie in derselben Voicechat-Gruppe sind (voice-public). Dazu live, AFK und Nachrichten
  * im Twitch-Chat anderer Spieler.
  */

@@ -10,11 +10,12 @@ import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { REVIEW_DIR } from "@/lib/core/reviewDir";
 import { getDb } from "@/lib/core/db";
+import { dayStart, shiftDay } from "@/lib/core/days";
 import type { TreffpunktData } from "./Treffpunkt";
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
 const GAP = 5;
-/** Online-Zeiten reichen so weit in den nächsten Tag, damit der Plan Abgänge kurz nach 6 Uhr vorbereiten kann */
+/** Online-Zeiten reichen so weit in den nächsten Tag, damit der Plan Abgänge kurz nach Mitternacht vorbereiten kann */
 export const AFTER = 60;
 
 type P2P = [number, string, string, string];
@@ -33,17 +34,12 @@ async function loadP2P(): Promise<P2P[]> {
 
 /** Ingame-Chat (öffentlich wie /ingame-chat, ~/craftattack-stats/scripts/chat/export-ingame-chat.mjs; Dateien je Kalendertag) */
 async function loadIngame(day: string, t0: number, keep: Set<string>): Promise<TreffpunktData["ingame"]> {
-  const nextDay = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const files = await Promise.all(
-    [day, nextDay].map((d) =>
-      readFile(join(REVIEW_DIR, "ingame-chat", `${d}.json`), "utf8").then(
-        (s) => JSON.parse(s) as { t: number; p: string; k: string; x: string }[],
-        () => [],
-      ),
-    ),
+  const list = await readFile(join(REVIEW_DIR, "ingame-chat", `${day}.json`), "utf8").then(
+    (s) => JSON.parse(s) as { t: number; p: string; k: string; x: string }[],
+    () => [],
   );
   const out: TreffpunktData["ingame"] = [];
-  for (const e of files.flat())
+  for (const e of list)
     if (e.k === "c" && e.t >= t0 && e.t < t0 + 1440 * 60_000 && keep.has(e.p)) out.push([Math.round(((e.t - t0) / 60_000) * 100) / 100, e.p, e.x.slice(0, 140)]);
   return out.sort((a, b) => a[0] - b[0]);
 }
@@ -62,14 +58,83 @@ async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { 
   );
 }
 
-/** Daten eines Spieltags (06:00–06:00) für den Treffpunkt; `next` = folgender Tag mit Voicechat-Daten */
+/** Rohdaten eines Voicechat-Spieltags (06:00–06:00) */
+async function readVoice(day: string): Promise<VoicePublicDay | null> {
+  const raw = await readVoicePublicDay(day);
+  try {
+    return raw ? (JSON.parse(raw) as VoicePublicDay) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Voicechat eines Kalendertags (00–24 Uhr Berlin): die Dateien gelten je Spieltag 06:00–06:00, also 0–6 Uhr aus dem
+ * Vortag und 6–24 Uhr aus dem eigenen. Gruppennummern werden neu vergeben; eine Gruppe, die um 6 Uhr mit denselben
+ * Leuten weiterläuft, behält ihre Nummer, damit ihre Blase stehen bleibt.
+ */
+function mergeVoice(t0: number, files: (VoicePublicDay | null)[]): { rows: Record<string, [number, number, number][]>; colors: number[] } {
+  const rows: Record<string, [number, number, number][]> = {};
+  const colors: number[] = [];
+  // Mitglieder je (neuer) Gruppe am Ende der ersten Datei
+  let endOf = new Map<number, Set<string>>();
+  for (const [fi, f] of files.entries()) {
+    if (!f) continue;
+    const off = Math.round((f.start * 1000 - t0) / 60_000);
+    const used = new Map<number, number>();
+    const startOf = new Map<number, Set<string>>();
+    if (fi > 0)
+      for (const [p, list] of Object.entries(f.rows))
+        for (const [a, , g] of list) if (a <= 1) (startOf.get(g) ?? startOf.set(g, new Set()).get(g)!).add(p);
+    // Gruppen der zweiten Datei, die eine der ersten fortsetzen (mehr als die Hälfte gemeinsam)
+    const alias = new Map<number, number>();
+    const taken = new Set<number>();
+    for (const [g, ms] of startOf) {
+      let best: [number, number] | null = null;
+      for (const [h, ps] of endOf) {
+        const both = [...ms].filter((p) => ps.has(p)).length;
+        if (both * 2 > Math.max(ms.size, ps.size) && !taken.has(h) && (!best || both > best[1])) best = [h, both];
+      }
+      if (best) {
+        alias.set(g, best[0]);
+        taken.add(best[0]);
+      }
+    }
+    const id = (g: number) => {
+      const a = alias.get(g);
+      if (a !== undefined) return a;
+      let k = used.get(g);
+      if (k === undefined) {
+        k = colors.length;
+        colors.push(f.colors[g] ?? g);
+        used.set(g, k);
+      }
+      return k;
+    };
+    const ends = new Map<number, Set<string>>();
+    for (const [p, list] of Object.entries(f.rows))
+      for (const [a, b, g] of list) {
+        const a1 = Math.max(0, a + off);
+        const b1 = Math.min(1439, b + off);
+        if (b1 < a1) continue;
+        const k = id(g);
+        (rows[p] ??= []).push([a1, b1, k]);
+        if (fi === 0 && b >= 1438) (ends.get(k) ?? ends.set(k, new Set()).get(k)!).add(p);
+      }
+    if (fi === 0) endOf = ends;
+  }
+  return { rows, colors };
+}
+
+/** Daten eines Kalendertags (00–24 Uhr Berlin) für den Treffpunkt; `next` = folgender Tag mit Voicechat-Daten */
 export async function loadTreffpunktDay(day: string, next: string | null): Promise<TreffpunktData | null> {
-  const [raw, sessions] = await Promise.all([readVoicePublicDay(day), getAllSessions()]);
-  const file = raw ? (JSON.parse(raw) as VoicePublicDay) : null;
-  if (!file) return null;
+  const [prevFile, ownFile, sessions] = await Promise.all([readVoice(shiftDay(day, -1)), readVoice(day), getAllSessions()]);
+  if (!ownFile && !prevFile) return null;
   const { players } = await getState();
-  const t0 = file.start * 1000;
+  const t0 = dayStart(day);
   const t1 = t0 + (24 * 60 + AFTER) * 60_000;
+  const merged = mergeVoice(t0, [prevFile, ownFile]);
+  const file = { day, rows: merged.rows, colors: merged.colors };
   const now = Date.now();
   const online: TreffpunktData["online"] = {};
   for (const s of sessions) {
