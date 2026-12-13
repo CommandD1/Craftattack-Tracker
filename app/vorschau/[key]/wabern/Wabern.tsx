@@ -26,6 +26,8 @@ export interface WabernData {
   live: Record<string, { a: number; b: number; vod: { kind: "twitch" | "youtube"; id: string; offset: number } | null; youtube?: boolean }[]>;
   /** AFK-Abschnitte je Spieler (Minuten ab `start`), Art: Mobs oder Blöcke farmen */
   afk: Record<string, [number, number, string | null][]>;
+  /** Nachrichten von Spielern im Twitch-Chat anderer Spieler: [Minute ab `start`, von, an, Text] */
+  chat: [number, string, string, string][];
 }
 
 /** Tempo: Spielminuten je Sekunde */
@@ -45,7 +47,9 @@ type Spark = { x: number; y: number; vx: number; vy: number; life: number; color
 type Shown = { x: number; y: number; on: boolean; grp: number; lastGrp: number; hop: number };
 /** ein geplanter Tag mit dem, was davon gerade zu sehen ist */
 type Bubble = { x: number; y: number; r: number; s: number; live: boolean; col: string };
-type Day = { data: WabernData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[] };
+type Day = { data: WabernData; plan: Plan; imgs: HTMLImageElement[]; shown: Shown[]; visits?: { speed: number; list: Visit[] } };
+/** Besuch eines Kopfes bei einem anderen, um ihm Twitch-Nachrichten zu sagen (alles in Spielminuten) */
+type Visit = { p: number; q: number; a: number; b: number; ramp: number; msgs: { t: number; e: number; text: string }[] };
 
 const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
@@ -81,6 +85,73 @@ function doing(P: Plan, D: WabernData, fp: number, k: number): string {
   if (g < 0) return "ist online, aber gerade in keiner Gruppe";
   const mates = D.players.flatMap((pl, q) => (q !== fp && P.grp[q * P.K + k] === g ? [pl.name] : []));
   return mates.length ? `sitzt mit ${mates.join(", ")} zusammen` : "sitzt in einer Gruppe";
+}
+
+/**
+ * Alle Besuche des Tages im Voraus: Der Absender macht sich `ramp` vor der Nachricht auf den Weg, bleibt `hold` nach der
+ * letzten Nachricht an den Empfänger stehen und geht dann zurück auf seinen geplanten Weg. Beides wächst mit dem Tempo, damit
+ * die Sprechblase auch bei „Turbo“ lesbar bleibt. Folgen mehrere Nachrichten an denselben, bleibt der Kopf dort.
+ */
+function planVisits(D: WabernData, P: Plan, speed: number): Visit[] {
+  const hold = Math.min(30, Math.max(4, speed * 2.5));
+  const ramp = Math.min(8, Math.max(1.5, speed * 0.6));
+  const idx = new Map(D.players.map((pl, i) => [pl.id, i]));
+  const on = (p: number, t: number) => t >= 0 && t <= 1440 && P.vis[p * P.K + Math.min(P.K - 1, Math.round(t / P.dtm))] > 0.5;
+  const last = new Map<number, Visit>();
+  const out: Visit[] = [];
+  for (const [t, from, to, text] of D.chat) {
+    const p = idx.get(from);
+    const q = idx.get(to);
+    if (p === undefined || q === undefined || !on(p, t) || !on(q, t)) continue;
+    const v = last.get(p);
+    if (v && v.q === q && t - v.msgs.at(-1)!.t <= hold) {
+      v.msgs.push({ t, e: 0, text });
+      v.b = t + hold;
+      continue;
+    }
+    // ein laufender Besuch bei jemand anderem endet früher, damit der Kopf rechtzeitig weiterkommt
+    if (v) v.b = Math.max(v.msgs.at(-1)!.t + Math.min(hold, 2), Math.min(v.b, t - 2 * ramp));
+    const a = Math.max(t - ramp, v ? v.b + v.ramp : -Infinity);
+    if (a > t + hold / 2) continue;
+    const nv: Visit = { p, q, a, b: t + hold, ramp, msgs: [{ t, e: 0, text }] };
+    last.set(p, nv);
+    out.push(nv);
+  }
+  for (const v of out) {
+    // nur solange beide da sind
+    const lt = v.msgs.at(-1)!.t;
+    let e = v.b + v.ramp;
+    while (e > lt && !(on(v.p, e) && on(v.q, e))) e -= 0.5;
+    v.b = Math.max(lt, Math.min(v.b, e - v.ramp));
+    v.msgs.forEach((m, i) => (m.e = Math.min(v.msgs[i + 1]?.t ?? v.b, v.b)));
+  }
+  return out;
+}
+const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+/** Wie weit der Besucher bei seinem Ziel ist (0 = auf eigenem Weg, 1 = dort) */
+const visitAt = (v: Visit, t: number) => (t < v.a + v.ramp ? smooth((t - v.a) / v.ramp) : t <= v.b ? 1 : smooth((v.b + v.ramp - t) / v.ramp));
+
+/** Text in höchstens `max` Zeilen umbrechen, Rest mit … */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const w of text.split(" ")) {
+    const t = line ? `${line} ${w}` : w;
+    if (ctx.measureText(t).width <= width || !line) line = t;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > max) {
+    lines.length = max;
+    lines[max - 1] += "…";
+  }
+  return lines.map((l) => {
+    while (l.length > 2 && ctx.measureText(l).width > width) l = l.slice(0, -2) + "…";
+    return l;
+  });
 }
 
 /** Abschnitt der Tagesleiste des fokussierten Spielers (Anteile 0…1, Farbe der Blase, weiß = frei) */
@@ -405,19 +476,12 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.setLineDash([]);
       }
 
-      // Live: kleiner Punkt in Twitch- bzw. YouTube-Farbe oben rechts; AFK: „z“ oben links
-      const badge = (sx: number, sy: number, size: number, id: string) => {
+      // Live: Rahmen in Twitch- bzw. YouTube-Farbe statt weiß; AFK: „z“ oben links
+      const frameOf = (id: string) => {
         const l = liveAt(D, id, t);
-        if (l) {
-          const r = Math.max(3, size * 0.17);
-          ctx.beginPath();
-          ctx.arc(sx + size, sy, r, 0, 2 * Math.PI);
-          ctx.fillStyle = l.youtube ? YOUTUBE : TWITCH;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "#fff";
-          ctx.stroke();
-        }
+        return l ? { col: l.youtube ? YOUTUBE : TWITCH, w: 3 } : { col: "#fff", w: 2 };
+      };
+      const badge = (sx: number, sy: number, size: number, id: string) => {
         if (afkAt(D, id, t)) {
           ctx.font = `700 ${Math.max(9, Math.round(size * 0.4))}px system-ui, sans-serif`;
           ctx.textBaseline = "bottom";
@@ -432,6 +496,9 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
       let best: { p: number; d: number } | null = null;
       const ptr = pointer.current;
       const glide = Math.min(1, dt * 8);
+      if (cur.visits?.speed !== L.speed) cur.visits = { speed: L.speed, list: planVisits(D, P, L.speed) };
+      const going = new Map<number, Visit>();
+      for (const v of cur.visits.list) if (v.a <= t && t <= v.b + v.ramp) going.set(v.p, v);
       for (let p = 0; p < n; p++) {
         const sh = shown[p];
         const vis = at(P.vis, p);
@@ -439,8 +506,20 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
           sh.on = false;
           continue;
         }
-        const x = X(at(P.x, p));
-        const y = Y(at(P.y, p));
+        let ux = at(P.x, p);
+        let uy = at(P.y, p);
+        const v = going.get(p);
+        if (v) {
+          // zum Empfänger hin, neben ihn auf die eigene Seite
+          const qx = at(P.x, v.q);
+          const qy = at(P.y, v.q);
+          const d = Math.hypot(ux - qx, uy - qy) || 1;
+          const w = visitAt(v, t) * Math.min(1, at(P.vis, v.q) * 2);
+          ux += (qx + ((ux - qx) / d) * H * 1.3 - ux) * w;
+          uy += (qy + ((uy - qy) / d) * H * 1.3 - uy) * w;
+        }
+        const x = X(ux);
+        const y = Y(uy);
         const grp = P.grp[p * P.K + k0];
         if (!sh.on || Math.hypot(sh.x - x, sh.y - y) > R * 0.3) {
           // neu oder weit gesprungen (Regler): direkt hin, ohne Aufhebens
@@ -480,8 +559,9 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.globalAlpha = Math.min(1, vis * 1.3) * (fp >= 0 && !(fg >= 0 && grp === fg) ? 0.3 : 1) * away;
         ctx.fillStyle = "rgba(43,22,64,.25)";
         ctx.fillRect(sx + 3, sy + 4, size, size);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(sx - 2, sy - 2, size + 4, size + 4);
+        const fr = frameOf(id);
+        ctx.fillStyle = fr.col;
+        ctx.fillRect(sx - fr.w, sy - fr.w, size + 2 * fr.w, size + 2 * fr.w);
         const im = imgs[p];
         if (im.complete && im.naturalWidth) ctx.drawImage(im, sx, sy, size, size);
         else {
@@ -501,7 +581,8 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.globalAlpha = Math.min(1, at(P.vis, fp) * 1.3);
         ctx.fillStyle = "rgba(43,22,64,.3)";
         ctx.fillRect(sx + 4, sy + 5, size, size);
-        ctx.fillStyle = "#fff";
+        const fr = frameOf(D.players[fp].id);
+        ctx.fillStyle = fr.col;
         ctx.fillRect(sx - 3, sy - 3, size + 6, size + 6);
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#2b1640";
@@ -521,6 +602,45 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         ctx.fillText(name, sx + size / 2 - tw / 2, ty + 10.5);
         ctx.globalAlpha = 1;
       }
+
+      // Sprechblasen: was der Besucher gerade sagt, über seinem Kopf
+      ctx.font = "500 12px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      for (const v of going.values()) {
+        const m = v.msgs.find((x) => x.t <= t && t < x.e);
+        const sh = shown[v.p];
+        if (!m || !sh.on) continue;
+        const fade = Math.min(1, (t - m.t) / (v.ramp * 0.15), (m.e - t) / (v.ramp * 0.15));
+        ctx.globalAlpha = Math.max(0, fade) * (fp >= 0 && fp !== v.p && fp !== v.q ? 0.3 : 1);
+        const lines = wrap(ctx, m.text, Math.min(190, W * 0.42), 2);
+        const to = `an ${D.players[v.q].name}`;
+        ctx.font = "600 10px system-ui, sans-serif";
+        const toW = ctx.measureText(to).width;
+        ctx.font = "500 12px system-ui, sans-serif";
+        const bw = Math.max(toW, ...lines.map((l) => ctx.measureText(l).width)) + 16;
+        const bh = 14 + lines.length * 15 + 6;
+        const bx = Math.min(W - bw - 4, Math.max(4, sh.x - bw / 2));
+        const by = Math.max(4, sh.y - head * 0.75 - 10 - bh);
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = TWITCH;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 8);
+        ctx.moveTo(sh.x - 6, by + bh);
+        ctx.lineTo(sh.x, by + bh + 8);
+        ctx.lineTo(sh.x + 6, by + bh);
+        ctx.fill();
+        ctx.stroke();
+        // Spitze ohne Strich an der Kante
+        ctx.fillRect(sh.x - 5, by + bh - 2, 10, 3);
+        ctx.font = "600 10px system-ui, sans-serif";
+        ctx.fillStyle = TWITCH;
+        ctx.fillText(to, bx + 8, by + 11);
+        ctx.font = "500 12px system-ui, sans-serif";
+        ctx.fillStyle = "#2b1640";
+        lines.forEach((l, i) => ctx.fillText(l, bx + 8, by + 26 + i * 15));
+      }
+      ctx.globalAlpha = 1;
 
       // Funken
       for (let k = sparks.length - 1; k >= 0; k--) {
@@ -684,7 +804,7 @@ export function Wabern({ data: fresh, endpoint, spieler }: { data: WabernData; e
         {focus && strip.length > 0 && (
           <small className="wb__legend">
             Obere Leiste: Farbe = Gruppe, weiß = ohne Gruppe, schraffiert = AFK. Untere: live (lila Twitch, rot nur YouTube), Klick öffnet die
-            Aufzeichnung an dieser Stelle.
+            Aufzeichnung an dieser Stelle. Im Bild: lila Rahmen = live, Sprechblase = Nachricht im Twitch-Chat eines anderen Spielers.
           </small>
         )}
       </label>

@@ -6,12 +6,29 @@ import { getLiveSessions } from "@/lib/players/liveSessions";
 import { clip, getAfkSpans } from "@/lib/players/afk";
 import { findVodAt } from "@/lib/twitch/twitch";
 import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { REVIEW_DIR } from "@/lib/core/reviewDir";
 import type { WabernData } from "./Wabern";
 
 /** Lücken bis zu so vielen Minuten in derselben Gruppe werden geschlossen (Lesepausen der Texterkennung) */
 const GAP = 5;
 /** Online-Zeiten reichen so weit in den nächsten Tag, damit der Plan Abgänge kurz nach 6 Uhr vorbereiten kann */
 export const AFTER = 60;
+
+type P2P = [number, string, string, string];
+let p2pCache: { mtime: number; msgs: P2P[] } | null = null;
+/** Nachrichten von Spielern im Twitch-Chat anderer Spieler (~/craftattack-stats/scripts/chat/export-twitch-p2p.mjs) */
+async function loadP2P(): Promise<P2P[]> {
+  const file = join(REVIEW_DIR, "twitch-p2p.json");
+  try {
+    const { mtimeMs } = await stat(file);
+    if (p2pCache?.mtime !== mtimeMs) p2pCache = { mtime: mtimeMs, msgs: (JSON.parse(await readFile(file, "utf8")) as { msgs: P2P[] }).msgs };
+    return p2pCache.msgs;
+  } catch {
+    return [];
+  }
+}
 
 /** Daten eines Spieltags (06:00–06:00) für Wabern; `next` = folgender Tag mit Voicechat-Daten */
 export async function loadWabernDay(day: string, next: string | null): Promise<WabernData | null> {
@@ -56,7 +73,7 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
 
   // Live (Twitch, sonst YouTube) und AFK wie im Zeitstrahl; Aufzeichnung je Live-Abschnitt mit Position am Anfang
   const end = Math.min(t0 + 24 * 3_600_000, now);
-  const [lives, afkAll, yt] = await Promise.all([getLiveSessions(), getAfkSpans(t0, end, now), getYoutubeLives()]);
+  const [lives, afkAll, yt, p2p] = await Promise.all([getLiveSessions(), getAfkSpans(t0, end, now), getYoutubeLives(), loadP2P()]);
   const liveAll = clip(lives, t0, end, now);
   const keep = new Set(ids);
   const min = (t: number) => Math.round(((t - t0) / 60_000) * 10) / 10;
@@ -89,7 +106,13 @@ export async function loadWabernDay(day: string, next: string | null): Promise<W
   );
   for (const id of Object.keys(live)) if (!keep.has(id)) delete live[id];
 
+  // Twitch-Chat zwischen Spielern des Tages
+  const chat: WabernData["chat"] = [];
+  for (const [ms, from, to, text] of p2p)
+    if (ms >= t0 && ms < t0 + 1440 * 60_000 && keep.has(from) && keep.has(to)) chat.push([Math.round(((ms - t0) / 60_000) * 100) / 100, from, to, text]);
+
   return {
+    chat,
     live,
     afk,
     day: file.day,
