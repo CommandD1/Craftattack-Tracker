@@ -461,7 +461,7 @@ button.conn__person {
     grid-column: 2;
     grid-row: 1;
     position: sticky;
-    top: 12px;
+    top: calc(var(--head-h) + 12px);
   }
   .conn__layout > .conn__box,
   .conn__layout > .conn__main {

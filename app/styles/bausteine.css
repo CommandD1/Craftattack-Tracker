@@ -1249,7 +1249,7 @@
   outline-offset: 4px;
 }
 /* Kopfzeile eines Quellen-Abschnitts auf der Spielerseite */
-.src-band { background: var(--paper); padding-block: 40px 8px; scroll-margin-top: 72px; }
+.src-band { background: var(--paper); padding-block: 40px 8px; }
 .src-band__in { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; border-top: 6px solid var(--src); padding-top: 20px; }
 .src-band__icon { display: grid; place-items: center; width: 52px; height: 52px; background: var(--src); color: var(--on-tone); flex: none; }
 :is([data-src="twitch"], [data-src="youtube"]) :is(.src-band__icon, .src-tile__label svg) { color: #fff; }

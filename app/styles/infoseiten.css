@@ -15,7 +15,7 @@
 .how__section {
   display: grid;
   gap: 12px;
-  scroll-margin-top: 90px;
+  scroll-margin-top: 0;
 }
 .how__facts {
   display: grid;
