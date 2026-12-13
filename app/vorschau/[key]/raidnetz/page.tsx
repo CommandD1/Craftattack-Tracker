@@ -83,9 +83,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidnetz">) {
     const b = nodes.push([r.at, pieceOf(r.to, r.at)]) - 1;
     edges.push([a, b, r.viewers]);
   }
-  const { row, rows } = layoutPieces(
+  const { row, rows, crossings } = layoutPieces(
     pieces,
-    edges.map(([a, b, v]) => [nodes[a][1], nodes[b][1], 1 + Math.sqrt(v) / 30]),
+    edges.map(([a, b, v]) => [nodes[a][1], nodes[b][1], 1 + Math.sqrt(v) / 30, nodes[a][0]]),
   );
   // Stream-Kanten: Knoten desselben Stücks der Zeit nach
   const groups = new Map<number, number[]>();
@@ -110,12 +110,17 @@ async function Inner(props: PageProps<"/vorschau/[key]/raidnetz">) {
       <PageHead eyebrow="Vorschau" title="Raid-Netz">
         <p className="lead">
           Alle Raids der Staffel auf einer Zeitleiste. Jeder Raid hat zwei Knoten, einen beim Raider (Ring) und einen beim Geraideten (Punkt), verbunden durch eine lila Kante,
-          so dick wie die Zuschauer, die er mitbringt. Knoten, die zum selben Stream gehören, sind in der Farbe des Streamers verbunden. Jeder Stream ist ein Stück auf einer Zeile; Stücke auf derselben Zeile überschneiden sich nie, und wer sich raidet, liegt nah beieinander. Ein Streamer kann deshalb über die Staffel auf verschiedenen Zeilen auftauchen. Namen erscheinen beim Überfahren. Mausrad zoomt die Zeit, mit
+          so dick wie die Zuschauer, die er mitbringt. Knoten, die zum selben Stream gehören, sind in der Farbe des Streamers verbunden. Jeder Stream ist ein Stück auf einer Zeile; Stücke auf derselben Zeile überschneiden sich nie, kein Raid geht durch einen anderen Stream, und wer sich raidet, liegt nah beieinander. Zeilen, die im gezeigten Zeitraum leer sind, werden ausgeblendet. Ein Streamer kann deshalb über die Staffel auf verschiedenen Zeilen auftauchen. Namen erscheinen beim Überfahren. Mausrad zoomt die Zeit, mit
           Umschalt die Zeilen, Ziehen verschiebt. Ein Klick auf einen Knoten hebt alle Streams des Streamers hervor, ein Klick auf einen Raid öffnet den Moment im Treffpunkt.
         </p>
       </PageHead>
       <Section tight>
         {raids.length ? <RaidNetz data={data} /> : <p>Noch keine Raids.</p>}
+        {crossings > 0 && (
+          <p className="rn__note">
+            {crossings} von {raids.length} Raids ließen sich nicht ohne Kreuzung mit einem anderen Stream legen.
+          </p>
+        )}
       </Section>
     </>
   );
