@@ -33,7 +33,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/wabern">) {
       <PageHead eyebrow="Vorschau" title="Wabern">
         <p className="lead">
           Der Zeitstrahl als Gewusel: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
-          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du einem Spieler. Alle Wege sind für den
+          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen; schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du einem Spieler. Alle Wege sind für den
           ganzen Tag vorausgeplant; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
         </p>
       </PageHead>
