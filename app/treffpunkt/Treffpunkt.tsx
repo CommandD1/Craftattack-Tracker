@@ -142,7 +142,16 @@ function planVisits(D: TreffpunktData, P: Plan, speed: number): Visit[] {
   return out;
 }
 /** Raid als Animation: Punkte (Zuschauer) fliegen vom Raidenden zum Ziel; ist der Raidende im Bild, läuft er mit */
-type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number };
+/** seen = letzte Minute, in der der Raidende vor dem Raid noch voll im Kreis zu sehen war (vor dem Ausblenden) (höchstens RAID_SEEN davor), sonst null */
+type RaidFx = { t: number; p: number; id: string | null; name: string; q: number; viewers: number; seen: number | null };
+/** Wer so kurz vor seinem Raid den Server verlässt, bleibt von da an bis zum Ende des Raids stehen und blendet aus */
+const RAID_SEEN = 15;
+function lastSeen(P: Plan, p: number, t: number): number | null {
+  if (p < 0) return null;
+  const kt = Math.min(P.K - 1, Math.round(t / P.dtm));
+  for (let k = kt; k >= Math.max(0, kt - Math.round(RAID_SEEN / P.dtm)); k--) if (P.vis[p * P.K + k] > 0.9) return k * P.dtm;
+  return null;
+}
 /** Wie lange (Spielminuten) ein Raid bzw. eine Ingame-Nachricht zu sehen ist: etwa drei bzw. zwei Sekunden bei jedem Tempo */
 const raidDur = (speed: number) => Math.min(60, Math.max(4, speed * 3));
 const sayDur = (speed: number) => Math.min(40, Math.max(3, speed * 2));
@@ -504,16 +513,19 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       const idx = (cur.idx ??= new Map(D.players.map((pl, i) => [pl.id, i])));
       cur.raidFx ??= D.raids.flatMap(([m, from, name, to, viewers]) => {
         const q = idx.get(to);
-        return q === undefined ? [] : [{ t: m, p: from ? (idx.get(from) ?? -1) : -1, id: from, name, q, viewers }];
+        const p = from ? (idx.get(from) ?? -1) : -1;
+        return q === undefined ? [] : [{ t: m, p, id: from, name, q, viewers, seen: lastSeen(P, p, m) }];
       });
       const rd = raidDur(L.speed);
       const raiding = cur.raidFx.filter((r) => t >= r.t - rd * 0.3 && t <= r.t + rd);
-      const holdA = (r: RaidFx) => (t < r.t ? 1 : Math.max(0, 1 - (t - r.t) / rd));
+      // vom Verschwinden (bzw. Raid-Beginn) bis zum Ende des Raids gleichmäßig ausblenden
       const hold = new Map<number, number>();
-      for (const r of raiding) {
-        if (r.p < 0) continue;
-        const k = Math.max(0, Math.min(P.K - 1, Math.round((r.t - rd * 0.3) / P.dtm)));
-        if (P.vis[r.p * P.K + k] > 0.3) hold.set(r.p, Math.max(hold.get(r.p) ?? 0, holdA(r)));
+      for (const r of cur.raidFx) {
+        if (r.p < 0 || r.seen === null) continue;
+        const a = Math.min(r.seen, r.t - rd * 0.3);
+        const b = r.t + rd;
+        if (t < a || t > b) continue;
+        hold.set(r.p, Math.max(hold.get(r.p) ?? 0, 1 - (t - a) / (b - a)));
       }
 
       // Äußerer Ring: live, aber nicht auf dem Server. Jeder steht dort, wo er den Server verlassen hat (oder später
