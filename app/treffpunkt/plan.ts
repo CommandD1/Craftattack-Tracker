@@ -15,7 +15,7 @@ export type PlanInput = {
   carry?: Carry;
 };
 
-/** Zustand am Tagesende je Spieler-ID (Gruppe = deren Blase, damit sie über 6 Uhr hinweg stehen bleibt) */
+/** Zustand am Tagesende je Spieler-ID (Gruppe = deren Blase, damit sie über Mitternacht hinweg stehen bleibt) */
 export type Carry = Record<
   string,
   { x: number; y: number; vis: number; size: number; buddy: string | null; grp: { id: number; x: number; y: number; r: number; shown: boolean } | null }
@@ -85,7 +85,7 @@ type Goal = "off" | "member" | "go" | "exit" | "play";
 
 export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
   const n = ids.length;
-  // K Schritte werden geplant; die Daten reichen eine Stunde weiter (KH), damit Abgänge nach 6 Uhr vorbereitet sind
+  // K Schritte werden geplant; die Daten reichen eine Stunde weiter (KH), damit Abgänge nach Mitternacht vorbereitet sind
   const K = Math.round(1440 / DT) + 1;
   const KH = Math.round(1500 / DT) + 1;
   const idx = (p: number, k: number) => p * KH + k;
@@ -237,7 +237,7 @@ export function makePlan({ ids, online, voice: raw, carry }: PlanInput): Plan {
   // Größe gleitet (spielen = klein), damit niemand pulsiert
   const size = new Float64Array(n).fill(1);
 
-  // Übergabe vom Vortag: Köpfe stehen, wo sie waren; Blasen, deren Leute um 6 Uhr zusammenbleiben, bleiben stehen
+  // Übergabe vom Vortag: Köpfe stehen, wo sie waren; Blasen, deren Leute über Mitternacht zusammenbleiben, bleiben stehen
   if (carry) {
     const pos = new Map(ids.map((id, p) => [id, p]));
     const taken = new Set<number>();

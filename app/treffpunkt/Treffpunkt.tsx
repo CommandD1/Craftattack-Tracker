@@ -14,7 +14,7 @@ export interface TreffpunktData {
   day: string;
   /** folgender Tag mit Daten (für den nahtlosen Übergang) oder null */
   next: string | null;
-  /** Beginn des Spieltags (06:00 Berlin) in ms */
+  /** Beginn des Tages (00:00 Berlin) in ms */
   start: number;
   players: { id: string; name: string; uuid: string | null }[];
   /** je Spieler [von, bis) in Minuten ab `start` */
@@ -189,11 +189,11 @@ function highlights(D: TreffpunktData, P: Plan): Mark[] {
   return out.sort((a, b) => a.m - b.m);
 }
 
-/** „HH:MM“ (Berlin) in Minuten ab 6 Uhr, sonst null */
+/** „HH:MM“ (Berlin) in Minuten ab Mitternacht, sonst null */
 function zeitToMinute(z: string | undefined): number | null {
   const m = z?.match(/^(\d{1,2}):(\d{2})$/);
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
-  return (Number(m[1]) * 60 + Number(m[2]) - 360 + 1440) % 1440;
+  return (Number(m[1]) * 60 + Number(m[2])) % 1440;
 }
 
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -227,7 +227,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: n
 type Strip = { l: number; w: number; col: string; label: string }[];
 
 export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: TreffpunktData; endpoint: string; spieler?: string; zeit?: string }) {
-  const start = zeitToMinute(zeit) ?? 720;
+  const start = zeitToMinute(zeit) ?? 1080;
   // Die Seite holt jede Minute frische Serverdaten; für denselben Tag behalten wir die ersten, sonst finge die
   // Animation jedes Mal von vorn an
   const [data] = useState(fresh);
@@ -404,7 +404,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       prepare(to);
     };
     let bubbles = new Map<number, Bubble>();
-    // Blasen des Vortags: bleibt eine über 6 Uhr stehen, übernimmt die neue Nummer sie ohne Neuerscheinen
+    // Blasen des Vortags: bleibt eine über Mitternacht stehen, übernimmt die neue Nummer sie ohne Neuerscheinen
     let before: Bubble[] = [];
     const sparks: Spark[] = [];
     // Raids, deren Funken schon gesprüht haben
@@ -1001,8 +1001,8 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
           </span>
         )}
         <span className="wb__ends">
-          <small>6 Uhr</small>
-          <small>6 Uhr</small>
+          <small>0 Uhr</small>
+          <small>24 Uhr</small>
         </span>
         {focus && strip.length > 0 && (
           <small className="wb__legend">

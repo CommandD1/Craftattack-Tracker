@@ -271,7 +271,7 @@ export default function HowItWorks() {
             Treffpunkt
           </h2>
           <p>
-            Ein Spieltag von 6 bis 6 Uhr als Animation. Online-Zeiten kommen vom Tracker, die Gruppen aus der <a href="#voicechat">Voicechat</a>-Auswertung (dieselben
+            Ein Tag von 0 bis 24 Uhr als Animation. Online-Zeiten kommen vom Tracker, die Gruppen aus der <a href="#voicechat">Voicechat</a>-Auswertung (dieselben
             Gruppen und Farben wie im Zeitstrahl), live und AFK wie im <a href="#zeitstrahl">Zeitstrahl</a>.
           </p>
           <dl className="how__facts">
