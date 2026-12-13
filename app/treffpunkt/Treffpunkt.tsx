@@ -837,8 +837,9 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
 
       // Raids: Zuschauer-Punkte fliegen zum Ziel, darüber ein Schild; beim Ankommen Funken
       for (const r of raiding) {
-        const dst = shown[r.q];
-        if (!dst.on) continue;
+        // Ziel im Kreis, sonst auf dem Außenring (streamt gerade, ist aber nicht auf dem Server)
+        const dst = shown[r.q].on ? shown[r.q] : ringPos.get(D.players[r.q].id);
+        if (!dst) continue;
         // vom Kopf im Kreis, sonst vom Platz auf dem Außenring, sonst von irgendwo jenseits davon
         const rp = r.id ? ringPos.get(r.id) : undefined;
         const from = r.p >= 0 && shown[r.p].on ? shown[r.p] : rp && rp.a > 0.3 ? rp : null;
