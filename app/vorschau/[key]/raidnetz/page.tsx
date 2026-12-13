@@ -9,7 +9,7 @@ import { previewGate } from "@/lib/preview/preview";
 import { getLiveSessions } from "@/lib/players/liveSessions";
 import { VOICE_COLORS } from "@/lib/voice/voiceGantt";
 import { RaidNetz, type RaidNetzData } from "./RaidNetz";
-import { layoutPieces } from "./layout";
+import { layoutPieces } from "./anordnung";
 import "./raidnetz.css";
 
 export const metadata: Metadata = { title: "Raid-Netz" };
