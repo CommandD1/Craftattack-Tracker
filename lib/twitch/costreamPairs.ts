@@ -5,7 +5,8 @@ import { createSwrCache } from "../core/swrCache";
 /**
  * „Gemeinsam gestreamt“ (Twitch Stream Together) als Zeitabschnitte je Paar. Grundlage: `costream_presence`
  * (lib/twitch/costream.ts, minutengenau seit 13.11.2026). Twitch hält eine Sitzung bis zu 48 Std offen, auch wenn
- * niemand live ist – gezählt wird deshalb nur, solange BEIDE live waren (stream_start/stream_end des Trackers).
+ * niemand live ist – gezählt wird deshalb nur, solange BEIDE live waren (stream_start/stream_end des Trackers, ergänzt
+ * um die Twitch-VODs, weil der Tracker nicht jeden Stream als Ereignis hat).
  */
 
 export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null };
@@ -28,12 +29,27 @@ function intersect(x: Iv[], y: Iv[]): Iv[] {
   return out;
 }
 
-/** Live-Abschnitte je Spieler aus stream_start/stream_end (laufender Stream bis jetzt, höchstens 24 Std ohne Ende) */
+/** Sortierte, zusammengelegte Abschnitte */
+function merge(list: Iv[]): Iv[] {
+  list.sort((x, y) => x[0] - y[0]);
+  const out: Iv[] = [];
+  for (const [a, b] of list) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+/** Live-Abschnitte je Spieler: stream_start/stream_end (laufender Stream bis jetzt, höchstens 24 Std ohne Ende) plus VODs */
 async function liveSpans(): Promise<Map<string, Iv[]>> {
   const db = await getDb();
-  const { rows } = await db.query<{ player: string; at: Date; type: string }>(
-    `SELECT player, at, type FROM events WHERE type IN ('stream_start', 'stream_end') AND player IS NOT NULL AND at >= '2026-11-12' ORDER BY player, at`,
-  );
+  const [{ rows }, vods] = await Promise.all([
+    db.query<{ player: string; at: Date; type: string }>(
+      `SELECT player, at, type FROM events WHERE type IN ('stream_start', 'stream_end') AND player IS NOT NULL AND at >= '2026-11-12' ORDER BY player, at`,
+    ),
+    db.query<{ player: string; s: Date; d: number }>(`SELECT player, created_at AS s, duration_s AS d FROM twitch_vods WHERE created_at >= '2026-11-12'`),
+  ]);
   const now = Date.now();
   const out = new Map<string, Iv[]>();
   let open: { player: string; at: number } | null = null;
@@ -52,6 +68,11 @@ async function liveSpans(): Promise<Map<string, Iv[]>> {
     } else close(t);
   }
   close(now);
+  for (const v of vods.rows) {
+    const list = out.get(v.player) ?? out.set(v.player, []).get(v.player)!;
+    list.push([v.s.getTime(), v.s.getTime() + v.d * 1000]);
+  }
+  for (const [k, list] of out) out.set(k, merge(list));
   return out;
 }
 
