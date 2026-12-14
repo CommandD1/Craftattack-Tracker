@@ -39,7 +39,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "07.12.",
     title: "YouTube: geschätzte Einnahmen",
     text: "Die YouTube-Seite schätzt jetzt die Werbeeinnahmen der CraftAttack-Uploads aus Aufrufen, Länge und Jahreszeit, geeicht an den Zahlen, die Trymacs für seine Kanäle veröffentlicht hat – für alle oder einen Creator.",
-    href: "/youtube#yt-einnahmen",
+    href: "/youtube/creator#yt-einnahmen",
   },
   {
     date: "02.12.",
@@ -81,7 +81,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "30.11.",
     title: "Abozuwachs auf YouTube",
     text: "Die YouTube-Seite zeigt jetzt, wie viele Abonnenten die Kanäle je Monat dazubekamen: Oktober und November gegen den Schnitt von April bis September, für alle oder je Spieler und Kanal.",
-    href: "/youtube#yt-abos",
+    href: "/youtube/creator#yt-abos",
   },
   {
     date: "30.11.",
