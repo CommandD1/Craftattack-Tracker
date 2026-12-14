@@ -110,7 +110,7 @@ export async function AdvancementsSection({ params }: { params: Params }) {
             Gemeldet: Der Feed von craftattack.one hat den Fortschritt angezeigt (seit dem 10. Oktober, und nur, was der Tracker mitbekam; vieles davor
             fehlt). Aus Streams gelesen (lila „C“): fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen, meist vom 10. bis 18.
             Oktober. Vermutet (gestrichelt): Ein späterer Fortschritt setzt ihn voraus, oder die Statistik zeigt es (z. B. Diamanten abgebaut,
-            Netherrack abgebaut, Totem benutzt). Prozent: Anteil aller Spieler mit diesem Fortschritt, gemeldet, gelesen oder vermutet.
+            Netherrack abgebaut, Totem benutzt), nur für die ersten Tage bis 18. Oktober, als der Feed Lücken hatte. Prozent: Anteil aller Spieler mit diesem Fortschritt, gemeldet, gelesen oder vermutet.
           </Explain>
           </>
         }

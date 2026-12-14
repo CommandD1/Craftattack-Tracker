@@ -1,18 +1,88 @@
-/* /prognose und Abschnitt „Prognose“ im Spielerprofil */
+/* /prognose und Abschnitt „Prognose“ im Spielerprofil (Karten: components/ForecastCards.tsx) */
 .pg-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
 .pg-pick > :first-child { flex: 0 1 360px; min-width: 0 }
-.pg-pick__links { margin: 0 }
-.pg-pick__links a { color: inherit }
-.pg-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
-.pg-when { white-space: nowrap }
-.pg-who-small { font-size: 0.85rem }
-.pg-note { max-width: 75ch; margin: 12px 0 }
-.pg-race { margin: 0 0 16px }
-.pg-race ol { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 0; padding-left: 1.4em }
-.pg-model { display: grid; gap: 10px; max-width: 78ch }
-.pg-model p, .pg-model ul { margin: 0 }
-.pg-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
-.pg-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline }
-.pg-list li > b:first-child { min-width: 9em }
-.yt-table tr.is-sel td { background: color-mix(in srgb, var(--gold) 25%, transparent) }
+.pg-pick a { color: inherit }
+.pg-hint { margin: 0; opacity: 0.85 }
 .pg-more { margin: 12px 0 0 }
+
+/* Karten */
+.pg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px }
+.pg-card { display: grid; gap: 8px; align-content: start; padding: 12px 14px; background: var(--white); color: var(--fg); border: 3px solid var(--outline); box-shadow: 4px 4px 0 var(--drop) }
+.pg-card.is-first { border-color: var(--gold); box-shadow: 4px 4px 0 var(--gold) }
+.pg-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.pg-card header > a, .pg-card header > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: inherit; text-decoration: none }
+.pg-card header > a:hover { text-decoration: underline }
+.pg-rank { font-family: var(--font-display); font-size: 1.4rem; line-height: 1 }
+.pg-card.is-first .pg-rank { color: var(--gold) }
+.pg-card footer { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--line); padding-top: 6px; font-size: 0.85rem }
+.pg-line { display: grid; grid-template-columns: 18px 24px auto 1fr; align-items: center; gap: 8px; min-height: 26px }
+.pg-line--top { grid-template-columns: 18px auto 1fr }
+.pg-line--up > svg { color: var(--grass) }
+.pg-line--down > svg { color: var(--redstone) }
+.pg-line--top > svg { color: var(--gold) }
+.pg-line.is-none { opacity: 0.4 }
+.pg-line__none { grid-column: 2 / -1 }
+.pg-face { display: inline-flex; line-height: 0 }
+.pg-face img { width: 24px; height: 24px; image-rendering: pixelated }
+.pg-date { white-space: nowrap; font-variant-numeric: tabular-nums }
+.pg-move { white-space: nowrap; font-variant-numeric: tabular-nums }
+.pg-move small { font-size: 0.8em }
+.pg-move.is-up small { color: var(--grass) }
+.pg-move.is-down small { color: var(--redstone) }
+
+/* Wahrscheinlichkeit als Balken */
+.pg-bar { position: relative; display: block; height: 16px; min-width: 60px; background: color-mix(in srgb, var(--fg) 10%, transparent) }
+.pg-bar > span { position: absolute; inset: 0 auto 0 0; max-width: 100% }
+.pg-bar--up > span { background: var(--grass) }
+.pg-bar--down > span { background: var(--redstone) }
+.pg-bar--top > span { background: var(--gold) }
+.pg-bar em { position: relative; display: block; padding: 0 5px; font-style: normal; font-size: 0.72rem; line-height: 16px; font-weight: 700; text-align: right; color: var(--fg) }
+
+/* Rennen um Platz 1 */
+.pg-race { display: grid; gap: 6px; max-width: 560px; margin: 16px 0 24px }
+.pg-race h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px }
+.pg-race h3 svg { color: var(--gold) }
+.pg-race__row { display: grid; grid-template-columns: 28px minmax(0, 9em) 1fr; align-items: center; gap: 10px; color: inherit; text-decoration: none }
+.pg-race__row:hover .pg-race__name { text-decoration: underline }
+.pg-race__name { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pg-race__name svg { color: var(--gold); flex: none }
+.pg-race__row .pg-bar { height: 20px }
+.pg-race__row .pg-bar em { line-height: 20px }
+
+/* Rangliste mit Zeitleiste */
+.pg-board { --pg-cols: 2.2em minmax(0, 11em) minmax(0, 1fr) 4.5em }
+.pg-board__head, .pg-board__row { display: grid; grid-template-columns: var(--pg-cols); align-items: center; gap: 10px }
+.pg-board__head { font-size: 0.75rem; padding-bottom: 6px; border-bottom: 2px solid var(--outline) }
+.pg-board__row { min-height: 36px; border-bottom: 1px solid var(--line) }
+.pg-board__row.is-sel { background: color-mix(in srgb, var(--gold) 25%, transparent) }
+.pg-board__rank { text-align: right; font-variant-numeric: tabular-nums }
+.pg-board__rank svg { color: var(--gold) }
+.pg-board__who { display: flex; align-items: center; gap: 6px; min-width: 0; color: inherit }
+.pg-board__who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pg-axis { position: relative; height: 1.2em }
+.pg-axis span { position: absolute; white-space: nowrap }
+.pg-axis span:nth-child(2), .pg-axis span:nth-child(3) { transform: translateX(-50%) }
+.pg-lane { position: relative; height: 28px; background: linear-gradient(to bottom, transparent 13px, var(--line) 13px, var(--line) 15px, transparent 15px) }
+.pg-lane__tick { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--line) }
+.pg-span { position: absolute; top: 11px; height: 6px; opacity: 0.35 }
+.pg-span--up { background: var(--grass) }
+.pg-span--down { background: var(--redstone) }
+.pg-mark { position: absolute; top: 2px; transform: translateX(-50%); line-height: 0; z-index: 1 }
+.pg-mark img { width: 22px; height: 22px; image-rendering: pixelated; outline: 2px solid var(--grass) }
+.pg-mark--down img { outline-color: var(--redstone) }
+.pg-mark--down { z-index: 2 }
+.pg-mark i { position: absolute; right: -6px; bottom: -4px; font-style: normal; font-size: 10px; line-height: 1; color: var(--grass) }
+.pg-mark--down i { color: var(--redstone) }
+.pg-mark:hover { z-index: 3 }
+
+/* Treffsicherheit */
+.pg-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-bottom: 20px }
+.pg-steps > div { display: grid; grid-template-columns: 28px 1fr; gap: 4px 10px; align-items: center }
+.pg-steps > div > svg { grid-row: span 2 }
+.pg-acc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px 20px; margin-top: 16px }
+.pg-acc > div { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: center }
+
+@media (max-width: 600px) {
+  .pg-board { --pg-cols: 1.8em 24px minmax(0, 1fr) 3.6em }
+  .pg-board__who span { display: none }
+}

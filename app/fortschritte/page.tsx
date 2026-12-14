@@ -110,7 +110,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         {me ? (
           <dl className="grid st-figs">
             <Fig tone="white" label="Erreicht" unit={`von ${num(total)}`} hint={me.chat ? `${num(me.chat)} davon nur im Ingame-Chat gelesen` : "Gemeldet oder im Ingame-Chat gelesen"}>{num(me.got)}</Fig>
-            <Fig tone="white" label="Vermutet" hint="Aus dem Baum (Vorgänger) und aus Statistiken; nicht gemeldet">{num(me.guess)}</Fig>
+            <Fig tone="white" label="Vermutet" hint="Aus dem Baum (Vorgänger) und aus Statistiken; nur bis 18.10., als der Feed Lücken hatte">{num(me.guess)}</Fig>
             <Fig tone="white" label="Herausforderungen" hint="Lila Rahmen, gemeldet oder gelesen">{num(me.challenges)}</Fig>
             <Fig tone="white" label="Platz" unit={`von ${num(players)}`} hint="Nach erreichten Fortschritten">{num(rank)}</Fig>
           </dl>
