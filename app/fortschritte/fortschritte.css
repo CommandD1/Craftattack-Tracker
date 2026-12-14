@@ -6,7 +6,7 @@
 .fs-note { max-width: 75ch; margin: 0 0 12px; font-size: 0.9rem; color: color-mix(in srgb, currentColor 72%, transparent) }
 .fs-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
 .fs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px; align-items: start }
-.fs-cols > .box { min-width: 0; display: grid; gap: 12px; align-content: start }
+.fs-cols > .box { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start }
 .fs-icon { width: 1%; white-space: nowrap }
 .fs-icon .fstree__icon { display: inline-block; vertical-align: middle }
 .fs-desc { font-size: 0.85rem }

@@ -4,7 +4,7 @@
 .td-pick__links { margin: 0 }
 .td-pick__links a { color: inherit }
 .td-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px; align-items: start }
-.td-cols > .box { min-width: 0; display: grid; gap: 12px; align-content: start }
+.td-cols > .box { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start }
 .td-note { margin: 0; font-size: 0.9rem; color: color-mix(in srgb, currentColor 72%, transparent) }
 .td-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
 .td-dot { display: inline-block; flex: none; width: 12px; height: 12px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25) }
