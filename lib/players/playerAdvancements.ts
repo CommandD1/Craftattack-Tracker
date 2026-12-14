@@ -15,6 +15,11 @@ import eventRaces from "./eventRaces.json";
  * - aus Statistiken und Top-Listen: Diamanten abgebaut, Totem benutzt, gehandelt, Netherrack abgebaut, …
  * Vermutungen sind als solche gekennzeichnet und haben einen Grund.
  *
+ * Lücken hatte der Feed nur in den ersten Tagen (zu viele Meldungen auf einmal; alle Chat-Lesungen sind vom 10. bis 18.
+ * Okt.). Danach fehlt nichts mehr: Was später passiert sein muss, wäre gemeldet worden. Vermutet wird deshalb nur, was
+ * vor `FEED_COMPLETE` passiert sein kann – wer erst danach dazukam, hat keine Vermutungen, und eine Statistik zählt nur,
+ * wenn sie schon vor dem Stichtag über 0 war.
+ *
  * Dazwischen liegen Fortschritte, die im Feed fehlen, aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen zu lesen
  * waren (`chat`; chat-advancements-public.json aus ~/craftattack-stats/scripts/chat/advancements.mjs, fast alle vom 10.
  * bis 18. Okt.). Sie zählen wie gemeldete, sind aber gekennzeichnet.
@@ -50,6 +55,25 @@ export interface AdvancementBoard {
 }
 
 const swr = createSwrCache();
+
+/** Ab hier (Berlin, 19.10.2026 00:00) meldete der Feed alle Fortschritte */
+const FEED_COMPLETE = Date.parse("2026-10-18T22:00:00Z");
+
+/** Stand vor FEED_COMPLETE je Spieler (aus player_history); wer fehlt, spielte damals noch nicht */
+type Early = { playtime: number; diamonds: number; totems: number; mobs: number; blocks: number; food: number };
+
+function loadEarly(): Promise<Map<string, Early>> {
+  return swr("advancements-early", 60 * 60_000, async () => {
+    const db = await getDb();
+    const r = await db.query<{ player: string; pt: number; dia: number; tot: number; mob: number; blk: number; food: number }>(
+      `SELECT player, coalesce(max(playtime_seconds), 0)::float8 AS pt, coalesce(max(diamonds), 0)::float8 AS dia, coalesce(max(totems_used), 0)::float8 AS tot,
+              coalesce(max(mobs_killed), 0)::float8 AS mob, coalesce(max(blocks_broken), 0)::float8 AS blk, coalesce(max(food_eaten), 0)::float8 AS food
+         FROM player_history WHERE at < $1 GROUP BY player`,
+      [new Date(FEED_COMPLETE)],
+    );
+    return new Map(r.rows.filter((x) => x.pt > 0).map((x) => [x.player, { playtime: x.pt, diamonds: x.dia, totems: x.tot, mobs: x.mob, blocks: x.blk, food: x.food }]));
+  });
+}
 
 type Reported = { at: number; ev?: string };
 
@@ -102,22 +126,22 @@ const EVENT_TOTAL = new Map(eventRaces.races.map((r) => [r.id, r.total]));
 
 const has = (tops: { key: string }[] | undefined, keys: string[]) => (tops ?? []).some((t) => keys.includes(t.key));
 
-/** Vermutungen aus Statistiken und Top-Listen (nur, was sehr wahrscheinlich ist) */
-function fromStats(p: PlayerState): [string, string][] {
+/** Vermutungen aus Statistiken und Top-Listen (nur, was sehr wahrscheinlich ist und vor FEED_COMPLETE passiert sein kann) */
+function fromStats(p: PlayerState, early: Early): [string, string][] {
   const s = { ...(p.stats ?? {}), ...((p.detail?.stats as Record<string, number> | undefined) ?? {}) } as Record<string, number>;
   const tops = p.detail?.tops ?? {};
   const out: [string, string][] = [];
   const add = (id: string, why: string) => out.push([`minecraft:${id}`, why]);
-  if ((s.blocksBroken ?? 0) > 0) add("story/mine_stone", "hat Blöcke abgebaut");
-  if ((s.diamonds ?? 0) > 0) add("story/mine_diamond", "hat Diamanten abgebaut");
-  if ((s.totemsUsed ?? 0) > 0) add("adventure/totem_of_undying", "hat ein Totem benutzt");
-  if ((s.mobsKilled ?? 0) > 0) add("adventure/kill_a_mob", "hat Monster getötet");
+  if ((s.blocksBroken ?? 0) > 0 && early.blocks > 0) add("story/mine_stone", "hat Blöcke abgebaut");
+  if ((s.diamonds ?? 0) > 0 && early.diamonds > 0) add("story/mine_diamond", "hat Diamanten abgebaut");
+  if ((s.totemsUsed ?? 0) > 0 && early.totems > 0) add("adventure/totem_of_undying", "hat ein Totem benutzt");
+  if ((s.mobsKilled ?? 0) > 0 && early.mobs > 0) add("adventure/kill_a_mob", "hat Monster getötet");
   if ((s.tradedWithVillagers ?? 0) > 0) add("adventure/trade", "hat mit Dorfbewohnern gehandelt");
   if ((s.itemsEnchanted ?? 0) > 0) add("story/enchant_item", "hat Gegenstände verzaubert");
   if ((s.animalsBred ?? 0) > 0) add("husbandry/breed_an_animal", "hat Tiere gezüchtet");
   if ((s.fishCaught ?? 0) > 0) add("husbandry/fishy_business", "hat Fische gefangen");
   if ((s.raidsWon ?? 0) > 0) add("adventure/hero_of_the_village", "hat einen Überfall gewonnen");
-  if ((s.foodEaten ?? 0) > 0) add("husbandry/root", "hat gegessen");
+  if ((s.foodEaten ?? 0) > 0 && early.food > 0) add("husbandry/root", "hat gegessen");
   const broken = tops.blocksBroken;
   const placed = tops.blocksPlaced;
   const mobs = tops.mobsKilled;
@@ -140,6 +164,7 @@ function statusOf(
   reported: Map<string, Reported> | undefined,
   chat: Map<string, ChatRead> | undefined,
   names: Record<string, PlayerState>,
+  early: Early | undefined,
 ): Record<string, AdvStatus> {
   const st: Record<string, AdvStatus> = {};
   for (const [id, r] of reported ?? []) if (ADV_BY_ID.has(id)) st[id] = r.ev ? { at: r.at, ev: r.ev } : { at: r.at };
@@ -153,7 +178,9 @@ function statusOf(
       ...(Date.now() - c.at < VOD_MS ? { href: c.url } : {}),
     };
   }
-  if (p) for (const [id, why] of fromStats(p)) if (ADV_BY_ID.has(id) && !st[id]) st[id] = { guess: why };
+  // Erst nach FEED_COMPLETE dabei: Der Feed hat alles gemeldet, es gibt nichts zu vermuten
+  if (!early) return st;
+  if (p) for (const [id, why] of fromStats(p, early)) if (ADV_BY_ID.has(id) && !st[id]) st[id] = { guess: why };
   // Baum: Vorgänger von allem, was er hat (gemeldet oder vermutet), sind vermutlich auch erreicht
   for (const id of Object.keys(st)) {
     let parent = ADV_BY_ID.get(id)?.parent ?? null;
@@ -167,11 +194,11 @@ function statusOf(
 }
 
 export async function getAdvancementBoard(id: string, players: Record<string, PlayerState>): Promise<AdvancementBoard> {
-  const [reported, chat] = await Promise.all([loadReported(), loadChatReads()]);
+  const [reported, chat, early] = await Promise.all([loadReported(), loadChatReads(), loadEarly()]);
   const others: Record<string, [number, number]> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, [0, 0]]));
   let count = 0;
   for (const p of Object.values(players)) {
-    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players);
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id));
     if (!Object.keys(st).length) continue;
     count++;
     for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][advTime(s) ? 0 : 1]++;
@@ -183,7 +210,7 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     o[1] = Math.max(0, Math.min(o[1], count - total));
     o[0] = Math.min(total, count);
   }
-  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players), others, players: count };
+  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id)), others, players: count };
 }
 
 export interface AdvPlayerRow {
@@ -220,12 +247,12 @@ export interface AdvOverview {
 
 /** Alle Spieler auf einmal (Seite /fortschritte); gleiche Regeln wie das Spielerprofil */
 export async function getAdvancementOverview(players: Record<string, PlayerState>): Promise<AdvOverview> {
-  const [reported, chat] = await Promise.all([loadReported(), loadChatReads()]);
+  const [reported, chat, early] = await Promise.all([loadReported(), loadChatReads(), loadEarly()]);
   const advs: Record<string, AdvRow> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, { got: 0, guess: 0, first: [], eventTotal: EVENT_TOTAL.get(a.id) ?? null }]));
   const rows: AdvPlayerRow[] = [];
   const times: number[] = [];
   for (const p of Object.values(players)) {
-    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players);
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id));
     const row: AdvPlayerRow = { id: p.id, got: 0, chat: 0, guess: 0, challenges: 0, last: null, lastId: null };
     for (const [aid, s] of Object.entries(st)) {
       const a = advs[aid];
