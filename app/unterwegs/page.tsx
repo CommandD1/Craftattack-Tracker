@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowUpDown, Footprints, House, Layers, Users } from "lucide-react";
 import { DataTable } from "@/components/DataTable";
+import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { PageHead } from "@/components/PageHead";
@@ -103,9 +105,18 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
     <>
       <PageHead eyebrow="Server" title="Unterwegs">
         <p className="lead">
-          Wo sich die Spieler aufhalten: Oberwelt, Nether und End, wie tief oder hoch, wie weit sie laufen, wo ihre Basis liegt und wer sich wo getroffen hat.
-          Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, etwa einmal pro Minute – also nur Spieler, die ihre Koordinaten
-          einblenden, und nur, während sie live waren.
+          Wo die Spieler unterwegs sind und wer sich trifft.{" "}
+          <Explain label="Woher die Daten kommen">
+            Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, etwa einmal pro Minute – also nur Spieler, die ihre Koordinaten
+            einblenden, und nur, während sie live waren.
+          </Explain>
+        </p>
+        <p className="uw-icons" aria-label="Inhalt">
+          <span title="Oberwelt, Nether und End"><Layers size={18} aria-hidden /> Dimension</span>
+          <span title="Wie tief oder hoch"><ArrowUpDown size={18} aria-hidden /> Höhe</span>
+          <span title="Wie weit sie laufen"><Footprints size={18} aria-hidden /> Strecke</span>
+          <span title="Wo die Basis liegt"><House size={18} aria-hidden /> Basis</span>
+          <span title="Wer sich wo getroffen hat"><Users size={18} aria-hidden /> Treffen</span>
         </p>
       </PageHead>
 
@@ -158,8 +169,12 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
 
           <Section title={me ? `Wen ${name(me.id)} getroffen hat` : "Wer sich trifft"} id="treffen" tone="white">
             <p className="uw-note">
-              Beide in derselben Dimension, höchstens {MEET_BLOCKS} Blöcke auseinander, mindestens eine Viertelstunde insgesamt. Zählt nur, wenn beide gleichzeitig live
-              waren und ihre Koordinaten zeigten – echte Treffen sind häufiger. Voicechat-Gruppen spielen hier keine Rolle: Wer nah beieinander steht, hört sich auch so.
+              <Users size={16} aria-hidden /> ≤ {MEET_BLOCKS} Blöcke · ≥ 15 Min{" "}
+              <Explain label="Was als Treffen zählt">
+                Beide in derselben Dimension, höchstens {MEET_BLOCKS} Blöcke auseinander, mindestens eine Viertelstunde insgesamt. Zählt nur, wenn beide gleichzeitig
+                live waren und ihre Koordinaten zeigten – echte Treffen sind häufiger. Voicechat-Gruppen spielen hier keine Rolle: Wer nah beieinander steht, hört sich
+                auch so.
+              </Explain>
             </p>
             {myMeets.length ? (
               <ShowMore height={640} label="Treffen">
@@ -196,8 +211,10 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
           <Section title="Alle Spieler" id="spieler" tone="paper">
             <Legend items={[...DIMS.map((d, i) => ({ color: DIM_COLORS[i], label: d })), ...HEIGHT_BANDS.map((b, i) => ({ color: HEIGHT_COLORS[i], label: `Y ${b}` }))]} />
             <p className="uw-note">
-              Höhe nur in der Oberwelt: unter Y 0 ist die Tiefenschiefer-Schicht, unter 50 meist Höhlen oder Minen (oder Meeresgrund), über 100 Berge und hohe Bauten.
-              Strecke = Luftlinie zwischen zwei Messpunkten, Sprünge durch Portale und Teleports zählen nicht.
+              <Explain label="Höhe und Strecke">
+                Höhe nur in der Oberwelt: unter Y 0 ist die Tiefenschiefer-Schicht, unter 50 meist Höhlen oder Minen (oder Meeresgrund), über 100 Berge und hohe Bauten.
+                Strecke = Luftlinie zwischen zwei Messpunkten, Sprünge durch Portale und Teleports zählen nicht.
+              </Explain>
             </p>
             <ShowMore height={900} label="Spieler">
               <DataTable

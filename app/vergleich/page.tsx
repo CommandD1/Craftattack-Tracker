@@ -1,5 +1,7 @@
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { ChartLine, Clock } from "lucide-react";
+import { Explain } from "@/components/Explain";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -46,7 +48,7 @@ async function Inner(props: PageProps<"/vergleich">) {
         <div className="wrap">
           <p className="eyebrow">Spieler</p>
           <h1 className="t-1">Spielervergleich</h1>
-          <p className="lead">Zwei Spieler Kopf an Kopf: was sie gleich und was sie unterschiedlich macht – Statistiken, Rhythmus, Netz, Zuschauer und Fortschritte.</p>
+          <p className="lead">Zwei Spieler Kopf an Kopf.</p>
         </div>
         {/* Eigener Container: im Titel-Raster würden die Vorschläge der Suche die Beschreibung zusammendrücken */}
         <div className="wrap">
@@ -97,7 +99,13 @@ function Compare({ d, names }: { d: CompareData; names: Names }) {
               <span className="muted">:</span>
               <span data-side="b">{moreB}</span>
             </p>
-            <p className="muted cmp-score__note">Kennzahlen, bei denen einer vorne liegt. Bei Toden, erlittenem Schaden, Totems und AFK gewinnt, wer weniger hat; Gleichstand und fehlende Werte zählen nicht.</p>
+            <p className="muted cmp-score__note">
+              Kennzahlen vorne{" "}
+              <Explain label="Wie gezählt">
+                Kennzahlen, bei denen einer vorne liegt. Bei Toden, erlittenem Schaden, Totems und AFK gewinnt, wer weniger hat; Gleichstand und fehlende Werte zählen
+                nicht.
+              </Explain>
+            </p>
           </div>
           <PlayerCard p={b} side="b" s={d.strengthB} of={d.strengthOf} />
         </div>
@@ -109,7 +117,13 @@ function Compare({ d, names }: { d: CompareData; names: Names }) {
         <div className="section-head">
           <h2 className="t-3">Kopf an Kopf</h2>
           <p className="muted">
-            Unter jedem Wert: je Stunde Spielzeit ({dec(d.hoursA)} bzw. {dec(d.hoursB)} Std). ↓ = weniger ist besser. Klick auf eine Kennzahl öffnet beide im Graphen.
+            <span title={`Unter jedem Wert: je Stunde Spielzeit (${dec(d.hoursA)} bzw. ${dec(d.hoursB)} Std)`}>
+              <Clock size={14} aria-hidden /> je Stunde
+            </span>{" "}
+            · ↓ = weniger ist besser ·{" "}
+            <span title="Klick auf eine Kennzahl öffnet beide im Graphen">
+              <ChartLine size={14} aria-hidden /> Graph
+            </span>
           </p>
         </div>
         <div className="cmp-groups">

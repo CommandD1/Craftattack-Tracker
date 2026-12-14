@@ -1,4 +1,5 @@
 import { DataTable } from "@/components/DataTable";
+import { Explain } from "@/components/Explain";
 import { Section } from "@/components/Section";
 import type { ReactNode } from "react";
 import { ShowMore } from "@/components/ShowMore";
@@ -140,19 +141,28 @@ export function SubsSection({
   return (
     <Section id="yt-abos" title="Abozuwachs" tone="paper">
       <p className="yt-lead">
-        Wie viele Abonnenten die Kanäle {player ? `von ${name(player)} ` : "der Teilnehmer "}je Monat dazubekamen, CraftAttack-Monate farbig. Vergleich: Durchschnitt April bis
-        September.
-        {!player && withBase > 0 && (
+        {!player && withBase > 0 ? (
           <>
-            {" "}
-            Bei <strong>{num(up)}</strong> von {num(withBase)} Spielern lag der Oktober über diesem Schnitt.
+            Oktober über dem Schnitt bei <strong>{num(up)}</strong> von {num(withBase)} Spielern{" "}
           </>
+        ) : (
+          <>Neue Abos je Monat </>
         )}
+        <Explain label="Was gezeigt wird">
+          Wie viele Abonnenten die Kanäle {player ? `von ${name(player)} ` : "der Teilnehmer "}je Monat dazubekamen, CraftAttack-Monate farbig. Vergleich: Durchschnitt
+          April bis September. Quelle bis {madeDay ?? "–"}: vidIQ (öffentliche Statistikseiten). YouTube gibt Abozahlen nur auf drei Stellen gerundet heraus – bei 2,38
+          Mio. Abos ändert sich die Zahl erst in 10.000er-Schritten, kleine Monatszuwächse großer Kanäle erscheinen deshalb als 0 oder ±10 Tsd. Seit dem 30.11. misst
+          der Tracker selbst (stündlich offiziell, alle 6 Stunden zusätzlich eine Schätzung von Mixerno auf die Person genau).
+          {missing.length > 0 && <> Ohne Verlauf bei vidIQ: {missing.join(", ")}.</>}
+          {!player && full.length < chans.length && (
+            <>
+              {" "}
+              Der Verlauf nutzt {num(full.length)} Kanäle mit Werten für alle gezeigten Monate; die Tabelle alle {num(Object.keys(subs.channels).length)}.
+            </>
+          )}
+        </Explain>
       </p>
       {chart.length > 1 && <MonthChart months={chart} label="Abozuwachs je Monat" />}
-      {!player && full.length < chans.length && (
-        <p className="yt-lead muted">Verlauf aus {num(full.length)} Kanälen mit Werten für alle gezeigten Monate; die Tabelle nutzt alle {num(Object.keys(subs.channels).length)}.</p>
-      )}
       {rows.length > 0 && (
         <ShowMore height={620} label={player ? "Kanäle" : "Spieler"}>
           <DataTable
@@ -199,12 +209,6 @@ export function SubsSection({
           </DataTable>
         </ShowMore>
       )}
-      <p className="yt-lead muted">
-        Quelle bis {madeDay ?? "–"}: vidIQ (öffentliche Statistikseiten). YouTube gibt Abozahlen nur auf drei Stellen gerundet heraus – bei 2,38 Mio. Abos ändert sich die Zahl
-        erst in 10.000er-Schritten, kleine Monatszuwächse großer Kanäle erscheinen deshalb als 0 oder ±10 Tsd. Seit dem 30.11. misst der Tracker selbst (stündlich offiziell,
-        alle 6 Stunden zusätzlich eine Schätzung von Mixerno auf die Person genau).
-        {missing.length > 0 && <> Ohne Verlauf bei vidIQ: {missing.join(", ")}.</>}
-      </p>
     </Section>
   );
 }

@@ -1,6 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
 import { ROLE_LABEL } from "@/lib/community/groups";
@@ -72,8 +73,10 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
         </p>
       </div>
       <p className="muted">
-        Verbindungen wie auf der Seite Verbindungen: Raids, geteilte Chats, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte. Ein Klick auf einen Namen vergleicht ihn mit dem
-        jeweiligen Spieler.
+        Klick auf einen Namen = vergleichen{" "}
+        <Explain label="Was als Verbindung zählt">
+          Wie auf der Seite Verbindungen: Raids, geteilte Chats, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte.
+        </Explain>
       </p>
       <dl className="grid st-figs">
         <div className="box st-fig" data-tone="white">

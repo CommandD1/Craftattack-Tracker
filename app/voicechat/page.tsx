@@ -1,4 +1,6 @@
 import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
+import { Mic, VolumeX } from "lucide-react";
+import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -59,9 +61,12 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
     <>
       <PageHead eyebrow="Community" title="Voicechat">
         <p className="lead">
-          Wer war mit wem in einer Gruppe von Simple Voice Chat? Gelesen aus der Gruppenliste am Bildschirmrand in den Stream-Aufnahmen
-          {first && last ? ` (${utcDmFmt.format(new Date(`${first}T12:00:00Z`))} bis ${utcDmFmt.format(new Date(`${last}T12:00:00Z`))})` : ""}. Zu sehen ist nur, was ein
-          Streamer im Bild hatte, während er auf dem Server war – die echten Zeiten sind eher länger.
+          Wer war mit wem in einer Gruppe von Simple Voice Chat?{" "}
+          <Explain label="Woher die Daten kommen">
+            Gelesen aus der Gruppenliste am Bildschirmrand in den Stream-Aufnahmen
+            {first && last ? ` (${utcDmFmt.format(new Date(`${first}T12:00:00Z`))} bis ${utcDmFmt.format(new Date(`${last}T12:00:00Z`))})` : ""}. Zu sehen ist nur, was
+            ein Streamer im Bild hatte, während er auf dem Server war – die echten Zeiten sind eher länger.
+          </Explain>
         </p>
         <p className="muted">
           Stand {dmTimeFmt.format(new Date(v.made))} Uhr ·{" "}
@@ -137,8 +142,14 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
       {!sel && (
       <Section title="Spieler" tone="white" wrap="stack">
         <p className="vc-note">
-          Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler. „Spricht“ = Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv), „hört
-          nicht zu“ = durchgestrichener Lautsprecher am Kopf.
+          <span title="Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv)">
+            <Mic size={16} aria-hidden /> spricht
+          </span>{" "}
+          ·{" "}
+          <span title="Durchgestrichener Lautsprecher am Kopf">
+            <VolumeX size={16} aria-hidden /> hört nicht zu
+          </span>{" "}
+          <Explain label="Was gezählt wird">Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler.</Explain>
         </p>
         <ShowMore height={900} label="Spieler">
           <div className="vc-scroll">

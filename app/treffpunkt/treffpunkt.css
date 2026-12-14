@@ -39,3 +39,9 @@ html[data-theme="dark"] .wb__mark { border-color: var(--ink); box-shadow: 0 0 0 
 .wb__mark[data-kind="raid"], .wb__mark[data-kind="chats"] { background: var(--twitch); color: #fff; }
 .wb__mark[data-kind="users"] { background: #ffd166; }
 .wb__mark:hover, .wb__mark:focus-visible { transform: translateX(-50%) translateY(-2px); box-shadow: 2px 2px 0 var(--diamond); }
+
+/* Legende unter dem Lead: Symbol + Stichwort, Erklärung im Tooltip */
+.tp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.tp-legend li { display: inline-flex; align-items: center; gap: 5px; cursor: help; }
+.tp-legend__live { display: inline-block; width: 16px; height: 16px; border: 3px solid var(--twitch); border-radius: 3px; }
+.tp-legend__green { color: var(--grass); }

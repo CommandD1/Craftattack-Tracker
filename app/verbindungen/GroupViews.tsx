@@ -295,7 +295,9 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
 
       <div className="section-head" style={{ marginTop: 40 }}>
         <h3 className="t-2">Wer mit wem</h3>
-        <p className="muted">Zeile → Spalte: was der Spieler links dem oben tut (Raids, Nachrichten, geteilter Chat). Je dunkler, desto mehr. Feld überfahren für Details.</p>
+        <p className="muted" title="Was der Spieler links dem oben tut (Raids, Nachrichten, geteilter Chat). Je dunkler, desto mehr; Feld überfahren für Details.">
+          Zeile → Spalte, dunkler = mehr
+        </p>
       </div>
       <Matrix g={g} analysis={analysis} name={name} byId={byId} onHover={setHover} />
 

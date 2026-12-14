@@ -1,5 +1,6 @@
 import { Bar, DayChart, StackBar, WeekHeatmap, lineMax, type Segment } from "@/components/HubCharts";
 import { Fig } from "@/components/Fig";
+import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -461,8 +462,11 @@ function Kopf({ v }: { v: TwitchView }) {
   return (
     <PageHead eyebrow="Streams" title={player ? `${pname} auf Twitch` : "Twitch"}>
       <p className="lead">
-        {player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}: wer gerade live ist, wann und wie lange gestreamt wird, wie viele
-        zuschauen und was Subs und Bits einbringen. Gezählt wird, solange ein Streamer gleichzeitig auf dem Server ist; Streams daneben stehen getrennt.
+        {player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}.{" "}
+        <Explain label="Was gezählt wird">
+          Wer gerade live ist, wann und wie lange gestreamt wird, wie viele zuschauen und was Subs und Bits einbringen. Gezählt wird, solange ein Streamer
+          gleichzeitig auf dem Server ist; Streams daneben stehen getrennt.
+        </Explain>
       </p>
       <div className="yt-pick">
         <PlayerPickNav players={pick} value={player} base="/twitch" label="Streamer" />
@@ -521,21 +525,19 @@ function StundenJeTag({ v }: { v: TwitchView }) {
   return (
     <Section id="tw-tage" title="Stream-Stunden je Tag" tone="paper">
       <p className="yt-lead">
-        {player ? `${pname} war` : "Die Streamer waren"} insgesamt <strong>{dec((total.s + fillTotal.s) / 3600, 0)} h</strong> live, davon{" "}
-        <strong>{dec((total.so + fillTotal.so) / 3600, 0)} h</strong> ({total.s + fillTotal.s > 0 ? Math.round(((total.so + fillTotal.so) / (total.s + fillTotal.s)) * 100) : 0} %) auf
-        dem Server.
-        {busiest && busiest.on + busiest.fillOn > 0 ? ` Am meisten am ${long(busiest.day)} mit ${dec(busiest.on + busiest.fillOn, 0)} h auf dem Server.` : ""}
-        {fillTotal.s > 0 &&
-          ` ${dec(fillTotal.s / 3600, 0)} h davon fallen in Zeiten, in denen der Tracker keine Twitch-Daten aufgezeichnet hat; sie stammen aus den Twitch-VODs. Ob auf dem Server, sagt dort der Titel, wenn auch die Server-Daten fehlen (am Offday 26.10. war niemand online).`}{" "}
-        Balken antippen für Einzelwerte.
+        <strong>{dec((total.s + fillTotal.s) / 3600, 0)} h</strong> live, davon <strong>{dec((total.so + fillTotal.so) / 3600, 0)} h</strong> (
+        {total.s + fillTotal.s > 0 ? Math.round(((total.so + fillTotal.so) / (total.s + fillTotal.s)) * 100) : 0} %) auf dem Server{" "}
+        <Explain label="Details zu den Stunden">
+          {player ? `${pname} war` : "Die Streamer waren"} insgesamt {dec((total.s + fillTotal.s) / 3600, 0)} h live.
+          {busiest && busiest.on + busiest.fillOn > 0 ? ` Am meisten am ${long(busiest.day)} mit ${dec(busiest.on + busiest.fillOn, 0)} h auf dem Server.` : ""}
+          {fillTotal.s > 0 &&
+            ` ${dec(fillTotal.s / 3600, 0)} h davon fallen in Zeiten, in denen der Tracker keine Twitch-Daten aufgezeichnet hat; sie stammen aus den Twitch-VODs. Ob auf dem Server, sagt dort der Titel, wenn auch die Server-Daten fehlen (am Offday 26.10. war niemand online).`}{" "}
+          Balken antippen für Einzelwerte.
+          {fillTotal.vh > 0 &&
+            ` Zuschauer in Tracker-Lücken sind geschätzt: Dort fehlen Zuschauerzahlen, also gilt der Ø des Streamers auf dem Server an diesem Tag (ohne Messwert an dem Tag: über die ganze Staffel). Das sind ${bigNum(fillTotal.vh)} der ${bigNum(total.vhOn + fillTotal.vh)} Zuschauerstunden; Werte mit nennenswertem Anteil stehen mit „≈“.`}
+        </Explain>
       </p>
       <StreamDays data={chartDays} href={dayHref} active={tag} />
-      {fillTotal.vh > 0 && (
-        <p className="tw-est">
-          Zuschauer in Tracker-Lücken sind geschätzt: Dort fehlen Zuschauerzahlen, also gilt der Ø des Streamers auf dem Server an diesem Tag (ohne Messwert an dem Tag:
-          über die ganze Staffel). Das sind {bigNum(fillTotal.vh)} der {bigNum(total.vhOn + fillTotal.vh)} Zuschauerstunden; Werte mit nennenswertem Anteil stehen mit „≈“.
-        </p>
-      )}
     </Section>
   );
 }
@@ -586,8 +588,10 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
     !player && (
       <Section id="tw-streamer" title="Streamer" tone="paper">
         <p className="yt-lead">
-          Alle Teilnehmer, die auf dem Server gestreamt haben, nach Zuschauerstunden. „Server“ = Anteil ihrer Stream-Zeit auf dem Server. Name anklicken für die
-          Einzelansicht.
+          Nach Zuschauerstunden{" "}
+          <Explain label="Spalten">
+            Alle Teilnehmer, die auf dem Server gestreamt haben. „Server“ = Anteil ihrer Stream-Zeit auf dem Server. Name anklicken für die Einzelansicht.
+          </Explain>
         </p>
         <ShowMore height={720} label="Streamer">
           <DataTable
@@ -635,13 +639,11 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
 
 /** Streams des Gewählten bzw. die größten */
 function StreamListe({ v }: { v: TwitchView }) {
-  const { player, pname, shownStreams, topStreams } = v;
+  const { player, shownStreams, topStreams } = v;
   return (
     <Section id="tw-streams" title={player ? "Streams" : "Größte Streams"} tone="paper">
       <p className="yt-lead">
-        {player
-          ? `Alle CraftAttack-Streams von ${pname}, neueste zuerst. Zahlen gelten für die Zeit auf dem Server.`
-          : "Die 15 CraftAttack-Streams mit den meisten Zuschauerstunden auf dem Server."}
+        {player ? "Neueste zuerst, Zahlen nur für die Zeit auf dem Server." : "Die 15 mit den meisten Zuschauerstunden auf dem Server."}
       </p>
       <ShowMore height={720} label="Streams">
         <StreamTabelle list={player ? [...shownStreams].reverse() : topStreams} withPlayer={!player} v={v} />

@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Explain } from "@/components/Explain";
+import { Filter, MousePointerClick, UserRound } from "lucide-react";
 import { DataAge } from "@/components/DataAge";
 import { Fold } from "@/components/Fold";
 import { ShowMore } from "@/components/ShowMore";
@@ -82,8 +83,11 @@ async function Viewers({ searchParams }: { searchParams: PageProps<"/zuschauer">
         <CaFilter path="/zuschauer" sp={sp} mode={ca} />
         {ca !== "alle" && (
           <p className="muted">
-            Mit Filter zeigt der Tagesgraph nur Streamer, die an dem Tag auf CraftAttack online waren, und die Streamer-Ansicht nur Tage, an denen der Streamer
-            auf CraftAttack live war (live und gleichzeitig online). „Einer“ und „Beide“ unterscheiden sich nur bei den Wanderungen.
+            <Filter size={14} aria-hidden style={{ verticalAlign: -2 }} /> Filter aktiv{" "}
+            <Explain label="Was der Filter ändert">
+              Mit Filter zeigt der Tagesgraph nur Streamer, die an dem Tag auf CraftAttack online waren, und die Streamer-Ansicht nur Tage, an denen der Streamer
+              auf CraftAttack live war (live und gleichzeitig online). „Einer“ und „Beide“ unterscheiden sich nur bei den Wanderungen.
+            </Explain>
           </p>
         )}
       </PageHead>
@@ -244,10 +248,14 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
 
       <Fold id="zuschauer.raids" title="Wie viele Raid-Zuschauer bleiben">
         <div className="box" data-tone="white">
+          <dl className="grid st-figs">
+            <Fig tone="white" label="Raids" hint="Raids ab 50 Zuschauern">{num(rr.raids.length)}</Fig>
+            <Fig tone="white" label="kommen an" hint="Anteil der Raid-Zuschauer, die beim Ziel ankommen (Median)">{pct(rr.arrived)}</Fig>
+            <Fig tone="white" label="nach 10 Min" hint="Noch beim Ziel nach 10 Minuten">{pct(at(10))}</Fig>
+            <Fig tone="white" label="nach 60 Min" hint="Noch beim Ziel nach 60 Minuten">{pct(at(60))}</Fig>
+          </dl>
           <p className="muted">
-            {num(rr.raids.length)} Raids ab 50 Zuschauern. Im Median kommen {pct(rr.arrived)} an; nach 10 Min sind {pct(at(10))} noch da, nach 60 Min{" "}
-            {pct(at(60))}.{" "}
-            <Explain>
+            <Explain label="Wie gemessen">
               Gemessen am Ziel: Stand vorher gegen den Stand je Minute danach, abzüglich des Trends, den das Ziel vorher hatte. Nur Raids, bei denen das Ziel
               durchgehend live war und keinen weiteren Raid in dieser Stunde bekam.
             </Explain>
@@ -537,7 +545,14 @@ function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<Ret
       <DayNav days={pd.days} current={pd.day} mk={dayHref} />
       <div className="box" data-tone="white">
         <p className="muted">
-          {pd.vods.length > 0 ? "Klick in den Graphen öffnet das VOD an dieser Stelle, Klick auf einen Kopf den Tag des anderen. " : "Klick auf einen Kopf öffnet den Tag des anderen. "}
+          {pd.vods.length > 0 && (
+            <span title="Klick in den Graphen öffnet das VOD an dieser Stelle" style={{ marginRight: 12, cursor: "help" }}>
+              <MousePointerClick size={14} aria-hidden style={{ verticalAlign: -2 }} /> VOD
+            </span>
+          )}
+          <span title="Klick auf einen Kopf öffnet den Tag des anderen" style={{ marginRight: 12, cursor: "help" }}>
+            <UserRound size={14} aria-hidden style={{ verticalAlign: -2 }} /> Tag des anderen
+          </span>
           <Explain label="Trend, Ausschlag, Hype">
             Trend: gleitender Median über 25 Minuten. Ausschlag: kurz deutlich über oder unter dem Trend, kommt gleich wieder zurück (oft Twitch-Zählung,
             Werbepause, Clip). Hype bzw. Absturz: Das Niveau ändert sich in 45 Minuten deutlich stärker als sonst bei diesem Streamalter, um diese Uhrzeit

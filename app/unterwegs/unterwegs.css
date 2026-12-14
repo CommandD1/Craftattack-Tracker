@@ -23,3 +23,8 @@
 .uw-map__place text { fill: #fff; font-weight: 700 }
 .uw-map figcaption { margin-top: 8px; font-size: 0.85rem }
 .uw-places { display: grid; gap: 4px; margin: 12px 0 0; padding-left: 1.6em; font-variant-numeric: tabular-nums }
+
+/* Inhalt als Symbolreihe unter dem Lead */
+.uw-icons { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
+.uw-icons span { display: inline-flex; align-items: center; gap: 4px; }
+.uw-note svg { vertical-align: -3px; }

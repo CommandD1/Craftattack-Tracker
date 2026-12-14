@@ -97,8 +97,11 @@ async function Stats(props: PageProps<"/statistik">) {
     <>
       <PageHead eyebrow="Alles, was der Tracker je gemessen hat" title="Statistik">
         <p>
-          Verläufe über die gesamte Laufzeit seit {dateTime(since)} und die Rekorde dazu, alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen
-          auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe und Rekorde.
+          Verläufe und Rekorde seit {dateTime(since)}.{" "}
+          <Explain label="Was hier steht">
+            Alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe
+            und Rekorde.
+          </Explain>
         </p>
         {picker}
       </PageHead>

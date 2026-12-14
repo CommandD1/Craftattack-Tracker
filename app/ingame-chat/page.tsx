@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { BedDouble, Flag, ScanText } from "lucide-react";
 import { DataTable } from "@/components/DataTable";
+import { Explain } from "@/components/Explain";
 import { DayPicker } from "@/components/DayPicker";
 import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
@@ -56,7 +58,10 @@ async function Inner(props: PageProps<"/ingame-chat">) {
       <PageHead eyebrow="Community" title="Ingame-Chat">
         <p className="lead">Was die Spieler sich auf CraftAttack in den Minecraft-Chat geschrieben haben.</p>
         <p className="ic-note">
-          Automatisch aus Streams gelesen: unvollständig, Fehler möglich. Falsch gelesen? Die Fahne neben einer Nachricht meldet sie.{" "}
+          <ScanText size={16} aria-hidden /> aus Streams gelesen · <Flag size={16} aria-hidden /> = Fehler melden{" "}
+          <Explain label="Wie zuverlässig ist das?">
+            Automatisch aus Streams gelesen: unvollständig, Fehler möglich. Falsch gelesen? Die Fahne neben einer Nachricht meldet sie.
+          </Explain>{" "}
           <Link href="/so-funktionierts#ingame-chat">So funktioniert’s</Link>
         </p>
       </PageHead>
@@ -69,9 +74,11 @@ async function Inner(props: PageProps<"/ingame-chat">) {
               <span>mal</span>
             </p>
             <p className="ic-hero__t">
-              schrieben {num(l.players)} Spieler „liege wie“: die Bitte, sich ins Bett zu legen, damit die Nacht übersprungen wird. Schlafen
-              genug Spieler gleichzeitig, wird es in Minecraft sofort Tag. Das ist jede {num(Math.round(1 / l.share))}. Nachricht im Chat. Mitgezählt ist
-              auch „lay like“.
+              <BedDouble size={20} aria-hidden /> schrieben {num(l.players)} Spieler „liege wie“ – jede {num(Math.round(1 / l.share))}. Nachricht.{" "}
+              <Explain label="Was heißt „liege wie“?">
+                Die Bitte, sich ins Bett zu legen, damit die Nacht übersprungen wird. Schlafen genug Spieler gleichzeitig, wird es in Minecraft sofort Tag.
+                Mitgezählt ist auch „lay like“.
+              </Explain>
             </p>
           </div>
           <div className="ic-mc ic-mc--hero" aria-label="Die ersten Male">
@@ -176,9 +183,23 @@ async function Inner(props: PageProps<"/ingame-chat">) {
         <div className="ic-sleep box" data-tone="white">
           <h3 className="t-3">Und, gehen sie schlafen?</h3>
           <p>
-            {l.leaves.after > l.leaves.before * 1.2 ? "Ja, öfter als sonst." : "Eher nicht."} In den zehn Minuten nach dem Beginn einer Welle mit mindestens drei Spielern
-            gingen insgesamt {num(l.leaves.after)}-mal Spieler offline, in den zehn Minuten davor {num(l.leaves.before)}-mal.
+            {l.leaves.after > l.leaves.before * 1.2 ? "Ja, öfter als sonst." : "Eher nicht."}{" "}
+            <Explain label="Wie gezählt">
+              Offline gegangene Spieler in den zehn Minuten vor und nach dem Beginn einer Welle mit mindestens drei Spielern.
+            </Explain>
           </p>
+          <div className="ic-sleep__bars" aria-label="Spieler offline, zehn Minuten vor und nach einer Welle">
+            {[
+              ["davor", l.leaves.before],
+              ["danach", l.leaves.after],
+            ].map(([label, n]) => (
+              <div key={label as string} title={`${num(n as number)}-mal offline in den zehn Minuten ${label}`}>
+                <span>{label}</span>
+                <i style={{ width: `${(100 * (n as number)) / Math.max(1, l.leaves.before, l.leaves.after)}%` }} />
+                <b>{num(n as number)}</b>
+              </div>
+            ))}
+          </div>
         </div>
 
         <details className="ic-more">

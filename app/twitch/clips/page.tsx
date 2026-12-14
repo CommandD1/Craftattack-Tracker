@@ -1,5 +1,6 @@
 import { Bar } from "@/components/HubCharts";
 import { Fig } from "@/components/Fig";
+import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -115,8 +116,11 @@ async function Clips(props: PageProps<"/twitch/clips">) {
     <div className="tw-page">
       <PageHead eyebrow={<><Link href={`/twitch${player ? `?spieler=${P}` : ""}`}>Twitch</Link> · Clips</>} title={player ? `Clips von ${pname}` : "Twitch-Clips"}>
         <p className="lead">
-          Clips sind das, was die Zuschauer festhalten wollten. Gezählt werden Clips aus Streams auf dem Server. Ein Moment = Clips desselben Streams im Abstand von
-          höchstens 90 Sekunden; entscheidend ist, wie viele <em>verschiedene</em> Leute ihn geclippt haben. Bots wie Fossabot zählen nicht als Clipper.
+          Was die Zuschauer festhalten wollten.{" "}
+          <Explain label="Was gezählt wird">
+            Gezählt werden Clips aus Streams auf dem Server. Ein Moment = Clips desselben Streams im Abstand von höchstens 90 Sekunden; entscheidend ist, wie viele{" "}
+            <em>verschiedene</em> Leute ihn geclippt haben. Bots wie Fossabot zählen nicht als Clipper.
+          </Explain>
         </p>
         <div className="yt-pick">
           <PlayerPickNav players={pick} value={player} base="/twitch/clips" label="Streamer" />
@@ -137,7 +141,9 @@ async function Clips(props: PageProps<"/twitch/clips">) {
       </Section>
 
       <Section id="cl-momente" title="Meistgeclippte Momente" tone="paper">
-        <p className="yt-lead">Nach Zahl der verschiedenen Clipper. Das Bild zeigt den meistgesehenen Clip des Moments, ein Klick öffnet ihn auf Twitch.</p>
+        <p className="yt-lead">
+          Nach Zahl der verschiedenen Clipper <Explain label="Bild">Das Bild zeigt den meistgesehenen Clip des Moments, ein Klick öffnet ihn auf Twitch.</Explain>
+        </p>
         {data.topMoments.length ? (
           <ShowMore height={900} label="Momente">
             <ul className="clips">{data.topMoments.map((m) => moment(m, !player))}</ul>
@@ -150,8 +156,11 @@ async function Clips(props: PageProps<"/twitch/clips">) {
       {data.shared.length > 0 && (
         <Section id="cl-gemeinsam" title="Gemeinsame Momente" tone="paper">
           <p className="yt-lead">
-            Wurde auf mindestens drei Streams innerhalb weniger Minuten geclippt (je mindestens 3 Clipper), war es vermutlich ein Ereignis, das mehrere gemeinsam erlebt
-            haben – hier aus jedem Blickwinkel.
+            Ein Ereignis aus jedem Blickwinkel{" "}
+            <Explain label="Wann ein Moment gemeinsam ist">
+              Wurde auf mindestens drei Streams innerhalb weniger Minuten geclippt (je mindestens 3 Clipper), war es vermutlich ein Ereignis, das mehrere gemeinsam erlebt
+              haben.
+            </Explain>
           </p>
           <ol className="cl-shared">
             {data.shared.map((s) => (
@@ -179,7 +188,8 @@ async function Clips(props: PageProps<"/twitch/clips">) {
       {!player && (
         <Section id="cl-streamer" title="Streamer" tone="paper">
           <p className="yt-lead">
-            Nach Zahl der verschiedenen Clipper. „Top 5“ = Anteil der Clips von den fünf fleißigsten Clippern: hoch heißt, eine kleine Stammgruppe clippt fast alles.
+            Nach Zahl der verschiedenen Clipper{" "}
+            <Explain label="Spalte „Top 5“">„Top 5“ = Anteil der Clips von den fünf fleißigsten Clippern: hoch heißt, eine kleine Stammgruppe clippt fast alles.</Explain>
           </p>
           <ShowMore height={720} label="Streamer">
             <DataTable

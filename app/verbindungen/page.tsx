@@ -1,6 +1,7 @@
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { Explain } from "@/components/Explain";
+import { MessageCircle, MessagesSquare, Mic, Rocket, Type } from "lucide-react";
 import { DataAge } from "@/components/DataAge";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -38,9 +39,25 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
   return (
     <>
       <PageHead eyebrow="Community" title="Verbindungen" tone="amethyst">
-        <p>
-          Wer wen raidet, gemeinsam im geteilten Chat oder im Voicechat ist, im Titel nennt oder im Chat des anderen schreibt: als Netz oder nach Distanz, für alle oder für
-          einen ausgewählten Spieler, eingeteilt in Gruppen.{" "}
+        <p className="lead">Wer mit wem verbunden ist – als Netz oder nach Distanz.</p>
+        <ul className="lead-kinds" aria-label="Was als Verbindung zählt">
+          <li title="Raids von einem Stream in den anderen">
+            <Rocket size={16} aria-hidden /> Raids
+          </li>
+          <li title="Gemeinsam im geteilten Twitch-Chat (Stream Together)">
+            <MessagesSquare size={16} aria-hidden /> Geteilter Chat
+          </li>
+          <li title="Zeit in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen">
+            <Mic size={16} aria-hidden /> Voicechat
+          </li>
+          <li title="Nennt den anderen im Streamtitel">
+            <Type size={16} aria-hidden /> Titel
+          </li>
+          <li title="Schreibt im Twitch-Chat des anderen">
+            <MessageCircle size={16} aria-hidden /> Chat
+          </li>
+        </ul>
+        <p className="muted">
           <Explain>
             Alle Einstellungen gelten für beide Ansichten, ein ausgewählter Spieler bleibt beim Wechsel ausgewählt. <b>Verbindungen</b>: je enger die
             Verbindung, desto dicker die Linie und desto näher die Köpfe; mit Spieler seine Verbindungen. <b>Distanz</b>: wer allen am nächsten steht; mit Spieler

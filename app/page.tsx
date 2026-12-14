@@ -126,8 +126,8 @@ function Kopf({ v }: { v: DashboardView }) {
           />
         </h1>
         <p>
-          Wer ist drauf, wer streamt, wer stirbt – und <strong>wann</strong> genau. Der Tracker merkt sich
-          jede Änderung der offiziellen Stats und macht daraus eine Chronik.
+          Wer ist drauf, wer streamt, wer stirbt – und <strong>wann</strong> genau.{" "}
+          <Explain label="Wie das funktioniert">Der Tracker merkt sich jede Änderung der offiziellen Stats und macht daraus eine Chronik.</Explain>
         </p>
         <p>
           <Link className="btn btn--small" data-tone="white" href="/rueckblick">

@@ -1,3 +1,4 @@
+import { Explain } from "@/components/Explain";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
@@ -89,10 +90,12 @@ async function Raids(props: PageProps<"/raids">) {
   return (
     <>
       <PageHead eyebrow={<><Link href="/twitch">Twitch</Link> · Raids</>} title="Wer raidet wen?">
-        <p>
-          Gebende und Bekommende nach Anzahl und Zuschauern – gemessen an den Gelegenheiten: Wer gerade live war, hätte das Ziel sein können. Gruppen und Abstand kommen aus dem
-          Netz ohne Raids (geteilte Chats, Voicechat, Titel, Nachrichten), damit Raids sich nicht selbst zur Gruppe machen. Erfasst werden nur Raids zwischen
-          CraftAttack-Spielern; Raids an andere Kanäle sieht der Tracker nicht.
+        <p className="lead">
+          Wer gibt, wer bekommt – gemessen an den Gelegenheiten.{" "}
+          <Explain label="Wie gemessen">
+            Wer gerade live war, hätte das Ziel sein können. Gruppen und Abstand kommen aus dem Netz ohne Raids (geteilte Chats, Voicechat, Titel, Nachrichten),
+            damit Raids sich nicht selbst zur Gruppe machen. Erfasst werden nur Raids zwischen CraftAttack-Spielern; Raids an andere Kanäle sieht der Tracker nicht.
+          </Explain>
         </p>
         <CaFilter path="/raids" sp={sp} mode={ca} />
       </PageHead>
@@ -196,8 +199,8 @@ async function Raids(props: PageProps<"/raids">) {
         <div className="vs-two">
           <div className="box" data-tone="white">
             <h3 className="t-3">Gruppe und Abstand</h3>
-            <p className="muted" style={{ marginBottom: 12 }}>
-              Wohin Raids an Erfasste gingen, verglichen mit einem zufälligen Raid an einen der gerade Live-Spieler (schwarzer Strich). Abstand = Schritte im Netz ohne Raids.
+            <p className="muted" style={{ marginBottom: 12 }} title="Wohin Raids an Erfasste gingen, verglichen mit einem zufälligen Raid an einen der gerade Live-Spieler. Abstand = Schritte im Netz ohne Raids.">
+              Balken = tatsächlich, schwarzer Strich = Zufall
             </p>
             <dl className="vs-compare">
               {[
@@ -225,8 +228,8 @@ async function Raids(props: PageProps<"/raids">) {
 
         <div className="box" data-tone="white">
           <h3 className="t-3">Wer → wen</h3>
-          <p className="muted" style={{ marginBottom: 8 }}>
-            Raids zwischen erfassten Spielern: Zeilen raiden, Spalten werden geraidet, Kreisfläche = Anzahl. Klick öffnet den neuesten Raid des Paars.
+          <p className="muted" style={{ marginBottom: 8 }} title="Raids zwischen erfassten Spielern; Klick öffnet den neuesten Raid des Paars">
+            Zeile raidet → Spalte · Kreis = Anzahl
           </p>
           <PairMatrix matrix={a.pairs} names={names} giver={top((p) => p.given).id} receiver={top((p) => p.received).id} hrefBase="/ereignis/" noun="Raids" />
         </div>

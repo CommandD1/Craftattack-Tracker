@@ -1,6 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
 import { duration, num, percent } from "@/lib/ui/format";
@@ -74,7 +75,12 @@ export function ViewerSection({ d, names }: { d: CompareData; names: Names }) {
       </div>
       <div className="box" data-tone="paper">
         <h3 className="eyebrow">Zuschauer-Wanderung</h3>
-        <p className="muted cmp-note">Wie viele Zuschauer über die Staffel nach Stream-Ende, Raid oder Einbruch beim anderen wieder auftauchten – geschätzt aus den Zuschauerzahlen wie auf der Zuschauer-Seite.</p>
+        <p className="muted cmp-note">
+          Zuschauer, die beim anderen wieder auftauchten{" "}
+          <Explain label="Wie geschätzt">
+            Über die Staffel nach Stream-Ende, Raid oder Einbruch beim anderen – geschätzt aus den Zuschauerzahlen wie auf der Zuschauer-Seite.
+          </Explain>
+        </p>
         <SideTable
           d={d}
           head={[`${d.a.name} → ${d.b.name}`, `${d.b.name} → ${d.a.name}`]}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ControlHints } from "./ControlHints";
+import { Target } from "lucide-react";
 import { playerHref } from "@/lib/ui/playerHref";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -219,12 +221,12 @@ export function CentralRings({
             )}
           </p>
         ) : (
-          <p className="muted">
-            Je weiter innen, desto näher steht der Spieler im Schnitt allen
-            anderen. Linien: Verbindungen, Farbe nach der stärksten Art. Kopf
-            überfahren zeigt nur seine, anklicken wählt ihn aus, Rechtsklick
-            öffnet das Profil. Ziehen verschiebt, Strg + Mausrad zoomt.
-          </p>
+          <div>
+            <p className="muted" title="Linien: Verbindungen, Farbe nach der stärksten Art">
+              <Target size={14} aria-hidden style={{ verticalAlign: -2 }} /> Innen = im Schnitt allen am nächsten
+            </p>
+            <ControlHints hover="Kopf überfahren zeigt nur seine Verbindungen" click="Kopf anklicken wählt ihn aus" />
+          </div>
         )}
       </div>
     </div>

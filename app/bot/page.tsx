@@ -1,6 +1,8 @@
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Info, Mail } from "lucide-react";
+import { Icon } from "@/components/Icons";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Über den Tracker-Bot" };
@@ -14,8 +16,7 @@ export default function BotInfo() {
     <>
       <PageHead eyebrow="Für Betreiber" title="Über den Tracker-Bot">
         <p>
-          <code>actracker</code> ist der Datensammler hinter dieser Seite, einem Fanprojekt zu CraftAttack 14. Er fragt die öffentliche API von craftattack.one ab und
-          baut daraus Verläufe, Bestenlisten und Statistiken für die Community.
+          <code>actracker</code> sammelt die Daten dieses Fanprojekts zu CraftAttack 14 aus der öffentlichen API von craftattack.one.
         </p>
       </PageHead>
 
@@ -75,12 +76,17 @@ export default function BotInfo() {
             <h2 className="t-3" id="kontakt-h">
               Kontakt
             </h2>
-            <p>
-              Zu viele Anfragen, falsche Zeiten, lieber ein anderer Weg? Eine Nachricht an <a href="mailto:hello@hxo.dev">hello@hxo.dev</a> oder ein Issue auf{" "}
+            <p>Zu viele Anfragen oder falsche Zeiten? Die Abfragerate wird gern angepasst.</p>
+            <p style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center" }}>
+              <a href="mailto:hello@hxo.dev">
+                <Mail size={16} aria-hidden /> hello@hxo.dev
+              </a>
               <a href="https://github.com/CommandD1/Craftattack-Tracker" target="_blank" rel="noopener">
-                GitHub
-              </a>{" "}
-              genügt, die Abfragerate wird gern angepasst. Wie die Seite die Daten verarbeitet, steht unter <Link href="/so-funktionierts">So funktioniert’s</Link>.
+                <Icon.github width={16} height={16} aria-hidden /> Issue auf GitHub
+              </a>
+              <Link href="/so-funktionierts">
+                <Info size={16} aria-hidden /> So funktioniert’s
+              </Link>
             </p>
           </section>
         </div>

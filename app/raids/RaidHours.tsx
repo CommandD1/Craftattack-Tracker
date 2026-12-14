@@ -1,5 +1,6 @@
 "use client";
 
+import { MousePointer2 } from "lucide-react";
 import { useState } from "react";
 import { num } from "@/lib/ui/format";
 
@@ -80,7 +81,9 @@ export function RaidHours({ hours }: { hours: { h: number; inGroup: number; outG
             {rate(h) !== null ? `${Math.round(rate(h)! * 100)} %` : "–"} von {num(h.ends)} Stream-Enden mit Gelegenheit
           </>
         ) : (
-          "Überfahren zeigt die Stunde. Die kleinen Balken unten: Anteil der Stream-Enden, die mit einem Raid an Erfasste endeten."
+          <span title="Die kleinen Balken unten: Anteil der Stream-Enden, die mit einem Raid an Erfasste endeten">
+            <MousePointer2 size={14} aria-hidden style={{ verticalAlign: -2 }} /> Stunde überfahren
+          </span>
         )}
       </p>
     </div>

@@ -1,3 +1,4 @@
+import { Coins, Eye, Star, Tv, UserPlus } from "lucide-react";
 import { getActiveSharedChatSessions } from "@/lib/twitch/chatStore";
 import { getStreamTotals } from "@/lib/twitch/earnings";
 import { getStreamFollowerGains } from "@/lib/twitch/streamFollowers";
@@ -107,12 +108,23 @@ export async function LiveStreams({ live, names }: { live: PlayerState[]; names:
   return (
     <>
       {live.length > 1 && (
-        <p className="tw-live-sum">
-          <strong className="num">{num(live.length)}</strong> Streams, davon <strong className="num">{num(live.filter((p) => p.online).length)}</strong> auf dem Server ·{" "}
-          <strong className="num">{num(viewersAll)}</strong> Zuschauer, davon <strong className="num">{num(viewersOn)}</strong> bei Streamern auf dem Server ·{" "}
-          <strong className="num">{num(sum((p) => streamTotals.get(p.id)?.subs ?? 0))}</strong> Subs, <strong className="num">{num(sum((p) => followerGains.get(p.id) ?? 0))}</strong>{" "}
-          Follower und <strong className="num">{eur(sum((p) => streamTotals.get(p.id)?.eur ?? 0))}</strong> geschätzte Einnahmen seit Beginn der laufenden Streams
-        </p>
+        <ul className="tw-live-sum" aria-label="Alle laufenden Streams zusammen">
+          <li title={`${num(live.length)} Streams, davon ${num(live.filter((p) => p.online).length)} auf dem Server`}>
+            <Tv size={16} aria-hidden /> <strong className="num">{num(live.length)}</strong> <small>({num(live.filter((p) => p.online).length)} Server)</small>
+          </li>
+          <li title={`${num(viewersAll)} Zuschauer, davon ${num(viewersOn)} bei Streamern auf dem Server`}>
+            <Eye size={16} aria-hidden /> <strong className="num">{num(viewersAll)}</strong> <small>({num(viewersOn)} Server)</small>
+          </li>
+          <li title="Subs seit Beginn der laufenden Streams">
+            <Star size={16} aria-hidden /> <strong className="num">{num(sum((p) => streamTotals.get(p.id)?.subs ?? 0))}</strong>
+          </li>
+          <li title="Neue Follower seit Beginn der laufenden Streams">
+            <UserPlus size={16} aria-hidden /> <strong className="num">{num(sum((p) => followerGains.get(p.id) ?? 0))}</strong>
+          </li>
+          <li title="Geschätzte Einnahmen seit Beginn der laufenden Streams">
+            <Coins size={16} aria-hidden /> <strong className="num">{eur(sum((p) => streamTotals.get(p.id)?.eur ?? 0))}</strong>
+          </li>
+        </ul>
       )}
       {on.length > 0 ? cards(on) : <p className="st-online__empty">Gerade streamt niemand auf dem Server.</p>}
       {off.length > 0 && (

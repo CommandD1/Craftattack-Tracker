@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
@@ -37,8 +38,11 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
     <>
       <PageHead eyebrow="Server" title="Weltkarte">
         <p className="lead">
-          Wo auf CraftAttack gespielt wurde. Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, alle zehn Sekunden. Zu sehen sind nur
-          Spieler, die ihre Koordinaten einblenden, und nur, während sie live waren.
+          Wo auf CraftAttack gespielt wurde.{" "}
+          <Explain label="Woher die Positionen kommen">
+            Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, alle zehn Sekunden. Zu sehen sind nur Spieler, die ihre Koordinaten
+            einblenden, und nur, während sie live waren.
+          </Explain>
         </p>
         <p>
           {index?.n ? <>Stand {dMonthFmt.format(index.until * 1000)}. </> : null}<Link href="/so-funktionierts#weltkarte">So funktioniert’s</Link>

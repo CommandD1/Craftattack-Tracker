@@ -227,8 +227,11 @@ export async function VoiceSection({ params }: { params: Params }) {
         }
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Wer mit {p.name} in einer Gruppe von Simple Voice Chat war, gelesen aus der Gruppenliste in Stream-Aufnahmen. Zu sehen ist nur, was ein gescannter
-          Streamer im Bild hatte – die echte Zeit ist eher länger.
+          Wer mit {p.name} im Voicechat war.{" "}
+          <Explain label="Woher die Daten kommen">
+            Gruppen von Simple Voice Chat, gelesen aus der Gruppenliste in Stream-Aufnahmen. Zu sehen ist nur, was ein gescannter Streamer im Bild hatte – die
+            echte Zeit ist eher länger.
+          </Explain>
         </p>
         <dl className="grid st-figs st-figs--auto">
           {tiles.map((t) => (

@@ -24,3 +24,7 @@
 .wm-wps__dot { width: 12px; height: 12px; outline: 2px solid var(--ink); flex: none }
 .wm-wps__when { color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: 0.8rem }
 .wm-wps__none { margin: 0 0 12px; color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: 0.9rem }
+
+/* Bedienhinweise als Symbole */
+.wm-hints { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+.wm-hints > span { display: inline-flex; align-items: center; gap: 4px; }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { DataTable } from "@/components/DataTable";
+import { Explain } from "@/components/Explain";
 import { Section } from "@/components/Section";
 import { ShowMore } from "@/components/ShowMore";
 import { Bar } from "@/components/HubCharts";
@@ -25,9 +26,11 @@ export function GeradeGeschaut({ v, week }: { v: YoutubeView; week: YtWeek }) {
   return (
     <Section id="yt-woche" title="Was gerade geschaut wird" tone="paper">
       <p className="yt-lead">
-        Neue Aufrufe je Tag seit {long(w.days[0].day)}
-        {player ? ` auf den Uploads von ${name(player)}` : ""}, nach Alter der Uploads: <strong>{Math.round(w.oldShare * 100)} %</strong> gehen an Uploads, die älter als
-        einen Monat sind. Erfasst wird der Stand jeden Tag kurz nach Mitternacht, erst seit dem 6.12.2026.
+        <strong>{Math.round(w.oldShare * 100)} %</strong> der neuen Aufrufe gehen an Uploads, die älter als einen Monat sind{" "}
+        <Explain label="Was gezählt wird">
+          Neue Aufrufe je Tag seit {long(w.days[0].day)}
+          {player ? ` auf den Uploads von ${name(player)}` : ""}, nach Alter der Uploads. Erfasst wird der Stand jeden Tag kurz nach Mitternacht, erst seit dem 6.12.2026.
+        </Explain>
       </p>
       <div className="yt-wk" role="img" aria-label="Neue Aufrufe je Tag nach Alter der Uploads">
         {w.days.map((d) => {
@@ -111,9 +114,13 @@ export function UploadZeit({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-zeit" title="Wann ein Upload besser läuft" tone="paper">
       <p className="yt-lead">
-        Jeder Upload im Vergleich zu dem, was {player ? name(player) : "sein Creator"} im selben Format sonst bekommt (Median): +20 % heißt, Uploads zu dieser Zeit haben
-        typischerweise ein Fünftel mehr Aufrufe als üblich. Gezählt sind {num(t.video.n)} Videos und {num(t.short.n)} Shorts, die mindestens zwei Wochen alt sind. Zeiten
-        deutscher Zeit; die kleine Zahl ist die Anzahl Uploads.
+        Aufrufe im Vergleich zum Üblichen{" "}
+        <Explain label="Wie gelesen wird">
+          Jeder Upload im Vergleich zu dem, was {player ? name(player) : "sein Creator"} im selben Format sonst bekommt (Median): +20 % heißt, Uploads zu dieser Zeit
+          haben typischerweise ein Fünftel mehr Aufrufe als üblich. Gezählt sind {num(t.video.n)} Videos und {num(t.short.n)} Shorts, die mindestens zwei Wochen alt
+          sind. Zeiten deutscher Zeit; die kleine Zahl ist die Anzahl Uploads. Der Vergleich zeigt, was zusammen auftritt, nicht was es verursacht: Wer zu einer Zeit
+          hochlädt, macht oft auch andere Videos.
+        </Explain>
       </p>
       <div className="yt-two">
         <DataTable head={["Wochentag", ...head.slice(1)]}>
@@ -123,7 +130,6 @@ export function UploadZeit({ v }: { v: YoutubeView }) {
           <SlotRows labels={HOUR_BLOCKS.map((b) => b.label)} a={t.video.hours} b={t.short.hours} />
         </DataTable>
       </div>
-      <p className="yt-lead muted">Der Vergleich zeigt, was zusammen auftritt, nicht was es verursacht: Wer zu einer Zeit hochlädt, macht oft auch andere Videos.</p>
     </Section>
   );
 }
@@ -195,19 +201,20 @@ export function StreamZuVideo({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-dauer" title="Vom Stream zum Video" tone="paper">
       <p className="yt-lead">
-        Zeit vom Beginn des Twitch-Streams bis zum YouTube-Upload{player ? ` bei ${name(player)}` : ""}, nur für Uploads mit eindeutig erkanntem Stream (siehe unten).
         {vid.med !== null && (
           <>
-            {" "}
-            Geschnittene Videos erscheinen im Median nach <strong>{hours(vid.med)}</strong>
+            Videos nach <strong>{hours(vid.med)}</strong>
           </>
         )}
         {vod.med !== null && (
           <>
-            {vid.med !== null ? ", " : " "}hochgeladene Streams nach <strong>{hours(vod.med)}</strong>
+            {vid.med !== null ? ", " : ""}Streams nach <strong>{hours(vod.med)}</strong>
           </>
-        )}
-        . Der Stream selbst dauert davon meist schon einige Stunden.
+        )}{" "}
+        <Explain label="Was gemessen wird">
+          Zeit vom Beginn des Twitch-Streams bis zum YouTube-Upload{player ? ` bei ${name(player)}` : ""} (Median), nur für Uploads mit eindeutig erkanntem Stream.
+          Der Stream selbst dauert davon meist schon einige Stunden.
+        </Explain>
       </p>
       <div className="yt-two">
         <DataTable head={["Abstand", { label: "Videos", num: true }, "", { label: "Stream-VODs", num: true }, ""]}>

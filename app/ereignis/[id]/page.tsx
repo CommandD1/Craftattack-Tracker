@@ -1,6 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { berlinDay } from "@/lib/core/berlin";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -494,8 +495,10 @@ function Leiter({ v }: { v: DetailView }) {
       <div className="box" data-tone="white">
         <h3 className="t-3">Zusammenhänge: {d.related.label}</h3>
         <p className="muted" style={{ marginBottom: 8 }}>
-          Meilensteine und Ränge von {name} in „{d.related.label}“ über die Staffel – sie entstehen aus denselben Zuwächsen wie
-          dieses Ereignis. Klick öffnet sie.
+          Meilensteine und Ränge von {name} über die Staffel{" "}
+          <Explain label="Was das ist">
+            Meilensteine und Ränge in „{d.related.label}“ entstehen aus denselben Zuwächsen wie dieses Ereignis. Klick öffnet sie.
+          </Explain>
         </p>
         {/* Bei Meilensteinen zeigt „Wann noch“ dieselbe Treppe schon */}
         {milestones.length > 0 && e.type !== "milestone" && (
@@ -538,8 +541,11 @@ function PaarGespraeche({ v }: { v: DetailView }) {
       <div className="box" data-tone="white">
         <h3 className="t-3">Unterhaltung</h3>
         <p className="muted" style={{ marginBottom: 12 }}>
-          Was erfasste Spieler 45 Minuten davor bis danach im Chat von {pname(pair.receiver)} geschrieben haben – und was {pname(pair.receiver)} bei{" "}
-          {pname(pair.giver)} zurückschrieb (lila). Klick öffnet die Nachricht.
+          ±45 Min im Chat · <span style={{ color: "var(--twitch)" }}>lila</span> = Antwort{" "}
+          <Explain label="Was hier steht">
+            Was erfasste Spieler 45 Minuten davor bis danach im Chat von {pname(pair.receiver)} geschrieben haben – und was {pname(pair.receiver)} bei{" "}
+            {pname(pair.giver)} zurückschrieb (lila). Klick öffnet die Nachricht.
+          </Explain>
         </p>
         <ShowMore height={640} label="Nachrichten">
           <ul className="vs-talk">
@@ -619,8 +625,11 @@ function GleicherFortschritt({ v }: { v: DetailView }) {
         <p className="muted" style={{ marginBottom: 8 }}>
           {(() => {
             const pos = d.sameAchievement.findIndex((x) => x.player === e.player) + 1;
-            return `${num(d.sameAchievement.length)} Spieler, ${pos > 0 ? `${name} als ${pos}.` : ""} Jeder Kopf steht da, wo er den Fortschritt erreicht hat (Höhe = Reihenfolge). Nur vom Server gemeldete Erfolge, keine Vermutungen. Klick öffnet ihn.`;
+            return `${num(d.sameAchievement.length)} Spieler${pos > 0 ? `, ${name} als ${pos}.` : ""} `;
           })()}
+          <Explain label="So liest du die Grafik">
+            Jeder Kopf steht da, wo er den Fortschritt erreicht hat (Höhe = Reihenfolge). Nur vom Server gemeldete Erfolge, keine Vermutungen. Klick öffnet ihn.
+          </Explain>
         </p>
         <EventOccurrences
           points={d.sameAchievement.map((x, i) => [x.at, i + 1, i, i] as [number, number, number, number])}
