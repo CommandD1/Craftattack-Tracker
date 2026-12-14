@@ -61,9 +61,12 @@ export function getCostreamSpans(): Promise<CostreamSpan[]> {
     const db = await getDb();
     const [{ rows }, live] = await Promise.all([
       db.query<{ session_key: string; player: string; host: string | null; s: Date; e: Date }>(
-        `SELECT p.session_key, p.player, h.id AS host, p.started_at AS s, coalesce(p.ended_at, p.last_seen_at) AS e
-           FROM costream_presence p LEFT JOIN players h ON h.twitch_login = p.host_login
-          WHERE p.player IS NOT NULL`,
+        // `player` fehlt bei manchen Einträgen (v. a. beim Host) → über den Twitch-Login zuordnen
+        `SELECT p.session_key, coalesce(p.player, me.id) AS player, h.id AS host, p.started_at AS s, coalesce(p.ended_at, p.last_seen_at) AS e
+           FROM costream_presence p
+           LEFT JOIN players h ON lower(h.twitch_login) = lower(p.host_login)
+           LEFT JOIN players me ON lower(me.twitch_login) = lower(p.login)
+          WHERE coalesce(p.player, me.id) IS NOT NULL`,
       ),
       liveSpans(),
     ]);
