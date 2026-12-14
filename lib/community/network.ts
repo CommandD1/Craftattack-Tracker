@@ -18,7 +18,7 @@ export type Direction = "von" | "zu" | "gegenseitig";
 /** Stärke a → b und b → a nach den Faktoren `w` */
 export function directed(e: LinkCounts, w: Weights): { ab: number; ba: number } {
   const p = directedPoints(e, w);
-  const sum = (x: Weights) => x.raid + x.shared + x.voice + x.title + x.msgs;
+  const sum = (x: Weights) => x.raid + x.shared + x.costream + x.voice + x.title + x.msgs;
   return { ab: sum(p.ab), ba: sum(p.ba) };
 }
 

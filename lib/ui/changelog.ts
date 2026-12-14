@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Gemeinsam gestreamt",
+    text: "Wer mit wem über „Gemeinsam streamen“ live war: neue Verbindungsart, eigener Abschnitt im Spielerprofil und Ansicht im Zeitstrahl.",
+    href: "/zeitstrahl?ansicht=gemeinsam",
+  },
+  {
+    date: "14.12.",
     title: "Weltkarte ohne Verzögerung",
     text: "Positionen, Landschaft und Waypoints erscheinen jetzt ohne die bisherigen 14 Tage Wartezeit – sie waren ja im Stream zu sehen.",
     href: "/weltkarte",

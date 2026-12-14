@@ -11,6 +11,7 @@ import type { DailyNetwork } from "./dailyNetwork";
 import { getState } from "../core/store";
 import { loadAllSessions } from "../players/sessions";
 import { caPairTest, caSpans, onlineIndex, type CaMode } from "../players/onlineSpans";
+import { getCostreamSpans } from "../twitch/costreamPairs";
 
 /** Zeiträume für die Netz-Seiten */
 export const NETWORK_RANGES: { key: string; label: string; hours: number | null }[] = [
@@ -63,7 +64,7 @@ export interface ConnectionEdge extends LinkCounts {
 export async function getConnections(hours: number | null): Promise<ConnectionEdge[]> {
   const db = await getDb();
   const since = hours === null ? new Date(0) : new Date(Date.now() - hours * 3600_000);
-  const [raids, chats, messages, streams, players, voice] = await Promise.all([
+  const [raids, chats, messages, streams, players, voice, costream] = await Promise.all([
     db.query<{ src: string; dst: string; n: number; last: Date }>(
       `SELECT player AS src, meta->>'raidTargetPlayerId' AS dst, count(*)::int AS n, max(at) AS last
          FROM events
@@ -94,6 +95,7 @@ export async function getConnections(hours: number | null): Promise<ConnectionEd
     ),
     db.query<{ id: string; name: string; twitch_login: string | null; live: boolean }>(`SELECT id, name, twitch_login, live IS NOT NULL AS live FROM players`),
     voicePairDays(since),
+    getCostreamSpans(),
   ]);
 
   const pairs = new Map<string, ConnectionEdge>();
@@ -160,6 +162,13 @@ export async function getConnections(hours: number | null): Promise<ConnectionEd
     const e = pair(a, b);
     e.voiceSeconds = (e.voiceSeconds ?? 0) + s;
   }
+  for (const c of costream) {
+    const from = Math.max(c.from, since.getTime());
+    if (c.to <= from) continue;
+    const e = pair(c.a, c.b);
+    e.costreamSeconds = (e.costreamSeconds ?? 0) + Math.round((c.to - from) / 1000);
+    touch(e, new Date(c.to));
+  }
   return [...pairs.values()];
 }
 
@@ -208,7 +217,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
   const now = Date.now();
   const online = mode === "alle" ? null : onlineIndex(await loadAllSessions(), now);
   const pairOk = caPairTest(online, mode);
-  const [state, raidRows, chats, messageRows, streams, players, voice] = await Promise.all([
+  const [state, raidRows, chats, messageRows, streams, players, voice, costream] = await Promise.all([
     getState(),
     db.query<{ src: string; dst: string; at: Date }>(
       `SELECT player AS src, meta->>'raidTargetPlayerId' AS dst, at
@@ -226,6 +235,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
     ),
     db.query<{ id: string; name: string; twitch_login: string | null; live: boolean }>(`SELECT id, name, twitch_login, live IS NOT NULL AS live FROM players`),
     voicePairDays(new Date(0)),
+    getCostreamSpans(),
   ]);
   const known = (id: string) => Boolean(state.players[id]);
   // Je Tag zählen; mit Filter nur, wenn einer bzw. beide zu dem Zeitpunkt online waren
@@ -303,6 +313,15 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
     const e = row(day, a, b);
     e.voiceSeconds = (e.voiceSeconds ?? 0) + s;
   }
+  // Gemeinsam gestreamt: wie geteilter Chat nur die Zeit, die zum Modus passt
+  for (const c of costream) {
+    if (!known(c.a) || !known(c.b)) continue;
+    for (const [pa, pb] of caSpans(online, mode, c.a, c.b, c.from, c.to))
+      splitByBerlinDay(pa, pb, (day, a, b) => {
+        const e = row(day, c.a, c.b);
+        e.costreamSeconds = (e.costreamSeconds ?? 0) + Math.round((b - a) / 1000);
+      });
+  }
   const days = [...new Set([...rows.values()].map((r) => r.day))].sort();
   const ids = Object.keys(state.players).sort();
   const dayIx = new Map(days.map((d, i) => [d, i]));
@@ -323,6 +342,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
       r.msgsAB,
       r.msgsBA,
       r.voiceSeconds ?? 0,
+      r.costreamSeconds ?? 0,
     ]),
     now: nowPairs.map(([a, b]) => [idIx.get(a)!, idIx.get(b)!]),
   };

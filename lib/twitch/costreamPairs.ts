@@ -1,0 +1,99 @@
+import "server-only";
+import { getDb } from "../core/db";
+import { createSwrCache } from "../core/swrCache";
+
+/**
+ * „Gemeinsam gestreamt“ (Twitch Stream Together) als Zeitabschnitte je Paar. Grundlage: `costream_presence`
+ * (lib/twitch/costream.ts, minutengenau seit 13.11.2026). Twitch hält eine Sitzung bis zu 48 Std offen, auch wenn
+ * niemand live ist – gezählt wird deshalb nur, solange BEIDE live waren (stream_start/stream_end des Trackers).
+ */
+
+export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null };
+
+const swr = createSwrCache({ maxEntries: 2 });
+const TTL = 10 * 60_000;
+
+type Iv = [number, number];
+
+/** Schnittmenge zweier sortierter Abschnittslisten */
+function intersect(x: Iv[], y: Iv[]): Iv[] {
+  const out: Iv[] = [];
+  let i = 0, j = 0;
+  while (i < x.length && j < y.length) {
+    const a = Math.max(x[i][0], y[j][0]), b = Math.min(x[i][1], y[j][1]);
+    if (b > a) out.push([a, b]);
+    if (x[i][1] < y[j][1]) i++;
+    else j++;
+  }
+  return out;
+}
+
+/** Live-Abschnitte je Spieler aus stream_start/stream_end (laufender Stream bis jetzt, höchstens 24 Std ohne Ende) */
+async function liveSpans(): Promise<Map<string, Iv[]>> {
+  const db = await getDb();
+  const { rows } = await db.query<{ player: string; at: Date; type: string }>(
+    `SELECT player, at, type FROM events WHERE type IN ('stream_start', 'stream_end') AND player IS NOT NULL AND at >= '2026-11-12' ORDER BY player, at`,
+  );
+  const now = Date.now();
+  const out = new Map<string, Iv[]>();
+  let open: { player: string; at: number } | null = null;
+  const close = (to: number) => {
+    if (!open) return;
+    const list = out.get(open.player) ?? out.set(open.player, []).get(open.player)!;
+    list.push([open.at, Math.min(to, open.at + 24 * 3600_000)]);
+    open = null;
+  };
+  for (const r of rows) {
+    if (open && open.player !== r.player) close(now);
+    const t = r.at.getTime();
+    if (r.type === "stream_start") {
+      if (open) close(t);
+      open = { player: r.player, at: t };
+    } else close(t);
+  }
+  close(now);
+  return out;
+}
+
+/** Alle Abschnitte, in denen zwei Spieler gemeinsam live waren (a < b), zeitlich sortiert */
+export function getCostreamSpans(): Promise<CostreamSpan[]> {
+  return swr("spans", TTL, async () => {
+    const db = await getDb();
+    const [{ rows }, live] = await Promise.all([
+      db.query<{ session_key: string; player: string; host: string | null; s: Date; e: Date }>(
+        `SELECT p.session_key, p.player, h.id AS host, p.started_at AS s, coalesce(p.ended_at, p.last_seen_at) AS e
+           FROM costream_presence p LEFT JOIN players h ON h.twitch_login = p.host_login
+          WHERE p.player IS NOT NULL`,
+      ),
+      liveSpans(),
+    ]);
+    const bySession = new Map<string, typeof rows>();
+    for (const r of rows) (bySession.get(r.session_key) ?? bySession.set(r.session_key, []).get(r.session_key)!).push(r);
+    const out: CostreamSpan[] = [];
+    for (const ps of bySession.values())
+      for (let i = 0; i < ps.length; i++)
+        for (let j = i + 1; j < ps.length; j++) {
+          const [x, y] = ps[i].player < ps[j].player ? [ps[i], ps[j]] : [ps[j], ps[i]];
+          if (x.player === y.player) continue;
+          const from = Math.max(x.s.getTime(), y.s.getTime()), to = Math.min(x.e.getTime(), y.e.getTime());
+          if (to <= from) continue;
+          const both = intersect(intersect([[from, to]], live.get(x.player) ?? []), live.get(y.player) ?? []);
+          for (const [a, b] of both) if (b - a >= 60_000) out.push({ a: x.player, b: y.player, from: a, to: b, host: x.host ?? y.host ?? null });
+        }
+    return out.sort((p, q) => p.from - q.from);
+  });
+}
+
+/** Mit wem ein Spieler gemeinsam gestreamt hat: Partner, Sekunden, Anzahl Abschnitte, zuletzt; längste zuerst */
+export async function getCostreamPartners(id: string): Promise<{ partner: string; seconds: number; times: number; last: number }[]> {
+  const m = new Map<string, { partner: string; seconds: number; times: number; last: number }>();
+  for (const s of await getCostreamSpans()) {
+    if (s.a !== id && s.b !== id) continue;
+    const o = s.a === id ? s.b : s.a;
+    const e = m.get(o) ?? m.set(o, { partner: o, seconds: 0, times: 0, last: 0 }).get(o)!;
+    e.seconds += (s.to - s.from) / 1000;
+    e.times++;
+    e.last = Math.max(e.last, s.to);
+  }
+  return [...m.values()].sort((x, y) => y.seconds - x.seconds);
+}

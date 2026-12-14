@@ -7,7 +7,7 @@ import { ActivitySection, AdvancementsSection, DetailsSection, HighlightsSection
 import { ForecastSection } from "./ForecastSection";
 import { StatsSection } from "./StatsSection";
 import { ClipsSection, YoutubeSection } from "./VideoSections";
-import { ChatSection, NetworkSection, VoiceSection } from "./CommunitySections";
+import { ChatSection, CostreamSection, NetworkSection, VoiceSection } from "./CommunitySections";
 import { TimelineSection } from "./TimelineSection";
 import { IngameChatSection, WorldSection } from "./WorldChatSections";
 import "@/app/ingame-chat/ingameChat.css";
@@ -91,6 +91,9 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       </Suspense>
       <Suspense fallback={<SectionSkeleton title="Verbindungen" height={180} />}>
         <NetworkSection params={params} searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CostreamSection params={params} />
       </Suspense>
       <Suspense fallback={null}>
         <VoiceSection params={params} />
