@@ -15,7 +15,7 @@
 .uw-map svg { display: block; width: 100%; height: auto; max-height: 78vh; box-shadow: var(--outline); background: #14111c }
 .uw-map__bg { fill: #14111c }
 .uw-map__tile { image-rendering: pixelated; opacity: 0.85 }
-.uw-map__hot { fill: rgb(255 214 64 / 0.28); stroke: #ffd640; stroke-width: 0.25%; vector-effect: non-scaling-stroke }
+.uw-map__hot { fill: rgb(255 214 64 / 0.28); stroke: #ffd640; stroke-width: 2px; vector-effect: non-scaling-stroke }
 .uw-map__head rect { fill: #fff }
 .uw-map__head.is-me rect { fill: var(--gold) }
 .uw-map__head:hover rect, .uw-map__head:focus-visible rect { fill: var(--diamond) }

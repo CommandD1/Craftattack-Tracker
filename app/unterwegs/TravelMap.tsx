@@ -19,7 +19,7 @@ const TILE8 = 4096;
  * Übersichtskarte der Oberwelt als SVG: Landschaft (Kacheln der Stufe 8 aus /weltkarte), gemeinsame Orte als Kreise,
  * Köpfe an den Basen und – für einen gewählten Spieler – seine Lieblingsorte als Nummern.
  */
-export function TravelMap({ heads, hotspots, places, tiles }: { heads: MapHead[]; hotspots: Hotspot[]; places: Place[]; tiles: string[] }) {
+export function TravelMap({ heads, hotspots, places, tiles }: { heads: MapHead[]; hotspots: Hotspot[]; places: Place[]; /** Kacheln der Stufe 8 als „x_z“ (welt/index.json) */ tiles: string[] }) {
   const xs = [...heads.map((h) => h.x), ...hotspots.map((h) => h.x), ...places.map((p) => p.x)];
   const zs = [...heads.map((h) => h.z), ...hotspots.map((h) => h.z), ...places.map((p) => p.z)];
   if (!xs.length) return null;
@@ -34,14 +34,14 @@ export function TravelMap({ heads, hotspots, places, tiles }: { heads: MapHead[]
   const inView = (x: number, z: number) => x >= vx - unit && x <= vx + vw + unit && z >= vz - unit && z <= vz + vh + unit;
   const tileList = tiles
     .map((t) => t.split("_").map(Number))
-    .filter(([, tx, tz]) => tx * TILE8 < vx + vw && (tx + 1) * TILE8 > vx && tz * TILE8 < vz + vh && (tz + 1) * TILE8 > vz);
+    .filter(([tx, tz]) => tx * TILE8 < vx + vw && (tx + 1) * TILE8 > vx && tz * TILE8 < vz + vh && (tz + 1) * TILE8 > vz);
   const maxP = Math.max(1, ...hotspots.map((h) => h.players));
 
   return (
     <figure className="uw-map">
       <svg viewBox={`${vx} ${vz} ${vw} ${vh}`} role="img" aria-label="Karte der Oberwelt mit Basen und gemeinsamen Orten">
         <rect x={vx} y={vz} width={vw} height={vh} className="uw-map__bg" />
-        {tileList.map(([, tx, tz]) => (
+        {tileList.map(([tx, tz]) => (
           <image key={`${tx}_${tz}`} href={`/weltkarte/kachel/8_${tx}_${tz}`} x={tx * TILE8} y={tz * TILE8} width={TILE8} height={TILE8} preserveAspectRatio="none" className="uw-map__tile" />
         ))}
         {hotspots.filter((h) => inView(h.x, h.z)).map((h, i) => (
