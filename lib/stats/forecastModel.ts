@@ -22,7 +22,7 @@ export const FORECAST_EXTRA = [
 ] as const;
 export const FORECAST_KEYS = [...FORECAST_MAIN, ...FORECAST_EXTRA] as const;
 export type ForecastKey = (typeof FORECAST_KEYS)[number];
-const K = FORECAST_KEYS.length;
+/** Anzahl der Werte steht in den Daten selbst (Spielzeit immer an Stelle 0); so rechnet dasselbe Modell auch einzelne Listen */
 /** Index der Spielzeit (Sekunden) in FORECAST_KEYS */
 const PT = 0;
 
@@ -58,6 +58,7 @@ export interface Prepared {
 
 /** Lücken füllen: Zuwachs zwischen zwei bekannten Ständen nach Spielzeit der Tage dazwischen verteilen (sonst gleichmäßig) */
 export function prepare(p: PlayerDays, days: number): Prepared {
+  const K = p.values.length;
   const gains = Array.from({ length: K }, () => new Float64Array(days).fill(NaN));
   const level = Array.from({ length: K }, () => new Float64Array(days).fill(NaN));
   let first = days;
@@ -128,6 +129,7 @@ function sampler(p: Prepared, end: number, par: Params, day0Weekday: number): Sa
     });
     return c;
   });
+  const K = p.gains.length;
   const perHour = new Float64Array(K);
   for (let k = 0; k < K; k++) {
     let g = 0, h = 0;
@@ -228,6 +230,7 @@ const quant = (days: Int16Array | number[], runs: number): Quant | null => {
 export async function simulate(inp: SimInput, yieldFn?: () => Promise<void>): Promise<{ results: (PlayerForecast | null)[][]; trend: number }> {
   const { players, start, end, horizon, runs, par } = inp;
   const P = players.length;
+  const K = start[0]?.length ?? 0;
   const rand = rng(inp.seed ?? 12345);
   const samplers = players.map((p) => sampler(p, end, par, inp.day0Weekday));
   const trend = par.trend > 0 ? Math.pow(weeklyTrend(players, end), par.trend) : 1;
@@ -376,6 +379,7 @@ export interface Accuracy {
 /** Rückblick-Test: von früheren Stichtagen aus 7 Tage vorhersagen und mit dem echten Verlauf vergleichen */
 export async function backtest(players: Prepared[], days: number, day0Weekday: number, par: Params, cutsBack: number[], runs: number, yieldFn?: () => Promise<void>): Promise<Accuracy> {
   const H = 7;
+  const K = players[0]?.gains.length ?? 0;
   const err = new Float64Array(K), errNaive = new Float64Array(K);
   let inside = 0, total = 0, brier = 0, brierBase = 0, events = 0, ups = 0;
   const pending: [number, number][] = [];
