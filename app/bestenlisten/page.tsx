@@ -1,5 +1,6 @@
 import { ForecastMark } from "@/components/ForecastCards";
 import { getForecast } from "@/lib/stats/forecast";
+import { itemForecast, restForecast } from "@/lib/stats/forecastList";
 import { FORECAST_KEYS, type ForecastKey } from "@/lib/stats/forecastModel";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -9,13 +10,13 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { loadTracker } from "@/lib/core/data";
-import { ago, num } from "@/lib/ui/format";
+import { num } from "@/lib/ui/format";
 import { SOURCES } from "@/lib/ui/sources";
-import type { SpecialKey } from "@/lib/stats/leaderboards";
+import type { SpecialKey, TopCategory } from "@/lib/stats/leaderboards";
 import { BoardValue } from "@/components/BoardValue";
 import { BoardMove } from "@/components/BoardMove";
 import { passedPlayers } from "@/lib/stats/boardRows";
-import { isAfkKey, isBoardKey, listMetric, listRanksBefore, listRows, type ListKey, type ListRow } from "@/lib/stats/leaderboardRows";
+import { isAfkKey, listMetric, listRanksBefore, listRows, type ListKey, type ListRow } from "@/lib/stats/leaderboardRows";
 import type { Icon } from "@/components/Icons";
 import { HowLink } from "@/components/HowLink";
 import { ItemPicker } from "@/components/ItemPicker";
@@ -70,21 +71,27 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
   const b: LeaderboardMeta = key === "top" ? itemBoardMeta(item!.category, itemName) : LEADERBOARDS[key];
 
   const [{ rows, fmt }, fc] = await Promise.all([listRows(key, item, state, now), isForecastKey(key) ? getForecast().then((r) => r.value) : null]);
-  const people = fc ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, { name: p.name, uuid: p.uuid ?? undefined }])) : {};
-  const inApi = new Set((isBoardKey(key) ? (state.latest?.boards?.[key] ?? []) : []).map((e) => e.id));
+  // Einzelne Items und Vielfalt: Prognose erst jetzt rechnen (eine Stunde zwischengespeichert)
+  const current = () => new Map(rows.map((r) => [r.id, r.value]));
+  const lf = item
+    ? await itemForecast(item.category, item.key, current()).catch(() => null)
+    : key.startsWith("rest-")
+      ? await restForecast(key.slice("rest-".length) as TopCategory, current()).catch(() => null)
+      : null;
+  const forecastOf = (id: string) => (fc && isForecastKey(key) ? fc.players[id]?.[key] : lf?.players[id]);
+  const day0 = fc?.day0 ?? lf?.day0 ?? null;
+  const people = day0 ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, { name: p.name, uuid: p.uuid ?? undefined }])) : {};
   const graphMetric = listMetric(key, item);
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
   const spanHref = (s: Span) =>
     key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s, quelle);
   const meta = (e: ListRow) => {
+    // Listen mit Prognose: nur die nächste Bewegung
+    if (day0) return <ForecastMark f={forecastOf(e.id)} day0={day0} people={people} />;
     if (e.note) return e.note;
     if (isAfkKey(key)) return e.afkNow ? (key === "afk" ? "gerade AFK" : "farmt gerade") : "";
     if (key === "tracked") return e.online ? "läuft" : "";
-    // Ranglisten mit Prognose: nächste Bewegung statt Herkunft des Werts
-    if (fc && isForecastKey(key)) return <ForecastMark f={fc.players[e.id]?.[key]} day0={fc.day0} people={people} />;
-    if (isBoardKey(key) && inApi.has(e.id)) return "";
-    // Älter als eine Stunde: Stand dazuschreiben
-    return e.at && now - Date.parse(e.at) > 3600_000 ? `Stand ${ago(e.at, now)}` : "";
+    return "";
   };
 
   return { quelle, key, spanHref, span, options, item, hasMovement, b, rows, ranksBefore, meta, graphMetric, fmt };
