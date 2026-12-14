@@ -6,6 +6,7 @@ import { AFK_SNAPSHOT, AFK_SNAPSHOT_MS, computeAllAfkSpans } from "../players/af
 import { BOARD_TOTALS_MS, BOARD_TOTALS_SNAPSHOT, computeBoardTotals } from "../stats/totals";
 import { getRaidAnalysis } from "../community/raidAnalysis";
 import { AUDIENCE_SNAPSHOT, AUDIENCE_SNAPSHOT_MS, computeAudience } from "../community/thirdParties";
+import { getForecast } from "../stats/forecast";
 
 /**
  * Im Tracker: teure Auswertungen regelmäßig vorberechnen und ablegen (lib/core/snapshots.ts). Nacheinander, mit Pausen,
@@ -30,6 +31,8 @@ const JOBS: [string, () => Promise<unknown>][] = [
   ["Raids (beide online)", () => getRaidAnalysis("beide")],
   // Gemeinsames Publikum aller Kanalpaare (Spielervergleich), ca. 10 s Datenbank, stündlich
   ["Gemeinsames Publikum", () => snapshot(AUDIENCE_SNAPSHOT, computeAudience, AUDIENCE_SNAPSHOT_MS)],
+  // Ranglisten-Prognose (/prognose): Monte-Carlo, stündlich; einmal am Tag zusätzlich der Rückblick-Test (~10 s)
+  ["Prognose", () => getForecast()],
 ];
 
 let started = false;

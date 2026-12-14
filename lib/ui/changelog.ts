@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Prognose",
+    text: "Wann steigt wer einen Platz auf, wann wird jemand Erster? Eine Simulation der nächsten 60 Tage für alle neun Ranglisten, nach dem, wie viel und wie jeder zuletzt gespielt hat, mit Datum, Bereich und Wahrscheinlichkeit. Dazu ein Abschnitt auf jeder Spielerseite.",
+    href: "/prognose",
+  },
+  {
+    date: "14.12.",
     title: "Fortschritte",
     text: "Alle Minecraft-Fortschritte auf einer Seite: wer welchen zuerst hatte, wie viele Spieler ihn haben, die seltensten, die noch offenen, der Verlauf je Tag und die Rangliste. Mit Spielerauswahl und dem Fortschrittsbaum des Spielers.",
     href: "/fortschritte",

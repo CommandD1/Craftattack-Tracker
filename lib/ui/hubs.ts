@@ -41,6 +41,7 @@ export const HUBS: Hub[] = [
       { href: "/bestenlisten", label: "Bestenlisten" },
       { href: "/vergleich", label: "Vergleich" },
       { href: "/spielertypen", label: "Spielertypen" },
+      { href: "/prognose", label: "Prognose" },
     ],
   },
   {
