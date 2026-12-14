@@ -58,7 +58,8 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
   const players = rows.length;
   const gotOf = (id: string) => Math.max(ov.advs[id].got, ov.advs[id].eventTotal ?? 0);
   const reached = ADVANCEMENTS.filter((a) => gotOf(a.id) > 0);
-  const nobody = ADVANCEMENTS.filter((a) => gotOf(a.id) === 0);
+  // Wurzeln (Kategorien „Minecraft“, „Nether“ …) meldet das Spiel nie im Chat: nicht als offen zählen
+  const nobody = ADVANCEMENTS.filter((a) => a.parent && gotOf(a.id) === 0);
   const rare = reached
     .filter((a) => a.parent)
     .sort((a, b) => gotOf(a.id) - gotOf(b.id) || (ov.advs[a.id].first[0]?.at ?? 0) - (ov.advs[b.id].first[0]?.at ?? 0))
@@ -152,13 +153,13 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
             "",
           ]}
         >
-          {ADVANCEMENTS.filter((a) => a.cat === cat).map((a) => {
+          {ADVANCEMENTS.filter((a) => a.cat === cat && a.parent).map((a) => {
             const r = ov.advs[a.id];
             const g = gotOf(a.id);
             const mine = board?.mine[a.id];
             return (
               <tr key={a.id} className={`fs-row fs-row--${a.frame}`}>
-                <td className="fs-icon" style={{ paddingLeft: 4 + a.depth * 10 }}>
+                <td className="fs-icon" style={{ paddingLeft: 4 + (a.depth - 1) * 10 }}>
                   <AdvIcon index={a.icon} size={24} />
                 </td>
                 <td>
@@ -193,7 +194,8 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         </DataTable>
       </Section>
 
-      <Section title="Selten und offen" id="selten" tone="paper" wrap="fs-cols">
+      <Section title="Selten und offen" id="selten" tone="paper">
+        <div className="fs-cols">
         <div className="box" data-tone="white">
           <h3 className="t-3">Am seltensten erreicht</h3>
           <ol className="fs-list">
@@ -201,7 +203,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
               <li key={a.id}>
                 <AdvIcon index={a.icon} size={24} />
                 <span>
-                  <b>{a.title}</b> · {num(gotOf(a.id))} {gotOf(a.id) === 1 ? "Spieler" : "Spieler"}
+                  <b>{a.title}</b> · {num(gotOf(a.id))} Spieler
                   <br />
                   <span className="fs-who-list">{ov.advs[a.id].first.map((f) => name(f.player)).join(", ")}</span>
                 </span>
@@ -230,6 +232,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
           ) : (
             <p>Alle wurden schon erreicht.</p>
           )}
+        </div>
         </div>
       </Section>
 

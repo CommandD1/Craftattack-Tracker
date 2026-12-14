@@ -194,7 +194,8 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </dl>
       </Section>
 
-      <Section title="Woran gestorben wird" id="ursachen" tone="paper" wrap="td-cols">
+      <Section title="Woran gestorben wird" id="ursachen" tone="paper">
+        <div className="td-cols">
         <div className="box" data-tone="white">
           <h3 className="t-3">Ursachen</h3>
           <p className="td-note">Nur Tode mit Todesnachricht ({num(withMsg.length)}).</p>
@@ -227,6 +228,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
             </>
           )}
         </div>
+        </div>
       </Section>
 
       <Section title={sel ? `Tode von ${name(sel)} je Tag` : "Tode je Tag"} id="verlauf" tone="white">
@@ -250,7 +252,8 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         />
       </Section>
 
-      <Section title={sel ? `${name(sel)} gegen andere Spieler` : "Spieler gegen Spieler"} id="pvp" tone="paper" wrap="td-cols">
+      <Section title={sel ? `${name(sel)} gegen andere Spieler` : "Spieler gegen Spieler"} id="pvp" tone="paper">
+        <div className="td-cols">
         <div className="box" data-tone="white">
           <h3 className="t-3">Wer wen</h3>
           {pvpPairs.length ? (
@@ -300,6 +303,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           ) : (
             <p>Keine.</p>
           )}
+        </div>
         </div>
       </Section>
 
