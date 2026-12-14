@@ -185,3 +185,76 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
   }
   return { mine: statusOf(players[id], reported.get(id), chat.get(id), players), others, players: count };
 }
+
+export interface AdvPlayerRow {
+  id: string;
+  /** Gemeldet oder aus Streams gelesen */
+  got: number;
+  /** davon nur im Ingame-Chat gelesen */
+  chat: number;
+  /** Nur vermutet */
+  guess: number;
+  /** Herausforderungen (lila Rahmen), gemeldet oder gelesen */
+  challenges: number;
+  /** ms: jüngster gemeldeter oder gelesener */
+  last: number | null;
+  lastId: string | null;
+}
+
+export interface AdvRow {
+  /** Spieler mit gemeldet/gelesen, nur vermutet */
+  got: number;
+  guess: number;
+  /** Die ersten bis zu drei (gemeldet oder gelesen), früheste zuerst */
+  first: { player: string; at: number; ev?: string }[];
+  /** Laut Nether-/End-Event mindestens so viele (sicher), sonst null */
+  eventTotal: number | null;
+}
+
+export interface AdvOverview {
+  players: AdvPlayerRow[];
+  advs: Record<string, AdvRow>;
+  /** Zeitpunkte aller gemeldeten oder gelesenen Fortschritte (ms), für den Verlauf je Tag */
+  times: number[];
+}
+
+/** Alle Spieler auf einmal (Seite /fortschritte); gleiche Regeln wie das Spielerprofil */
+export async function getAdvancementOverview(players: Record<string, PlayerState>): Promise<AdvOverview> {
+  const [reported, chat] = await Promise.all([loadReported(), loadChatReads()]);
+  const advs: Record<string, AdvRow> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, { got: 0, guess: 0, first: [], eventTotal: EVENT_TOTAL.get(a.id) ?? null }]));
+  const rows: AdvPlayerRow[] = [];
+  const times: number[] = [];
+  for (const p of Object.values(players)) {
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players);
+    const row: AdvPlayerRow = { id: p.id, got: 0, chat: 0, guess: 0, challenges: 0, last: null, lastId: null };
+    for (const [aid, s] of Object.entries(st)) {
+      const a = advs[aid];
+      if (!a) continue;
+      const t = advTime(s);
+      if (t === undefined) {
+        a.guess++;
+        row.guess++;
+        continue;
+      }
+      a.got++;
+      row.got++;
+      if (s.at === undefined) row.chat++;
+      if (ADV_BY_ID.get(aid)?.frame === "challenge") row.challenges++;
+      if (row.last === null || t > row.last) {
+        row.last = t;
+        row.lastId = aid;
+      }
+      times.push(t);
+      a.first.push({ player: p.id, at: t, ...(s.ev ? { ev: s.ev } : {}) });
+    }
+    if (row.got || row.guess) rows.push(row);
+  }
+  for (const a of Object.values(advs)) {
+    a.first.sort((x, y) => x.at - y.at);
+    a.first.length = Math.min(a.first.length, 3);
+    // Die Event-Zahlen sind sicher und oft höher als das, was der Feed mitbekam
+    if (a.eventTotal && a.eventTotal > a.got) a.guess = Math.max(0, a.guess - (a.eventTotal - a.got));
+  }
+  rows.sort((a, b) => b.got - a.got || b.guess - a.guess);
+  return { players: rows, advs, times };
+}

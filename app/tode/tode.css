@@ -1,0 +1,50 @@
+/* /tode */
+.td-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
+.td-pick > :first-child { flex: 0 1 360px; min-width: 0 }
+.td-pick__links { margin: 0 }
+.td-pick__links a { color: inherit }
+.td-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px; align-items: start }
+.td-cols > .box { min-width: 0; display: grid; gap: 12px; align-content: start }
+.td-note { margin: 0; font-size: 0.9rem; color: color-mix(in srgb, currentColor 72%, transparent) }
+.td-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
+.td-dot { display: inline-block; flex: none; width: 12px; height: 12px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25) }
+.td-causes { width: 100%; border-collapse: collapse }
+.td-causes th { text-align: left; font-weight: 400; white-space: nowrap; padding: 4px 10px 4px 0 }
+.td-causes td { padding: 4px 6px }
+.td-causes__bar { width: 45% }
+.td-cell-bar { width: 140px }
+.td-list { display: grid; gap: 4px; margin: 0; padding-left: 1.6em }
+.td-list li > b, .td-list li > span + b { float: right; font-variant-numeric: tabular-nums }
+.td-weapons { font-size: 0.85rem }
+.td-feed { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.td-feed li { display: grid; grid-template-columns: 7.5em 12px 1fr auto; gap: 10px; align-items: center }
+.td-feed__links { display: flex; gap: 10px; font-size: 0.85rem }
+@media (width <= 640px) {
+  .td-feed li { grid-template-columns: 12px 1fr; }
+  .td-feed time { grid-column: 1 / -1 }
+  .td-feed__links { grid-column: 2 }
+}
+
+/* Farben je Ursache: Balken im Diagramm (fill), Legende, Punkte und Balken (background) */
+.td-c-fall { fill: #8a6a3b; background: #8a6a3b }
+.td-c-pvp { fill: var(--twitch); background: var(--twitch) }
+.td-c-mob { fill: var(--grass); background: var(--grass) }
+.td-c-explosion { fill: #d24a2a; background: #d24a2a }
+.td-c-named { fill: #c07ad8; background: #c07ad8 }
+.td-c-void { fill: #2b2440; background: #2b2440 }
+.td-c-elytra { fill: var(--diamond); background: var(--diamond) }
+.td-c-fire { fill: var(--gold); background: var(--gold) }
+.td-c-water { fill: #3b6fd8; background: #3b6fd8 }
+.td-c-other { fill: #9a9aa6; background: #9a9aa6 }
+.td-c-unknown, .td-c-null { fill: #cfcfd6; background: #cfcfd6 }
+.yt-bar.td-bar { background: transparent }
+.yt-bar.td-bar.td-c-fall i { background: #8a6a3b }
+.yt-bar.td-bar.td-c-pvp i { background: var(--twitch) }
+.yt-bar.td-bar.td-c-mob i { background: var(--grass) }
+.yt-bar.td-bar.td-c-explosion i { background: #d24a2a }
+.yt-bar.td-bar.td-c-named i { background: #c07ad8 }
+.yt-bar.td-bar.td-c-void i { background: #2b2440 }
+.yt-bar.td-bar.td-c-elytra i { background: var(--diamond) }
+.yt-bar.td-bar.td-c-fire i { background: var(--gold) }
+.yt-bar.td-bar.td-c-water i { background: #3b6fd8 }
+.yt-bar.td-bar.td-c-other i { background: #9a9aa6 }
