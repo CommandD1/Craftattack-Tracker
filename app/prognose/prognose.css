@@ -7,13 +7,13 @@
 
 /* Karten */
 .pg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px }
-.pg-card { display: grid; gap: 8px; align-content: start; padding: 12px 14px; background: var(--white); color: var(--fg); border: 3px solid var(--outline); box-shadow: 4px 4px 0 var(--drop) }
-.pg-card.is-first { border-color: var(--gold); box-shadow: 4px 4px 0 var(--gold) }
+.pg-card { --fg: var(--ink); display: grid; gap: 8px; align-content: start; padding: 12px 14px; margin: var(--px) calc(var(--px) * 2) calc(var(--px) * 2) var(--px); background: var(--white); color: var(--ink); box-shadow: var(--outline), var(--drop) }
+.pg-card.is-first { box-shadow: inset 0 calc(var(--px) * 2) 0 var(--gold), var(--outline), var(--drop) }
 .pg-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .pg-card header > a, .pg-card header > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: inherit; text-decoration: none }
 .pg-card header > a:hover { text-decoration: underline }
 .pg-rank { font-family: var(--font-display); font-size: 1.4rem; line-height: 1 }
-.pg-card.is-first .pg-rank { color: var(--gold) }
+.pg-card.is-first .pg-rank svg { color: var(--gold) }
 .pg-card footer { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--line); padding-top: 6px; font-size: 0.85rem }
 .pg-line { display: grid; grid-template-columns: 18px 24px auto 1fr; align-items: center; gap: 8px; min-height: 26px }
 .pg-line--top { grid-template-columns: 18px auto 1fr }
@@ -62,15 +62,15 @@
 .pg-axis { position: relative; height: 1.2em }
 .pg-axis span { position: absolute; white-space: nowrap }
 .pg-axis span:nth-child(2), .pg-axis span:nth-child(3) { transform: translateX(-50%) }
-.pg-lane { position: relative; height: 28px; background: linear-gradient(to bottom, transparent 13px, var(--line) 13px, var(--line) 15px, transparent 15px) }
+.pg-lane { position: relative; height: 34px; background: linear-gradient(to bottom, transparent 16px, var(--line) 16px, var(--line) 18px, transparent 18px) }
 .pg-lane__tick { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--line) }
-.pg-span { position: absolute; top: 11px; height: 6px; opacity: 0.35 }
+.pg-span { position: absolute; top: 14px; height: 6px; opacity: 0.35 }
 .pg-span--up { background: var(--grass) }
 .pg-span--down { background: var(--redstone) }
-.pg-mark { position: absolute; top: 2px; transform: translateX(-50%); line-height: 0; z-index: 1 }
+.pg-mark { position: absolute; top: 0; transform: translateX(-50%); line-height: 0; z-index: 1 }
 .pg-mark img { width: 22px; height: 22px; image-rendering: pixelated; outline: 2px solid var(--grass) }
 .pg-mark--down img { outline-color: var(--redstone) }
-.pg-mark--down { z-index: 2 }
+.pg-mark--down { z-index: 2; top: 10px }
 .pg-mark i { position: absolute; right: -6px; bottom: -4px; font-style: normal; font-size: 10px; line-height: 1; color: var(--grass) }
 .pg-mark--down i { color: var(--redstone) }
 .pg-mark:hover { z-index: 3 }
