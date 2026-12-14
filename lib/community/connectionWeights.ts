@@ -37,31 +37,50 @@ export interface LinkCounts {
 
 /**
  * Punkte bei Faktor 1: je Raid, je Stunde im geteilten Chat, je Stunde zusammen im Voicechat, je Stunde Stream mit
- * Namen im Titel und je Chat-Nachricht (10 Nachrichten = 1 Punkt). Geteilter Chat, Voicechat und Titel zählen nach
- * Zeit, nicht nach Anzahl. Voicechat nur 0,05 je Stunde (20 Std = 1 Punkt): zusammen gut 14.000 Paar-Stunden, enge Paare
- * über 100 Stunden – so trägt er im Ganzen etwa so viel bei wie Raids oder Chat-Nachrichten statt alles zu überdecken.
+ * Namen im Titel und je Chat-Nachricht (20 Nachrichten = 1 Punkt). Geteilter Chat, Voicechat und Titel zählen nach
+ * Zeit, nicht nach Anzahl.
+ *
+ * Abgestimmt am 14.12.2026 auf das Staffel-Netz: Mit allen Faktoren auf 1 trägt jede Art unter den 300 stärksten
+ * Verbindungen etwa ein Fünftel des Gewichts bei (vorher geteilter Chat 36 %, Voicechat 5 %). Voicechat ist breit
+ * gestreut (fast jedes Paar ein paar Minuten), geteilter Chat und Titel stecken fast ganz in einer WG mit Hunderten
+ * Stunden – deshalb zusätzlich das Knie unten.
  */
-export const BASE_POINTS: Weights = { raid: 1, shared: 0.5, voice: 0.05, title: 0.25, msgs: 0.1 };
+export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, voice: 0.12, title: 0.5, msgs: 0.05 };
 export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, voice: 1, title: 1, msgs: 1 };
 export const LINK_KINDS: LinkKind[] = ["raid", "shared", "voice", "title", "msgs"];
+
+/**
+ * Bis zu so vielen Punkten je Art und Paar zählt jede Einheit voll, darüber wächst es nur noch logarithmisch
+ * (40 P. → 34 P., 400 P. → 80 P.). So überdeckt ein Paar, das monatelang zusammen streamt, nicht das übrige Netz;
+ * die Reihenfolge der Paare bleibt gleich. Der Faktor wirkt danach, bleibt also voll wirksam.
+ */
+export const POINTS_KNEE = 20;
+const damp = (p: number) => (p <= POINTS_KNEE ? p : POINTS_KNEE * (1 + Math.log(p / POINTS_KNEE)));
 
 /** Leere Zählwerte für ein Paar */
 export function emptyLink(a: string, b: string): LinkCounts {
   return { a, b, raidsAB: 0, raidsBA: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, titleAB: 0, titleBA: 0, msgsAB: 0, msgsBA: 0, now: false };
 }
 
+/** Gedämpfte Punkte einer Art (beide Richtungen zusammen), anteilig auf die Richtungen verteilt */
+function split(ab: number, ba: number, base: number, w: number): [number, number] {
+  const sum = ab + ba;
+  if (!sum) return [0, 0];
+  const p = damp(sum * base) * w;
+  return [(p * ab) / sum, (p * ba) / sum];
+}
+
 /** Punkte je Richtung (a → b, b → a); geteilter Chat und Voicechat zählen für beide Seiten gleich */
 export function directedPoints(e: LinkCounts, w: Weights): { ab: Weights; ba: Weights } {
-  const shared = (e.chatSeconds / 3600) * BASE_POINTS.shared * w.shared;
-  const voice = ((e.voiceSeconds ?? 0) / 3600) * BASE_POINTS.voice * (w.voice ?? 1);
-  const side = (raids: number, title: number, msgs: number): Weights => ({
-    raid: raids * BASE_POINTS.raid * w.raid,
-    shared,
-    voice,
-    title: (title / 3600) * BASE_POINTS.title * w.title,
-    msgs: msgs * BASE_POINTS.msgs * w.msgs,
-  });
-  return { ab: side(e.raidsAB, e.titleAB, e.msgsAB), ba: side(e.raidsBA, e.titleBA, e.msgsBA) };
+  const shared = damp((e.chatSeconds / 3600) * BASE_POINTS.shared) * w.shared;
+  const voice = damp(((e.voiceSeconds ?? 0) / 3600) * BASE_POINTS.voice) * (w.voice ?? 1);
+  const [raidAB, raidBA] = split(e.raidsAB, e.raidsBA, BASE_POINTS.raid, w.raid);
+  const [titleAB, titleBA] = split(e.titleAB / 3600, e.titleBA / 3600, BASE_POINTS.title, w.title);
+  const [msgsAB, msgsBA] = split(e.msgsAB, e.msgsBA, BASE_POINTS.msgs, w.msgs);
+  return {
+    ab: { raid: raidAB, shared, voice, title: titleAB, msgs: msgsAB },
+    ba: { raid: raidBA, shared, voice, title: titleBA, msgs: msgsBA },
+  };
 }
 
 /** Punkte einer Verbindung je Art, mit den Faktoren `w` */
@@ -79,6 +98,8 @@ export function weigh(e: LinkCounts, w: Weights): { weight: number; kind: LinkKi
 
 /** So viele Nachrichten ergeben bei Faktor 1 einen Punkt */
 const MSGS_PER_POINT = Math.round(1 / BASE_POINTS.msgs);
+/** So viele Stunden Voicechat ergeben bei Faktor 1 einen Punkt */
+const VOICE_H_PER_POINT = Math.round(1 / BASE_POINTS.voice);
 
 /** Name, Farbe und Punkte-Erklärung je Art (Regler auf /verbindungen und den Gruppen-Seiten) */
 export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: string; unit: (w: number) => string }> = {
@@ -93,7 +114,7 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
     label: "Voicechat",
     color: "var(--amethyst)",
     hint: "Zeit in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (nur, was ein Streamer im Bild hatte), zählt für beide",
-    unit: (w) => `1 Std im Voicechat = ${dec2Fmt.format(BASE_POINTS.voice * w)} P.`,
+    unit: (w) => `${VOICE_H_PER_POINT} Std im Voicechat = ${dec2Fmt.format(VOICE_H_PER_POINT * BASE_POINTS.voice * w)} P.`,
   },
   title: {
     label: "Im Stream-Titel",
