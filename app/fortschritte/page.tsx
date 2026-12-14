@@ -19,7 +19,7 @@ import { dayKey, shiftDay } from "@/lib/core/days";
 import { SEASON_START_MS } from "@/lib/core/season";
 import { EVENT_DETAIL_BASE } from "@/lib/events/events";
 import { ADVANCEMENTS, ADV_BY_ID, ADV_CATEGORIES, type AdvCategory } from "@/lib/players/advancements";
-import { advTime, getAdvancementBoard, getAdvancementOverview } from "@/lib/players/playerAdvancements";
+import { advSure, getAdvancementBoard, getAdvancementOverview } from "@/lib/players/playerAdvancements";
 import { dMonTimeFmt, utcDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
@@ -168,7 +168,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
                   <br />
                   <span className="muted fs-desc">{a.desc}</span>
                 </td>
-                {sel && <td className="fs-mine">{mine ? (advTime(mine) ? "✓" : "?") : ""}</td>}
+                {sel && <td className="fs-mine">{mine ? (advSure(mine) ? "✓" : "?") : ""}</td>}
                 <td className="fs-first">
                   {r.first.length ? (
                     r.first.map((f, i) => (

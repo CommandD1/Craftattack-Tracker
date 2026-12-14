@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Tode und Fortschritte aus dem Ingame-Chat",
+    text: "Tode, die der Feed nicht gemeldet hat, bekommen ihre Ursache jetzt aus dem Ingame-Chat der Stream-Aufnahmen (markiert mit „Chat“). Fortschritte aus dem Chat erscheinen auch als Ereignisse.",
+    href: "/tode",
+  },
+  {
+    date: "14.12.",
     title: "Prognose",
     text: "Wann steigt wer einen Platz auf, wann wird jemand Erster? Eine Simulation der nächsten 60 Tage für alle neun Ranglisten, nach dem, wie viel und wie jeder zuletzt gespielt hat, mit Datum, Bereich und Wahrscheinlichkeit. Dazu ein Abschnitt auf jeder Spielerseite.",
     href: "/prognose",

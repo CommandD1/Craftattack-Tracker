@@ -3,8 +3,8 @@ import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 
 /**
- * Tode (/tode): alle Ereignisse `death`. Mit Todesnachricht (`meta.deathMessage`) nur, was der offizielle Feed
- * meldete; die übrigen kommen aus dem Anstieg der Todeszahl in den Statistiken (Ursache unbekannt, `delta` kann > 1
+ * Tode (/tode): alle Ereignisse `death`. Mit Todesnachricht (`meta.deathMessage`), was der offizielle Feed meldete
+ * oder was im Ingame-Chat von Stream-Aufnahmen zu lesen war (`meta.deathSource = "chat"`, lib/chat/chatScanEvents.ts); die übrigen kommen aus dem Anstieg der Todeszahl in den Statistiken (Ursache unbekannt, `delta` kann > 1
  * sein). Die Summe je Spieler steht in den offiziellen Statistiken (`stats.deaths`).
  */
 
@@ -38,6 +38,8 @@ export interface Death {
   /** Waffe mit eigenem Namen („[Pfanne]“) */
   weapon: string | null;
   vod: string | null;
+  /** Nachricht aus dem Ingame-Chat einer Stream-Aufnahme statt aus dem Feed */
+  chat: boolean;
 }
 
 /** Monster und Tiere von Minecraft (deutsche Namen wie in den Todesnachrichten); andere Namen = Namensschild oder Gast */
@@ -58,7 +60,7 @@ const MOBS = new Set(
  */
 export function classify(msg: string, killer: string | null, isPlayer: (name: string) => string | null = () => null): { cause: DeathCause; killer: string | null; mob: string | null; weapon: string | null } {
   const weapon = msg.match(/ mit \[([^\]]+)\]/)?.[1] ?? null;
-  let by = msg.match(/ (?:von|gegen) (.+?)(?: mit | (?:erschlagen|erschossen|zerschmettert|in die Luft gesprengt|getötet|geröstet|zum Absturz verdammt|aufgespießt|erstochen|gesprengt|verbrannt|zerquetscht)|$)/)?.[1] ?? null;
+  let by = msg.match(/ (?:von|gegen|vor) (.+?)(?: mit | (?:erschlagen|erschossen|zerschmettert|in die Luft gesprengt|getötet|geröstet|zum Absturz verdammt|aufgespießt|erstochen|gesprengt|verbrannt|zerquetscht)|$)/)?.[1] ?? null;
   // „stürzte von Ranken ab“, „fiel von einer Leiter“: Ort, kein Täter
   if (by && (by.startsWith("[") || /^einem? /.test(by) || / ab$/.test(by) || /(?:stürzte|fiel) von /.test(msg))) by = null;
   const asPlayer = !killer && by ? isPlayer(by) : null;
@@ -101,7 +103,8 @@ export function getDeaths(): Promise<Death[]> {
       const c = text ? classify(text, killer, isPlayer) : null;
       return {
         id: String(row.id),
-        at: row.at.getTime(),
+        // Chat kennt den Moment genauer als die Abfrage der Statistik
+        at: typeof m.chatAt === "string" ? Date.parse(m.chatAt) : row.at.getTime(),
         player: row.player,
         n: message ? 1 : Math.max(1, row.delta ?? 1),
         message: text,
@@ -109,7 +112,8 @@ export function getDeaths(): Promise<Death[]> {
         killer: c?.killer ?? killer,
         mob: c?.mob ?? null,
         weapon: c?.weapon ?? null,
-        vod: typeof m.vodUrl === "string" ? m.vodUrl : null,
+        vod: typeof m.chatVodUrl === "string" ? m.chatVodUrl : typeof m.vodUrl === "string" ? m.vodUrl : null,
+        chat: m.deathSource === "chat",
       };
     });
   });

@@ -48,3 +48,5 @@
 .yt-bar.td-bar.td-c-fire i { background: var(--gold) }
 .yt-bar.td-bar.td-c-water i { background: #3b6fd8 }
 .yt-bar.td-bar.td-c-other i { background: #9a9aa6 }
+/* Ursache aus dem Ingame-Chat einer Stream-Aufnahme */
+.td-chat { display: inline-block; margin-left: .4em; padding: 0 .35em; font-size: .72em; line-height: 1.5; vertical-align: .1em; border-radius: 3px; background: var(--twitch); color: var(--white); }
