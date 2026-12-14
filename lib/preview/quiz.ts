@@ -56,6 +56,8 @@ const shuffle = <T,>(a: T[]): T[] => {
 };
 const sample = <T,>(a: T[], n: number) => shuffle(a).slice(0, n);
 /** Schwierigkeit aus Verhältnis richtige / nächstbeste */
+/** Stunden lesbar, unter einer Stunde in Minuten */
+const hrs = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${num(Math.round(h))} h`);
 const levelOf = (best: number, next: number): 1 | 2 | 3 => (next <= 0 || best / next >= 1.6 ? 1 : best / next >= 1.15 ? 2 : 3);
 
 const BOARD: [BoardKey, string][] = [
@@ -175,7 +177,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     for (const d of deaths) {
       if (d.killer && d.cause === "pvp") byKiller.set(d.killer, (byKiller.get(d.killer) ?? 0) + 1);
       if (d.mob && d.cause === "mob") byMob.set(d.mob, (byMob.get(d.mob) ?? 0) + 1);
-      if (d.cause) {
+      if (d.cause && d.cause !== "other") {
         byCause.set(d.cause, (byCause.get(d.cause) ?? 0) + d.n);
         const m = perPlayer.get(d.player) ?? perPlayer.set(d.player, new Map()).get(d.player)!;
         m.set(d.cause, (m.get(d.cause) ?? 0) + 1);
@@ -296,7 +298,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const r = list.filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
       if (r.length < 4) continue;
       const opts = [r[0], ...sample(r.slice(1, 10), 3)];
-      out.push({ kind: "voice-partner", cat: "voice", level: levelOf(r[0][1], r[1][1]), q: `Mit wem war ${P(pid)!.name} am längsten im Voicechat?`, about: about(pid), opts: opts.map(([t, s]) => who(t, `${num(Math.round(s / 3600))} h`)), more: `/voicechat` });
+      out.push({ kind: "voice-partner", cat: "voice", level: levelOf(r[0][1], r[1][1]), q: `Mit wem war ${P(pid)!.name} am längsten im Voicechat?`, about: about(pid), opts: opts.map(([t, s]) => who(t, hrs(s / 3600))), more: `/voicechat` });
     }
   }
 
@@ -315,12 +317,12 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     for (const [pid, list] of sample([...meets].filter(([id, l]) => P(id) && l.length >= 4), 4)) {
       const r = list.filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
       if (r.length < 4) continue;
-      out.push({ kind: "treffen", cat: "welt", level: levelOf(r[0][1], r[1][1]), q: `Wen hat ${P(pid)!.name} in der Welt am häufigsten getroffen?`, about: about(pid), opts: [r[0], ...sample(r.slice(1, 10), 3)].map(([t, h]) => who(t, `${num(Math.round(h))} h`)), more: `/unterwegs?spieler=${pid}` });
+      out.push({ kind: "treffen", cat: "welt", level: levelOf(r[0][1], r[1][1]), q: `Wen hat ${P(pid)!.name} in der Welt am häufigsten getroffen?`, about: about(pid), opts: [r[0], ...sample(r.slice(1, 10), 3)].map(([t, h]) => who(t, hrs(h))), more: `/unterwegs?spieler=${pid}` });
     }
     if (wt.meets.length > 4) {
       const m = [...wt.meets].sort((a, b) => b.hours - a.hours);
       const pair = (x: (typeof m)[number]) => `${P(x.a)?.name ?? x.a} & ${P(x.b)?.name ?? x.b}`;
-      out.push({ kind: "paar", cat: "welt", level: levelOf(m[0].hours, m[1].hours), q: "Welche zwei waren in der Welt am meisten zusammen unterwegs?", opts: [m[0], ...sample(m.slice(1, 12), 3)].map((x) => ({ label: pair(x), value: `${num(Math.round(x.hours))} h` })), more: "/unterwegs" });
+      out.push({ kind: "paar", cat: "welt", level: levelOf(m[0].hours, m[1].hours), q: "Welche zwei waren in der Welt am meisten zusammen unterwegs?", opts: [m[0], ...sample(m.slice(1, 12), 3)].map((x) => ({ label: pair(x), value: hrs(x.hours) })), more: "/unterwegs" });
     }
   }
 
