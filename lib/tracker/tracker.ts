@@ -488,6 +488,10 @@ export const KNOWN_LOGINS: Record<string, string> = {
   mialilia: "mialiliaa",
   // Minecraft-Name ohne das letzte „e“; Stream „Mein Start bei Craftattack 14“ (7.12.)
   geschichtsfenstr: "geschichtsfenster",
+  // Neu seit 13.12.; die API liefert (noch) keinen Login. sakurayylive streamte am 13.12. „Ich bin in CraftAttack 14“,
+  // während Sakuray online war (Gastsuche); tyralinia = gleicher Name, deutscher Kanal
+  sakuray: "sakurayylive",
+  tyralinia: "tyralinia",
 };
 
 /**
