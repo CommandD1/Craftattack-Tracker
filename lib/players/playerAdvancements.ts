@@ -7,6 +7,7 @@ import { createSwrCache } from "../core/swrCache";
 import { ADVANCEMENTS, ADV_BY_ID } from "./advancements";
 import type { PlayerState } from "../core/types";
 import eventRaces from "./eventRaces.json";
+import { getDeaths } from "../stats/deaths";
 
 /**
  * Fortschritte je Spieler. Sicher ist nur, was der Feed von craftattack.one gemeldet hat (seit dem 10. Okt., und nur,
@@ -167,23 +168,39 @@ function fromStats(p: PlayerState, early: Early): [string, string][] {
 const ROOTS = ADVANCEMENTS.filter((a) => !a.parent);
 const SAME_AS: Record<string, string> = { "minecraft:nether/root": "minecraft:story/enter_the_nether", "minecraft:end/root": "minecraft:story/enter_the_end" };
 
-/** Wurzeln sicher ableiten: aus dem frühesten gemeldeten oder gelesenen Fortschritt im selben Tab, sonst aus Statistiken */
-function addRoots(st: Record<string, AdvStatus>, p: PlayerState | undefined) {
+/** Spieler, die schon einmal durch ein Wesen gestorben sind (Monster, Tier, benanntes Wesen) – reicht für „Abenteuer“ */
+function loadMobDeaths(): Promise<Set<string>> {
+  return swr("advancements-mobdeaths", 10 * 60_000, async () => new Set((await getDeaths()).filter((d) => d.mob).map((d) => d.player)));
+}
+
+/**
+ * Wurzeln sicher ableiten. Nether und Das Ende lösen genau dann aus wie „Wir müssen tiefer gehen“ bzw. „Das Ende?“
+ * (gleicher Zeitpunkt); sonst folgt jede Wurzel aus dem frühesten Fortschritt im selben Tab, „Landwirtschaft“ aus
+ * jedem Essen, „Abenteuer“ aus einem getöteten Wesen oder einem Tod durch ein Wesen.
+ */
+function addRoots(st: Record<string, AdvStatus>, p: PlayerState | undefined, mobDeath: boolean) {
+  const NEVER = "wird im Spiel nie gemeldet";
   for (const root of ROOTS) {
     if (st[root.id]) continue;
+    const same = SAME_AS[root.id] ? st[SAME_AS[root.id]] : undefined;
+    if (same && advTime(same) !== undefined) {
+      const title = ADV_BY_ID.get(SAME_AS[root.id])!.title;
+      st[root.id] = { ...(same.at !== undefined ? { at: same.at } : { chat: same.chat }), implied: `${NEVER}, löst aber zugleich mit „${title}“ aus` };
+      continue;
+    }
     let first: { t: number; title: string } | null = null;
     for (const [id, s] of Object.entries(st)) {
       const a = ADV_BY_ID.get(id);
       const t = advTime(s);
-      if (!a || t === undefined || (a.cat !== root.cat && SAME_AS[root.id] !== id)) continue;
+      if (!a || t === undefined || a.cat !== root.cat || id === root.id) continue;
       if (!first || t < first.t) first = { t, title: a.title };
     }
-    if (first) st[root.id] = { implied: `wird im Spiel nie gemeldet, folgt aber aus „${first.title}“` };
+    if (first) st[root.id] = { implied: `${NEVER}, folgt aber aus „${first.title}“` };
   }
   const s = (p?.stats ?? {}) as Record<string, number>;
-  if (!st["minecraft:husbandry/root"] && (s.foodEaten ?? 0) > 0) st["minecraft:husbandry/root"] = { implied: "wird im Spiel nie gemeldet, hat aber gegessen" };
-  if (!st["minecraft:adventure/root"] && ((s.mobsKilled ?? 0) > 0 || (s.deaths ?? 0) > 0))
-    st["minecraft:adventure/root"] = { implied: "wird im Spiel nie gemeldet, hat aber gekämpft oder ist gestorben" };
+  if (!st["minecraft:husbandry/root"] && (s.foodEaten ?? 0) > 0) st["minecraft:husbandry/root"] = { implied: `${NEVER}, hat aber gegessen` };
+  if (!st["minecraft:adventure/root"] && ((s.mobsKilled ?? 0) > 0 || mobDeath))
+    st["minecraft:adventure/root"] = { implied: `${NEVER}, hat aber ein Wesen getötet oder ist durch eines gestorben` };
 }
 
 /** Status aller Fortschritte für einen Spieler */
@@ -193,6 +210,7 @@ function statusOf(
   chat: Map<string, ChatRead> | undefined,
   names: Record<string, PlayerState>,
   early: Early | undefined,
+  mobDeath = false,
 ): Record<string, AdvStatus> {
   const st: Record<string, AdvStatus> = {};
   for (const [id, r] of reported ?? []) if (ADV_BY_ID.has(id)) st[id] = r.ev ? { at: r.at, ev: r.ev } : { at: r.at };
@@ -206,7 +224,7 @@ function statusOf(
       ...(Date.now() - c.at < VOD_MS ? { href: c.url } : {}),
     };
   }
-  addRoots(st, p);
+  addRoots(st, p, mobDeath);
   // Erst nach FEED_COMPLETE dabei: Der Feed hat alles gemeldet, es gibt nichts zu vermuten
   if (!early) return st;
   if (p) for (const [id, why] of fromStats(p, early)) if (ADV_BY_ID.has(id) && !st[id]) st[id] = { guess: why };
@@ -223,11 +241,11 @@ function statusOf(
 }
 
 export async function getAdvancementBoard(id: string, players: Record<string, PlayerState>): Promise<AdvancementBoard> {
-  const [reported, chat, early] = await Promise.all([loadReported(), loadChatReads(), loadEarly()]);
+  const [reported, chat, early, mobDeaths] = await Promise.all([loadReported(), loadChatReads(), loadEarly(), loadMobDeaths()]);
   const others: Record<string, [number, number]> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, [0, 0]]));
   let count = 0;
   for (const p of Object.values(players)) {
-    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id));
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id), mobDeaths.has(p.id));
     if (!Object.keys(st).length) continue;
     count++;
     for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][advSure(s) ? 0 : 1]++;
@@ -239,7 +257,7 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     o[1] = Math.max(0, Math.min(o[1], count - total));
     o[0] = Math.min(total, count);
   }
-  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id)), others, players: count };
+  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id), mobDeaths.has(id)), others, players: count };
 }
 
 export interface AdvPlayerRow {
@@ -276,18 +294,18 @@ export interface AdvOverview {
 
 /** Alle Spieler auf einmal (Seite /fortschritte); gleiche Regeln wie das Spielerprofil */
 export async function getAdvancementOverview(players: Record<string, PlayerState>): Promise<AdvOverview> {
-  const [reported, chat, early] = await Promise.all([loadReported(), loadChatReads(), loadEarly()]);
+  const [reported, chat, early, mobDeaths] = await Promise.all([loadReported(), loadChatReads(), loadEarly(), loadMobDeaths()]);
   const advs: Record<string, AdvRow> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, { got: 0, guess: 0, first: [], eventTotal: EVENT_TOTAL.get(a.id) ?? null }]));
   const rows: AdvPlayerRow[] = [];
   const times: number[] = [];
   for (const p of Object.values(players)) {
-    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id));
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id), mobDeaths.has(p.id));
     const row: AdvPlayerRow = { id: p.id, got: 0, chat: 0, guess: 0, challenges: 0, last: null, lastId: null };
     for (const [aid, s] of Object.entries(st)) {
       const a = advs[aid];
       if (!a) continue;
       const t = advTime(s);
-      if (s.implied) {
+      if (s.implied && t === undefined) {
         // sicher, aber ohne Zeitpunkt: zählt mit, nicht bei „Wer war zuerst“
         a.got++;
         row.got++;
