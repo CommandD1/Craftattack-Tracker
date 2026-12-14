@@ -209,6 +209,8 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "rvnxmango", id: "UCkA3AbDhz2opgaA0CDoGrNQ", title: "Manger" },
   { player: "rvnxmango", id: "UCl9h2O2Gfbj-njltH8gQsog", title: "RvNx Mango" },
   { player: "ryole", id: "UCX_ca0i6fdy6iqRVDDL-9nw", title: "Ryole" },
+  // 14.12.: Bewerbungsvideo „#ca14bewerbung“, „Ich bin Jannik, 24“ wie die Twitch-Beschreibung von sakurayylive
+  { player: "sakuray", id: "UCyo9xQmcR1ZtWzv3TseVkpQ", title: "Sakuray" },
   { player: "schradin", id: "UC3b8mXYwofPAoMhLWIc8THA", title: "Schradin React" },
   { player: "schradin", id: "UC5Ah1lP7yIMV4wdM094Cwtg", title: "MAXIMALSCHRADIN" },
   { player: "schradin", id: "UC7rcqY8SbwX9-qV6AOg3Ijg", title: "Schradin Uncut" },
