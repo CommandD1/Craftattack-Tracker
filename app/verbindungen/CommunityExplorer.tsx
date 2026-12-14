@@ -15,7 +15,7 @@ import type { GraphEdge, GraphNode } from "@/components/ConnectionGraph";
 import type { CommunityCtx } from "./communityCtx";
 import { sumDays, type DailyNetwork } from "@/lib/community/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
-import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, weigh } from "@/lib/community/connectionWeights";
+import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
 import { analyzeGroups, resolutionForCount } from "@/lib/community/groups";
 import { isMutual, type Direction } from "@/lib/community/network";
 import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
@@ -452,7 +452,7 @@ function Verteilung({ v }: { v: ExplorerView }) {
                 onChange={(e) => set({ weights: { ...s.weights, [k]: Number(e.target.value) } })}
                 aria-label={`Gewicht ${KIND_INFO[k].label}`}
                 aria-valuetext={w === 0 ? "aus" : `Faktor ${dec2Fmt.format(w)}`}
-                title={w === 0 ? "zählt nicht" : KIND_INFO[k].unit(w)}
+                title={w === 0 ? "zählt nicht" : `${KIND_INFO[k].unit(w)}; über ${POINTS_KNEE} P. je Paar wächst es langsamer`}
               />
               <b className="num">{w === 0 ? "aus" : `×${dec2Fmt.format(w)}`}</b>
             </div>
