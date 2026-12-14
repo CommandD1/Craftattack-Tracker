@@ -4,9 +4,9 @@ import Link from "next/link";
 import { CalendarDays, Crown, Dices, Target } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
-import { Chance, ForecastCards, Move, type Person } from "@/components/ForecastCards";
+import { Chance, ForecastCards, forecastIcon, forecastValue, Move, type Person } from "@/components/ForecastCards";
 import { Head } from "@/components/Head";
-import { BOARD_ICON, Icon } from "@/components/Icons";
+import { Icon } from "@/components/Icons";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
@@ -16,11 +16,12 @@ import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
 import { getForecast } from "@/lib/stats/forecast";
-import { FORECAST_KEYS, FORECAST_LABEL, type ForecastKey, type PlayerForecast, type Quant } from "@/lib/stats/forecastModel";
+import { FORECAST_EXTRA, FORECAST_KEYS, FORECAST_LABEL, FORECAST_MAIN, type ForecastKey, type PlayerForecast, type Quant } from "@/lib/stats/forecastModel";
 import { forecastDate } from "@/lib/stats/forecastText";
 import { dmTimeFmt } from "@/lib/ui/dateFormats";
-import { boardValue, num } from "@/lib/ui/format";
+import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
+import type { ExtraStatKey } from "@/lib/players/playerStats";
 import "./prognose.css";
 
 export const metadata: Metadata = {
@@ -80,8 +81,8 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
     ...board.filter((r) => r.f.top && r.f.top.p >= 0.02).map((r) => ({ id: r.id, p: r.f.top!.p })),
   ].sort((a, b) => b.p - a.p);
   const acc = fc.accuracy;
-  const better = acc ? 1 - Object.values(acc.vsNaive).reduce((s, v) => s + v, 0) / Object.values(acc.vsNaive).length : null;
-  const I = Icon[BOARD_ICON[key]];
+  const better = acc ? 1 - FORECAST_MAIN.reduce((s, k) => s + (acc.vsNaive[k] ?? 1), 0) / FORECAST_MAIN.length : null;
+  const I = Icon[forecastIcon(key)];
 
   return (
     <>
@@ -108,7 +109,8 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
       </Section>
 
       <Section title={FORECAST_LABEL[key]} id="rangliste" tone="white">
-        <SegLinks label="Rangliste" items={FORECAST_KEYS.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
+        <SegLinks label="Rangliste" items={FORECAST_MAIN.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
+        <SegLinks label="Weitere Werte" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
 
         <div className="pg-race">
           <h3 className="t-3">
@@ -142,11 +144,12 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
           </div>
           <ShowMore height={720} label="Spieler">
             {board.map(({ id, f }) => {
-              const v = state.players[id]?.stats[key];
+              const sp = state.players[id];
+              const v = (FORECAST_MAIN as readonly string[]).includes(key) ? sp?.stats[key as (typeof FORECAST_MAIN)[number]] : sp?.detail?.stats[key as ExtraStatKey];
               return (
                 <div key={id} className={`pg-board__row${id === sel ? " is-sel" : ""}`}>
                   <span className="pg-board__rank">{f.rank === 1 ? <Crown size={16} aria-label="1" /> : num(f.rank)}</span>
-                  <Link href={toPlayer(id)} className="pg-board__who" title={typeof v === "number" ? `${name(id)}: ${boardValue(key, v)}` : name(id)}>
+                  <Link href={toPlayer(id)} className="pg-board__who" title={typeof v === "number" ? `${name(id)}: ${forecastValue(key, v)}` : name(id)}>
                     <Head id={id} uuid={people[id]?.uuid} name={name(id)} size={24} decorative />
                     <span>{name(id)}</span>
                   </Link>
@@ -193,8 +196,8 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
               <Fig tone="white" label="geprüfte Vorhersagen">{num(acc.cases)}</Fig>
             </dl>
             <div className="pg-acc">
-              {FORECAST_KEYS.map((k) => {
-                const KI = Icon[BOARD_ICON[k]];
+              {FORECAST_KEYS.filter((k) => acc.vsNaive[k] !== undefined).map((k) => {
+                const KI = Icon[forecastIcon(k)];
                 const g = Math.max(0, 1 - acc.vsNaive[k]);
                 return (
                   <div key={k} title={`${FORECAST_LABEL[k]}: Fehler ${Math.round(g * 100)} % kleiner als einfaches Fortschreiben`}>

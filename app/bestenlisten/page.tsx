@@ -1,3 +1,6 @@
+import { ForecastMark } from "@/components/ForecastCards";
+import { getForecast } from "@/lib/stats/forecast";
+import { FORECAST_KEYS, type ForecastKey } from "@/lib/stats/forecastModel";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
@@ -66,7 +69,8 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
   const itemName = item ? (options[item.category]?.find((o) => o.key === item.key)?.name ?? item.key) : "";
   const b: LeaderboardMeta = key === "top" ? itemBoardMeta(item!.category, itemName) : LEADERBOARDS[key];
 
-  const { rows, fmt } = await listRows(key, item, state, now);
+  const [{ rows, fmt }, fc] = await Promise.all([listRows(key, item, state, now), isForecastKey(key) ? getForecast().then((r) => r.value) : null]);
+  const people = fc ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, { name: p.name, uuid: p.uuid ?? undefined }])) : {};
   const inApi = new Set((isBoardKey(key) ? (state.latest?.boards?.[key] ?? []) : []).map((e) => e.id));
   const graphMetric = listMetric(key, item);
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
@@ -76,7 +80,8 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
     if (e.note) return e.note;
     if (isAfkKey(key)) return e.afkNow ? (key === "afk" ? "gerade AFK" : "farmt gerade") : "";
     if (key === "tracked") return e.online ? "läuft" : "";
-    if (key === "playtimeSeconds") return inApi.has(e.id) ? "" : e.playtimeSource === "estimate" ? "geschätzt" : e.playtimeSource === "tracker" ? "Tracker" : "API-Wert";
+    // Ranglisten mit Prognose: nächste Bewegung statt Herkunft des Werts
+    if (fc && isForecastKey(key)) return <ForecastMark f={fc.players[e.id]?.[key]} day0={fc.day0} people={people} link={`/prognose?wert=${key}&spieler=${encodeURIComponent(e.id)}#rangliste`} />;
     if (isBoardKey(key) && inApi.has(e.id)) return "";
     // Älter als eine Stunde: Stand dazuschreiben
     return e.at && now - Date.parse(e.at) > 3600_000 ? `Stand ${ago(e.at, now)}` : "";
@@ -85,6 +90,7 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
   return { quelle, key, spanHref, span, options, item, hasMovement, b, rows, ranksBefore, meta, graphMetric, fmt };
 }
 type BoardView = Awaited<ReturnType<typeof loadBoard>>;
+const isForecastKey = (k: string): k is ForecastKey => (FORECAST_KEYS as readonly string[]).includes(k);
 
 async function Boards(props: PageProps<"/bestenlisten">) {
   const v = await loadBoard(props);

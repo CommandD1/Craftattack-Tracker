@@ -13,7 +13,14 @@
  * sagt aus früheren Ständen die jeweils nächsten 7 Tage voraus und wird an dem gemessen, was wirklich geschah.
  */
 
-export const FORECAST_KEYS = ["playtimeSeconds", "diamonds", "deaths", "blocksBroken", "mobsKilled", "distance", "damageDealt", "totemsUsed", "foodEaten"] as const;
+/** Die neun Ranglisten der API (Profil, Einstellungs-Test) */
+export const FORECAST_MAIN = ["playtimeSeconds", "diamonds", "deaths", "blocksBroken", "mobsKilled", "distance", "damageDealt", "totemsUsed", "foodEaten"] as const;
+/** Zusatzwerte aus /api/player (gleiche Namen wie EXTRA_STATS in lib/players/playerStats.ts, ohne AFK); Verlauf erst seit 21.10. */
+export const FORECAST_EXTRA = [
+  "blocksPlaced", "damageTaken", "raidsWon", "jumps", "distanceFallen", "sneakSeconds", "itemsCrafted", "itemsPickedUp", "itemsDropped",
+  "itemsEnchanted", "chestsOpened", "tradedWithVillagers", "animalsKilled", "animalsBred", "fishCaught", "bellsRung",
+] as const;
+export const FORECAST_KEYS = [...FORECAST_MAIN, ...FORECAST_EXTRA] as const;
 export type ForecastKey = (typeof FORECAST_KEYS)[number];
 const K = FORECAST_KEYS.length;
 /** Index der Spielzeit (Sekunden) in FORECAST_KEYS */
@@ -417,7 +424,8 @@ export async function backtest(players: Prepared[], days: number, day0Weekday: n
 export const PARAM_GRID: Params[] = [3, 7, 14, 28].flatMap((half) => [1, 3].flatMap((weekday) => [0, 1].map((trend) => ({ half, weekday, trend }))));
 
 export const score = (a: Accuracy) => {
-  const v = Object.values(a.vsNaive);
+  // nur die neun Ranglisten: die Zusatzwerte sollen die Einstellungen nicht verschieben
+  const v = FORECAST_MAIN.map((k) => a.vsNaive[k] ?? 1);
   return v.reduce((s, x) => s + x, 0) / v.length + Math.abs(a.coverage - 0.8) + (a.brierBase > 0 ? a.brier / a.brierBase : 1) * 0.5;
 };
 
@@ -432,4 +440,20 @@ export const FORECAST_LABEL: Record<ForecastKey, string> = {
   damageDealt: "Schaden",
   totemsUsed: "Totems",
   foodEaten: "Essen",
+  blocksPlaced: "Blöcke platziert",
+  damageTaken: "Schaden erlitten",
+  raidsWon: "Überfälle gewonnen",
+  jumps: "Sprünge",
+  distanceFallen: "Gefallen",
+  sneakSeconds: "Geschlichen",
+  itemsCrafted: "Items hergestellt",
+  itemsPickedUp: "Items aufgehoben",
+  itemsDropped: "Items fallen gelassen",
+  itemsEnchanted: "Items verzaubert",
+  chestsOpened: "Truhen geöffnet",
+  tradedWithVillagers: "Handel",
+  animalsKilled: "Tiere getötet",
+  animalsBred: "Tiere gezüchtet",
+  fishCaught: "Fische gefangen",
+  bellsRung: "Glocken geläutet",
 };

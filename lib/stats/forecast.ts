@@ -4,7 +4,8 @@ import { dayKey, dayStart, shiftDay } from "../core/days";
 import { SEASON_START_MS } from "../core/season";
 import { snapshot } from "../core/snapshots";
 import { getState } from "../core/store";
-import { backtest, FORECAST_KEYS, prepare, score, simulate, type Accuracy, type Params, type PlayerDays, type PlayerForecast, DEFAULT_PARAMS } from "./forecastModel";
+import { extraStatSql, type ExtraStatKey } from "../players/playerStats";
+import { backtest, FORECAST_EXTRA, FORECAST_KEYS, FORECAST_MAIN, prepare, score, simulate, type Accuracy, type Params, type PlayerDays, type PlayerForecast, DEFAULT_PARAMS } from "./forecastModel";
 
 /**
  * Ranglisten-Prognose (/prognose, Spielerprofil): Daten aus player_history, Rechnung in lib/stats/forecastModel.ts.
@@ -23,7 +24,10 @@ const TUNE_CUTS = [7, 14, 21, 28];
 /** Kandidaten rund um das, was sich im Test am 14.12.2026 bewährt hat (Halbwertszeit 3 Tage, Trend) */
 const TUNE_GRID: Params[] = [2, 3, 5].flatMap((half) => [0.5, 1, 1.5].map((trend) => ({ half, weekday: 1, trend })));
 
-const COLS = ["playtime_seconds", "diamonds", "deaths", "blocks_broken", "mobs_killed", "distance", "damage_dealt", "totems_used", "food_eaten"];
+const COLS = [
+  ...["playtime_seconds", "diamonds", "deaths", "blocks_broken", "mobs_killed", "distance", "damage_dealt", "totems_used", "food_eaten"],
+  ...FORECAST_EXTRA.map((k) => extraStatSql(k)),
+];
 
 export interface Forecast {
   /** Berlin-Tag von Tag 0 (heute bei der Rechnung) */
@@ -48,7 +52,7 @@ async function loadDays(): Promise<{ players: PlayerDays[]; days: number; first:
   let days = 0;
   for (let d = first; d <= today; d = shiftDay(d, 1)) days++;
   const r = await db.query<Record<string, string | number | null> & { player: string; day: string }>(
-    `SELECT player, to_char((at AT TIME ZONE 'Europe/Berlin')::date, 'YYYY-MM-DD') AS day, ${COLS.map((c) => `max(${c})::float8 AS ${c}`).join(", ")}
+    `SELECT player, to_char((at AT TIME ZONE 'Europe/Berlin')::date, 'YYYY-MM-DD') AS day, ${COLS.map((c, i) => `max(${c})::float8 AS c${i}`).join(", ")}
        FROM player_history WHERE at >= $1 GROUP BY 1, 2`,
     [new Date(dayStart(first))],
   );
@@ -60,8 +64,8 @@ async function loadDays(): Promise<{ players: PlayerDays[]; days: number; first:
     if (i === undefined) continue;
     let p = by.get(row.player);
     if (!p) by.set(row.player, (p = { id: row.player, values: FORECAST_KEYS.map(() => Array<number | null>(days).fill(null)) }));
-    COLS.forEach((c, k) => {
-      const v = row[c];
+    COLS.forEach((_, k) => {
+      const v = row[`c${k}`];
       if (v !== null && v !== undefined) p!.values[k][i] = Number(v);
     });
   }
@@ -97,7 +101,13 @@ async function compute(): Promise<Forecast> {
   const prepared = list.map((p) => prepare(p, days - 1));
   const start = list.map((p, i) =>
     Float64Array.from(FORECAST_KEYS, (key, k) => {
-      const live = state.players[p.id]?.stats[key];
+      const sp = state.players[p.id];
+      if (k >= FORECAST_MAIN.length) {
+        // Zusatzwert: wie /bestenlisten nur mit Stand über 0 in der Liste
+        const v = sp?.detail?.stats[key as ExtraStatKey];
+        return typeof v === "number" && v > 0 ? v : NaN;
+      }
+      const live = sp?.stats[key as (typeof FORECAST_MAIN)[number]];
       if (typeof live === "number") return live;
       const lv = prepared[i].level[k][days - 2];
       const today = p.values[k][days - 1];
