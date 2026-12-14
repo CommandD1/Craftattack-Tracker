@@ -39,6 +39,9 @@ export async function register() {
     // Voicechat-Sitzungen aus dem VOD-Scan des Videoprojekts (voice-events.json), sobald die Datei neu ist
     const { startVoiceSync } = await import("./lib/voice/voiceChat");
     startVoiceSync();
+    // Fortschritte und Tode aus dem Ingame-Chat der Stream-Aufnahmen, die im Feed fehlen (chat-*-public.json)
+    const { startChatScanSync } = await import("./lib/chat/chatScanEvents");
+    startChatScanSync();
     // „Gemeinsam streamen“ (Stream Together): live jede Minute, rückwirkend aus allen Clips
     const { startCostreamSync } = await import("./lib/twitch/costream");
     startCostreamSync();

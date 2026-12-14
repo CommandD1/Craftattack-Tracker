@@ -41,10 +41,15 @@ export interface AdvStatus {
   chatNote?: string;
   /** VOD-Stelle der Chat-Lesung */
   href?: string;
+  /** Wurzel eines Tabs (Minecraft, Nether, Das Ende, Abenteuer, Landwirtschaft): löst laut Spiel weder Chat-Nachricht
+   * noch Feed-Meldung aus, folgt aber sicher aus jedem anderen Fortschritt im Tab oder einer Statistik – Grund */
+  implied?: string;
 }
 
 /** Zeitpunkt, gemeldet oder aus Streams gelesen */
 export const advTime = (s: AdvStatus | undefined): number | undefined => s?.at ?? s?.chat;
+/** Sicher erreicht (gemeldet, gelesen oder als Wurzel abgeleitet), im Gegensatz zu vermutet */
+export const advSure = (s: AdvStatus | undefined): boolean => advTime(s) !== undefined || !!s?.implied;
 
 export interface AdvancementBoard {
   /** id → Status für diesen Spieler */
@@ -84,6 +89,7 @@ function loadReported(): Promise<Map<string, Map<string, Reported>>> {
     const r = await db.query<{ player: string; adv: string; at: Date; id: string }>(
       `SELECT DISTINCT ON (player, meta->>'advancement') player, meta->>'advancement' AS adv, at, id FROM events
         WHERE type = 'achievement' AND player IS NOT NULL AND meta->>'advancement' IS NOT NULL
+          AND coalesce(meta->>'source', '') <> 'chat-scan'
         ORDER BY player, meta->>'advancement', at, id`,
     );
     const out = new Map<string, Map<string, Reported>>();
@@ -141,7 +147,6 @@ function fromStats(p: PlayerState, early: Early): [string, string][] {
   if ((s.animalsBred ?? 0) > 0) add("husbandry/breed_an_animal", "hat Tiere gezüchtet");
   if ((s.fishCaught ?? 0) > 0) add("husbandry/fishy_business", "hat Fische gefangen");
   if ((s.raidsWon ?? 0) > 0) add("adventure/hero_of_the_village", "hat einen Überfall gewonnen");
-  if ((s.foodEaten ?? 0) > 0 && early.food > 0) add("husbandry/root", "hat gegessen");
   const broken = tops.blocksBroken;
   const placed = tops.blocksPlaced;
   const mobs = tops.mobsKilled;
@@ -156,6 +161,29 @@ function fromStats(p: PlayerState, early: Early): [string, string][] {
   const debris = DEBRIS.get(p.id);
   if (debris) add("nether/obtain_ancient_debris", `hat im Nether-Event ${debris} antiken Schutt abgebaut`);
   return out;
+}
+
+/** Wurzeln, die das Spiel nie meldet; dieselbe Bedingung wie „Wir müssen tiefer gehen“ bzw. „Das Ende?“ */
+const ROOTS = ADVANCEMENTS.filter((a) => !a.parent);
+const SAME_AS: Record<string, string> = { "minecraft:nether/root": "minecraft:story/enter_the_nether", "minecraft:end/root": "minecraft:story/enter_the_end" };
+
+/** Wurzeln sicher ableiten: aus dem frühesten gemeldeten oder gelesenen Fortschritt im selben Tab, sonst aus Statistiken */
+function addRoots(st: Record<string, AdvStatus>, p: PlayerState | undefined) {
+  for (const root of ROOTS) {
+    if (st[root.id]) continue;
+    let first: { t: number; title: string } | null = null;
+    for (const [id, s] of Object.entries(st)) {
+      const a = ADV_BY_ID.get(id);
+      const t = advTime(s);
+      if (!a || t === undefined || (a.cat !== root.cat && SAME_AS[root.id] !== id)) continue;
+      if (!first || t < first.t) first = { t, title: a.title };
+    }
+    if (first) st[root.id] = { implied: `wird im Spiel nie gemeldet, folgt aber aus „${first.title}“` };
+  }
+  const s = (p?.stats ?? {}) as Record<string, number>;
+  if (!st["minecraft:husbandry/root"] && (s.foodEaten ?? 0) > 0) st["minecraft:husbandry/root"] = { implied: "wird im Spiel nie gemeldet, hat aber gegessen" };
+  if (!st["minecraft:adventure/root"] && ((s.mobsKilled ?? 0) > 0 || (s.deaths ?? 0) > 0))
+    st["minecraft:adventure/root"] = { implied: "wird im Spiel nie gemeldet, hat aber gekämpft oder ist gestorben" };
 }
 
 /** Status aller Fortschritte für einen Spieler */
@@ -178,6 +206,7 @@ function statusOf(
       ...(Date.now() - c.at < VOD_MS ? { href: c.url } : {}),
     };
   }
+  addRoots(st, p);
   // Erst nach FEED_COMPLETE dabei: Der Feed hat alles gemeldet, es gibt nichts zu vermuten
   if (!early) return st;
   if (p) for (const [id, why] of fromStats(p, early)) if (ADV_BY_ID.has(id) && !st[id]) st[id] = { guess: why };
@@ -201,7 +230,7 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id));
     if (!Object.keys(st).length) continue;
     count++;
-    for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][advTime(s) ? 0 : 1]++;
+    for (const [aid, s] of Object.entries(st)) if (others[aid]) others[aid][advSure(s) ? 0 : 1]++;
   }
   // Die Event-Zahlen sind sicher und oft höher als das, was der Feed mitbekam: dann gelten so viele als gemeldet
   for (const [aid, total] of EVENT_TOTAL) {
@@ -258,6 +287,12 @@ export async function getAdvancementOverview(players: Record<string, PlayerState
       const a = advs[aid];
       if (!a) continue;
       const t = advTime(s);
+      if (s.implied) {
+        // sicher, aber ohne Zeitpunkt: zählt mit, nicht bei „Wer war zuerst“
+        a.got++;
+        row.got++;
+        continue;
+      }
       if (t === undefined) {
         a.guess++;
         row.guess++;

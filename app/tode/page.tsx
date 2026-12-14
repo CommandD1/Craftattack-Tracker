@@ -160,8 +160,8 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
     <>
       <PageHead eyebrow="Server" title="Tode">
         <p className="lead">
-          Wie, wo und durch wen auf CraftAttack gestorben wird. Die Ursache steht in der Todesnachricht des offiziellen Feeds; Tode, die nur in der Statistik
-          auftauchen, zählen mit, aber ohne Ursache.
+          Wie, wo und durch wen auf CraftAttack gestorben wird. Die Ursache steht in der Todesnachricht des offiziellen Feeds oder im Ingame-Chat von
+          Stream-Aufnahmen (<span className="td-chat">Chat</span>); Tode, die nur in der Statistik auftauchen, zählen mit, aber ohne Ursache.
         </p>
         <p className="muted">
           <Link href="/ereignisse?g=death">Alle Tode als Ereignisse</Link> · <Link href="/bestenlisten">Bestenlisten</Link>
@@ -351,6 +351,11 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
                 <span>
                   {!sel && <>{who(d.player, 18)} </>}
                   {d.message}
+                  {d.chat && (
+                    <span className="td-chat" title="Aus dem Ingame-Chat einer Stream-Aufnahme gelesen, fehlt im Feed">
+                      Chat
+                    </span>
+                  )}
                 </span>
                 <span className="td-feed__links">
                   {d.vod && now - d.at < 59 * 86_400_000 && (

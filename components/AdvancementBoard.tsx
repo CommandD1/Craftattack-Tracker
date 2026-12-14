@@ -17,12 +17,14 @@ interface Status {
   chat?: number;
   /** Zusatz zur Chat-Lesung (z. B. Abgleich mit dem Feed) */
   chatNote?: string;
+  /** Wurzel eines Tabs: wird nie gemeldet, folgt aber sicher aus einem anderen Fortschritt oder einer Statistik */
+  implied?: string;
   /** Link ohne Ereignis, z. B. die VOD-Stelle der Chat-Lesung (öffnet in neuem Tab) */
   href?: string;
 }
 
 type State = "done" | "chat" | "guess" | "open";
-const stateOf = (s?: Status): State => (s?.at ? "done" : s?.chat ? "chat" : s?.guess ? "guess" : "open");
+const stateOf = (s?: Status): State => (s?.at || s?.implied ? "done" : s?.chat ? "chat" : s?.guess ? "guess" : "open");
 
 const FRAME_LABEL = { task: "Fortschritt", goal: "Ziel", challenge: "Aufgabe" } as const;
 const BG: Record<AdvCategory, string> = { story: "stone", nether: "nether", end: "end", adventure: "adventure", husbandry: "husbandry" };
@@ -325,7 +327,7 @@ function Tip({
       <b className="fstree__tiphead">{a.title}</b>
       <span>{a.desc}</span>
       <span className="fstree__tipmeta">
-        {state === "done" && <>Erzielt am {dMonTimeFmt.format(s!.at!)}</>}
+        {state === "done" && (s!.at ? <>Erzielt am {dMonTimeFmt.format(s!.at)}</> : <>Sicher erreicht: {s!.implied}</>)}
         {state === "chat" && <>Erzielt am {dMonTimeFmt.format(s!.chat!)}</>}
         {state === "guess" && <>Vermutlich erzielt: {s!.guess}</>}
         {state === "open" && <>Noch nicht gesehen</>} · {FRAME_LABEL[a.frame]}
