@@ -6,6 +6,7 @@ import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ADVANCEMENTS, ADV_CATEGORIES, type AdvCategory, type Advancement } from "@/lib/players/advancements";
 import { BASE_PATH } from "@/lib/core/estimateMode";
+import { AdvIcon } from "./AdvIcon";
 
 interface Status {
   at?: number;
@@ -32,8 +33,6 @@ const COL = 28 * SCALE;
 const ROW = 27 * SCALE;
 const NODE = 26 * SCALE;
 const PAD = 12 * SCALE;
-/** Sprite public/fortschritt/icons.png: 16 Spalten, 64-px-Felder (Inventar-Symbole von minecraft.wiki/w/Advancement, © Mojang), angezeigt in 32 px */
-const SPRITE_COLS = 16;
 
 interface Placed {
   a: Advancement;
@@ -66,22 +65,6 @@ function layout(cat: AdvCategory): { nodes: Placed[]; width: number; height: num
   return { nodes, width, height };
 }
 
-function Icon({ index, size = 32 }: { index: number; size?: number }) {
-  const f = size / 16;
-  return (
-    <span
-      className="fstree__icon"
-      aria-hidden="true"
-      style={{
-        width: size,
-        height: size,
-        backgroundImage: `url(${BASE_PATH}/fortschritt/icons.png)`,
-        backgroundSize: `${SPRITE_COLS * 16 * f}px auto`,
-        backgroundPosition: `-${(index % SPRITE_COLS) * size}px -${Math.floor(index / SPRITE_COLS) * size}px`,
-      }}
-    />
-  );
-}
 
 /**
  * Fortschritte wie im Spiel: Reiter je Kategorie, Baum mit Original-Rahmen und -Symbolen auf dem Reiter-Hintergrund.
@@ -204,7 +187,7 @@ export function AdvancementBoard({
                 setTip(null);
               }}
             >
-              <Icon index={root.icon} />
+              <AdvIcon index={root.icon} />
               <span className="fstree__tabcount">
                 {n}/{list.length}
               </span>
@@ -275,7 +258,7 @@ export function AdvancementBoard({
                   setTip((t) => (t?.id === a.id && t.pinned ? null : { id: a.id, pinned: true }));
                 }}
               >
-                <Icon index={a.icon} />
+                <AdvIcon index={a.icon} />
                 {state === "guess" && <span className="fstree__q">?</span>}
                 {s?.chat && (
                   <span className="fstree__q fstree__q--chat" aria-hidden="true">

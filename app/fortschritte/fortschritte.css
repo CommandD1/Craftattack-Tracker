@@ -1,0 +1,26 @@
+/* /fortschritte (Baum und Symbole: app/styles/fortschritte.css) */
+.fs-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
+.fs-pick > :first-child { flex: 0 1 360px; min-width: 0 }
+.fs-pick__links { margin: 0 }
+.fs-pick__links a { color: inherit }
+.fs-note { max-width: 75ch; margin: 0 0 12px; font-size: 0.9rem; color: color-mix(in srgb, currentColor 72%, transparent) }
+.fs-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
+.fs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px; align-items: start }
+.fs-cols > .box { min-width: 0; display: grid; gap: 12px; align-content: start }
+.fs-icon { width: 1%; white-space: nowrap }
+.fs-icon .fstree__icon { display: inline-block; vertical-align: middle }
+.fs-desc { font-size: 0.85rem }
+.fs-frame { margin-left: 8px; padding: 1px 6px; font-size: 0.75rem; vertical-align: 1px }
+.fs-frame--goal { background: color-mix(in srgb, var(--diamond) 35%, transparent) }
+.fs-frame--challenge { background: color-mix(in srgb, var(--amethyst) 45%, transparent) }
+.fs-mine { text-align: center; font-weight: 700 }
+.fs-first { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center }
+.fs-first__more { font-size: 0.85rem; opacity: 0.8 }
+.fs-cell-bar { width: 140px }
+.yt-bar.fs-bar i { background: var(--grass) }
+.fs-chart__bar { fill: var(--grass); background: var(--grass) }
+.fs-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none }
+.fs-list li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start }
+.fs-list .fstree__icon { display: inline-block }
+.fs-who-list { font-size: 0.85rem }
+.yt-table tr.is-sel td { background: color-mix(in srgb, var(--gold) 25%, transparent) }

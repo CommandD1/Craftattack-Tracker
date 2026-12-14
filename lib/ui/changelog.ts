@@ -13,6 +13,18 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Fortschritte",
+    text: "Alle Minecraft-Fortschritte auf einer Seite: wer welchen zuerst hatte, wie viele Spieler ihn haben, die seltensten, die noch offenen, der Verlauf je Tag und die Rangliste. Mit Spielerauswahl und dem Fortschrittsbaum des Spielers.",
+    href: "/fortschritte",
+  },
+  {
+    date: "14.12.",
+    title: "Tode",
+    text: "Wie auf CraftAttack gestorben wird: Ursachen aus den Todesnachrichten, die tödlichsten Monster, wer wen getötet hat und mit welcher Waffe, Tode je Tag und Uhrzeit, je Spieler und die letzten Tode mit VOD-Link.",
+    href: "/tode",
+  },
+  {
+    date: "14.12.",
     title: "Unterwegs",
     text: "Neuer Reiter neben der Weltkarte: wie viel Zeit jeder Spieler in Oberwelt, Nether und End verbringt, wie tief oder hoch, wie weit er läuft, wo seine Basis liegt, wer am nächsten wohnt und wer sich wo getroffen hat. Mit Karte, Spielerauswahl und wie die Weltkarte 14 Tage verzögert.",
     href: "/unterwegs",

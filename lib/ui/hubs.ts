@@ -50,6 +50,8 @@ export const HUBS: Hub[] = [
     tabs: [
       { href: "/statistik", label: "Statistik" },
       { href: "/events", label: "Events" },
+      { href: "/tode", label: "Tode" },
+      { href: "/fortschritte", label: "Fortschritte" },
       { href: "/weltkarte", label: "Weltkarte" },
       { href: "/unterwegs", label: "Unterwegs" },
     ],
