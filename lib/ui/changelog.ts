@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Prognose für alle Werte, auch in den Bestenlisten",
+    text: "Die Prognose rechnet jetzt auch Sprünge, Truhen, Handel, Fische und alle anderen Zusatzwerte. In den Bestenlisten zeigt ▲ oder ▼ mit Datum, wann jemand wahrscheinlich einen Platz gewinnt oder verliert.",
+    href: "/bestenlisten",
+  },
+  {
+    date: "14.12.",
     title: "Tode und Fortschritte aus dem Ingame-Chat",
     text: "Tode, die der Feed nicht gemeldet hat, bekommen ihre Ursache jetzt aus dem Ingame-Chat der Stream-Aufnahmen (markiert mit „Chat“). Fortschritte aus dem Chat erscheinen auch als Ereignisse.",
     href: "/tode",

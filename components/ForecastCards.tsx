@@ -3,6 +3,9 @@ import { ChevronsDown, ChevronsUp, Crown } from "lucide-react";
 import { Head } from "@/components/Head";
 import { BOARD_ICON, Icon } from "@/components/Icons";
 import { FORECAST_KEYS, FORECAST_LABEL, type ForecastKey, type PlayerForecast, type Quant } from "@/lib/stats/forecastModel";
+import { EXTRA_STATS, FORMATTERS, type ExtraStatKey } from "@/lib/players/playerStats";
+import { boardValue } from "@/lib/ui/format";
+import type { BoardKey } from "@/lib/core/types";
 import { forecastDate } from "@/lib/stats/forecastText";
 import { num } from "@/lib/ui/format";
 import "@/app/prognose/prognose.css";
@@ -23,6 +26,12 @@ export function Chance({ p, tone }: { p: number; tone: "up" | "down" | "top" }) 
     </span>
   );
 }
+
+const isExtra = (k: ForecastKey): k is ForecastKey & ExtraStatKey => k in EXTRA_STATS;
+/** Symbol eines Prognose-Werts (Rangliste oder Zusatzwert), Name für `Icon[…]` */
+export const forecastIcon = (k: ForecastKey) => (isExtra(k) ? EXTRA_STATS[k].icon : BOARD_ICON[k as BoardKey]);
+/** Wert in der Schreibweise der Bestenliste */
+export const forecastValue = (k: ForecastKey, v: number) => (isExtra(k) ? FORMATTERS[EXTRA_STATS[k].format](v) : boardValue(k, v));
 
 const happens = (q: Quant | null | undefined): q is Quant => Boolean(q && q.p >= 0.05 && q.mid >= 0);
 
@@ -54,7 +63,7 @@ function Line({ dir, q, who, day0, people, href }: { dir: "up" | "down"; q: Quan
 }
 
 export function ForecastCard({ k, f, day0, people, href, link }: { k: ForecastKey; f: PlayerForecast; day0: string; people: Record<string, Person>; href: (id: string) => string; link?: string }) {
-  const I = Icon[BOARD_ICON[k]];
+  const I = Icon[forecastIcon(k)];
   const first = f.rank === 1;
   const title = (
     <>
@@ -97,13 +106,36 @@ export function Move({ from, to }: { from: number; to: number }) {
   );
 }
 
-export function ForecastCards({ forecast, day0, people, href, link }: { forecast: Partial<Record<ForecastKey, PlayerForecast>>; day0: string; people: Record<string, Person>; href: (id: string) => string; link?: (k: ForecastKey) => string }) {
+export function ForecastCards({ forecast, day0, people, href, link, keys = FORECAST_KEYS }: { forecast: Partial<Record<ForecastKey, PlayerForecast>>; day0: string; people: Record<string, Person>; href: (id: string) => string; link?: (k: ForecastKey) => string; keys?: readonly ForecastKey[] }) {
   return (
     <div className="pg-cards">
-      {FORECAST_KEYS.map((k) => {
+      {keys.map((k) => {
         const f = forecast[k];
         return f ? <ForecastCard key={k} k={k} f={f} day0={day0} people={people} href={href} link={link?.(k)} /> : null;
       })}
     </div>
+  );
+}
+
+/**
+ * Bestenliste: nächste Bewegung als kleines Zeichen – ▲ Datum, an dem er wahrscheinlich einen Platz aufsteigt, sonst
+ * ▼ Datum, an dem er wahrscheinlich einen verliert (je ab 30 % der Simulationen); nichts, wenn beides unwahrscheinlich ist.
+ */
+export function ForecastMark({ f, day0, people, link }: { f: PlayerForecast | undefined; day0: string; people: Record<string, Person>; link: string }) {
+  if (!f) return null;
+  const likely = (q: Quant | null): q is Quant => Boolean(q && q.p >= 0.3 && q.mid >= 0);
+  const up = f.rank > 1 && likely(f.up) ? f.up : null;
+  const down = !up && likely(f.down) ? f.down : null;
+  const q = up ?? down;
+  if (!q) return null;
+  const who = up ? f.upWho : f.downWho;
+  const name = who ? (people[who]?.name ?? who) : null;
+  const when = q.mid === 0 ? "heute" : forecastDate(day0, q.mid);
+  const tip = `Prognose: ${up ? `überholt${name ? ` ${name}` : ""}` : `wird${name ? ` von ${name}` : ""} überholt`} um den ${when} (${Math.round(q.p * 100)} %)`;
+  return (
+    <Link href={link} className={`pg-mini pg-mini--${up ? "up" : "down"}`} title={tip}>
+      {up ? <ChevronsUp size={14} aria-label="steigt auf" /> : <ChevronsDown size={14} aria-label="fällt zurück" />}
+      {when}
+    </Link>
   );
 }

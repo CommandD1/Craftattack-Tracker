@@ -86,3 +86,9 @@
   .pg-board { --pg-cols: 1.8em 24px minmax(0, 1fr) 3.6em }
   .pg-board__who span { display: none }
 }
+
+/* Bestenliste: nächste Bewegung laut Prognose */
+.pg-mini { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: .85em; white-space: nowrap; text-decoration: none; }
+.pg-mini--up { color: var(--grass); }
+.pg-mini--down { color: var(--redstone); }
+.pg-mini:hover { text-decoration: underline; }

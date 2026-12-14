@@ -4,6 +4,7 @@ import { Fold } from "@/components/Fold";
 import { ForecastCards, type Person } from "@/components/ForecastCards";
 import { Section } from "@/components/Section";
 import { getForecast } from "@/lib/stats/forecast";
+import { FORECAST_MAIN } from "@/lib/stats/forecastModel";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import { type Params, ctxFor } from "./context";
@@ -33,7 +34,7 @@ export async function ForecastSection({ params }: { params: Params }) {
           </>
         }
       >
-        <ForecastCards forecast={mine} day0={fc.day0} people={people} href={playerHref} link={(k) => `/prognose?wert=${k}&spieler=${encodeURIComponent(id)}#rangliste`} />
+        <ForecastCards keys={FORECAST_MAIN} forecast={mine} day0={fc.day0} people={people} href={playerHref} link={(k) => `/prognose?wert=${k}&spieler=${encodeURIComponent(id)}#rangliste`} />
         <p className="pg-more">
           <Link href={`/prognose?spieler=${encodeURIComponent(id)}`}>Zur Prognose-Seite</Link>
         </p>
