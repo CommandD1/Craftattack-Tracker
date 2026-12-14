@@ -168,15 +168,15 @@ function fromStats(p: PlayerState, early: Early): [string, string][] {
 const ROOTS = ADVANCEMENTS.filter((a) => !a.parent);
 const SAME_AS: Record<string, string> = { "minecraft:nether/root": "minecraft:story/enter_the_nether", "minecraft:end/root": "minecraft:story/enter_the_end" };
 
-/** Spieler, die schon einmal durch ein Wesen gestorben sind (Monster, Tier, benanntes Wesen) – reicht für „Abenteuer“ */
+/** Spieler, die schon einmal durch ein Wesen gestorben sind (Monster, Tier, benanntes Wesen, anderer Spieler) – reicht für „Abenteuer“ */
 function loadMobDeaths(): Promise<Set<string>> {
-  return swr("advancements-mobdeaths", 10 * 60_000, async () => new Set((await getDeaths()).filter((d) => d.mob).map((d) => d.player)));
+  return swr("advancements-mobdeaths", 10 * 60_000, async () => new Set((await getDeaths()).filter((d) => d.mob || d.killer).map((d) => d.player)));
 }
 
 /**
  * Wurzeln sicher ableiten. Nether und Das Ende lösen genau dann aus wie „Wir müssen tiefer gehen“ bzw. „Das Ende?“
  * (gleicher Zeitpunkt); sonst folgt jede Wurzel aus dem frühesten Fortschritt im selben Tab, „Landwirtschaft“ aus
- * jedem Essen, „Abenteuer“ aus einem getöteten Wesen oder einem Tod durch ein Wesen.
+ * jedem Essen, „Abenteuer“ aus einem getöteten Wesen oder einem Tod durch ein Wesen oder einen Spieler.
  */
 function addRoots(st: Record<string, AdvStatus>, p: PlayerState | undefined, mobDeath: boolean) {
   const NEVER = "wird im Spiel nie gemeldet";
@@ -200,7 +200,7 @@ function addRoots(st: Record<string, AdvStatus>, p: PlayerState | undefined, mob
   const s = (p?.stats ?? {}) as Record<string, number>;
   if (!st["minecraft:husbandry/root"] && (s.foodEaten ?? 0) > 0) st["minecraft:husbandry/root"] = { implied: `${NEVER}, hat aber gegessen` };
   if (!st["minecraft:adventure/root"] && ((s.mobsKilled ?? 0) > 0 || mobDeath))
-    st["minecraft:adventure/root"] = { implied: `${NEVER}, hat aber ein Wesen getötet oder ist durch eines gestorben` };
+    st["minecraft:adventure/root"] = { implied: `${NEVER}, hat aber ein Wesen getötet oder ist durch ein Wesen oder einen Spieler gestorben` };
 }
 
 /** Status aller Fortschritte für einen Spieler */
