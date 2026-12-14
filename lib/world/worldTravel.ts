@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { publicWorld } from "./worldMap";
 
 /**
- * „Unterwegs“ (/unterwegs): Auswertung der öffentlichen (14 Tage verzögerten) Weltkarten-Punkte je Spieler – Zeit je
+ * „Unterwegs“ (/unterwegs): Auswertung der öffentlichen Weltkarten-Punkte je Spieler – Zeit je
  * Dimension und Höhe, Strecke, Basis und Lieblingsorte, und wo sich Spieler getroffen haben.
  *
  * Die Punkte kommen aus der Koordinatenanzeige unter der Minimap, etwa jede Minute ein Bild (Median 60 s), nur solange

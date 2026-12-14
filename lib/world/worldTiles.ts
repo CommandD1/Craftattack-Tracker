@@ -6,7 +6,7 @@ import { REVIEW_DIR } from "../core/reviewDir";
 /**
  * Rekonstruierte Oberwelt (Hintergrund der Weltkarte) aus ~/craftattack-stats/scripts/chat/export-welt.mjs:
  * REVIEW_DIR/welt/index.json und je Kachel welt/<Stufe>_<x>_<z>.png (Stufe 1: 512 Blöcke, Stufe 8: 4096 Blöcke je Kachel).
- * Gebaut nur aus Bildern, die älter als 14 Tage waren. Dazu welt/waypoints.json: Waypoints der Spieler (ebenso verzögert).
+ * Dazu welt/waypoints.json: Waypoints der Spieler.
  */
 const DIR = join(REVIEW_DIR, "welt");
 export interface WorldWaypoint {

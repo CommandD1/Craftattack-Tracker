@@ -14,7 +14,7 @@ import { getYoutubePage } from "../youtube/youtubePage";
  * Quiz (Vorschau /vorschau/<key>/quiz): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
  * Antworten, die richtige steht vorn (die Seite mischt), dazu der echte Wert jeder Antwort für die Auflösung.
  * Schwierigkeit 1–3: aus dem Abstand zwischen richtiger und nächstbester Antwort, sonst fest je Fragenart.
- * Nur öffentliche Daten: Karte nur verzögert (getWorldTravel), kein Zuschauerchat, keine Fans.
+ * Nur öffentliche Daten: Weltkarte (getWorldTravel), kein Zuschauerchat, keine Fans.
  */
 
 export type QuizCat = "server" | "tode" | "twitch" | "youtube" | "voice" | "welt" | "fortschritte";
@@ -302,7 +302,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     }
   }
 
-  // ---------- Welt (nur verzögerte Punkte)
+  // ---------- Welt
   const wt = await getWorldTravel().catch(() => null);
   if (wt) {
     const ps = wt.players.filter((p) => P(p.id) && p.hours >= 5);

@@ -11,7 +11,7 @@ import { loadTracker } from "@/lib/core/data";
 import { dayKey, dayStart, shiftDay } from "@/lib/core/days";
 import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
-import { PUBLIC_DELAY_DAYS, publicWorld } from "@/lib/world/worldMap";
+import { publicWorld } from "@/lib/world/worldMap";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
@@ -41,13 +41,12 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
           Spieler, die ihre Koordinaten einblenden, und nur, während sie live waren.
         </p>
         <p>
-          Damit niemand sieht, wo gerade gebaut wird, erscheinen Positionen erst nach {PUBLIC_DELAY_DAYS} Tagen
-          {index?.n ? <> (bis {dMonthFmt.format(index.until * 1000)})</> : null}. <Link href="/so-funktionierts#weltkarte">So funktioniert’s</Link>
+          {index?.n ? <>Stand {dMonthFmt.format(index.until * 1000)}. </> : null}<Link href="/so-funktionierts#weltkarte">So funktioniert’s</Link>
         </p>
       </PageHead>
       <Section tight>
         {!index?.n ? (
-          <p>Noch keine Positionen, die alt genug sind.</p>
+          <p>Noch keine Positionen.</p>
         ) : (
           <>
             <PlayerMemory value={initial ?? null} known={pick.map((p) => p.id)} />

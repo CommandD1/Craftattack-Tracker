@@ -12,10 +12,8 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { ShowMore } from "@/components/ShowMore";
 import { loadTracker } from "@/lib/core/data";
 import { compareHref } from "@/lib/ui/compareHref";
-import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { dec, hoursText, num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
-import { PUBLIC_DELAY_DAYS } from "@/lib/world/worldMap";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { getWorldTravel, HEIGHT_BANDS, MEET_BLOCKS, type Meet, type TravelPlayer } from "@/lib/world/worldTravel";
 import { TravelMap, type MapHead } from "./TravelMap";
@@ -90,7 +88,6 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const total = players.reduce((s, p) => s + p.hours, 0);
   const dimTotal = [0, 1, 2].map((d) => players.reduce((s, p) => s + p.dims[d], 0));
   const blocks = players.reduce((s, p) => s + p.blocks[0] + p.blocks[1] + p.blocks[2], 0);
-  const until = tr ? dMonthFmt.format(tr.until * 1000) : null;
   const heads: MapHead[] = withBase.map((p) => ({
     id: p.id,
     name: name(p.id),
@@ -109,9 +106,6 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
           Wo sich die Spieler aufhalten: Oberwelt, Nether und End, wie tief oder hoch, wie weit sie laufen, wo ihre Basis liegt und wer sich wo getroffen hat.
           Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, etwa einmal pro Minute – also nur Spieler, die ihre Koordinaten
           einblenden, und nur, während sie live waren.
-        </p>
-        <p>
-          Wie auf der <Link href="/weltkarte">Weltkarte</Link> erscheint alles erst nach {PUBLIC_DELAY_DAYS} Tagen{until ? ` (bis ${until})` : ""}.
         </p>
       </PageHead>
 

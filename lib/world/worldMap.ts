@@ -7,8 +7,8 @@ import { REVIEW_DIR } from "../core/reviewDir";
 
 /**
  * Weltkarte aus den gelesenen Minimap-Koordinaten (~/craftattack-stats/scripts/chat/export-worldmap.mjs).
- * Öffentlich nur mit Verzögerung (`PUBLIC_DELAY_DAYS`), damit niemand sieht, wo ein Spieler gerade baut; die versteckte
- * Vorschau zeigt alles.
+ * Öffentlich ohne Verzögerung: Die Positionen waren im Stream zu sehen (bis 14.12.2026 erst nach 14 Tagen). Mit
+ * `PUBLIC_DELAY_DAYS` > 0 ließe sich wieder verzögern.
  */
 export interface WorldIndex {
   at: string;
@@ -24,7 +24,7 @@ export interface WorldIndex {
   vods: [string, number][];
 }
 
-export const PUBLIC_DELAY_DAYS = 14;
+export const PUBLIC_DELAY_DAYS = 0;
 const INDEX = join(REVIEW_DIR, "weltkarte.json");
 const POINTS = join(REVIEW_DIR, "weltkarte.bin.gz");
 
@@ -42,10 +42,10 @@ export const readWorldPoints = () => readFile(POINTS).catch(() => null);
 // Öffentliche Fassung: ein Eintrag, neu gebaut bei neuer Datei oder neuem Tag (Grenze rückt täglich weiter)
 let cached: { key: string; index: WorldIndex; gz: Buffer } | null = null;
 
-/** Nur Punkte, die älter als PUBLIC_DELAY_DAYS sind (bis Mitternacht UTC des Stichtags) */
+/** Punkte der öffentlichen Karte: alle, oder bei PUBLIC_DELAY_DAYS > 0 nur ältere (bis Mitternacht UTC des Stichtags) */
 export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } | null> {
   await connection(); // hängt von der Uhrzeit ab: nur zur Anfrage, nie beim Build
-  const cut = Math.floor(Date.now() / 86_400_000 - PUBLIC_DELAY_DAYS) * 86_400;
+  const cut = PUBLIC_DELAY_DAYS > 0 ? Math.floor(Date.now() / 86_400_000 - PUBLIC_DELAY_DAYS) * 86_400 : Infinity;
   const mtime = await stat(POINTS).then((s) => s.mtimeMs, () => 0);
   const key = `${mtime}:${cut}`;
   if (cached?.key === key) return cached;

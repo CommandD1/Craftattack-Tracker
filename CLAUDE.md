@@ -84,7 +84,7 @@ Pages read the rest directly (in-game chat days, world map, voice summaries, gue
 - New cookies, storage keys or third-party requests → update `cookie.md`.
 - Data is never invented: gap filling only records what was observed.
 - Privacy: viewer chat is never public (only player→player messages on `/treffpunkt`); fan channels and clippers
-  only as sums; world positions public only after 14 days (`PUBLIC_DELAY_DAYS`); vorschau/share keys never in code.
+  only as sums; world map positions are public (shown on stream; `PUBLIC_DELAY_DAYS` = 0); vorschau/share keys never in code.
 
 ## Verify before a PR
 

@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "14.12.",
+    title: "Weltkarte ohne Verzögerung",
+    text: "Positionen, Landschaft und Waypoints erscheinen jetzt ohne die bisherigen 14 Tage Wartezeit – sie waren ja im Stream zu sehen.",
+    href: "/weltkarte",
+  },
+  {
+    date: "14.12.",
     title: "Prognose für alle Werte, auch in den Bestenlisten",
     text: "Die Prognose rechnet jetzt auch Sprünge, Truhen, Handel, Fische und alle anderen Zusatzwerte. In den Bestenlisten zeigt ▲ oder ▼ mit Datum, wann jemand wahrscheinlich einen Platz gewinnt oder verliert.",
     href: "/bestenlisten",

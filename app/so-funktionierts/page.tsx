@@ -338,7 +338,7 @@ export default function HowItWorks() {
               an derselben Stelle auftaucht; der Buchstabe im Kästchen wird nicht gelesen.
             </dd>
             <dt>Verzögerung</dt>
-            <dd>Positionen, Landschaft und Waypoints erscheinen erst nach 14 Tagen, damit niemand sieht, wo gerade jemand baut.</dd>
+            <dd>Positionen, Landschaft und Waypoints waren im Stream zu sehen und erscheinen ohne Verzögerung, sobald die Aufnahmen ausgewertet sind.</dd>
           </dl>
         </section>
 
