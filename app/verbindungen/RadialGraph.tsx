@@ -1,5 +1,6 @@
 "use client";
 
+import { ControlHints } from "./ControlHints";
 import { playerHref } from "@/lib/ui/playerHref";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -384,12 +385,7 @@ export function RadialGraph({
             </span>
           </p>
         ) : (
-          <p className="muted">
-            Kopf überfahren für den Weg und warum, Linie überfahren für die
-            einzelne Verbindung, Kopf anklicken stellt ihn in die Mitte,
-            Rechtsklick öffnet das Profil. Ziehen verschiebt, Strg + Mausrad
-            zoomt.
-          </p>
+          <ControlHints hover="Kopf überfahren zeigt den Weg und warum, Linie überfahren die einzelne Verbindung" click="Kopf anklicken stellt ihn in die Mitte" />
         )}
       </div>
     </div>

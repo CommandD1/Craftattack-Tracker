@@ -1,6 +1,7 @@
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
+import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -294,9 +295,11 @@ export function Kopf({ v, title, lead }: { v: YoutubeView; title?: string; lead?
   return (
     <PageHead eyebrow="YouTube" title={player ? `${name(player)}: ${head}` : head}>
       {lead ? <p className="lead">{lead}</p> : <p className="lead">
-        Was die Teilnehmer zu CraftAttack 14 auf YouTube veröffentlichen: Videos, hochgeladene Streams (Stream-VODs), Shorts und Livestreams, neben Twitch. Nur Kanäle, die die Teilnehmer selbst verlinken;
-        Zahlen von der offiziellen YouTube-Schnittstelle, alle 6 Stunden aktualisiert. Als CraftAttack zählt, was „Craft Attack“ im Titel oder Staffel 14 in der
-        Beschreibung nennt.
+        CraftAttack 14 auf YouTube: Videos, Stream-VODs, Shorts und Livestreams.{" "}
+        <Explain label="Woher die Zahlen kommen">
+          Nur Kanäle, die die Teilnehmer selbst verlinken; Zahlen von der offiziellen YouTube-Schnittstelle, alle 6 Stunden aktualisiert. Als CraftAttack zählt, was
+          „Craft Attack“ im Titel oder Staffel 14 in der Beschreibung nennt.
+        </Explain>
       </p>}
       <div className="yt-pick">
         <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
@@ -374,11 +377,13 @@ export function Verlauf({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-verlauf" title="Uploads je Tag" tone="paper">
       <p className="yt-lead">
-        Bis zum 31.10. im Schnitt <strong>{dec(perDay(SEASON_DAY, DEATH_DAY))}</strong> CraftAttack-Uploads am Tag, ab dem Todestag{" "}
-        <strong>{dec(perDay(DEATH_DAY, "9999"))}</strong>
-        {peak && peak.n > 0 ? ` · am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"} Stunden live auf Twitch, auch vor der Staffel
-        {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
-        {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
+        Ø <strong>{dec(perDay(SEASON_DAY, DEATH_DAY))}</strong> Uploads am Tag bis 31.10., danach <strong>{dec(perDay(DEATH_DAY, "9999"))}</strong>{" "}
+        <Explain label="Was das Diagramm zeigt">
+          Ab dem Todestag (31.10.) gilt der zweite Schnitt{peak && peak.n > 0 ? `; am meisten am ${long(peak.d)} (${num(peak.n)})` : ""}. Daneben {player ? "seine" : "alle"}{" "}
+          Stunden live auf Twitch, auch vor der Staffel
+          {data.twitchFirst ? ` (ab ${long(data.twitchFirst)}; ältere VODs hat Twitch schon gelöscht)` : ""}
+          {player ? "" : ", und die meisten Spieler gleichzeitig online"}.
+        </Explain>
       </p>
       <FormatDays
         data={chartDays}
@@ -398,7 +403,9 @@ export function AufrufeJeTag({ v }: { v: YoutubeView }) {
   const { viewDays } = v;
   return (
     <Section id="yt-aufrufe" title="Aufrufe nach Veröffentlichungstag" tone="paper">
-      <p className="yt-lead">Heutige Aufrufe aller Uploads, nach dem Tag, an dem sie erschienen sind. Ältere Videos hatten mehr Zeit, Aufrufe zu sammeln.</p>
+      <p className="yt-lead">
+        Heutige Aufrufe nach Erscheinungstag <Explain label="Hinweis">Ältere Videos hatten mehr Zeit, Aufrufe zu sammeln.</Explain>
+      </p>
       <FormatDays data={viewDays} label="Aufrufe der CraftAttack-Uploads nach Veröffentlichungstag" barUnit={(v) => `${bigNum(v)} Aufrufe`} />
     </Section>
   );
@@ -560,8 +567,11 @@ export function VideoStreams({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-quellen" title="Aus welchem Stream ist das Video?">
       <p className="yt-lead">
-        Viele Videos sind aus Streams geschnitten. Bei {num(rows.length)} {rows.length === 1 ? "Video" : "Videos"} passt der Ton eindeutig zu einem Twitch-Stream
-        {several > 0 && <>, {num(several)} davon {several === 1 ? "besteht" : "bestehen"} aus mehreren Streams</>}. Stark geschnittene Videos und reine Aufnahmen fehlen hier.
+        <strong>{num(rows.length)}</strong> {rows.length === 1 ? "Video" : "Videos"} mit passendem Stream{" "}
+        <Explain label="Wie zugeordnet wird">
+          Viele Videos sind aus Streams geschnitten. Hier passt der Ton eindeutig zu einem Twitch-Stream
+          {several > 0 && <>, {num(several)} davon {several === 1 ? "besteht" : "bestehen"} aus mehreren Streams</>}. Stark geschnittene Videos und reine Aufnahmen fehlen.
+        </Explain>
       </p>
       <ShowMore height={620} label="Videos">
         <DataTable head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
@@ -589,16 +599,15 @@ export function VideoStreams({ v }: { v: YoutubeView }) {
 
 /** Hochgeladene Streams und die Twitch-VODs dazu */
 export function StreamVods({ v }: { v: YoutubeView }) {
-  const { player, name, mine, who } = v;
+  const { player, mine, who } = v;
   const vods = mine.filter((x) => x.format === "vod");
   const rows = vods.filter((x) => x.twitch.length).sort((a, b) => b.twitch[0].at - a.twitch[0].at || a.at - b.at);
   if (!vods.length) return null;
   return (
     <Section id="yt-vods" title="Streams zum Nachschauen" tone="paper">
       <p className="yt-lead">
-        {player ? name(player) : "Die Teilnehmer"}
-        {player ? " hat" : " haben"} {num(vods.length)} CraftAttack-Streams oder Teile davon auf YouTube hochgeladen. Bei {num(rows.length)} steht fest, welcher Twitch-Stream
-        es ist. Twitch löscht VODs nach spätestens 60 Tagen, auf YouTube bleiben sie.
+        <strong>{num(vods.length)}</strong> hochgeladene Streams, <strong>{num(rows.length)}</strong> einem Twitch-Stream zugeordnet{" "}
+        <Explain label="Warum das wichtig ist">CraftAttack-Streams oder Teile davon auf YouTube. Twitch löscht VODs nach spätestens 60 Tagen, auf YouTube bleiben sie.</Explain>
       </p>
       {rows.length > 0 && (
         <ShowMore height={620} label="Streams">
@@ -633,8 +642,8 @@ export function CreatorTabelle({ v }: { v: YoutubeView }) {
     !player && (
       <Section id="yt-creator" title="Creator" tone="paper">
         <p className="yt-lead">
-          Alle Teilnehmer mit CraftAttack-Uploads nach Aufrufen. „Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die
-          Einzelansicht.
+          Nach Aufrufen{" "}
+          <Explain label="Spalten">„Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die Einzelansicht.</Explain>
         </p>
         <ShowMore height={720} label="Creator">
           <DataTable
@@ -690,8 +699,17 @@ export function Einnahmen({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-einnahmen" title="Geschätzte Einnahmen" tone="paper">
       <p className="yt-lead">
-        Die CraftAttack-Uploads{player ? ` von ${name(player)}` : ""} haben geschätzt <strong>{eurRange(earn)}</strong> Werbeeinnahmen gebracht, am ehesten etwa{" "}
-        <strong>{eurRough(earn.mid)}</strong>. Das ist der Anteil der Creator nach Abzug von YouTube, vor Steuern.
+        <strong>{eurRange(earn)}</strong>, am ehesten etwa <strong>{eurRough(earn.mid)}</strong>{" "}
+        <Explain label="Wie geschätzt wird">
+          Werbeeinnahmen der CraftAttack-Uploads{player ? ` von ${name(player)}` : ""}: Anteil der Creator nach Abzug von YouTube, vor Steuern. Grundlage sind die echten
+          Zahlen, die Trymacs in{" "}
+          <a href={watch("x7rSVUSdzCo")} target="_blank" rel="noopener noreferrer">
+            „Ich LEAKE alle YT EINNAHMEN“
+          </a>{" "}
+          für drei seiner Kanäle zeigt: rund 20 bis 23 € je 1.000 Stunden Wiedergabezeit. Wie lange zugeschaut wird, ist aus der Länge der Uploads geschätzt, dazu kommt
+          ein Aufschlag für die höheren Werbepreise vor Weihnachten. Andere Creator können deutlich abweichen. Shorts sind mit allgemeinen Richtwerten gerechnet. Kanäle
+          unter {num(YT_MIN_SUBS)} Abos zählen nicht, sie bekommen keine Werbeeinnahmen. Nicht enthalten: Sponsoren, Kanalmitglieder, Super Chats und Merchandise.
+        </Explain>
       </p>
       <DataTable
         head={[
@@ -716,15 +734,6 @@ export function Einnahmen({ v }: { v: YoutubeView }) {
           </tr>
         ))}
       </DataTable>
-      <p className="yt-lead muted">
-        Grundlage sind die echten Zahlen, die Trymacs in{" "}
-        <a href={watch("x7rSVUSdzCo")} target="_blank" rel="noopener noreferrer">
-          „Ich LEAKE alle YT EINNAHMEN“
-        </a>{" "}
-        für drei seiner Kanäle zeigt: rund 20 bis 23 € je 1.000 Stunden Wiedergabezeit. Wie lange zugeschaut wird, ist aus der Länge der Uploads geschätzt, dazu kommt ein
-        Aufschlag für die höheren Werbepreise vor Weihnachten. Andere Creator können deutlich abweichen. Shorts sind mit allgemeinen Richtwerten gerechnet. Kanäle unter{" "}
-        {num(YT_MIN_SUBS)} Abos zählen nicht, sie bekommen keine Werbeeinnahmen. Nicht enthalten: Sponsoren, Kanalmitglieder, Super Chats und Merchandise.
-      </p>
     </Section>
   );
 }
@@ -827,19 +836,18 @@ export function Bonus({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-bonus" title="Hat sich CraftAttack auf YouTube gelohnt?" tone="paper">
       <p className="yt-lead">
-        Verglichen wird <strong>je Kanal</strong>: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat
-        andere Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Stream-VODs, Shorts und Livestreams), mindestens
-        drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen nicht.
-      </p>
-      <p className="yt-lead">
-        „Typisch“ ist der Median: Ein einzelnes Video mit sehr vielen Aufrufen verschiebt ihn kaum, anders als den Durchschnitt. „Darüber“ zeigt zusätzlich, wie viele
-        CraftAttack-Videos mehr Aufrufe hatten als das typische andere Video.
         {medianBonus !== null && (
           <>
-            {" "}
-            Auf {num(bonusUp)} von {num(data.insights.bonus.length)} Kanälen lief CraftAttack besser, im Mittel mit {factor(medianBonus)} so vielen Aufrufen.
+            Auf <strong>{num(bonusUp)}</strong> von {num(data.insights.bonus.length)} Kanälen lief CraftAttack besser, im Mittel <strong>{factor(medianBonus)}</strong>{" "}
           </>
         )}
+        <Explain label="Wie verglichen wird">
+          Verglichen wird je Kanal: CraftAttack-14-Videos gegen die Videos ohne CraftAttack auf demselben Kanal, seit Staffelbeginn. Ein Zweitkanal hat andere
+          Zuschauerzahlen als der Hauptkanal, darum stehen Creator mit mehreren Kanälen mehrfach da. Nur normale Videos (keine Stream-VODs, Shorts und Livestreams),
+          mindestens drei Tage alt (frische Videos sammeln noch Aufrufe), mindestens fünf je Seite. Videos zu alten Staffeln wie Rundtouren durch CraftAttack 13 zählen
+          nicht. „Typisch“ ist der Median: Ein einzelnes Video mit sehr vielen Aufrufen verschiebt ihn kaum, anders als den Durchschnitt. „Darüber“ zeigt, wie viele
+          CraftAttack-Videos mehr Aufrufe hatten als das typische andere Video.
+        </Explain>
       </p>
       {bonus.length ? (
         <DataTable
@@ -885,7 +893,12 @@ export function Bonus({ v }: { v: YoutubeView }) {
       )}
       {bonusSkipped.length > 0 && (
         <p className="yt-lead muted">
-          Nicht vergleichbar, weil auf dem Kanal zu wenige Videos der einen oder anderen Art liegen (CraftAttack / andere):{" "}
+          Nicht vergleichbar{" "}
+          <Explain label="Warum">
+            Auf dem Kanal liegen zu wenige Videos der einen oder anderen Art (Zahlen: CraftAttack / andere). Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle)
+            lassen sich so nicht bewerten.
+          </Explain>
+          :{" "}
           {bonusSkipped.map((r, i) => (
             <span key={r.channelTitle + r.player}>
               {i ? ", " : ""}
@@ -893,7 +906,6 @@ export function Bonus({ v }: { v: YoutubeView }) {
               {r.channelTitle.toLowerCase().includes(name(r.player).toLowerCase()) ? "" : ` (${name(r.player)})`} {r.ca}/{r.other}
             </span>
           ))}
-          . Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle) lassen sich so nicht bewerten.
         </p>
       )}
     </Section>
@@ -906,8 +918,11 @@ export function LiveVergleich({ v }: { v: YoutubeView }) {
   return (
     <Section id="yt-live" title="Live-Zeit auf beiden Plattformen" tone="paper">
       <p className="yt-lead">
-        Alle Livestreams seit Staffelbeginn, die auf YouTube als Video geblieben sind (nicht nur CraftAttack), neben der Twitch-Zeit laut Tracker. „Nur YouTube“ = kein
-        gleichzeitiger Twitch-Stream.
+        YouTube-Livestreams neben der Twitch-Zeit{" "}
+        <Explain label="Was zählt">
+          Alle Livestreams seit Staffelbeginn, die auf YouTube als Video geblieben sind (nicht nur CraftAttack), neben der Twitch-Zeit laut Tracker. „Nur YouTube“ = kein
+          gleichzeitiger Twitch-Stream.
+        </Explain>
       </p>
       {liveRows.length ? (
         <DataTable

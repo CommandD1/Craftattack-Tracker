@@ -1,6 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
 import { loadTracker } from "@/lib/core/data";
@@ -118,9 +119,7 @@ export async function ThirdSection({ d, names }: { d: CompareData; names: Names 
       <h2 className="t-3 cmp-h">
         <Icon.users width={22} height={22} aria-hidden="true" /> Gemeinsame Dritte
       </h2>
-      <p className="muted">
-        Wer mit beiden zu tun hat: andere Streamer im Kreis, dasselbe Publikum und wer auf dem Server dabei ist, wenn beide online sind.
-      </p>
+      <p className="muted">Wer mit beiden zu tun hat.</p>
 
       <h3 className="cmp-sub">Kreis</h3>
       {circle.length === 0 ? (
@@ -128,8 +127,11 @@ export async function ThirdSection({ d, names }: { d: CompareData; names: Names 
       ) : (
         <>
           <p className="muted cmp-note">
-            Nur Leute, die bei beiden vorkommen, stärkste zuerst (nach dem kleineren der beiden Werte). Oben {a.name}, unten {b.name}. Raids, Chat und Titel
-            wie im Netz nur aus Zeiten auf CraftAttack.
+            ▲ {a.name} · ▼ {b.name}{" "}
+            <Explain label="Wer hier steht">
+              Nur Leute, die bei beiden vorkommen, stärkste zuerst (nach dem kleineren der beiden Werte). Oben {a.name}, unten {b.name}. Raids, Chat und Titel wie
+              im Netz nur aus Zeiten auf CraftAttack.
+            </Explain>
           </p>
           <div className="cmp-three">
             {circle.map((l) => (

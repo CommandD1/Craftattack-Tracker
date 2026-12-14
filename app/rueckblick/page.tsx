@@ -183,8 +183,8 @@ async function Rueckblick() {
           <CommunityKarte v={v} />
         </div>
         <p className="wrap wr-foot muted">
-          Den eigenen Rückblick hat jeder Spieler auf seiner <Link href="/spieler">Spielerseite</Link> („Staffel-Rückblick“). Zahlen laut craftattack.one und
-          Tracker, Voicechat und Ingame-Chat aus den Streams gelesen.
+          Dein eigener Rückblick: auf der <Link href="/spieler">Spielerseite</Link> („Staffel-Rückblick“).{" "}
+          <Explain label="Woher die Zahlen kommen">Zahlen laut craftattack.one und Tracker, Voicechat und Ingame-Chat aus den Streams gelesen.</Explain>
         </p>
       </section>
     </>

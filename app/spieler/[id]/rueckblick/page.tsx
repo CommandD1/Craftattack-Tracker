@@ -223,8 +223,10 @@ async function Wrapped({ params }: { params: PageProps<"/spieler/[id]/rueckblick
           <RekordKarte v={v} />
         </div>
         <p className="wrap wr-foot muted">
-          Die Staffel läuft noch, der Rückblick wächst mit. Lücken des Trackers (vor allem vor dem 13. Oktober) fehlen in den Zeiten. Grafiken aus Minecraft © Mojang, keine
-          offizielle Seite.
+          Die Staffel läuft noch, der Rückblick wächst mit.{" "}
+          <Explain label="Hinweise">
+            Lücken des Trackers (vor allem vor dem 13. Oktober) fehlen in den Zeiten. Grafiken aus Minecraft © Mojang, keine offizielle Seite.
+          </Explain>
         </p>
       </section>
     </>

@@ -1,5 +1,6 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { Icon } from "@/components/Icons";
 import { num, percent } from "@/lib/ui/format";
@@ -25,8 +26,11 @@ export async function Start({ bad, focus, names }: { bad: boolean; focus?: strin
               <Icon.crown width={22} height={22} aria-hidden="true" /> Stärkste Spieler
             </h2>
             <p className="muted cmp-note">
-              Für jede Kennzahl zählt, wie viele Spieler man übertrifft; die Stärke ist der Schnitt darüber. Bei Toden, erlittenem Schaden, Totems und AFK zählt umgekehrt, wie viele man
-              unterbietet. Nur Spieler ab {STRENGTH_MIN_HOURS} Std Spielzeit ({num(of)} Spieler).
+              ab {STRENGTH_MIN_HOURS} Std Spielzeit · {num(of)} Spieler{" "}
+              <Explain label="Wie die Stärke berechnet wird">
+                Für jede Kennzahl zählt, wie viele Spieler man übertrifft; die Stärke ist der Schnitt darüber. Bei Toden, erlittenem Schaden, Totems und AFK zählt
+                umgekehrt, wie viele man unterbietet.
+              </Explain>
             </p>
             <ol className="cmp-strong">
               {strongest.map((s, i) => (

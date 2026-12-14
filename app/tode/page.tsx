@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
@@ -160,8 +161,11 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
     <>
       <PageHead eyebrow="Server" title="Tode">
         <p className="lead">
-          Wie, wo und durch wen auf CraftAttack gestorben wird. Die Ursache steht in der Todesnachricht des offiziellen Feeds oder im Ingame-Chat von
-          Stream-Aufnahmen (<span className="td-chat">Chat</span>); Tode, die nur in der Statistik auftauchen, zählen mit, aber ohne Ursache.
+          Wie, wo und durch wen auf CraftAttack gestorben wird.{" "}
+          <Explain label="Woher die Ursache kommt">
+            Die Ursache steht in der Todesnachricht des offiziellen Feeds oder im Ingame-Chat von Stream-Aufnahmen (<span className="td-chat">Chat</span>); Tode,
+            die nur in der Statistik auftauchen, zählen mit, aber ohne Ursache.
+          </Explain>
         </p>
         <p className="muted">
           <Link href="/ereignisse?g=death">Alle Tode als Ereignisse</Link> · <Link href="/bestenlisten">Bestenlisten</Link>

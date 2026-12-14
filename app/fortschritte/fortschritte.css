@@ -24,3 +24,10 @@
 .fs-list .fstree__icon { display: inline-block }
 .fs-who-list { font-size: 0.85rem }
 .yt-table tr.is-sel td { background: color-mix(in srgb, var(--gold) 25%, transparent) }
+
+/* Legende über dem Baum: Farbfelder statt Satz */
+.fs-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 0.9rem; }
+.fs-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.fs-legend .fsb__sw { margin-left: 0; }
+.fs-legend__open { background: color-mix(in srgb, var(--ink) 15%, transparent); box-shadow: 0 0 0 2px var(--line); }
+.fs-note svg { vertical-align: -3px; }

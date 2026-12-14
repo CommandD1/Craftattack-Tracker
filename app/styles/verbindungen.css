@@ -865,3 +865,36 @@ button.conn__person {
   background: var(--ink);
   color: var(--paper);
 }
+
+/* Kopf einer Seite: was gezählt wird, als Icon-Reihe statt Aufzählung im Text (Details im Tooltip) */
+.lead-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.lead-kinds li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: help;
+}
+/* Bedienung eines Netzes (ControlHints): Icons mit Stichwort, Details im Tooltip */
+.ctl-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.ctl-hints li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+}

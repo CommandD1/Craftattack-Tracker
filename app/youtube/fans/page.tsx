@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable } from "@/components/DataTable";
+import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { Bar } from "@/components/HubCharts";
 import { Section } from "@/components/Section";
@@ -43,9 +44,11 @@ async function Fans({ searchParams }: PageProps<"/youtube/fans">) {
         title="Fans"
         lead={
           <>
-            Was Fan-Kanäle aus CraftAttack 14 machen: Zusammenschnitte, Clips als Shorts, Reaktionen. Gezählt werden Uploads mit „Craft Attack“ im Titel von Kanälen, die keinem
-            Teilnehmer gehören, gefunden über die YouTube-Suche und die Upload-Listen bekannter Fan-Kanäle; das ist nur ein Teil von allem. Einzelne Fan-Kanäle nennt diese Seite
-            nicht, nur Summen.
+            Was Fan-Kanäle aus CraftAttack 14 machen, nur als Summen.{" "}
+            <Explain label="Was gezählt wird">
+              Zusammenschnitte, Clips als Shorts, Reaktionen. Gezählt werden Uploads mit „Craft Attack“ im Titel von Kanälen, die keinem Teilnehmer gehören, gefunden über
+              die YouTube-Suche und die Upload-Listen bekannter Fan-Kanäle; das ist nur ein Teil von allem. Einzelne Fan-Kanäle nennt diese Seite nicht, nur Summen.
+            </Explain>
           </>
         }
       />
@@ -103,8 +106,11 @@ function JeTeilnehmer({ v, uploads }: { v: YoutubeView; uploads: FanUpload[] }) 
   return (
     <Section id="yt-fans-spieler" title="Wer bei Fans vorkommt" tone="paper">
       <p className="yt-lead">
-        Fan-Uploads, die einen Teilnehmer im Titel nennen oder aus seinem Stream geschnitten sind (Ton passt zu einem seiner Clips). Ein Upload kann mehrere Teilnehmer
-        betreffen. Daneben die Aufrufe ihrer eigenen CraftAttack-Uploads.
+        Fan-Uploads je Teilnehmer, daneben die eigenen{" "}
+        <Explain label="Wann ein Upload zählt">
+          Fan-Uploads, die einen Teilnehmer im Titel nennen oder aus seinem Stream geschnitten sind (Ton passt zu einem seiner Clips). Ein Upload kann mehrere Teilnehmer
+          betreffen. Daneben die Aufrufe ihrer eigenen CraftAttack-Uploads.
+        </Explain>
       </p>
       <ShowMore height={720} label="Spieler">
         <DataTable
@@ -190,14 +196,16 @@ function Momente({ v, uploads, moments, made }: { v: YoutubeView; uploads: FanUp
   return (
     <Section id="yt-fans-momente" title="Meistkopierte Stream-Momente" tone="paper">
       <p className="yt-lead">
-        <strong>{num(withMoment.length)}</strong> von {num(shorts)} Fan-Shorts sind eindeutig einem Twitch-Clip zugeordnet, meist über den Ton
-        {made ? ` (Stand ${long(made.slice(0, 10))})` : ""}. Clips derselben Stelle im Stream zählen als ein Moment.
+        <strong>{num(withMoment.length)}</strong> von {num(shorts)} Fan-Shorts einem Clip zugeordnet
         {lags.length > 0 && (
           <>
-            {" "}
-            Im Median erscheint der Fan-Short <strong>{hours(median(lags))}</strong> nach dem Clip.
+            , Ø <strong>{hours(median(lags))}</strong> nach dem Clip
           </>
-        )}
+        )}{" "}
+        <Explain label="Wie zugeordnet wird">
+          Eindeutig einem Twitch-Clip zugeordnet, meist über den Ton{made ? ` (Stand ${long(made.slice(0, 10))})` : ""}. Clips derselben Stelle im Stream zählen als ein
+          Moment. Die Zeit bis zum Fan-Short ist der Median.
+        </Explain>
       </p>
       <div className="yt-two">
         <ShowMore height={720} label="Momente">

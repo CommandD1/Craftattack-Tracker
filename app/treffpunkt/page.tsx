@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Focus, LogIn, MessageCircle, MessageSquare, Mic, Send } from "lucide-react";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -36,13 +37,30 @@ async function Inner(props: PageProps<"/treffpunkt">) {
   return (
     <>
       <PageHead eyebrow="Community" title="Treffpunkt">
-        <p className="lead">
-          Ein Tag auf CraftAttack zum Zuschauen: Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon. Wer in derselben
-          Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring. Wer live ist, hat einen lila Rahmen; wer streamt, aber nicht auf dem Server ist, steht klein auf dem äußeren Ring;
-          schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm; was im Ingame-Chat steht, erscheint in einer
-          grünen Blase, und bei einem Raid fliegen die Zuschauer als lila Punkte hinüber. Die Marken unter der Zeitleiste springen zu den Höhepunkten des Tages. Mit „Fokus“ oder einem Klick auf einen Kopf folgst du
-          einem Spieler; am Ende des Tages geht es nahtlos mit dem nächsten weiter.
-        </p>
+        <p className="lead">Ein Tag auf CraftAttack zum Zuschauen.</p>
+        <ul className="tp-legend" aria-label="So liest du die Animation">
+          <li title="Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon">
+            <LogIn size={18} aria-hidden /> online / offline
+          </li>
+          <li title="Wer in derselben Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring">
+            <Mic size={18} aria-hidden /> Blase = Voicechat
+          </li>
+          <li title="Wer live ist, hat einen lila Rahmen; wer streamt, aber nicht auf dem Server ist, steht klein auf dem äußeren Ring">
+            <span className="tp-legend__live" aria-hidden /> live
+          </li>
+          <li title="Schreibt jemand im Twitch-Chat eines anderen Spielers, läuft sein Kopf hinüber und sagt es ihm">
+            <MessageCircle size={18} aria-hidden /> Twitch-Chat
+          </li>
+          <li title="Was im Ingame-Chat steht, erscheint in einer grünen Blase">
+            <MessageSquare size={18} aria-hidden className="tp-legend__green" /> Ingame-Chat
+          </li>
+          <li title="Bei einem Raid fliegen die Zuschauer als lila Punkte hinüber">
+            <Send size={18} aria-hidden /> Raid
+          </li>
+          <li title="Die Marken unter der Zeitleiste springen zu den Höhepunkten des Tages; mit „Fokus“ oder einem Klick auf einen Kopf folgst du einem Spieler; am Ende des Tages geht es nahtlos mit dem nächsten weiter">
+            <Focus size={18} aria-hidden /> Fokus
+          </li>
+        </ul>
       </PageHead>
       <Section tight>
         {day && <DayPicker hrefs={hrefs} day={day} />}

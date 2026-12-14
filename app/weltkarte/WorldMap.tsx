@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
+import { MousePointerClick, Move, ZoomIn } from "lucide-react";
 import { Head } from "@/components/Head";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
@@ -300,7 +301,11 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
             {here.on} Spieler hier{here.away > 0 && `, ${here.away} in einer anderen Dimension`}
           </>
         ) : (
-          <>Ziehen verschiebt, Strg + Mausrad oder zwei Finger zoomen. Ein Klick auf einen Punkt zeigt, wer wann dort war.</>
+          <span className="wm-hints">
+            <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
+            <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
+            <span title="Ein Klick auf einen Punkt zeigt, wer wann dort war"><MousePointerClick size={16} aria-hidden /> Punkt = wer, wann</span>
+          </span>
         )}
       </p>
 

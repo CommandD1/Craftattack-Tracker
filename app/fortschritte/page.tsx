@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Medal, MousePointer2 } from "lucide-react";
+import { Explain } from "@/components/Explain";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { AdvIcon } from "@/components/AdvIcon";
 import { DataTable } from "@/components/DataTable";
@@ -89,8 +91,11 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
     <>
       <PageHead eyebrow="Server" title="Fortschritte">
         <p className="lead">
-          Alle {num(total)} Fortschritte von Minecraft und wer sie auf CraftAttack erreicht hat. Sicher ist, was der offizielle Feed meldete (seit dem 10.
-          Oktober) oder im Ingame-Chat der Streams zu lesen war; vieles davor oder Verpasstes ist nur vermutet und als solches gezählt.
+          Alle {num(total)} Fortschritte von Minecraft und wer sie erreicht hat.{" "}
+          <Explain label="Sicher oder vermutet?">
+            Sicher ist, was der offizielle Feed meldete (seit dem 10. Oktober) oder im Ingame-Chat der Streams zu lesen war; vieles davor oder Verpasstes ist nur
+            vermutet und als solches gezählt.
+          </Explain>
         </p>
         <p className="muted">
           <Link href="/ereignisse?t=achievement">Alle Fortschritte als Ereignisse</Link>
@@ -126,15 +131,23 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
 
       {sel && board && (
         <Section title={`Fortschritte von ${name(sel)}`} id="baum" tone="paper">
-          <p className="fs-note">Gold = gemeldet, „C“ = im Ingame-Chat gelesen, „?“ = vermutet, grau = noch nicht gesehen. Zahlen im Tooltip: wie viele Spieler ihn haben.</p>
+          <ul className="fs-legend" aria-label="Legende">
+            <li><i className="fsb__sw fsb__sw--done" aria-hidden /> gemeldet</li>
+            <li><i className="fsb__sw fsb__sw--chat" aria-hidden /> im Ingame-Chat gelesen</li>
+            <li><i className="fsb__sw fsb__sw--guess" aria-hidden /> vermutet</li>
+            <li><i className="fsb__sw fs-legend__open" aria-hidden /> noch nicht gesehen</li>
+            <li title="Im Tooltip jedes Fortschritts: wie viele Spieler ihn haben"><MousePointer2 size={14} aria-hidden /> Tooltip = wie viele ihn haben</li>
+          </ul>
           <AdvancementBoard mine={board.mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
         </Section>
       )}
 
       <Section title="Wer war zuerst?" id="rennen" tone="white">
         <p className="fs-note">
-          Die ersten drei je Fortschritt (gemeldet oder gelesen) und wie viele Spieler ihn haben. Bei Nether- und End-Event zählen die offiziellen Ranglisten.
-          {sel ? ` ✓ = ${name(sel)} hat ihn, ? = vermutet.` : ""}
+          <Medal size={16} aria-hidden /> Die ersten drei je Fortschritt{sel ? ` · ✓ = ${name(sel)} hat ihn · ? = vermutet` : ""}{" "}
+          <Explain label="Was zählt">
+            Gemeldet oder im Ingame-Chat gelesen, dazu wie viele Spieler ihn haben. Bei Nether- und End-Event zählen die offiziellen Ranglisten.
+          </Explain>
         </p>
         <SegLinks
           label="Kategorie"

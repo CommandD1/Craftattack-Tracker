@@ -1,6 +1,8 @@
 import { GanttHead } from "@/components/GanttHead";
 import { playerHref } from "@/lib/ui/playerHref";
 import Link from "next/link";
+import { Play } from "lucide-react";
+import { Explain } from "@/components/Explain";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
 import { duration, num, time } from "@/lib/ui/format";
@@ -133,8 +135,12 @@ export async function VoiceView({
         </div>
       )}
       <p className="muted" style={{ fontSize: "0.875rem", marginTop: 8 }}>
-        Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte, und nur Zeit, in der der Spieler laut Tracker auf dem Server war (bei Tracker-Aussetzern lässt sich das nicht prüfen). Klick auf einen Balken öffnet das VOD an dieser Stelle.{" "}
-        <Link href="/voicechat">Mehr zum Voicechat</Link> ·{" "}
+        <Play size={14} aria-hidden style={{ verticalAlign: -2 }} /> Klick auf einen Balken öffnet das VOD{" "}
+        <Explain label="Woher die Daten kommen">
+          Aus der Gruppenliste im Bild der gescannten Streams, darum nur, was ein Streamer im Bild hatte, und nur Zeit, in der der Spieler laut Tracker auf dem
+          Server war (bei Tracker-Aussetzern lässt sich das nicht prüfen).
+        </Explain>{" "}
+        · <Link href="/voicechat">Mehr zum Voicechat</Link> ·{" "}
         <Link href={`/treffpunkt?tag=${nav.day}${player ? `&spieler=${encodeURIComponent(player)}` : ""}`}>Diesen Tag im Treffpunkt abspielen</Link>
       </p>
     </div>
