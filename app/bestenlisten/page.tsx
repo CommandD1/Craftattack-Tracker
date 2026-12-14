@@ -81,7 +81,7 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
     if (isAfkKey(key)) return e.afkNow ? (key === "afk" ? "gerade AFK" : "farmt gerade") : "";
     if (key === "tracked") return e.online ? "läuft" : "";
     // Ranglisten mit Prognose: nächste Bewegung statt Herkunft des Werts
-    if (fc && isForecastKey(key)) return <ForecastMark f={fc.players[e.id]?.[key]} day0={fc.day0} people={people} link={`/prognose?wert=${key}&spieler=${encodeURIComponent(e.id)}#rangliste`} />;
+    if (fc && isForecastKey(key)) return <ForecastMark f={fc.players[e.id]?.[key]} day0={fc.day0} people={people} />;
     if (isBoardKey(key) && inApi.has(e.id)) return "";
     // Älter als eine Stunde: Stand dazuschreiben
     return e.at && now - Date.parse(e.at) > 3600_000 ? `Stand ${ago(e.at, now)}` : "";

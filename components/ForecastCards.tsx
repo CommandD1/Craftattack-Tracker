@@ -118,10 +118,11 @@ export function ForecastCards({ forecast, day0, people, href, link, keys = FOREC
 }
 
 /**
- * Bestenliste: nächste Bewegung als kleines Zeichen – ▲ Datum, an dem er wahrscheinlich einen Platz aufsteigt, sonst
- * ▼ Datum, an dem er wahrscheinlich einen verliert (je ab 30 % der Simulationen); nichts, wenn beides unwahrscheinlich ist.
+ * Bestenliste: nächste Bewegung als farbiger Pfeil – ▲ wenn er wahrscheinlich bald einen Platz aufsteigt, sonst ▼ wenn
+ * er wahrscheinlich einen verliert (je ab 30 % der Simulationen); Datum und Name im Tooltip. Kein Link: die Zeile ist
+ * schon einer.
  */
-export function ForecastMark({ f, day0, people, link }: { f: PlayerForecast | undefined; day0: string; people: Record<string, Person>; link: string }) {
+export function ForecastMark({ f, day0, people }: { f: PlayerForecast | undefined; day0: string; people: Record<string, Person> }) {
   if (!f) return null;
   const likely = (q: Quant | null): q is Quant => Boolean(q && q.p >= 0.3 && q.mid >= 0);
   const up = f.rank > 1 && likely(f.up) ? f.up : null;
@@ -130,12 +131,12 @@ export function ForecastMark({ f, day0, people, link }: { f: PlayerForecast | un
   if (!q) return null;
   const who = up ? f.upWho : f.downWho;
   const name = who ? (people[who]?.name ?? who) : null;
-  const when = q.mid === 0 ? "heute" : forecastDate(day0, q.mid);
-  const tip = `Prognose: ${up ? `überholt${name ? ` ${name}` : ""}` : `wird${name ? ` von ${name}` : ""} überholt`} um den ${when} (${Math.round(q.p * 100)} %)`;
+  const when = q.mid === 0 ? "heute" : forecastDate(day0, q.mid, true);
+  const tip = `Prognose: ${up ? `überholt${name ? ` ${name}` : ""}` : `wird${name ? ` von ${name}` : ""} überholt`}, voraussichtlich ${when} (${Math.round(q.p * 100)} %)`;
+  const Arrow = up ? ChevronsUp : ChevronsDown;
   return (
-    <Link href={link} className={`pg-mini pg-mini--${up ? "up" : "down"}`} title={tip}>
-      {up ? <ChevronsUp size={14} aria-label="steigt auf" /> : <ChevronsDown size={14} aria-label="fällt zurück" />}
-      {when}
-    </Link>
+    <span className={`pg-mini pg-mini--${up ? "up" : "down"}`} title={tip}>
+      <Arrow size={18} aria-label={tip} />
+    </span>
   );
 }
