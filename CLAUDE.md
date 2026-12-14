@@ -2,80 +2,89 @@
 
 # CraftAttack Tracker – notes for coding agents
 
-The README (German) is the reference for pages, captured events, env vars and tables. This file is the short map
-and the rules that are easy to get wrong. UI text, code comments and commit messages are German; keep it that way.
+The README (German) is the reference for pages, events, env vars and tables. This file is the short map plus the
+rules that are easy to get wrong. Details of a feature live in the header comment of its main file – read that
+before changing it. UI text, code comments and commit messages are German.
 
-## Architecture in one paragraph
+## Architecture
 
-One Next.js 16 app (`cacheComponents`, PPR, React 19, `pg`), started in one of three modes via `TRACKER_MODE`
-(`lib/core/mode.ts`, enforced in `proxy.ts`): `tracker` polls craftattack.one + Twitch and WRITES the DB, `web` only
-READS the DB and renders pages, `all` does both (local dev). The tracker keeps the full state in memory
-(`lib/core/store.ts`: `getState()`, events capped at 20 000 except the rare types in `KEEP_IN_MEMORY`) and persists to
-Postgres; tables are created/migrated at startup in `lib/core/db.ts` (`ADD COLUMN IF NOT EXISTS`, never destructive).
-Expensive analyses are precomputed by the tracker every ~10 min into table `snapshots` (`lib/core/snapshotJobs.ts`,
-`lib/core/snapshots.ts`) and only read by the website; smaller expensive queries use `lib/core/swrCache.ts`
-(single-flight + stale-while-revalidate). In production `scripts/cached-server.mjs` sits in front of the web build
-(page cache, max 2 concurrent renders, zero-downtime version switch on SIGUSR2).
+One Next.js 16 app (`cacheComponents`, PPR, React 19, `pg`) in one of three modes via `TRACKER_MODE`
+(`lib/core/mode.ts`, enforced in `proxy.ts`):
+
+- `tracker` polls craftattack.one + Twitch/YouTube and WRITES the DB; keeps the full state in memory
+  (`lib/core/store.ts`, `getState()`; events capped at 20 000 except `KEEP_IN_MEMORY` types). Background jobs start
+  in `instrumentation.ts`.
+- `web` only READS the DB and renders pages. `all` does both (local dev).
+
+Tables are created/migrated at startup in `lib/core/db.ts` (`ADD COLUMN IF NOT EXISTS`, never destructive).
+Expensive analyses: tracker precomputes them into table `snapshots` (`lib/core/snapshotJobs.ts`,
+`lib/core/snapshots.ts`), the website only reads. Smaller expensive queries: `createSwrCache` from
+`lib/core/swrCache.ts`. In production `scripts/cached-server.mjs` sits in front of the web build (page cache, max 2
+concurrent renders, zero-downtime switch on SIGUSR2). Push to `main` deploys automatically (`scripts/autodeploy.sh`).
 
 ## Where things live
 
-| Concern | Files |
-| --- | --- |
-| Polling, diffing API states into events, AFK/farm detection | `lib/tracker/tracker.ts`, `lib/tracker/craftattackFetch.ts`, `lib/tracker/backfill.ts` |
-| Event types, labels, feed thresholds | `lib/core/types.ts`, `lib/events/events.ts`, `lib/tracker/extraEvents.ts`, `lib/events/feedThresholds.ts` |
-| Twitch API / IRC / VOD+clip history | `lib/twitch/twitch.ts`, `lib/twitch/twitchIrc.ts`, `lib/twitch/twitchHistory.ts`, `scripts/vod-chat.mjs` |
-| YouTube uploads (Data API v3, `YOUTUBE_API_KEY`, tracker only; channel list = only self-linked channels, no fan channels) → events `youtube_video`, `youtube_short`, `youtube_stream_start`, `youtube_stream_end` (`where: "youtube"`), profile section | `lib/youtube/youtube.ts`, `lib/youtube/youtubeChannels.ts`, `lib/youtube/youtubeStats.ts`; YouTube livestreams as fallback recording (Twitch first, `momentLink()` in `lib/events/events.ts`, `lib/youtube/youtubeLive.ts`, red bars in `/zeitstrahl`); public pages `/youtube` (own hub YouTube with tabs Übersicht, `/youtube/videos`, `/youtube/streams`, `/youtube/creator`, `/youtube/fans` (fan uploads only as sums per participant/day/stream moment, never fan channel or clipper names; `lib/youtube/youtubeFanStats.ts`, 6-h SWR, reads `short-clips.json`); sections in `app/youtube/teile.tsx` (`loadYoutube()`), newer analyses in `app/youtube/auswertungen.tsx` + `lib/youtube/youtubeAnalyses.ts` (views per day from `youtube_video_daily`, upload time vs. the creator's usual, stream → upload delay, likes/comments); `?spieler=` = one creator; `lib/youtube/youtubePage.ts` loads all CA14 uploads once per 15 min, the page computes everything; `lib/youtube/youtubeInsights.ts`: uploads per day vs Twitch, CraftAttack bonus, live time on both platforms; premieres count as videos, old `/vorschau/<key>/youtube` redirects; CA detection: title, explicit season 14 in the description, a non-boilerplate „Craft Attack“ line in the description from season start on (`desc_ca`, `applyExtraCa`), and hand review of uploads naming other participants at `/vorschau/<key>/youtube-pruefung` → `FACE_REVIEW_DIR/youtube-ca-review.json`, `lib/youtube/youtubeCaReview.ts`; the tracker applies the file within 2 min); fan channels (not participants): daily YouTube search for CA uploads since season start (`lib/youtube/youtubeFans.ts`, ≈ 2,200 units/day; finds only a fraction, so `crawlFanChannels()` also reads the upload list of every known fan channel, hourly with a unit budget, cursor `uploads_at`/`uploads_until` in `youtube_fan_channels`) → `youtube_fan_channels`/`youtube_fan_videos`, hand review at `/vorschau/<key>/fan-pruefung` → `FACE_REVIEW_DIR/youtube-fan-review.json` (`lib/youtube/youtubeFanReview.ts`), public only aggregated on `/youtube/fans`; safe clip → fan upload pairs (clip link in description, audio fingerprint from the laptop run `scripts/youtube/audio-plan.mjs`/`audio-job.mjs` (method `ton`; candidates = linked clips, clips of named streamers 14 days back and all clip moments of all streamers 4 days back, `audio_moments`; goal is the moment in the VOD, not the single clip), or ORB image match of the 3 YouTube frames vs. clip thumbnail with a clear margin) from `~/craftattack-stats/scripts/youtube/match-shorts.mjs` → `FACE_REVIEW_DIR/short-clips.json`, page `/vorschau/<key>/short-clips` (`lib/preview/shortClips.ts`; uploads without a safe pair (`open` from `audio-plan.mjs --export`) get hand review there → `FACE_REVIEW_DIR/short-clips-review.json` (`lib/preview/shortClipReview.ts`, hand-entered clips show up at once as method `hand`); `/api/yt-thumb/<id>?f=sd1|sd2|sd3` = YouTube auto frames); participant names in titles (fan uploads, CA review of own uploads) = ID, profile name, Twitch login, in-game (Minecraft) name from `feed_items` (`loadPeople()`; profile name ≠ in-game name, e.g. SpaceMitX = SpaceX), automatic short forms and hand-kept nicknames/abbreviations from `FACE_REVIEW_DIR/player-names.json`, edited at `/vorschau/<key>/namen` (`lib/players/playerNames.ts` pure matcher, `lib/players/playerNamesStore.ts`; ambiguous words count for nobody; the tracker re-tags all stored fan titles within 2 min of a change, `refreshFanPlayers()` in `lib/youtube/youtubeFans.ts`); daily view state of every upload (participants, fans, guests; fan and participant uploads refreshed right after midnight Berlin) → `youtube_video_daily` (`lib/youtube/youtubeDaily.ts`), basis for views per day; subscriber history `lib/youtube/youtubeSubs.ts` → `youtube_channel_history` (official API hourly, rounded to 3 digits; Mixerno estimate every 6 h in `est_*`; recorded since 30.11.2026; shown with the vidIQ backfill `FACE_REVIEW_DIR/youtube-subs.json` from `scripts/youtube/vidiq-history.mjs` + `export-subs.mjs` in ~/craftattack-stats via `lib/youtube/youtubeSubsView.ts`, section „Abozuwachs“ in `app/youtube/SubsSection.tsx`); estimated ad revenue = watch time × € per 1,000 h, calibrated on Trymacs' published Studio numbers, `lib/youtube/youtubeEarnings.ts` (same model as `scripts/youtube/revenue-estimate.mjs` in ~/craftattack-stats) |
-| Voicechat (Simple Voice Chat, from the recap-video VOD scan, not an API) → events `voice_session`, `voice_first` (`where: "server"`, partner in `meta.with`/`meta.withId`), profile section, public page `/voicechat` (Community hub) | `lib/voice/voiceChat.ts` (tracker reads `FACE_REVIEW_DIR/voice-events.json` every 30 min, stable ids = player+start / pair, meta updated in place, deletes events missing from a newer file; `getVoiceProfile()`); pair time per day from `meta.with`+`meta.withMin` → link kind `voice` (`voiceSeconds`, 0.12 P/h; base points tuned 14.12. so weights 1/1/1/1/1 give each kind ~20 % of the 300 strongest links, log damping above 20 P per kind and pair) in `lib/community/connections.ts`/`lib/community/connectionWeights.ts`, `lib/voice/voiceSummary.ts`, `app/voicechat/`; group timeline = view `?ansicht=voicechat` of `/zeitstrahl` (calendar day 0–24 h, online time as background, click opens VOD; `lib/voice/voiceGantt.ts`, `app/zeitstrahl/VoiceView.tsx`, data `voice-public/` from `scripts/chat/export-voice-public.mjs` = game days 06–06, no conflicts, group colours computed in the export; old `/voicechat/zeitstrahl` redirects); conflicts/quality stay on the hidden `/vorschau/<key>/voicechat` pages |
-| In-game chat `/ingame-chat` (hub Community) and world map `/weltkarte` (hub Server), both from the recap-video VOD scan | Chat: `~/craftattack-stats/scripts/chat/export-ingame-chat.mjs` → `FACE_REVIEW_DIR/ingame-chat/` (index.json + one file per Berlin day; by hand, no timer), `lib/chat/ingameChat.ts` (VOD links only for VODs the tracker still sees in `twitch_vods`), `app/ingame-chat/` (day loaded per POST `daten`, also „Fehler melden“ → `ingame-chat/gemeldet.jsonl`); map: `scripts/chat/export-worldmap.mjs` → `weltkarte.json`/`.bin.gz`, `lib/world/worldMap.ts` (`publicWorld()` = only points older than `PUBLIC_DELAY_DAYS` = 14, so nobody sees where someone builds right now), `app/weltkarte/` (`?spieler=` preselects, shared player picker); tab `/unterwegs` = per player time per dimension/height, distance, base (cell with most days, not a spot ≥ 8 players share), favourite places, meetings from coordinate proximity (≤ 48 blocks, ±60 s; voice groups are for talking over distance, so they don't mean meeting), computed from the same delayed points in `lib/world/worldTravel.ts`, map `app/unterwegs/TravelMap.tsx`; full data only on `/vorschau/<key>/weltkarte`; profile sections in `app/spieler/[id]/WorldChatSections.tsx` |
-| Treffpunkt `/treffpunkt` (hub Community; was the hidden `/vorschau/<key>/wabern`, redirects): one calendar day 00–24 (voice files are 06–06, the previous file gives 0–6 h) as a canvas animation, heads on a ring, voice groups as bubbles, live = purple frame, AFK pale, player messages in other players' Twitch chats as visits with a speech bubble; the whole day is planned in the browser beforehand (`plan.ts`, carry-over into the next day fetched via POST `daten`), `?spieler=` = focus with group/live strips (`GanttLiveSegment`) | `app/treffpunkt/` (`data.ts` loads a day; Twitch chat from `FACE_REVIEW_DIR/twitch-p2p.json`, written daily by `~/craftattack-stats/scripts/chat/export-twitch-p2p.mjs` from the viewer chat archive: players only, viewer mentions stripped; in-game chat bubbles from `ingame-chat/<day>.json`, raids from `events`; highlight marks under the timeline and `?zeit=HH:MM` (starts paused) in `Treffpunkt.tsx`) |
-| Deaths `/tode` and advancements `/fortschritte` (hub Server, `?spieler=`) | deaths = events `death`; cause parsed from the German death message (`classify()` in `lib/stats/deaths.ts`: vanilla mob names vs. name tags/guests, killers also matched by Minecraft name from `feed_items`), totals per player from `stats.deaths`; chat deaths and chat advancements missing from the feed come from `lib/chat/chatScanEvents.ts` (tracker, every 30 min on a new `chat-deaths-public.json` / `chat-advancements-public.json` from `export-ingame-chat.mjs` / `advancements.mjs`): a chat death fills the nearest message-less stat death (−2…+15 min, delta 1) with a German message (`lib/stats/chatDeath.ts` translates the English client text and OCR slips), `meta.deathSource = "chat"`, `chatAt`, `chatVodUrl`; else own event `chatdeath-…` only within the gap between `stats.deaths` and the events; chat advancements = events `chatadv-…` with `meta.source = "chat-scan"` (excluded from „reported“); the five tab roots never cause a chat/feed message and are derived as sure (`implied`): Nether/End with the time of `story/enter_the_nether`/`enter_the_end`, else from any timed advancement in the tab, Husbandry from `foodEaten`, Adventure from `mobsKilled` or a death by a mob or player; advancements = `getAdvancementOverview()` in `lib/players/playerAdvancements.ts` (same rules as the profile: feed, in-game chat reads, event rankings, guesses), icon `components/AdvIcon.tsx` |
-| Rank forecast `/prognose` (hub Spieler, `?wert=`, `?spieler=`) + profile section `ForecastSection` (9 main lists only) + mark ▲/▼ per row on `/bestenlisten` (`ForecastMark`, replaces source/„Stand vor“ notes; single items and Vielfalt lists computed on demand in `lib/stats/forecastList.ts`, 1-h SWR, from `player_top_history`, same params, 200 runs; the model takes any number of values, playtime always index 0); keys = `FORECAST_MAIN` (9 API boards) + `FORECAST_EXTRA` (16 extra stats from `extra_stats`, start value `detail.stats`, only > 0); tuning score uses the main 9 only | `lib/stats/forecastModel.ts` (pure, testable with `node --experimental-strip-types`): Monte-Carlo, each future day per player = one of his past days (gains of all 9 board values together; recency half-life, weekday weight), all players at once, weekly trend of all players continued for one week only; `backtest()` predicts 7 days from 4 earlier cut days; `lib/stats/forecast.ts` loads daily values from `player_history`, start = live `stats`, snapshot `forecast` hourly (tracker job), params snapshot `forecast-params` daily from the backtest grid; texts `lib/stats/forecastText.ts` |
-| Season recap `/rueckblick` (hub Chronik, button on the start page): totals, online hours per day, leaders, Twitch, voice/in-game chat; per-player recap stays at `/spieler/<id>/rueckblick` | `app/rueckblick/page.tsx`, CSS in `app/styles/rueckblick.css` |
-| Graph metrics from summed time spans (not a column): AFK, `trackedSeconds` (sessions), `streamSeconds` (Twitch hours on server + VOD fill) | `lib/stats/spanSeries.ts` (`getAnySeries()`, used by `/api/series` and suggestions) |
-| Twitch page `/twitch` (gap fill: „on server“ in tracker gaps = VOD scan `FACE_REVIEW_DIR/gap-presence.json` from `~/craftattack-stats/scripts/chat/export-gap-presence.mjs` (scan-all.mjs --plan-gaps), else online right before and after the gap (sessions), else CA title where Minecraft data is missing too; `?tag=` = one day with gaps shaded; hub Twitch with Zuschauer and Raids, replaces `/live` → redirect; `?spieler=` = one streamer): live cards `app/twitch/LiveStreams.tsx`, stream hours/viewer hours per player and hour from `player_history` (`lib/twitch/twitchPage.ts`, incremental SWR, first run ~7 s), CA streams + subs/earnings from `getAllEarningStreams()` in `lib/twitch/earnings.ts`; Twitch records and charts moved here from `/statistik` (shared cards `components/StatCards.tsx`); reuses `app/youtube/youtube.css` via `--src` colour | `app/twitch/`, `lib/twitch/twitchPage.ts` |
-| Twitch clips `/twitch/clips` (tab in hub Twitch, `?spieler=`): moments = clips of one stream ≤ 90 s apart, ranked by distinct clippers (bots excluded), shared moments across ≥ 3 streams, streamer table, clipper rankings; computed per request key in an SWR cache from `twitch_clips.on_server` | `lib/twitch/clipStats.ts`, `app/twitch/clips/` |
-| Player profile `/spieler/<id>` grouped by data source: tiles `SourcesSection` (jump to `#quelle-<key>`), bands `SourceBand` per source (Server, Twitch, YouTube, Community, then Chronik), `StatsSection part="server"|"twitch"`; one colour/icon per source in `lib/ui/sources.ts`, CSS `[data-src]` sets `--src` | `app/spieler/[id]/` (`page.tsx` = order, one file per group of sections, shared data `context.tsx`), `app/spieler/[id]/SourceBand.tsx`, `lib/ui/sources.ts` |
-| Navigation: six hubs Chronik, Spieler, Server, Twitch, YouTube, Community (source hubs coloured via `src`, same order as the profile sections); URLs never change with the hubs; `?ca=` kept between `CA_FILTER_PAGES` | `lib/ui/hubs.ts`, `components/layout/NavLinks.tsx`, footer `components/layout/SiteFooter.tsx` |
-| Guest streamers (play on CraftAttack but missing from the official player list, e.g. Noxstasy; once listed officially set `player` = player id in guests.json, add `KNOWN_LOGINS` + YouTube channel, run `guest-official.mjs` in ~/craftattack-stats): Twitch only, own tables `guest_samples` (live minute), `guest_followers`, `guest_vods`, `guest_clips`, `guest_irc` (raids in, subs, gifts, bits via a separate anonymous IRC socket) so no participant statistic counts them; YouTube of guests with a channel id (`youtube` in guests.json): uploads every 15 min, running livestreams every 2 min → `guest_yt_videos`, `guest_yt_live` (`lib/guests/guestsYoutube.ts`); list in `FACE_REVIEW_DIR/guests.json` (default JJCrash; `dismissed` = rejected suggestions); hourly discovery `discoverGuests()` scans all German Minecraft streams for CA titles of unknown channels → `guest_candidates`, accepted/rejected by hand on the page (`gaeste/daten` route, `saveGuestDecision()`), copycat servers flagged by title; „on CA“ only from the stream title; skin, voice chat and in-game chat from the VOD scan (`~/craftattack-stats/scripts/chat/guests.mjs`, ids `gast-<login>`, fields `mc`/`seen`/`vods` in guests.json; `export-guests.mjs` → `FACE_REVIEW_DIR/guest-scan.json`, `lib/guests/guestScan.ts`); public voice exports leave guests out; hidden page `/vorschau/<key>/gaeste` | `lib/guests/guests.ts` (tracker), `lib/guests/guestList.ts`, `lib/guests/guestsView.ts`, `app/vorschau/[key]/gaeste/` |
-| „Gemeinsam streamen“ (Stream Together, via Twitch-Web-GQL) | `lib/twitch/costream.ts` → `costream_sessions`, `twitch_clips.costream_*` |
-| Page data entry point | `lib/core/data.ts` → `loadTracker()` (calls `connection()`, so request-only) |
-| Page structure: big pages = `load<X>()` (all numbers) + small section components that take `v`; keep it that way instead of one huge function | `app/page.tsx`, `app/twitch/page.tsx`, `app/youtube/page.tsx`, `app/ereignis/[id]/page.tsx`, rows of `/bestenlisten` in `lib/stats/leaderboardRows.ts` |
-| Folders | `lib/core` (DB, state, caches, types), `lib/ui` (formats, links, navigation), `lib/tracker` (polling craftattack.one), then one per topic: `twitch`, `youtube`, `viewers`, `community`, `events`, `players`, `stats`, `voice`, `guests`, `preview` (hidden pages), `fitnacraft`. Components used by one page live next to that page (start page: `app/_start`), `components/` is only for shared ones, `components/layout` for header and footer. `~/craftattack-stats/scripts/youtube` reads `lib/youtube/youtubeChannels.ts` |
-| Shared formats and constants, don't redefine per file | `lib/ui/format.ts` (numbers), `lib/ui/dateFormats.ts` (dates), `lib/ui/chartScale.ts`, `lib/core/reviewDir.ts` (`REVIEW_DIR`), `lib/core/season.ts` |
-| Shared building blocks, use them instead of writing the markup again | `components/PageHead.tsx`, `Section.tsx` (page section with heading), `Fig.tsx` (figure tile), `DataTable.tsx`, `Board.tsx` (`Board` + `BoardPlace`), `Seg.tsx` (`Seg` buttons, `SegLinks` links); profile URLs via `playerHref()` in `lib/ui/playerHref.ts`; charts of Twitch/Clips/YouTube `HubCharts.tsx`, viewer charts `MigChart.tsx`, timelines `GanttHead.tsx`, both voicechat pages `VoiceParts.tsx`; hidden pages: `previewPost()` in `lib/preview/previewRoute.ts` (POST route with key check), `postJson()` in `lib/ui/postJson.ts`, review lists `app/vorschau/[key]/ReviewList.tsx` |
-| Day boundaries (Europe/Berlin) | `lib/core/berlin.ts`, `dayKey`, `dayStart` in `lib/core/days.ts` |
-| Reading and writing data | state in memory `lib/core/store.ts`, row mapping `lib/core/storeRows.ts`; events `lib/events/eventStore.ts`, player history `lib/players/playerHistory.ts`, sessions `lib/players/sessions.ts`, chat/subs/bits `lib/twitch/chatStore.ts`, `supportStore.ts`, boards `lib/stats/fullBoard.ts`, graph series `lib/stats/series.ts` |
-| Big analyses | AFK `lib/players/afk.ts`, `lib/stats/statsExtras.ts`, `dayTimeline.ts`, `ranksBefore.ts`, `rankHistory.ts`, `totals.ts`, `lib/viewers/viewerMigration.ts`, `lib/viewers/viewerFlowCore.ts`, `lib/community/network.ts`, `lib/community/groups.ts`, `lib/players/rhythmCore.ts` |
-| Startup jobs (warm caches, official events, heads/skins, Twitch history) | `instrumentation.ts` |
-| Event detail page `/ereignis/<id>`, raid analysis `/raids` (section „Alle Raids auf einer Zeitleiste“ `#netz`: zoomable network, two nodes per raid, each stream = one piece on a row with no raid line through another stream; data + 10-min SWR `lib/community/raidNetwork.ts`, layout `lib/community/raidNetworkLayout.ts`, view `app/raids/RaidNetz.tsx`, rows empty in the shown time range are hidden; old `/vorschau/<key>/raidnetz` redirects) | `app/ereignis/[id]`, `app/raids`, `components/detail/`, `lib/events/eventDetail.ts` (`statOf()`: new event types need an entry or get no chart), `lib/events/eventPair.ts`, `lib/community/raidAnalysis.ts` |
-| Player comparison `/vergleich?a=<id>&b=<id>` (hub Spieler; links via `compareHref()` from profile, Verbindungen, Zuschauer, Graph, event detail) | `app/vergleich/`, `lib/players/playerCompare.ts`, shared third parties `lib/community/thirdParties.ts` (audience overlap precomputed as snapshot `audience-overlap:server`; voice chat pairs from `voice-pairs.json` of the VOD scan via `loadVoicePairs()` in `lib/voice/voiceSummary.ts`, empty without the file), `lib/ui/compareHref.ts` |
-| Selected player shared across pages (`?spieler=`: set = remember, empty = forget, missing = restore; localStorage `ac.spieler`) | `lib/ui/selectedPlayer.ts`, `components/PlayerMemory.tsx`, `components/PlayerPickNav.tsx`; used by `/zeitstrahl`, `/verbindungen` (`CommunityExplorer`), `/zuschauer?ansicht=streamer`, `/youtube`, `/twitch`, `/statistik` (player view: own charts + records), `/weltkarte`, `/unterwegs`, `/tode`, `/fortschritte`, `/prognose`, `/events` (events with the player on the participant list) |
-| Hidden test pages (`/vorschau/<key>/…`, key in `~/.config/actracker/vorschau.key`) | `app/vorschau/[key]/` with `previewGate()` from `lib/preview/preview.ts` – try new features here before going public; `/vorschau/<key>/gesichter` (face labeling), `/vorschau/<key>/raidfluss` (raid flow per day: streams as bands by viewers, raids as ribbons; `getDayLanes()` in `lib/viewers/viewerMigration.ts`), `/vorschau/<key>/voicechat` (voice group stats; `/voicechat/zeitstrahl` = per-day timeline of voice groups with hand corrections, `?spieler=<id>` = one player + his partners, start view = player picker → `voice-fixes.json`, `lib/voice/voiceDays.ts`, data from `scripts/chat/export-voice-days.mjs`) and `/vorschau/<key>/chat` (in-game chat cleanup, OCR names → players; `/chat/fortschritte` = advancements in chat: EN/DE titles (language = streamer client), player match, feed comparison, focus list, `?spieler=` = advancement tree like the profile (`AdvancementBoard` with chat state „C“, `PlayerAdvancements.tsx`), data `FACE_REVIEW_DIR/chat-advancements.json` (public subset missing from the feed, ≥ 2 streams: `chat-advancements-public.json`, read by `lib/players/playerAdvancements.ts` for profile, comparison, recap) from `~/craftattack-stats/scripts/chat/advancements.mjs`, `lib/preview/chatAdvancements.ts`); `/vorschau/<key>/projekt` (interactive project map, live numbers, PR timeline: `lib/preview/projectMap.ts`, `lib/preview/projectTimeline.ts` – append new milestones there) and `/vorschau/<key>/projekt/code` (code in three levels: area map, flow of one page/function down to its tables, full network; area rules by file path in `areas.ts`, new `lib/` files land in „Spieler und Listen“ unless listed there; generated by hand with `scripts/code-graph.mjs` → `FACE_REVIEW_DIR/code-graph.json`/`.src`) for the recap-video VOD scan (`lib/preview/faceReview.ts`, `lib/voice/voiceSummary.ts`, `lib/preview/chatReview.ts`, files in `FACE_REVIEW_DIR`, default `~/craftattack-stats/review`) |
-| Ops scripts | `scripts/deploy.sh`, `scripts/autodeploy.sh` (push to main → live), `scripts/cached-server.mjs`, `scripts/watchdog.mjs`, `scripts/heap-report.mjs` (heap via IPC), `scripts/memtest.mjs` (memory test), `scripts/backup.sh` (+ `RESTORE.md`), `scripts/systemd/` |
-| Dormant estimate mode (`/schaetzung`, `CA_ESTIMATE=1`) | `lib/core/estimateMode.ts`, `scripts/estimate.mjs` – shut down, kept for reuse |
+Folders: `lib/core` (DB, state, caches, types), `lib/ui` (formats, links, navigation), `lib/tracker` (polling), then
+one per topic (`twitch`, `youtube`, `viewers`, `community`, `events`, `players`, `stats`, `voice`, `chat`, `world`,
+`guests`, `preview` = hidden pages). Components used by one page live next to it; `components/` is for shared ones.
 
-- Global CSS: `app/globals.css` only imports `app/styles/*.css` (one file per topic: basis, rahmen, bausteine, …). Import order matters: later files win on equal specificity. Tooltips (`.tip`) live in `zeitstrahl.css`.
+| Concern | Start here |
+| --- | --- |
+| Polling, diffing API states into events, AFK/farm detection | `lib/tracker/tracker.ts`, `craftattackFetch.ts`, `backfill.ts`, `extraEvents.ts` |
+| Event types, labels, feed thresholds, event detail (`statOf()`: new types need an entry) | `lib/core/types.ts`, `lib/events/events.ts`, `feedThresholds.ts`, `eventDetail.ts` |
+| Page data in a request | `loadTracker()` in `lib/core/data.ts` (calls `connection()`, request-only) |
+| Big pages: `load<X>()` for all numbers + small section components taking `v` | `app/page.tsx`, `app/twitch/page.tsx`, `app/youtube/page.tsx`, `lib/stats/leaderboardRows.ts` |
+| Twitch (API, IRC, VOD/clip history, page, clips, earnings, Stream Together) | `lib/twitch/` |
+| YouTube (uploads, CA detection, subs history, daily views, fan channels, revenue estimate) | `lib/youtube/`; channel list `youtubeChannels.ts` (also read by `~/craftattack-stats`) |
+| Player names in titles (ID, profile, Twitch, Minecraft name, nicknames) | `lib/players/playerNames.ts`, `playerNamesStore.ts` |
+| Voice chat, in-game chat, world map, Treffpunkt (all from the VOD scan, see below) | `lib/voice/`, `lib/chat/`, `lib/world/`, `app/treffpunkt/` |
+| Deaths `/tode`, advancements `/fortschritte` | `lib/stats/deaths.ts`, `lib/players/playerAdvancements.ts` |
+| Rank forecast `/prognose`, ▲/▼ on `/bestenlisten` | `lib/stats/forecastModel.ts` (pure), `forecast.ts` (hourly snapshot), `forecastList.ts` (single items/Vielfalt on demand) |
+| Connections/network weights | `lib/community/connections.ts`, `connectionWeights.ts` |
+| Guest streamers (not on the official list; own `guest_*` tables so no statistic counts them) | `lib/guests/` |
+| Player profile, grouped by source | `app/spieler/[id]/` (`page.tsx` = order), colours/icons per source `lib/ui/sources.ts` |
+| Navigation hubs (URLs never change with the hubs) | `lib/ui/hubs.ts` |
+| Selected player across pages (`?spieler=`, localStorage `ac.spieler`) | `lib/ui/selectedPlayer.ts`, `components/PlayerMemory.tsx`, `PlayerPickNav.tsx` |
+| Hidden test pages `/vorschau/<key>/…` (key in `~/.config/actracker/vorschau.key`) | `app/vorschau/[key]/`, `previewGate()` in `lib/preview/preview.ts`; milestones go into `lib/preview/projectTimeline.ts` |
+| Visitor changelog `/neuigkeiten` (new views only) | `lib/ui/changelog.ts` |
+| Ops | `scripts/` (`deploy.sh`, `autodeploy.sh`, `watchdog.mjs`, `backup.sh` + `RESTORE.md`, `memtest.mjs`, `memwho.mjs`, `systemd/`) |
+
+Shared building blocks – use them instead of new markup: `PageHead`, `Section`, `Fig`, `DataTable`, `Board` +
+`BoardPlace`, `Seg`/`SegLinks`, `Explain`, `Fold`, `ShowMore` in `components/`; formats in `lib/ui/format.ts` and
+`lib/ui/dateFormats.ts`; Berlin days in `lib/core/days.ts`; profile links `playerHref()`; hidden-page POST routes
+`previewPost()` in `lib/preview/previewRoute.ts`. Global CSS: `app/globals.css` imports `app/styles/*.css` in order
+(later wins on equal specificity).
+
+## Data from the VOD scan (`~/craftattack-stats`)
+
+The recap-video project scans stream recordings and writes files into `FACE_REVIEW_DIR` (`lib/core/reviewDir.ts`,
+default `~/craftattack-stats/review`), mostly from its daily `scripts/chat/scan-daily.sh`. The tracker turns them
+into events, re-reading a file when it changes and taking back what a newer file drops:
+
+- `voice-events.json` → `voice_session`, `voice_first` (`lib/voice/voiceChat.ts`)
+- `chat-deaths-public.json`, `chat-advancements-public.json` → cause for death events without feed message,
+  own events `chatdeath-…` / `chatadv-…` (`lib/chat/chatScanEvents.ts`; English client text → German in
+  `lib/stats/chatDeath.ts`)
+
+Pages read the rest directly (in-game chat days, world map, voice summaries, guest scan, short clips, …).
 
 ## Rules that bite
 
-- Background code (tracker jobs, snapshot jobs, anything started from `instrumentation.ts`) must use `getState()`,
-  never `loadTracker()` / `connection()`; those only work inside a request.
-- The website must not fetch craftattack.one itself; only the tracker does (official events, heads and skins are
-  copied into the DB). Respect the backoff in `lib/tracker/craftattackFetch.ts`; never add workarounds for blocks.
-- Memory is tight (`--max-old-space-size=280`): don't load whole tables per request. Precompute into `snapshots`
-  or wrap in `createSwrCache`, and keep new in-memory series compact.
-- Every module-level cache (Map, object, array that outlives a request) needs an upper bound: a fixed key set, or
-  size/idle eviction. `createSwrCache` evicts by itself (48 entries, 30 min unread); a hand-rolled `new Map()` keyed by
-  player, URL, time range or query param does not, and filled the heap until the site crashed (22.11.2026, PR #188).
-  `WeakMap` keyed by a per-request object caches nothing.
-- Production guard: `scripts/cached-server.mjs` restarts Next.js without downtime when the heap stays above 85 % for
-  2 min; `scripts/watchdog.mjs` pushes a warning on repeated restarts or an out-of-memory crash. That hides a leak
-  from visitors, it does not fix it.
-- Changes to AFK detection: bump `AFK_HISTORY_VERSION` in `lib/tracker/backfill.ts` so events are rebuilt from history,
-  and test the rebuild on a copy of the DB first.
-- Adding columns to `player_history.extra_stats` = append to the order in `lib/players/playerStats.ts`, never reorder.
-- New cookies, browser storage keys or third-party requests → update `cookie.md` (basis for the privacy policy).
-- Data never invented: VOD/IRC gap filling only records what was actually observed.
+- Background code (tracker jobs, snapshot jobs, anything from `instrumentation.ts`) uses `getState()`, never
+  `loadTracker()` / `connection()`.
+- Only the tracker fetches craftattack.one. Respect the backoff in `lib/tracker/craftattackFetch.ts`; never work
+  around blocks.
+- Memory is tight (`--max-old-space-size=280`): no whole tables per request; precompute into `snapshots` or use
+  `createSwrCache`. Every module-level cache needs a bound (fixed keys or eviction) – a hand-rolled `Map` keyed by
+  player/URL/param crashed the site (PR #188). `cached-server.mjs` restarts on a high heap; that hides leaks, it
+  doesn't fix them.
+- No `Date.now()` directly in render (React purity lint): use a module-level `nowMs()` like `app/tode/page.tsx`.
+- AFK detection changed → bump `AFK_HISTORY_VERSION` in `lib/tracker/backfill.ts`, test the rebuild on a DB copy.
+- `player_history.extra_stats`: only append to `EXTRA_HISTORY_KEYS` in `lib/players/playerStats.ts`, never reorder.
+- New cookies, storage keys or third-party requests → update `cookie.md`.
+- Data is never invented: gap filling only records what was observed.
+- Privacy: viewer chat is never public (only player→player messages on `/treffpunkt`); fan channels and clippers
+  only as sums; world positions public only after 14 days (`PUBLIC_DELAY_DAYS`); vorschau/share keys never in code.
 
 ## Verify before a PR
 
@@ -84,11 +93,10 @@ npm ci                      # in a fresh worktree; symlinked node_modules break 
 rm -rf .next*/types && npx next typegen
 npx tsc --noEmit            # any error blocks the merge
 npm run lint
-# Touches pages, lib/ or caches: memory test against a production build (~10 min, see header of the script)
-npx next build && DATABASE_URL=… node scripts/memtest.mjs   # exit 1 = heap budget exceeded or grows per round
-# Over budget? Heap after GC page by page shows which page/cache keeps what:
-DATABASE_URL=… node scripts/memwho.mjs
+# Touches pages, lib/ or caches: memory test against a production build (~10 min)
+npx next build && DATABASE_URL=… node scripts/memtest.mjs   # exit 1 = over budget or growing
+DATABASE_URL=… node scripts/memwho.mjs                       # heap per page/cache when over budget
 ```
 
-Running locally needs only `DATABASE_URL` (add `?sslmode=disable` for a local Postgres without TLS). Check UI
-changes visually in a browser, not just by type-checking.
+Running locally needs only `DATABASE_URL` (`?sslmode=disable` for a local Postgres). Check UI changes visually in
+a browser, not just by type-checking.
