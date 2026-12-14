@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "14.12.",
+    title: "Unterwegs",
+    text: "Neuer Reiter neben der Weltkarte: wie viel Zeit jeder Spieler in Oberwelt, Nether und End verbringt, wie tief oder hoch, wie weit er läuft, wo seine Basis liegt, wer am nächsten wohnt und wer sich wo getroffen hat. Mit Karte, Spielerauswahl und wie die Weltkarte 14 Tage verzögert.",
+    href: "/unterwegs",
+  },
+  {
     date: "13.12.",
     title: "Staffel-Rückblick",
     text: "CraftAttack 14 in Zahlen: Spielzeit, Diamanten und Tode aller Spieler, der Verlauf Tag für Tag mit dem stärksten Tag, die Spitzenreiter, Twitch, Raids, Voicechat und Ingame-Chat. Auf der Startseite verlinkt.",

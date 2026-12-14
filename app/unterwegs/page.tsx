@@ -1,0 +1,253 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DataTable } from "@/components/DataTable";
+import { Fig } from "@/components/Fig";
+import { Head } from "@/components/Head";
+import { PageHead } from "@/components/PageHead";
+import { PlayerMemory } from "@/components/PlayerMemory";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { Section } from "@/components/Section";
+import { PageSkeleton } from "@/components/Skeletons";
+import { ShowMore } from "@/components/ShowMore";
+import { loadTracker } from "@/lib/core/data";
+import { compareHref } from "@/lib/ui/compareHref";
+import { dMonthFmt } from "@/lib/ui/dateFormats";
+import { dec, hoursText, num } from "@/lib/ui/format";
+import { playerHref } from "@/lib/ui/playerHref";
+import { PUBLIC_DELAY_DAYS } from "@/lib/world/worldMap";
+import { loadWorldTiles } from "@/lib/world/worldTiles";
+import { getWorldTravel, HEIGHT_BANDS, MEET_BLOCKS, type Meet, type TravelPlayer } from "@/lib/world/worldTravel";
+import { TravelMap, type MapHead } from "./TravelMap";
+import "./unterwegs.css";
+
+export const metadata: Metadata = {
+  title: "Unterwegs",
+  description: "Wo die Spieler auf Craft Attack 14 unterwegs sind: Oberwelt, Nether und End, Höhen, Strecken, Basen und wer sich wo getroffen hat – aus den Koordinaten in den Streams.",
+};
+
+const DIMS = ["Oberwelt", "Nether", "End"] as const;
+const DIM_COLORS = ["var(--grass)", "var(--redstone)", "var(--amethyst)"];
+const HEIGHT_COLORS = ["#3b3f52", "#6b6f86", "var(--grass)", "#9fd3f0"];
+/** Treffen erst ab so vielen Stunden in den Listen */
+const MEET_MIN_H = 0.25;
+
+const km = (blocks: number) => `${dec(blocks / 1000, blocks < 10_000 ? 1 : 0)} km`;
+const pos = (p: { x: number; z: number }) => `${num(p.x)} / ${num(p.z)}`;
+
+function Bar({ parts, total }: { parts: { v: number; color: string; label: string }[]; total: number }) {
+  const t = total || 1;
+  const title = parts.filter((p) => p.v > 0).map((p) => `${p.label}: ${Math.round((p.v / t) * 100)} %`).join(" · ");
+  return (
+    <span className="uw-bar" title={title} aria-label={title}>
+      {parts.map((p) => (p.v > 0 ? <i key={p.label} style={{ width: `${(p.v / t) * 100}%`, background: p.color }} /> : null))}
+    </span>
+  );
+}
+
+const dimBar = (p: TravelPlayer) => <Bar total={p.hours} parts={p.dims.map((v, i) => ({ v, color: DIM_COLORS[i], label: DIMS[i] }))} />;
+const heightBar = (p: TravelPlayer) => <Bar total={p.dims[0]} parts={p.heights.map((v, i) => ({ v, color: HEIGHT_COLORS[i], label: `Y ${HEIGHT_BANDS[i]}` }))} />;
+
+function Legend({ items }: { items: { color: string; label: string }[] }) {
+  return (
+    <p className="uw-legend">
+      {items.map((i) => (
+        <span key={i.label}>
+          <i style={{ background: i.color }} aria-hidden="true" /> {i.label}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+async function Inner({ searchParams }: PageProps<"/unterwegs">) {
+  const { state } = await loadTracker();
+  const [tr, sp, tiles] = await Promise.all([getWorldTravel(), searchParams, loadWorldTiles()]);
+  const known = (id: string) => Boolean(state.players[id]);
+  const players = (tr?.players ?? []).filter((p) => known(p.id));
+  const name = (id: string) => state.players[id]?.name ?? id;
+  const uuid = (id: string) => state.players[id]?.uuid ?? undefined;
+  const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id) }));
+  const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  const me = sel ? players.find((p) => p.id === sel)! : null;
+  const meets = (tr?.meets ?? []).filter((m) => known(m.a) && known(m.b) && m.hours >= MEET_MIN_H);
+  const myMeets = sel ? meets.filter((m) => m.a === sel || m.b === sel) : meets;
+  const other = (m: Meet) => (m.a === sel ? m.b : m.a);
+
+  // Nächste Nachbarn nach Basis
+  const withBase = players.filter((p) => p.base);
+  const neighbour = (p: TravelPlayer) => {
+    if (!p.base) return null;
+    let best: { id: string; d: number } | null = null;
+    for (const o of withBase) {
+      if (o.id === p.id) continue;
+      const d = Math.hypot(o.base!.x - p.base.x, o.base!.z - p.base.z);
+      if (!best || d < best.d) best = { id: o.id, d };
+    }
+    return best;
+  };
+
+  const total = players.reduce((s, p) => s + p.hours, 0);
+  const dimTotal = [0, 1, 2].map((d) => players.reduce((s, p) => s + p.dims[d], 0));
+  const blocks = players.reduce((s, p) => s + p.blocks[0] + p.blocks[1] + p.blocks[2], 0);
+  const until = tr ? dMonthFmt.format(tr.until * 1000) : null;
+  const heads: MapHead[] = withBase.map((p) => ({
+    id: p.id,
+    name: name(p.id),
+    uuid: uuid(p.id),
+    x: p.base!.x,
+    z: p.base!.z,
+    me: p.id === sel,
+    title: `${name(p.id)}: Basis bei ${pos(p.base!)} (${num(p.base!.days)} Tage)`,
+    href: `/unterwegs?spieler=${encodeURIComponent(p.id)}`,
+  }));
+
+  return (
+    <>
+      <PageHead eyebrow="Server" title="Unterwegs">
+        <p className="lead">
+          Wo sich die Spieler aufhalten: Oberwelt, Nether und End, wie tief oder hoch, wie weit sie laufen, wo ihre Basis liegt und wer sich wo getroffen hat.
+          Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, etwa einmal pro Minute – also nur Spieler, die ihre Koordinaten
+          einblenden, und nur, während sie live waren.
+        </p>
+        <p>
+          Wie auf der <Link href="/weltkarte">Weltkarte</Link> erscheint alles erst nach {PUBLIC_DELAY_DAYS} Tagen{until ? ` (bis ${until})` : ""}.
+        </p>
+      </PageHead>
+
+      {!tr || !players.length ? (
+        <Section>
+          <p>Noch keine Positionen, die alt genug sind.</p>
+        </Section>
+      ) : (
+        <>
+          <Section tone="ink" tight>
+            <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
+            <div className="uw-pick">
+              <PlayerPickNav players={pick} value={sel} base="/unterwegs" label="Spieler" />
+              {sel && (
+                <p className="uw-pick__links">
+                  <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/weltkarte?spieler=${encodeURIComponent(sel)}`}>Wege auf der Weltkarte</Link>
+                </p>
+              )}
+            </div>
+            {me ? (
+              <dl className="grid st-figs">
+                <Fig tone="white" label="Gesehen" hint={`Zeit mit Koordinaten im Bild, an ${num(me.days)} Tagen`}>{hoursText(me.hours)}</Fig>
+                <Fig tone="white" label="Strecke" hint="Luftlinie zwischen den Messpunkten, alle Dimensionen; echte Wege sind länger">{km(me.blocks[0] + me.blocks[1] + me.blocks[2])}</Fig>
+                <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((me.dims[1] / me.hours) * 100)} / ${Math.round((me.dims[2] / me.hours) * 100)} %`}</Fig>
+                <Fig tone="white" label="Basis" hint={me.base ? `Ort an den meisten Tagen (${num(me.base.days)} Tage, ${hoursText(me.base.hours)})` : "Kein Ort an mindestens 3 Tagen"}>{me.base ? pos(me.base) : "–"}</Fig>
+              </dl>
+            ) : (
+              <dl className="grid st-figs">
+                <Fig tone="white" label="Gesehen" hint={`${num(players.length)} Spieler mit Koordinaten im Bild`}>{`${num(total)} h`}</Fig>
+                <Fig tone="white" label="Strecke" hint="Luftlinie zwischen den Messpunkten, alle Spieler">{km(blocks)}</Fig>
+                <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((dimTotal[1] / total) * 100)} / ${Math.round((dimTotal[2] / total) * 100)} %`}</Fig>
+                <Fig tone="white" label="Treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(meets.length)}</Fig>
+              </dl>
+            )}
+          </Section>
+
+          <Section title={me ? `Orte von ${name(me.id)}` : "Basen und gemeinsame Orte"} id="karte" tone="paper">
+            <TravelMap heads={heads} hotspots={tr.hotspots} places={me?.places ?? []} tiles={tiles?.eight ?? []} />
+            {me && (
+              <ol className="uw-places">
+                {me.places.map((p, i) => (
+                  <li key={i}>
+                    <b>{pos(p)}</b> · {hoursText(p.hours)} an {num(p.days)} {p.days === 1 ? "Tag" : "Tagen"}
+                    {i === 0 && me.base === p ? " · Basis" : p.hot ? " · gemeinsamer Ort" : ""}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+
+          <Section title={me ? `Wen ${name(me.id)} getroffen hat` : "Wer sich trifft"} id="treffen" tone="white">
+            <p className="uw-note">
+              Beide in derselben Dimension, höchstens {MEET_BLOCKS} Blöcke auseinander, mindestens eine Viertelstunde insgesamt. Zählt nur, wenn beide gleichzeitig live
+              waren und ihre Koordinaten zeigten – echte Treffen sind häufiger. Voicechat-Gruppen spielen hier keine Rolle: Wer nah beieinander steht, hört sich auch so.
+            </p>
+            {myMeets.length ? (
+              <ShowMore height={640} label="Treffen">
+                <DataTable head={[me ? "Mit" : "Paar", { label: "Zeit", num: true }, { label: "Tage", num: true }, { label: "Meist bei", hint: "Ort, an dem sie am längsten zusammen waren" }, ""]}>
+                  {myMeets.slice(0, 80).map((m) => (
+                    <tr key={`${m.a}-${m.b}`}>
+                      <td>
+                        {(me ? [other(m)] : [m.a, m.b]).map((id) => (
+                          <Link key={id} href={`/unterwegs?spieler=${encodeURIComponent(id)}`} className="uw-who">
+                            <Head id={id} uuid={uuid(id)} name={name(id)} size={22} decorative /> {name(id)}
+                          </Link>
+                        ))}
+                      </td>
+                      <td className="yt-num">{hoursText(m.hours)}</td>
+                      <td className="yt-num">{num(m.days)}</td>
+                      <td>
+                        {pos(m)}
+                        {m.dim ? ` (${DIMS[m.dim]})` : ""}
+                      </td>
+                      <td>
+                        <Link href={compareHref(m.a, m.b)} title={`${name(m.a)} und ${name(m.b)} vergleichen`} aria-label={`${name(m.a)} und ${name(m.b)} vergleichen`}>
+                          ⇄
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </ShowMore>
+            ) : (
+              <p>Keine Treffen gesehen.</p>
+            )}
+          </Section>
+
+          <Section title="Alle Spieler" id="spieler" tone="paper">
+            <Legend items={[...DIMS.map((d, i) => ({ color: DIM_COLORS[i], label: d })), ...HEIGHT_BANDS.map((b, i) => ({ color: HEIGHT_COLORS[i], label: `Y ${b}` }))]} />
+            <p className="uw-note">
+              Höhe nur in der Oberwelt: unter Y 0 ist die Tiefenschiefer-Schicht, unter 50 meist Höhlen oder Minen (oder Meeresgrund), über 100 Berge und hohe Bauten.
+              Strecke = Luftlinie zwischen zwei Messpunkten, Sprünge durch Portale und Teleports zählen nicht.
+            </p>
+            <ShowMore height={900} label="Spieler">
+              <DataTable
+                head={[
+                  "Spieler",
+                  { label: "Gesehen", num: true },
+                  { label: "Dimension", hint: "Anteil der gesehenen Zeit: Oberwelt, Nether, End" },
+                  { label: "Höhe", hint: "Oberwelt: Anteil je Höhe" },
+                  { label: "Strecke", num: true, hint: "Luftlinie zwischen den Messpunkten" },
+                  { label: "Basis", hint: "Ort an den meisten Tagen (mindestens 3), ohne Spawn und andere gemeinsame Orte" },
+                  { label: "Nächste Basis", hint: "Wer am nächsten wohnt" },
+                ]}
+              >
+                {players.map((p) => {
+                  const nb = neighbour(p);
+                  return (
+                    <tr key={p.id} className={p.id === sel ? "is-sel" : undefined}>
+                      <td>
+                        <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} className="uw-who">
+                          <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={22} decorative /> {name(p.id)}
+                        </Link>
+                      </td>
+                      <td className="yt-num">{hoursText(p.hours)}</td>
+                      <td>{dimBar(p)}</td>
+                      <td>{p.dims[0] > 0 ? heightBar(p) : "–"}</td>
+                      <td className="yt-num">{km(p.blocks[0] + p.blocks[1] + p.blocks[2])}</td>
+                      <td>{p.base ? pos(p.base) : "–"}</td>
+                      <td>{nb ? `${name(nb.id)} (${num(nb.d)} Blöcke)` : "–"}</td>
+                    </tr>
+                  );
+                })}
+              </DataTable>
+            </ShowMore>
+          </Section>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/unterwegs">) {
+  return (
+    <Suspense fallback={<PageSkeleton eyebrow="Server" title="Unterwegs" figs={4} />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}
