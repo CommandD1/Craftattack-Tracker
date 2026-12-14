@@ -1,0 +1,96 @@
+/* Quiz (Vorschau): Start, Frage, Ergebnis */
+.qz { --qz: var(--gold); max-width: 760px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) var(--gutter, 16px) 64px }
+.qz[data-cat="server"] { --qz: var(--grass) }
+.qz[data-cat="tode"] { --qz: var(--redstone) }
+.qz[data-cat="twitch"] { --qz: var(--twitch) }
+.qz[data-cat="youtube"] { --qz: var(--youtube) }
+.qz[data-cat="voice"] { --qz: var(--sky) }
+.qz[data-cat="welt"] { --qz: var(--diamond) }
+.qz[data-cat="fortschritte"] { --qz: var(--gold) }
+.qz h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.4rem); margin: 8px 0 }
+.qz-sub { font-size: 1.1rem; margin: 0 0 20px }
+
+/* Start */
+.qz-start, .qz-end { text-align: center }
+.qz-spark { color: var(--gold) }
+.qz-cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none }
+.qz-cats li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--white); color: var(--ink); box-shadow: var(--outline) }
+.qz-cats li[data-cat="server"] svg { color: var(--grass) }
+.qz-cats li[data-cat="tode"] svg { color: var(--redstone) }
+.qz-cats li[data-cat="twitch"] svg { color: var(--twitch) }
+.qz-cats li[data-cat="youtube"] svg { color: var(--youtube) }
+.qz-cats li[data-cat="voice"] svg { color: var(--sky) }
+.qz-cats li[data-cat="welt"] svg { color: var(--diamond) }
+.qz-cats li[data-cat="fortschritte"] svg { color: var(--gold) }
+.qz-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin: 0 0 28px; padding: 0; list-style: none; opacity: 0.85 }
+.qz-rules li { display: inline-flex; align-items: center; gap: 6px }
+.qz-rules svg { color: var(--gold) }
+.qz-go { font-size: 1.3rem; padding: 14px 36px; display: inline-flex; align-items: center; gap: 8px }
+.qz-pool { margin-top: 16px; font-size: 0.85rem; opacity: 0.6 }
+
+/* Kopfzeile */
+.qz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px }
+.qz-dots { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap }
+.qz-dots li { width: 14px; height: 14px; background: color-mix(in srgb, currentColor 18%, transparent) }
+.qz-dots li.is-now { background: var(--qz); outline: 2px solid currentColor }
+.qz-dots li.is-right { background: var(--grass) }
+.qz-dots li.is-wrong { background: var(--redstone) }
+.qz-score { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: 1.5rem }
+.qz-streak { display: inline-flex; align-items: center; gap: 2px; color: var(--lava); animation: qz-pop 0.3s }
+.qz-timer { height: 8px; background: color-mix(in srgb, currentColor 12%, transparent); margin-bottom: 16px }
+.qz-timer span { display: block; height: 100%; background: var(--qz); transition: width 0.1s linear }
+.qz-timer span.is-low { background: var(--redstone) }
+
+/* Frage */
+.qz-card { padding: clamp(16px, 3vw, 28px); background: var(--white); color: var(--ink); box-shadow: inset 0 calc(var(--px) * 2) 0 var(--qz), var(--outline), var(--drop) }
+.qz-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 0.9rem }
+.qz-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 700 }
+.qz-cat svg { color: var(--qz) }
+.qz-level { color: var(--gold); letter-spacing: 2px }
+.qz-level span { opacity: 0.25 }
+.qz-num { margin-left: auto; opacity: 0.6 }
+.qz-face { display: block; margin: 8px auto 16px; width: 128px; height: 128px; image-rendering: pixelated; box-shadow: var(--outline) }
+.qz-q { display: flex; align-items: center; gap: 12px; font-size: clamp(1.2rem, 3.4vw, 1.6rem); line-height: 1.3; margin: 0 0 20px }
+.qz-q img { flex: none; image-rendering: pixelated }
+.qz-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.qz-opt { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "img label" "img value"; align-items: center; gap: 0 10px; min-height: 64px; padding: 10px 14px; text-align: left; font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  background: var(--paper); color: var(--ink); border: 0; box-shadow: var(--outline), var(--drop); transition: transform 0.1s }
+.qz-opt:not(:disabled):hover { transform: translate(-2px, -2px) }
+.qz-opt:not(:disabled):active { transform: translate(2px, 2px) }
+.qz-opt img { grid-area: img; image-rendering: pixelated }
+.qz-opt__label { grid-area: label; overflow-wrap: anywhere }
+.qz-opt__value { grid-area: value; font-size: 0.85rem; font-weight: 400 }
+.qz-opt:not(:has(img)) { grid-template-columns: 1fr; grid-template-areas: "label" "value" }
+.qz-opt.is-right { background: var(--grass); color: #fff; animation: qz-pop 0.35s }
+.qz-opt.is-wrong { background: var(--redstone); color: #fff; animation: qz-shake 0.35s }
+.qz-opt.is-dim { opacity: 0.55 }
+.qz-opt.is-gone { visibility: hidden }
+.qz-opt:disabled { cursor: default }
+.qz-foot { display: flex; align-items: center; gap: 16px; margin-top: 20px; min-height: 48px }
+.qz-result { font-family: var(--font-display); font-size: 1.3rem }
+.qz-result.is-right { color: var(--grass) }
+.qz-result.is-wrong { color: var(--redstone) }
+.qz-more { color: inherit }
+.qz-next { margin-left: auto }
+
+/* Ergebnis */
+.qz-medal { margin: 0 auto }
+.qz-medal.is-diamant { color: var(--diamond) }
+.qz-medal.is-gold { color: var(--gold) }
+.qz-medal.is-eisen { color: #b8b8b8 }
+.qz-medal.is-holz { color: #a0703c }
+.qz-review { display: grid; gap: 6px; margin: 0 0 28px; padding: 0; list-style: none; text-align: left }
+.qz-review li { display: grid; grid-template-columns: 1.2em 16px 1fr auto auto; gap: 8px; align-items: center; padding: 8px 12px; background: var(--white); color: var(--ink); box-shadow: var(--outline) }
+.qz-review__mark { font-weight: 700 }
+.qz-review .is-right .qz-review__mark { color: var(--grass) }
+.qz-review .is-wrong .qz-review__mark { color: var(--redstone) }
+.qz-review em { font-style: normal; color: var(--grass); font-weight: 700 }
+
+@keyframes qz-pop { 0% { transform: scale(0.94) } 60% { transform: scale(1.04) } 100% { transform: scale(1) } }
+@keyframes qz-shake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+@media (prefers-reduced-motion: reduce) { .qz-opt, .qz-streak { animation: none !important; transition: none } }
+@media (max-width: 560px) {
+  .qz-opts { grid-template-columns: minmax(0, 1fr) }
+  .qz-review li { grid-template-columns: 1.2em 16px 1fr; }
+  .qz-review li b, .qz-review li em { grid-column: 3 }
+}
