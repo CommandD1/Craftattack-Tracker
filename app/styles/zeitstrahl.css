@@ -391,3 +391,9 @@
   padding: 3px 10px;
   font-size: 0.8125rem;
 }
+
+/* Ansicht „Gemeinsam live“: Live-Zeit blass im Hintergrund (app/zeitstrahl/CostreamView.tsx) */
+.gantt__presence--live,
+.legend__live {
+  background: color-mix(in srgb, var(--twitch) 22%, transparent);
+}

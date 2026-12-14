@@ -22,6 +22,7 @@ import { HowLink } from "@/components/HowLink";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { VoiceView } from "./VoiceView";
+import { CostreamView } from "./CostreamView";
 
 export const metadata: Metadata = {
   title: "Zeitstrahl",
@@ -49,6 +50,7 @@ const AFK_TIP: Record<string, string> = { mobs: "AFK, farmt Mobs", blocks: "AFK,
 const VIEWS = [
   { key: "online", label: "Online & Live", hint: "Wer wann auf dem Server, AFK und live war, mit Zeitraffer" },
   { key: "voicechat", label: "Voicechat", hint: "Wer mit wem in einer Gruppe von Simple Voice Chat war" },
+  { key: "gemeinsam", label: "Gemeinsam live", hint: "Wer mit wem über „Gemeinsam streamen“ auf Twitch zusammen live war" },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"];
 
@@ -159,7 +161,16 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         </div>
         <PlayerMemory value={player} known={pick.map((p) => p.id)} />
 
-        {view === "voicechat" ? (
+        {view === "gemeinsam" ? (
+          <CostreamView
+            nav={nav}
+            now={now}
+            online={unsorted}
+            names={names}
+            logins={Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.twitchLogin ?? p.live?.login]))}
+            player={player}
+          />
+        ) : view === "voicechat" ? (
           <VoiceView nav={nav} now={now} online={unsorted} names={names} player={player} all={sp.alle === "1"} allHref={`${href({ alle: "1" })}#voicechat`} />
         ) : (
         <>

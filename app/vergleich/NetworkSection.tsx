@@ -61,6 +61,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
   const commonSet = new Set(n.common.map((c) => c.id));
   const group = (g: CompareData["net"]["a"]["group"]) => (g ? `${names.nameOf(g.leader)}s Gruppe · ${ROLE_LABEL[g.role]} (${g.size})` : "keine");
   const chat = link.chats ? `${num(link.chats)}× · ${duration(link.chatSeconds)}` : "–";
+  const costream = (link.costreamSeconds ?? 0) >= 60 ? duration(link.costreamSeconds ?? 0) : "–";
   const voice = (link.voiceSeconds ?? 0) >= 60 ? duration(link.voiceSeconds ?? 0) : "–";
   return (
     <Section tone="paper" wrap="stack">
@@ -75,7 +76,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
       <p className="muted">
         Klick auf einen Namen = vergleichen{" "}
         <Explain label="Was als Verbindung zählt">
-          Wie auf der Seite Verbindungen: Raids, geteilte Chats, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte.
+          Wie auf der Seite Verbindungen: Raids, geteilte Chats, gemeinsames Streamen, Zeit im Voicechat, Namen im Stream-Titel und Chat-Nachrichten beim anderen, als Punkte.
         </Explain>
       </p>
       <dl className="grid st-figs">
@@ -130,6 +131,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
             { label: "Chat-Nachrichten beim anderen", a: num(link.msgsAB), b: num(link.msgsBA) },
             { label: "Anderen im Stream-Titel genannt", a: link.titleAB ? duration(link.titleAB) : "–", b: link.titleBA ? duration(link.titleBA) : "–" },
             { label: "Geteilter Chat (zusammen)", a: chat, b: chat },
+            { label: "Gemeinsam gestreamt", a: costream, b: costream, hint: "Zeit, in der beide über „Gemeinsam streamen“ zusammen live waren" },
             { label: "Voicechat (zusammen)", a: voice, b: voice, hint: "Zeit in derselben Voicechat-Gruppe, aus den Stream-Aufnahmen" },
           ]}
         />

@@ -5,7 +5,7 @@ import { dec2Fmt } from "../ui/format";
  * Punkte und Farbe rechnet der Browser mit den Faktoren, die der Besucher einstellt.
  */
 
-export type LinkKind = "raid" | "shared" | "voice" | "title" | "msgs";
+export type LinkKind = "raid" | "shared" | "costream" | "voice" | "title" | "msgs";
 export type Weights = Record<LinkKind, number>;
 
 /** Zählwerte einer Verbindung zweier Spieler, ohne Gewicht */
@@ -17,7 +17,7 @@ export interface LinkCounts {
   raidsAB: number;
   /** Raids von b nach a */
   raidsBA: number;
-  /** Geteilte Chats (Stream Together), an denen beide beteiligt waren */
+  /** Geteilte Chats (Shared Chat), an denen beide beteiligt waren */
   chats: number;
   /** Gemeinsame Zeit im geteilten Chat in Sekunden */
   chatSeconds: number;
@@ -31,6 +31,8 @@ export interface LinkCounts {
   titleBA: number;
   /** Zeit in derselben Voicechat-Gruppe in Sekunden (VOD-Scan, lib/voice/voiceChat.ts); fehlt in älteren Vorberechnungen */
   voiceSeconds?: number;
+  /** Zeit, in der beide gemeinsam live waren (Twitch „Gemeinsam streamen“, lib/twitch/costreamPairs.ts); fehlt in älteren Vorberechnungen */
+  costreamSeconds?: number;
   /** Gerade im geteilten Chat verbunden */
   now: boolean;
 }
@@ -45,9 +47,9 @@ export interface LinkCounts {
  * gestreut (fast jedes Paar ein paar Minuten), geteilter Chat und Titel stecken fast ganz in einer WG mit Hunderten
  * Stunden – deshalb zusätzlich das Knie unten.
  */
-export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, voice: 0.12, title: 0.5, msgs: 0.05 };
-export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, voice: 1, title: 1, msgs: 1 };
-export const LINK_KINDS: LinkKind[] = ["raid", "shared", "voice", "title", "msgs"];
+export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, costream: 0.3, voice: 0.12, title: 0.5, msgs: 0.05 };
+export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, costream: 1, voice: 1, title: 1, msgs: 1 };
+export const LINK_KINDS: LinkKind[] = ["raid", "shared", "costream", "voice", "title", "msgs"];
 
 /**
  * Bis zu so vielen Punkten je Art und Paar zählt jede Einheit voll, darüber wächst es nur noch logarithmisch
@@ -59,7 +61,7 @@ const damp = (p: number) => (p <= POINTS_KNEE ? p : POINTS_KNEE * (1 + Math.log(
 
 /** Leere Zählwerte für ein Paar */
 export function emptyLink(a: string, b: string): LinkCounts {
-  return { a, b, raidsAB: 0, raidsBA: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, titleAB: 0, titleBA: 0, msgsAB: 0, msgsBA: 0, now: false };
+  return { a, b, raidsAB: 0, raidsBA: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleAB: 0, titleBA: 0, msgsAB: 0, msgsBA: 0, now: false };
 }
 
 /** Gedämpfte Punkte einer Art (beide Richtungen zusammen), anteilig auf die Richtungen verteilt */
@@ -74,26 +76,27 @@ function split(ab: number, ba: number, base: number, w: number): [number, number
 export function directedPoints(e: LinkCounts, w: Weights): { ab: Weights; ba: Weights } {
   const shared = damp((e.chatSeconds / 3600) * BASE_POINTS.shared) * w.shared;
   const voice = damp(((e.voiceSeconds ?? 0) / 3600) * BASE_POINTS.voice) * (w.voice ?? 1);
+  const costream = damp(((e.costreamSeconds ?? 0) / 3600) * BASE_POINTS.costream) * (w.costream ?? 1);
   const [raidAB, raidBA] = split(e.raidsAB, e.raidsBA, BASE_POINTS.raid, w.raid);
   const [titleAB, titleBA] = split(e.titleAB / 3600, e.titleBA / 3600, BASE_POINTS.title, w.title);
   const [msgsAB, msgsBA] = split(e.msgsAB, e.msgsBA, BASE_POINTS.msgs, w.msgs);
   return {
-    ab: { raid: raidAB, shared, voice, title: titleAB, msgs: msgsAB },
-    ba: { raid: raidBA, shared, voice, title: titleBA, msgs: msgsBA },
+    ab: { raid: raidAB, shared, costream, voice, title: titleAB, msgs: msgsAB },
+    ba: { raid: raidBA, shared, costream, voice, title: titleBA, msgs: msgsBA },
   };
 }
 
 /** Punkte einer Verbindung je Art, mit den Faktoren `w` */
 export function linkPoints(e: LinkCounts, w: Weights): Weights {
   const { ab, ba } = directedPoints(e, w);
-  return { raid: ab.raid + ba.raid, shared: ab.shared, voice: ab.voice, title: ab.title + ba.title, msgs: ab.msgs + ba.msgs };
+  return { raid: ab.raid + ba.raid, shared: ab.shared, costream: ab.costream, voice: ab.voice, title: ab.title + ba.title, msgs: ab.msgs + ba.msgs };
 }
 
 /** Gesamtgewicht und die Art, die am meisten beiträgt (bestimmt die Linienfarbe) */
 export function weigh(e: LinkCounts, w: Weights): { weight: number; kind: LinkKind } {
   const p = linkPoints(e, w);
   const kind = LINK_KINDS.reduce((best, k) => (p[k] > p[best] ? k : best), "raid" as LinkKind);
-  return { weight: p.raid + p.shared + p.voice + p.title + p.msgs, kind };
+  return { weight: p.raid + p.shared + p.costream + p.voice + p.title + p.msgs, kind };
 }
 
 /** So viele Nachrichten ergeben bei Faktor 1 einen Punkt */
@@ -107,8 +110,14 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
   shared: {
     label: "Geteilter Chat",
     color: "var(--diamond)",
-    hint: "Gemeinsame Zeit im geteilten Chat (Stream Together), zählt für beide",
+    hint: "Gemeinsame Zeit im geteilten Chat (Shared Chat), zählt für beide",
     unit: (w) => `1 Std geteilter Chat = ${dec2Fmt.format(BASE_POINTS.shared * w)} P.`,
+  },
+  costream: {
+    label: "Gemeinsam gestreamt",
+    color: "var(--redstone)",
+    hint: "Zeit, in der beide über „Gemeinsam streamen“ (Stream Together) zusammen live waren, zählt für beide",
+    unit: (w) => `1 Std gemeinsam live = ${dec2Fmt.format(BASE_POINTS.costream * w)} P.`,
   },
   voice: {
     label: "Voicechat",
@@ -132,7 +141,7 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
 
 /** Mindestwert je Art in ihrer eigenen Einheit (Raids, Stunden, Nachrichten); 0 = jeder Wert zählt */
 export type Mins = Record<LinkKind, number>;
-export const NO_MINS: Mins = { raid: 0, shared: 0, voice: 0, title: 0, msgs: 0 };
+export const NO_MINS: Mins = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0 };
 
 const hrs = (v: number) => (v < 1 ? `${Math.round(v * 60)} Min` : `${dec2Fmt.format(v)} Std`);
 /** Regler-Stufen je Art: fein bei kleinen Werten (eine Viertelstunde Voicechat ist oft nur Vorbeischauen) */
@@ -140,6 +149,7 @@ const HOUR_STEPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15, 20, 30,
 export const MIN_INFO: Record<LinkKind, { steps: number[]; label: (v: number) => string; hint: string }> = {
   raid: { steps: [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30], label: (v) => `${dec2Fmt.format(v)} ${v === 1 ? "Raid" : "Raids"}`, hint: "Raids zählen erst ab so vielen (beide Richtungen zusammen)" },
   shared: { steps: HOUR_STEPS, label: hrs, hint: "Geteilter Chat zählt erst ab so viel gemeinsamer Zeit" },
+  costream: { steps: HOUR_STEPS, label: hrs, hint: "Gemeinsam gestreamt zählt erst ab so viel gemeinsamer Live-Zeit" },
   voice: { steps: HOUR_STEPS, label: hrs, hint: "Voicechat zählt erst ab so viel gemeinsamer Zeit in einer Gruppe" },
   title: { steps: HOUR_STEPS, label: hrs, hint: "Titel zählen erst ab so viel Stream-Zeit mit Namen im Titel (beide Richtungen zusammen)" },
   msgs: { steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], label: (v) => `${dec2Fmt.format(v)} Nachr.`, hint: "Chat-Nachrichten zählen erst ab so vielen (beide Richtungen zusammen)" },
@@ -154,6 +164,7 @@ export function applyMins(e: LinkCounts, m: Mins): LinkCounts {
     x.chatSeconds = 0;
     x.chats = 0;
   }
+  if (m.costream && (e.costreamSeconds ?? 0) < m.costream * 3600) x.costreamSeconds = 0;
   if (m.voice && (e.voiceSeconds ?? 0) < m.voice * 3600) x.voiceSeconds = 0;
   if (m.title && e.titleAB + e.titleBA < m.title * 3600) x.titleAB = x.titleBA = 0;
   if (m.msgs && e.msgsAB + e.msgsBA < m.msgs) x.msgsAB = x.msgsBA = 0;

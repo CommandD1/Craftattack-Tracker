@@ -1027,3 +1027,19 @@ a.rankboard__now {
 .hl__daypick {
   margin: 0 0 16px;
 }
+
+/* Gemeinsam gestreamt: Balken zwischen Name und Zeit */
+.cs-list .st-board__row {
+  grid-template-columns: 28px minmax(6em, 1fr) minmax(40px, 2fr) auto;
+}
+.cs-bar {
+  height: 10px;
+  background: color-mix(in srgb, var(--redstone) 14%, transparent);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.cs-bar i {
+  display: block;
+  height: 100%;
+  background: var(--redstone);
+}

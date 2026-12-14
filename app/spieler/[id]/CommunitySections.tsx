@@ -10,6 +10,7 @@ import { chatVodLinks } from "@/lib/events/events";
 import { duration, num } from "@/lib/ui/format";
 import { FigValue } from "@/components/FigValue";
 import { getVoiceProfile } from "@/lib/voice/voiceChat";
+import { getCostreamPartners } from "@/lib/twitch/costreamPairs";
 import { getPlayerSharedChatSessions, getPlayerTwitchChat } from "@/lib/twitch/chatStore";
 import { SharedChatList } from "@/app/spieler/[id]/SharedChatList";
 import { ChatFeed, ChatPartners } from "@/components/ChatFeed";
@@ -274,6 +275,61 @@ export async function VoiceSection({ params }: { params: Params }) {
           </section>
         )}
         <HowLink section="voicechat" />
+      </Fold>
+    </Section>
+  );
+}
+
+/** Mit wem der Spieler über Twitch „Gemeinsam streamen“ zusammen live war (lib/twitch/costreamPairs.ts) */
+export async function CostreamSection({ params }: { params: Params }) {
+  const { id, p, state } = await ctxFor(params);
+  if (!p) return null;
+  const partners = (await getCostreamPartners(id)).filter((x) => state.players[x.partner] && x.seconds >= 600);
+  if (!partners.length) return null;
+  const nameOf = (x: string) => state.players[x]?.name ?? x;
+  const total = partners.reduce((a, x) => a + x.seconds, 0);
+  const max = partners[0].seconds;
+  return (
+    <Section labelledBy="costream-h" tone="paper" tight>
+      <Fold
+        id="profil.costream"
+        titleId="costream-h"
+        title="Gemeinsam gestreamt"
+        aside={
+          <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?ansicht=gemeinsam&spieler=${encodeURIComponent(id)}`}>
+            Zeitstrahl
+          </Link>
+        }
+      >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          {duration(Math.round(total))} gemeinsam live mit {num(partners.length)} {partners.length === 1 ? "Spieler" : "Spielern"}{" "}
+          <Explain label="Woher die Daten kommen">
+            Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist. Der Tracker liest das seit 13.11.2026 jede Minute mit. Gezählt wird
+            nur die Zeit, in der beide wirklich live waren, ab 10 Minuten je Paar. Paare können sich überschneiden (zu dritt live zählt für jedes Paar).
+          </Explain>
+        </p>
+        <ol className="st-board__list cs-list">
+          {partners.slice(0, 12).map((x) => (
+            <li key={x.partner} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Link
+                className="st-board__row"
+                style={{ flex: 1 }}
+                href={playerHref(x.partner)}
+                title={`${nameOf(x.partner)}: ${duration(Math.round(x.seconds))} gemeinsam live · ${num(x.times)}× · zuletzt ${shortDate(new Date(x.last).toISOString())}`}
+              >
+                <Head id={x.partner} uuid={state.players[x.partner]?.uuid} name={nameOf(x.partner)} decorative />
+                <span className="st-board__name">{nameOf(x.partner)}</span>
+                <span className="cs-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.max(3, (x.seconds / max) * 100)}%` }} />
+                </span>
+                <span className="st-board__val num">{duration(Math.round(x.seconds))}</span>
+              </Link>
+              <Link href={compareHref(id, x.partner)} title={`${p.name} und ${nameOf(x.partner)} vergleichen`} aria-label={`${p.name} und ${nameOf(x.partner)} vergleichen`}>
+                ⇄
+              </Link>
+            </li>
+          ))}
+        </ol>
       </Fold>
     </Section>
   );

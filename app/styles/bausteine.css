@@ -32,7 +32,8 @@
   .st-figs--6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .st-figs--7 {
+  .st-figs--7,
+  .st-figs--8 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -46,6 +47,10 @@
   .st-figs--7 {
     --gap: 16px;
     grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .st-figs--8 {
+    --gap: 16px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 .st-fig {
@@ -74,7 +79,8 @@
 }
 .st-figs--5 .st-fig dd,
 .st-figs--6 .st-fig dd,
-.st-figs--7 .st-fig dd {
+.st-figs--7 .st-fig dd,
+.st-figs--8 .st-fig dd {
   font-size: clamp(1.5rem, 5vw, 2.75rem);
 }
 /* Zahl an die Kachelbreite anpassen: 7 Zeichen Monocraft ≈ 4,2em, also ≤ 21cqi */
