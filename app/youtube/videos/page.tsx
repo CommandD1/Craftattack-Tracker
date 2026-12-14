@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 };
 
 async function Videos({ searchParams }: PageProps<"/youtube/videos">) {
-  const [v, week, sp] = await Promise.all([loadYoutube(searchParams, "/youtube/videos"), getYoutubeWeek(), searchParams]);
+  // erst loadYoutube (ruft connection()), sonst liest der Cache Date.now() beim Vorab-Rendern
+  const v = await loadYoutube(searchParams, "/youtube/videos");
+  const [week, sp] = await Promise.all([getYoutubeWeek(), searchParams]);
   const art: YtFormat | "alle" = FORMATS.find((f) => f.key === sp.art)?.key ?? "alle";
   return (
     <>
