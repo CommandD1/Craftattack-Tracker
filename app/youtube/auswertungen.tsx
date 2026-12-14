@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { DataTable } from "@/components/DataTable";
 import { Section } from "@/components/Section";
+import { ShowMore } from "@/components/ShowMore";
 import { Bar } from "@/components/HubCharts";
 import { bigNum, dec, num } from "@/lib/ui/format";
 import { dmTimeFmt, utcDayFmt, WEEKDAYS } from "@/lib/ui/dateFormats";
@@ -227,7 +228,8 @@ export function StreamZuVideo({ v }: { v: YoutubeView }) {
         {!player && vid.creators.length > 0 && (
           <div>
             <h3 className="t-3">Geschnittene Videos je Creator</h3>
-            <DataTable head={["Creator", { label: "Videos", num: true }, { label: "Median", num: true }, { label: "Schnellstes", num: true }]}>
+            <ShowMore height={460} label="Creator">
+              <DataTable head={["Creator", { label: "Videos", num: true }, { label: "Median", num: true }, { label: "Schnellstes", num: true }]}>
               {vid.creators.map((c) => (
                 <tr key={c.player}>
                   <td>{who(c.player)}</td>
@@ -238,7 +240,8 @@ export function StreamZuVideo({ v }: { v: YoutubeView }) {
                   <td className="yt-num">{hours(c.fast)}</td>
                 </tr>
               ))}
-            </DataTable>
+              </DataTable>
+            </ShowMore>
           </div>
         )}
       </div>
