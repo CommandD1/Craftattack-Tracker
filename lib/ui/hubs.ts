@@ -64,7 +64,17 @@ export const HUBS: Hub[] = [
       { href: "/twitch/clips", label: "Clips" },
     ],
   },
-  { key: "youtube", label: "YouTube", src: "youtube", tabs: [{ href: "/youtube", label: "YouTube" }] },
+  {
+    key: "youtube",
+    label: "YouTube",
+    src: "youtube",
+    tabs: [
+      { href: "/youtube", label: "Übersicht" },
+      { href: "/youtube/videos", label: "Videos" },
+      { href: "/youtube/streams", label: "Streams" },
+      { href: "/youtube/creator", label: "Creator" },
+    ],
+  },
   {
     key: "community",
     label: "Community",

@@ -87,3 +87,18 @@
 .ytv-stream + .ytv-stream { margin-top: 28px }
 .ytv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px }
 .ytv-nav a { max-width: 46ch; overflow-wrap: anywhere }
+
+/* Was gerade geschaut wird: gestapelte Balken je Tag */
+.yt-wk { display: grid; gap: 4px; max-width: 900px }
+.yt-wk__row { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 10px; font-size: 0.875rem }
+.yt-wk__row > :nth-child(2) { justify-self: start }
+.yt-wk__bar { display: flex; height: 14px; min-width: 2px }
+.yt-wk__bar i { display: block; height: 100% }
+.yt-wk__day { white-space: nowrap }
+/* Abweichung vom Üblichen: Balken von der Mitte nach links (schlechter) oder rechts (besser) */
+.yt-div { position: relative; display: block; height: 10px; background: color-mix(in srgb, var(--ink) 8%, transparent) }
+.yt-div::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink); opacity: 0.4 }
+.yt-div i { position: absolute; top: 0; bottom: 0; background: var(--src, var(--youtube)) }
+.yt-div--short i { background: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
+.yt-talk { margin: 0; padding-left: 1.6em; display: grid; gap: 8px }
+.yt-talk li > span { display: block; font-size: 0.8125rem }
