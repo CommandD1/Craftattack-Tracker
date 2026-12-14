@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ChatSkeleton, DetailsSkeleton, HeadSkeleton, InsightsSkeleton, RanksSkeleton, SectionSkeleton, TilesSkeleton, TimelineSkeleton } from "@/app/spieler/[id]/PlayerSkeletons";
 import { BandFor, HeadSection, SourcesSection } from "./HeadSections";
 import { ActivitySection, AdvancementsSection, DetailsSection, HighlightsSection, InsightsSection } from "./ServerSections";
+import { ForecastSection } from "./ForecastSection";
 import { StatsSection } from "./StatsSection";
 import { ClipsSection, YoutubeSection } from "./VideoSections";
 import { ChatSection, NetworkSection, VoiceSection } from "./CommunitySections";
@@ -54,6 +55,9 @@ export default function Page(props: PageProps<"/spieler/[id]">) {
       </Suspense>
       <Suspense fallback={<RanksSkeleton />}>
         <ActivitySection params={params} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ForecastSection params={params} />
       </Suspense>
       <Suspense fallback={<SectionSkeleton title="Fortschritte" height={360} />}>
         <AdvancementsSection params={params} />

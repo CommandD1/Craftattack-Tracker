@@ -1,0 +1,17 @@
+/* /prognose und Abschnitt „Prognose“ im Spielerprofil */
+.pg-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
+.pg-pick > :first-child { flex: 0 1 360px; min-width: 0 }
+.pg-pick__links { margin: 0 }
+.pg-pick__links a { color: inherit }
+.pg-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
+.pg-when { white-space: nowrap }
+.pg-who-small { font-size: 0.85rem }
+.pg-note { max-width: 75ch; margin: 12px 0 }
+.pg-race { margin: 0 0 16px }
+.pg-race ol { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 0; padding-left: 1.4em }
+.pg-model { display: grid; gap: 10px; max-width: 78ch }
+.pg-model p, .pg-model ul { margin: 0 }
+.pg-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.pg-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline }
+.pg-list li > b:first-child { min-width: 9em }
+.yt-table tr.is-sel td { background: color-mix(in srgb, var(--gold) 25%, transparent) }
