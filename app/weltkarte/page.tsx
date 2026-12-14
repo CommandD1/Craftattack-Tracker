@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
+import { PlayerMemory } from "@/components/PlayerMemory";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
@@ -13,6 +15,7 @@ import { PUBLIC_DELAY_DAYS, publicWorld } from "@/lib/world/worldMap";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
+import "../unterwegs/unterwegs.css";
 
 export const metadata: Metadata = {
   title: "Weltkarte",
@@ -26,6 +29,10 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) days.push(dayStart(d) / 1000);
   const players = (index?.players ?? []).map((p) => ({ ...p, name: state.players[p.id]?.name ?? p.id, uuid: state.players[p.id]?.uuid ?? null }));
   const initial = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler && p.n > 0) ? sp.spieler : undefined;
+  const pick = players
+    .filter((p) => p.n > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((p) => ({ id: p.id, name: p.name, uuid: p.uuid ?? undefined }));
   return (
     <>
       <PageHead eyebrow="Server" title="Weltkarte">
@@ -43,6 +50,15 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
           <p>Noch keine Positionen, die alt genug sind.</p>
         ) : (
           <>
+            <PlayerMemory value={initial ?? null} known={pick.map((p) => p.id)} />
+            <div className="uw-pick">
+              <PlayerPickNav players={pick} value={initial ?? null} base="/weltkarte" label="Spieler" />
+              {initial && (
+                <p className="uw-pick__links">
+                  <Link href={`/unterwegs?spieler=${encodeURIComponent(initial)}`}>Basis, Orte und Treffen</Link>
+                </p>
+              )}
+            </div>
             <dl className="grid st-figs">
               <Fig label="Positionen">{num(index.n)}</Fig>
               <Fig label="Spieler">{num(players.filter((p) => p.n > 0).length)}</Fig>

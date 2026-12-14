@@ -51,6 +51,7 @@ export const HUBS: Hub[] = [
       { href: "/statistik", label: "Statistik" },
       { href: "/events", label: "Events" },
       { href: "/weltkarte", label: "Weltkarte" },
+      { href: "/unterwegs", label: "Unterwegs" },
     ],
   },
   {
