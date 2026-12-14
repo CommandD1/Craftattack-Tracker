@@ -87,8 +87,12 @@
   .pg-board__who span { display: none }
 }
 
-/* Bestenliste: nächste Bewegung laut Prognose */
-.pg-mini { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: .85em; white-space: nowrap; text-decoration: none; }
+/* Bestenliste: nächste Bewegung laut Prognose (nur ein Pfeil, auch schmal sichtbar) */
+.st-board__meta:has(.pg-mini) { opacity: 1; }
+.pg-mini { display: inline-flex; vertical-align: middle; }
 .pg-mini--up { color: var(--grass); }
 .pg-mini--down { color: var(--redstone); }
-.pg-mini:hover { text-decoration: underline; }
+@media (width <= 480px) {
+  .st-board__row--full:has(.pg-mini) { grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto; }
+  .st-board__meta:has(.pg-mini) { display: inline-flex; }
+}
