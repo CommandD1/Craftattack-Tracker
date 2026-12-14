@@ -73,6 +73,7 @@ export const HUBS: Hub[] = [
       { href: "/youtube/videos", label: "Videos" },
       { href: "/youtube/streams", label: "Streams" },
       { href: "/youtube/creator", label: "Creator" },
+      { href: "/youtube/fans", label: "Fans" },
     ],
   },
   {

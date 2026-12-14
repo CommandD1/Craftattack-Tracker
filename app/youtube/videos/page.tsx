@@ -24,7 +24,7 @@ async function Videos({ searchParams }: PageProps<"/youtube/videos">) {
       <GeradeGeschaut v={v} week={week} />
       <UploadZeit v={v} />
       <Interaktion v={v} />
-      <TopVideos v={v} art={art} />
+      <TopVideos v={v} art={art} page={Number(sp.seite) || 1} />
       <Section id="yt-laenge" title="Länge und Aufrufe" tone="paper">
         <p className="yt-lead">Jeder Punkt ein Upload.{v.player ? ` Die von ${v.name(v.player)} sind hervorgehoben.` : ""}</p>
         <Scatter videos={v.all} mark={v.player} name={v.name} />
