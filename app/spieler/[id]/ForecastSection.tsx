@@ -21,7 +21,8 @@ export async function ForecastSection({ params }: { params: Params }) {
     const f = mine[k];
     if (!f) return [];
     const up = f.rank > 1 ? when(f.up, fc.day0) : null;
-    const top = f.rank > 1 ? when(f.top, fc.day0) : null;
+    // Auf Platz 2 ist der nächste Platz schon Platz 1
+    const top = f.rank > 2 ? when(f.top, fc.day0) : null;
     const down = when(f.down, fc.day0);
     return [{ k, f, up, top, down }];
   });
@@ -58,7 +59,7 @@ export async function ForecastSection({ params }: { params: Params }) {
             </li>
           ))}
         </ul>
-        <p>
+        <p className="pg-more">
           <Link href={`/prognose?spieler=${encodeURIComponent(id)}`}>Alle Prognosen mit Bereichen</Link>
         </p>
       </Fold>

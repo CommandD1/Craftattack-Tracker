@@ -15,3 +15,4 @@
 .pg-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline }
 .pg-list li > b:first-child { min-width: 9em }
 .yt-table tr.is-sel td { background: color-mix(in srgb, var(--gold) 25%, transparent) }
+.pg-more { margin: 12px 0 0 }
