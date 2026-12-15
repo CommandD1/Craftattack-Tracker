@@ -5,7 +5,6 @@ import type { BoardKey, PlayerState } from "../core/types";
 import { ADV_BY_ID } from "../players/advancements";
 import { getAdvancementOverview } from "../players/playerAdvancements";
 import { loadChatIndex } from "../chat/ingameChat";
-import { getCostreamSpans } from "../twitch/costreamPairs";
 import { CAUSES, getDeaths } from "../stats/deaths";
 import { boardValue, num } from "../ui/format";
 import { loadVoicePairs } from "../voice/voiceSummary";
@@ -405,7 +404,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   const db = await getDb();
   const CA_VODS = `SELECT v.player, v.created_at, v.duration_s FROM twitch_vods v WHERE v.created_at >= '2026-10-10'
     AND EXISTS (SELECT 1 FROM player_history h WHERE h.player = v.player AND h.online AND h.at BETWEEN v.created_at AND v.created_at + make_interval(secs => v.duration_s))`;
-  const [clips, raids, topClips, vods, caVods] = await Promise.all([
+  const [clips, raids, topClips, vods] = await Promise.all([
     db.query<{ player: string; n: number }>(`SELECT player, count(*)::int AS n FROM twitch_clips WHERE on_server GROUP BY player`).catch(() => ({ rows: [] })),
     db.query<{ player: string; target: string; n: number }>(
       `WITH ca AS (${CA_VODS})
@@ -420,9 +419,6 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
          count(*) FILTER (WHERE h >= 6 AND h < 12)::int AS m, count(*) FILTER (WHERE h >= 12 AND h < 17)::int AS d,
          count(*) FILTER (WHERE h >= 17 AND h < 22)::int AS a, count(*) FILTER (WHERE h >= 22 OR h < 6)::int AS x
        FROM (SELECT player, duration_s, extract(hour FROM created_at AT TIME ZONE 'Europe/Berlin') AS h FROM (${CA_VODS}) ca) v GROUP BY player`,
-    ).catch(() => ({ rows: [] })),
-    db.query<{ player: string; a: number; b: number }>(
-      `SELECT player, extract(epoch FROM created_at)::float8 * 1000 AS a, (extract(epoch FROM created_at) + duration_s)::float8 * 1000 AS b FROM (${CA_VODS}) ca`,
     ).catch(() => ({ rows: [] })),
   ]);
   /** Kommt der Name (Anzeigename, Twitch, ID) im Titel vor? Dann wäre die Frage verraten */
@@ -471,28 +467,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     out.push({ kind: "stream-uhrzeit", cat: "twitch", level: 2, q: `Wann startet ${P(r.player)!.name} meistens den CraftAttack-Stream?`, about: about(r.player), opts: c.map(([label, n]) => ({ label, value: `${num(n)} von ${num(r.n)}` })), more: `/spieler/${r.player}` });
     if (out.filter((q) => q.kind === "stream-uhrzeit").length >= 4) break;
   }
-  // Gemeinsam gestreamt: nur Zeit, in der beide gerade einen CraftAttack-Stream hatten
-  const caIv = new Map<string, [number, number][]>();
-  for (const v of caVods.rows) (caIv.get(v.player) ?? caIv.set(v.player, []).get(v.player)!).push([v.a, v.b]);
-  const inCa = (pid: string, from: number, to: number) => (caIv.get(pid) ?? []).some(([a, b]) => a < to && b > from);
-  const spans = (await getCostreamSpans().catch(() => [])).filter((s) => inCa(s.a, s.from, s.to) && inCa(s.b, s.from, s.to));
-  if (spans.length) {
-    const together = new Map<string, Map<string, number>>();
-    for (const s of spans)
-      for (const [x, y] of [[s.a, s.b], [s.b, s.a]] as const) {
-        const m = together.get(x) ?? together.set(x, new Map()).get(x)!;
-        m.set(y, (m.get(y) ?? 0) + (s.to - s.from) / 1000);
-      }
-    topQ("gemeinsam-meiste", "twitch", "Wer hat am längsten gemeinsam mit anderen gestreamt?", [...together].map(([id, m]) => [id, [...m.values()].reduce((a, b) => a + b, 0)]), (v) => hrs(v / 3600), "/zeitstrahl?ansicht=gemeinsam");
-    topQ("gemeinsam-viele", "twitch", "Wer hat mit den meisten verschiedenen Leuten gemeinsam gestreamt?", [...together].map(([id, m]) => [id, [...m.values()].filter((s) => s >= 600).length]), (v) => `${num(v)} Leute`, "/zeitstrahl?ansicht=gemeinsam");
-    for (const [pid, m] of sample([...together].filter(([id, m]) => P(id) && m.size >= 2), 4)) {
-      const r = [...m].filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
-      if (r.length < 2 || r[0][1] < 3600) continue;
-      const wrong = [...r.slice(1).map(([t]) => t), ...sample(known.map((x) => x.id), 8)].filter((t, i, a) => t !== pid && t !== r[0][0] && a.indexOf(t) === i).slice(0, 3);
-      notQ("nicht-gemeinsam", "twitch", pid, `Mit wem hat ${P(pid)!.name} NICHT gemeinsam gestreamt?`, r, (s) => hrs(s / 3600), `/spieler/${pid}`);
-      out.push({ kind: "gemeinsam-partner", cat: "twitch", level: levelOf(r[0][1], r[1][1]), q: `Mit wem hat ${P(pid)!.name} am längsten gemeinsam gestreamt?`, about: about(pid), opts: [r[0][0], ...wrong].map((t) => who(t, hrs((m.get(t) ?? 0) / 3600))), more: `/spieler/${pid}` });
-    }
-  }
+  // Gemeinsam gestreamt (Stream Together): vorerst keine Fragen (Nutzerwunsch 15.12.)
   guessNum("summe-stream", "twitch", "Wie viele Stunden wurde CraftAttack insgesamt gestreamt?", all.reduce((s, p) => s + (p.streamOnServerSeconds ?? 0), 0) / 3600, (v) => `${num(v)} h`);
   topQ("clips", "twitch", "Von wessen Streams gibt es die meisten CraftAttack-Clips?", clips.rows.map((r) => [r.player, r.n]), (v) => `${num(v)} Clips`, "/twitch/clips");
   const sent = new Map<string, number>();
