@@ -296,7 +296,11 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
           {today ? (
             <div className="qz-today" title="Morgen gibt es neue Fragen">
               <CalendarDays size={20} aria-hidden /> <b>{today.score.toLocaleString("de-DE")}</b>
-              <span className="qz-today__marks" aria-label="Ergebnis">{emoji(today.marks)}</span>
+              <span className="qz-today__marks" aria-label={`${[...today.marks].filter((m) => m === "g").length} von ${today.marks.length} richtig`}>
+                {[...today.marks].map((m, i) => (
+                  <i key={i} data-m={m} />
+                ))}
+              </span>
               {today.streak > 1 && (
                 <span title="Tage in Folge">
                   <Flame size={16} aria-hidden /> {today.streak}

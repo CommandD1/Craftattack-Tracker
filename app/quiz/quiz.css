@@ -119,6 +119,9 @@
 .qz-free { font-size: 1.05rem; padding: 12px 24px; display: inline-flex; align-items: center; gap: 8px; background: var(--paper, #fff) }
 .qz-today { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; border: 3px solid var(--ink, #1d1424); background: var(--paper, #fff); font-size: 1.1rem }
 .qz-today span { display: inline-flex; align-items: center; gap: 4px }
-.qz-today__marks { letter-spacing: 1px; font-size: .9rem }
+.qz-today__marks { gap: 3px !important }
+.qz-today__marks i { width: 12px; height: 12px; background: var(--redstone, #c33) }
+.qz-today__marks i[data-m="g"] { background: var(--grass, #4a4) }
+.qz-today__marks i[data-m="y"] { background: var(--gold, #db3) }
 .qz-share { font-size: .9rem; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px }
 .qz-sub svg { vertical-align: -3px }
