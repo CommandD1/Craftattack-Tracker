@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { Crown, Flame, Map as MapIcon, Medal, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
+import { Crown, Flame, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
 import type { QuizCat, QuizQ } from "@/lib/preview/quiz";
 import { headUrl } from "@/lib/ui/format";
 
@@ -19,6 +19,7 @@ const CAT: Record<QuizCat, { label: string; Icon: ComponentType<LucideProps> }> 
   voice: { label: "Voicechat", Icon: Mic },
   welt: { label: "Welt", Icon: MapIcon },
   fortschritte: { label: "Fortschritte", Icon: Trophy },
+  chat: { label: "Ingame-Chat", Icon: MessageSquare },
 };
 
 type Asked = { q: QuizQ; order: number[]; picked: number | null; points: number; time: number };

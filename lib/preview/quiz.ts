@@ -4,6 +4,8 @@ import { createSwrCache } from "../core/swrCache";
 import type { BoardKey, PlayerState } from "../core/types";
 import { ADV_BY_ID } from "../players/advancements";
 import { getAdvancementOverview } from "../players/playerAdvancements";
+import { loadChatIndex } from "../chat/ingameChat";
+import { getCostreamSpans } from "../twitch/costreamPairs";
 import { CAUSES, getDeaths } from "../stats/deaths";
 import { boardValue, num } from "../ui/format";
 import { loadVoicePairs } from "../voice/voiceSummary";
@@ -14,10 +16,11 @@ import { getYoutubePage } from "../youtube/youtubePage";
  * Quiz (Vorschau /vorschau/<key>/quiz): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
  * Antworten, die richtige steht vorn (die Seite mischt), dazu der echte Wert jeder Antwort für die Auflösung.
  * Schwierigkeit 1–3: aus dem Abstand zwischen richtiger und nächstbester Antwort, sonst fest je Fragenart.
- * Nur öffentliche Daten: Weltkarte (getWorldTravel), kein Zuschauerchat, keine Fans.
+ * Nur öffentliche Daten: Weltkarte (getWorldTravel), Ingame-Chat (wie /ingame-chat), kein Zuschauerchat, keine Fans.
+ * Titel-Rätsel (Clip, Video) nur ohne Namen des Gesuchten im Titel.
  */
 
-export type QuizCat = "server" | "tode" | "twitch" | "youtube" | "voice" | "welt" | "fortschritte";
+export type QuizCat = "server" | "tode" | "twitch" | "youtube" | "voice" | "welt" | "fortschritte" | "chat";
 
 export interface QuizOpt {
   label: string;
@@ -139,6 +142,13 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   guessNum("summe-dia", "server", "Wie viele Diamanten haben alle zusammen abgebaut?", sum("diamonds"), num);
   guessNum("summe-tode", "tode", "Wie oft sind alle zusammen gestorben?", sum("deaths"), num);
   guessNum("summe-bloecke", "server", "Wie viele Blöcke haben alle zusammen abgebaut?", sum("blocksBroken"), num, 3);
+  guessNum("summe-mobs", "server", "Wie viele Mobs haben alle zusammen getötet?", sum("mobsKilled"), num, 3);
+  guessNum("summe-km", "server", "Wie viele Kilometer sind alle zusammen gelaufen, geflogen und geschwommen?", sum("distance") / 1000, (v) => `${num(v)} km`, 3);
+  // pro Spielstunde (nur wer mindestens 20 h gespielt hat), damit nicht immer die Vielspieler gewinnen
+  const perHour = (k: BoardKey) => known.map((p) => [p.id, (p.stats[k] ?? 0) / ((p.stats.playtimeSeconds ?? 1) / 3600)] as [string, number]);
+  topQ("rate-dia", "server", "Wer baut pro Spielstunde die meisten Diamanten ab?", perHour("diamonds"), (v) => `${num(Math.round(v * 10) / 10)} pro h`, "/bestenlisten");
+  topQ("rate-tode", "tode", "Wer stirbt pro Spielstunde am häufigsten?", perHour("deaths"), (v) => `${num(Math.round(v * 100) / 100)} pro h`, "/tode");
+  topQ("rate-mobs", "server", "Wer tötet pro Spielstunde die meisten Mobs?", perHour("mobsKilled"), (v) => `${num(Math.round(v))} pro h`, "/bestenlisten");
   topQ("afk", "server", "Wer stand am längsten AFK herum?", all.map((p) => [p.id, p.afkSeconds ?? 0]), (v) => `${num(Math.round(v / 3600))} h`, undefined);
   topQ("amstueck", "server", "Wer hat am längsten am Stück gespielt?", all.map((p) => [p.id, p.longestSession ?? 0]), (v) => `${num(Math.round(v / 3600))} h`);
 
@@ -173,6 +183,8 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     const byMob = new Map<string, number>();
     const byCause = new Map<string, number>();
     const byDay = new Map<string, number>();
+    const byWeekday = new Map<string, number>();
+    const victims = new Map<string, Map<string, number>>();
     const perPlayer = new Map<string, Map<string, number>>();
     for (const d of deaths) {
       if (d.killer && d.cause === "pvp") byKiller.set(d.killer, (byKiller.get(d.killer) ?? 0) + 1);
@@ -184,6 +196,12 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       }
       const day = new Date(d.at).toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin" });
       byDay.set(day, (byDay.get(day) ?? 0) + d.n);
+      const wd = new Date(d.at).toLocaleDateString("de-DE", { weekday: "long", timeZone: "Europe/Berlin" });
+      byWeekday.set(wd, (byWeekday.get(wd) ?? 0) + d.n);
+      if (d.killer && d.cause === "pvp" && d.killer !== d.player) {
+        const m = victims.get(d.killer) ?? victims.set(d.killer, new Map()).get(d.killer)!;
+        m.set(d.player, (m.get(d.player) ?? 0) + 1);
+      }
     }
     topQ("pvp", "tode", "Wer hat die meisten anderen Spieler getötet?", [...byKiller], (v) => `${num(v)} Kills`, "/tode");
     const label = (c: string) => CAUSES.find((x) => x.key === c)?.label ?? c;
@@ -195,6 +213,13 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     things("mob", "Welches Monster hat die meisten Spieler getötet?", byMob, (k) => k);
     things("ursache", "Woran sterben die meisten?", byCause, label);
     things("todestag", "An welchem Tag starben die meisten?", byDay, (k) => k, 3);
+    things("todes-wochentag", "An welchem Wochentag wird am meisten gestorben?", byWeekday, (k) => k, 3);
+    for (const [pid, m] of sample([...victims].filter(([id, m]) => P(id) && [...m.values()].reduce((s, x) => s + x, 0) >= 3), 3)) {
+      const r = [...m].filter(([v]) => P(v)).sort((a, b) => b[1] - a[1]);
+      if (!r.length || r[0][1] === r[1]?.[1]) continue;
+      const wrong = [...r.slice(1).map(([v]) => v), ...sample(known.map((x) => x.id), 8)].filter((v, i, a) => v !== pid && v !== r[0][0] && a.indexOf(v) === i).slice(0, 3);
+      out.push({ kind: "pvp-opfer", cat: "tode", level: 2, q: `Wen hat ${P(pid)!.name} am häufigsten getötet?`, about: about(pid), opts: [r[0][0], ...wrong].map((v) => who(v, `${num(m.get(v) ?? 0)}×`)), more: `/tode?spieler=${pid}` });
+    }
     for (const [pid, m] of sample([...perPlayer].filter(([id, m]) => P(id) && [...m.values()].reduce((s, x) => s + x, 0) >= 6), 4)) {
       const r = [...m].sort((a, b) => b[1] - a[1]);
       if (r.length < 2 || r[0][1] === r[1][1]) continue;
@@ -231,12 +256,64 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   topQ("peak", "twitch", "Wer hatte die meisten Zuschauer gleichzeitig auf CraftAttack?", all.map((p) => [p.id, p.peakViewersOnServer ?? 0]), (v) => `${num(v)} Zuschauer`, "/twitch");
   topQ("streamzeit", "twitch", "Wer hat am längsten CraftAttack gestreamt?", all.map((p) => [p.id, p.streamOnServerSeconds ?? 0]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
   const db = await getDb();
-  const [clips, raids] = await Promise.all([
+  const [clips, raids, topClips, vods] = await Promise.all([
     db.query<{ player: string; n: number }>(`SELECT player, count(*)::int AS n FROM twitch_clips WHERE on_server GROUP BY player`).catch(() => ({ rows: [] })),
     db.query<{ player: string; target: string; n: number }>(
       `SELECT player, meta->>'raidTargetPlayerId' AS target, count(*)::int AS n FROM events WHERE type = 'raid' AND player IS NOT NULL AND meta->>'raidTargetPlayerId' IS NOT NULL GROUP BY 1, 2`,
     ).catch(() => ({ rows: [] })),
+    db.query<{ player: string; title: string; views: number }>(`SELECT player, title, view_count AS views FROM twitch_clips WHERE on_server ORDER BY view_count DESC LIMIT 60`).catch(() => ({ rows: [] })),
+    // je Spieler: längster Stream, Streams nach Startzeit (Berlin) morgens/mittags/abends/nachts
+    db.query<{ player: string; longest: number; n: number; m: number; d: number; a: number; x: number }>(
+      `SELECT player, max(duration_s)::int AS longest, count(*)::int AS n,
+         count(*) FILTER (WHERE h >= 6 AND h < 12)::int AS m, count(*) FILTER (WHERE h >= 12 AND h < 17)::int AS d,
+         count(*) FILTER (WHERE h >= 17 AND h < 22)::int AS a, count(*) FILTER (WHERE h >= 22 OR h < 6)::int AS x
+       FROM (SELECT player, duration_s, extract(hour FROM created_at AT TIME ZONE 'Europe/Berlin') AS h FROM twitch_vods WHERE created_at >= '2026-10-10') v GROUP BY player`,
+    ).catch(() => ({ rows: [] })),
   ]);
+  /** Kommt der Name (Anzeigename, Twitch, ID) im Titel vor? Dann wäre die Frage verraten */
+  const named = (pid: string, title: string) => {
+    const t = title.toLowerCase();
+    return [P(pid)?.name, P(pid)?.twitchLogin, pid].some((n) => n && n.length >= 3 && t.includes(n.toLowerCase()));
+  };
+  const titleQ = (kind: string, cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string }[], n: number, more: string) => {
+    const pool = rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
+    const seen = new Set<string>();
+    for (const r of sample(pool.slice(0, 40), pool.length)) {
+      if (seen.size >= n) break;
+      if (seen.has(r.player)) continue;
+      const wrong = sample([...new Set(pool.map((x) => x.player))].filter((x) => x !== r.player), 3);
+      if (wrong.length < 3) break;
+      seen.add(r.player);
+      out.push({ kind, cat, level: 2, q: q(r.title.trim()), opts: [who(r.player, r.value), ...wrong.map((x) => who(x))], more });
+    }
+  };
+  titleQ("clip-titel", "twitch", (t) => `Aus wessen Stream stammt der Clip „${t}“?`, topClips.rows.map((r) => ({ ...r, value: `${num(r.views)} Aufrufe` })), 4, "/twitch/clips");
+  topQ("laengster-stream", "twitch", "Wer hatte den längsten einzelnen Stream?", vods.rows.map((r) => [r.player, r.longest]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
+  const SLOTS = [["m", "morgens (6–12 Uhr)"], ["d", "mittags (12–17 Uhr)"], ["a", "abends (17–22 Uhr)"], ["x", "nachts (22–6 Uhr)"]] as const;
+  for (const r of sample(vods.rows.filter((r) => P(r.player) && r.n >= 8), 12)) {
+    const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
+    if (c[0][1] < r.n * 0.5) continue; // nur eindeutige Gewohnheiten
+    out.push({ kind: "stream-uhrzeit", cat: "twitch", level: 2, q: `Wann startet ${P(r.player)!.name} meistens den Stream?`, about: about(r.player), opts: c.map(([label, n]) => ({ label, value: `${num(n)} von ${num(r.n)}` })), more: `/spieler/${r.player}` });
+    if (out.filter((q) => q.kind === "stream-uhrzeit").length >= 4) break;
+  }
+  const spans = await getCostreamSpans().catch(() => []);
+  if (spans.length) {
+    const together = new Map<string, Map<string, number>>();
+    for (const s of spans)
+      for (const [x, y] of [[s.a, s.b], [s.b, s.a]] as const) {
+        const m = together.get(x) ?? together.set(x, new Map()).get(x)!;
+        m.set(y, (m.get(y) ?? 0) + (s.to - s.from) / 1000);
+      }
+    topQ("gemeinsam-meiste", "twitch", "Wer hat am längsten gemeinsam mit anderen gestreamt?", [...together].map(([id, m]) => [id, [...m.values()].reduce((a, b) => a + b, 0)]), (v) => hrs(v / 3600), "/zeitstrahl?ansicht=gemeinsam");
+    topQ("gemeinsam-viele", "twitch", "Wer hat mit den meisten verschiedenen Leuten gemeinsam gestreamt?", [...together].map(([id, m]) => [id, [...m.values()].filter((s) => s >= 600).length]), (v) => `${num(v)} Leute`, "/zeitstrahl?ansicht=gemeinsam");
+    for (const [pid, m] of sample([...together].filter(([id, m]) => P(id) && m.size >= 2), 4)) {
+      const r = [...m].filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
+      if (r.length < 2 || r[0][1] < 3600) continue;
+      const wrong = [...r.slice(1).map(([t]) => t), ...sample(known.map((x) => x.id), 8)].filter((t, i, a) => t !== pid && t !== r[0][0] && a.indexOf(t) === i).slice(0, 3);
+      out.push({ kind: "gemeinsam-partner", cat: "twitch", level: levelOf(r[0][1], r[1][1]), q: `Mit wem hat ${P(pid)!.name} am längsten gemeinsam gestreamt?`, about: about(pid), opts: [r[0][0], ...wrong].map((t) => who(t, hrs((m.get(t) ?? 0) / 3600))), more: `/spieler/${pid}` });
+    }
+  }
+  guessNum("summe-stream", "twitch", "Wie viele Stunden wurde CraftAttack insgesamt gestreamt?", all.reduce((s, p) => s + (p.streamOnServerSeconds ?? 0), 0) / 3600, (v) => `${num(v)} h`);
   topQ("clips", "twitch", "Von wessen Streams gibt es die meisten CraftAttack-Clips?", clips.rows.map((r) => [r.player, r.n]), (v) => `${num(v)} Clips`, "/twitch/clips");
   const sent = new Map<string, number>();
   const recv = new Map<string, number>();
@@ -275,6 +352,8 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       return acc;
     }, []), num, "/youtube");
     const best = [...yt.videos].sort((a, b) => Number(b.views) - Number(a.views));
+    titleQ("yt-titel", "youtube", (t) => `Wer hat das Video „${t}“ hochgeladen?`, best.map((v) => ({ player: v.player, title: v.title, value: `${num(Number(v.views))} Aufrufe` })), 4, "/youtube/videos");
+    guessNum("summe-yt", "youtube", "Wie oft wurden alle CraftAttack-Videos zusammen angesehen?", best.reduce((s, v) => s + Number(v.views), 0), num, 3);
     if (best.length > 4) {
       const top = best[0];
       const wrong = sample([...new Set(best.slice(1, 30).map((v) => v.player))].filter((p) => p !== top.player && P(p)), 3);
@@ -323,6 +402,29 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const m = [...wt.meets].sort((a, b) => b.hours - a.hours);
       const pair = (x: (typeof m)[number]) => `${P(x.a)?.name ?? x.a} & ${P(x.b)?.name ?? x.b}`;
       out.push({ kind: "paar", cat: "welt", level: levelOf(m[0].hours, m[1].hours), q: "Welche zwei waren in der Welt am meisten zusammen unterwegs?", opts: [m[0], ...sample(m.slice(1, 12), 3)].map((x) => ({ label: pair(x), value: hrs(x.hours) })), more: "/unterwegs" });
+    }
+  }
+
+  // ---------- Ingame-Chat (wie /ingame-chat)
+  const chat = await loadChatIndex().catch(() => null);
+  if (chat) {
+    const cp = Object.entries(chat.players).filter(([id]) => P(id));
+    topQ("chat-meiste", "chat", "Wer hat im Ingame-Chat am meisten geschrieben?", cp.map(([id, c]) => [id, c.n]), (v) => `${num(v)} Nachrichten`, "/ingame-chat");
+    topQ("chat-liege", "chat", "Wer hat am häufigsten „liege wie“ geschrieben?", cp.map(([id, c]) => [id, c.liege]), (v) => `${num(v)}×`, "/ingame-chat");
+    topQ("chat-tage", "chat", "Wer hat an den meisten Tagen im Chat geschrieben?", cp.map(([id, c]) => [id, c.days]), (v) => `${num(v)} Tage`, "/ingame-chat");
+    const writers = cp.filter(([, c]) => c.n >= 5).map(([id]) => id);
+    const quotes = cp.flatMap(([id, c]) =>
+      c.some.filter((m) => m.x.length >= 12 && m.x.length <= 90 && !/liege wie|lay like/i.test(m.x) && !named(id, m.x)).map((m) => ({ id, m })),
+    );
+    const used = new Set<string>();
+    for (const { id, m } of sample(quotes, quotes.length)) {
+      if (used.size >= 6) break;
+      if (used.has(id)) continue;
+      const wrong = sample(writers.filter((x) => x !== id), 3);
+      if (wrong.length < 3) break;
+      used.add(id);
+      const when = new Date(m.t).toLocaleDateString("de-DE", { day: "numeric", month: "short", timeZone: "Europe/Berlin" });
+      out.push({ kind: "chat-zitat", cat: "chat", level: 2, q: `Wer hat im Chat geschrieben: „${m.x}“?`, opts: [who(id, when), ...wrong.map((x) => who(x))], more: "/ingame-chat" });
     }
   }
 
