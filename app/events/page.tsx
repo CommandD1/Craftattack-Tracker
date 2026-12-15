@@ -150,7 +150,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
           <a href="https://craftattack.one/events/" target="_blank" rel="noopener" title="Stündlich abgeglichen">
             offiziellen Events-Seite
           </a>
-          {fetchedAt && <span className="muted"> Stand: {ago(fetchedAt)}.</span>}
+          {fetchedAt && <span className="muted"> · Stand: {ago(fetchedAt)}</span>}
         </p>
         {mark && (
           <p>
