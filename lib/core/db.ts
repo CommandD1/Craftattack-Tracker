@@ -631,5 +631,12 @@ async function migrate(db: Db) {
       max_viewers integer NOT NULL,
       seen        integer NOT NULL DEFAULT 1
     )`);
+  // Tagesquiz: einmal am Tag gezogene Fragen, für alle gleich (lib/quiz/daily.ts)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS quiz_daily (
+      day        date PRIMARY KEY,
+      questions  jsonb NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`);
   // Früher: Tabelle user_files für das entfernte Konto-Feature. Bestehende (leere) Tabellen bleiben unangetastet.
 }

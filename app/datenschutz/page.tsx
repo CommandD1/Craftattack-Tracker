@@ -258,6 +258,9 @@ export default function Datenschutz() {
                 automatischen Aktualisieren, gewählter Reiter und schon gestellte Quizfragen, nur bis zum Schließen des Tabs
               </li>
               <li>
+                <code>ac.quiz.tag</code>: Datum und Ergebnis deines letzten Tagesquiz und wie viele Tage in Folge du gespielt hast
+              </li>
+              <li>
                 <code>ac.spieler</code>: der zuletzt gewählte Spieler, damit er auf Zeitstrahl, Verbindungen und Zuschauer
                 ausgewählt bleibt („Alle Spieler“ löscht den Eintrag)
               </li>

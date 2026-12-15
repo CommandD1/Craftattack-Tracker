@@ -113,3 +113,12 @@
 .qz-mright.is-used { opacity: 0.45 }
 .qz-mright:disabled { cursor: default; opacity: 0.4 }
 .qz-match.is-sort .qz-match__right { justify-content: flex-start }
+
+/* Tagesquiz und freies Spiel */
+.qz-modes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px }
+.qz-free { font-size: 1.05rem; padding: 12px 24px; display: inline-flex; align-items: center; gap: 8px; background: var(--paper, #fff) }
+.qz-today { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; border: 3px solid var(--ink, #1d1424); background: var(--paper, #fff); font-size: 1.1rem }
+.qz-today span { display: inline-flex; align-items: center; gap: 4px }
+.qz-today__marks { letter-spacing: 1px; font-size: .9rem }
+.qz-share { font-size: .9rem; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px }
+.qz-sub svg { vertical-align: -3px }
