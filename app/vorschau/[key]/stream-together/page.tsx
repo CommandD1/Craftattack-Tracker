@@ -92,7 +92,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
   return (
     <>
       <PageHead eyebrow="Vorschau · Gemeinsam gestreamt" title="Stream Together aus Clips" tone="twitch">
-        <p>Live erfasst seit {dayLabel(liveDay)}, davor und in Lücken aus Clips geschätzt.</p>
+        <p>Live erfasst seit {dayLabel(liveDay)}, davor aus Clips geschätzt.</p>
       </PageHead>
       <Section tone="paper" tight>
         <dl className="grid st-figs st-figs--6">
@@ -108,7 +108,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
       <Section title="Je Tag" id="tage" tone="white">
         <ul className="stt-legend">
           <li><i className="is-live" /> live erfasst</li>
-          <li title="Folgen von Clips, auf denen beide zu sehen sind, ±2 Min; getrennt nach 60 Min ohne gemeinsamen Clip oder wenn einer ohne den anderen zu sehen ist; nur solange beide live waren">
+          <li title="Nur solange beide live waren. Kein Clip: nicht zusammen. Ein Clip: sein Zustand gilt für den ganzen Zeitraum. Mehrere: erster ab Beginn, letzter bis Ende, Wechsel in der Mitte zwischen zwei Clips">
             <i className="is-clip" /> aus Clips geschätzt
           </li>
         </ul>
