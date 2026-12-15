@@ -72,7 +72,7 @@ function drawFresh(pool: QuizQ[], seen: Set<string>): Asked[] {
 
 /** Tagesquiz: Ergebnis von heute und Tage-Serie (localStorage ac.quiz.tag) */
 const DAY_KEY = "ac.quiz.tag";
-type DayResult = { day: string; score: number; marks: string; streak: number };
+type DayResult = { day: string; v?: string; score: number; marks: string; streak: number };
 const berlinDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
 const readDay = (): DayResult | null => {
@@ -82,11 +82,11 @@ const readDay = (): DayResult | null => {
     return null;
   }
 };
-function saveDay(day: string, score: number, marks: string): DayResult {
+function saveDay(day: string, v: string, score: number, marks: string): DayResult {
   const prev = readDay();
   const yesterday = berlinDay(new Date(`${day}T12:00:00Z`).getTime() - 86_400_000);
   const streak = prev?.day === day ? prev.streak : prev?.day === yesterday ? prev.streak + 1 : 1;
-  const res = { day, score, marks, streak };
+  const res = { day, v, score, marks, streak };
   try {
     localStorage.setItem(DAY_KEY, JSON.stringify(res));
   } catch {
@@ -144,14 +144,24 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   const started = useRef(0);
   const seen = useRef<Set<string> | null>(null);
   // Tagesquiz: daily = laufende Runde ist das Tagesquiz; today = Ergebnis von heute (falls gespielt)
-  const [daily, setDaily] = useState<string | null>(null);
+  const [daily, setDaily] = useState<{ day: string; v: string } | null>(null);
   const [today, setToday] = useState<DayResult | null>(null);
   const [loadingDay, setLoadingDay] = useState(false);
   const [shared, setShared] = useState(false);
+  // Ergebnis von heute nur, wenn das Tagesquiz nicht inzwischen neu gezogen wurde (gleiche Version)
   useEffect(() => {
     const d = readDay();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage erst im Browser
-    if (d?.day === berlinDay()) setToday(d);
+    if (d?.day !== berlinDay()) return;
+    let off = false;
+    fetch("/api/quiz/tag", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ day: string; version: string }>) : null))
+      .then((q) => {
+        if (!off && q && q.day === d.day && q.version === d.v) setToday(d);
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
   }, []);
 
   const cur = round?.[at];
@@ -191,11 +201,11 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
     try {
       const res = await fetch("/api/quiz/tag", { cache: "no-store" });
       if (!res.ok) return;
-      const d = (await res.json()) as { day: string; questions: QuizQ[] };
+      const d = (await res.json()) as { day: string; version: string; questions: QuizQ[] };
       seen.current ??= readSeen();
       for (const q of d.questions) seen.current.add(qKey(q));
       writeSeen(seen.current);
-      setDaily(d.day);
+      setDaily({ day: d.day, v: d.version });
       setShared(false);
       setRound(toAsked(d.questions));
       setAt(0);
@@ -239,7 +249,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   }
 
   function next() {
-    if (daily && round && at + 1 >= round.length) setToday(saveDay(daily, round.reduce((s, a) => s + a.points, 0), marksOf(round)));
+    if (daily && round && at + 1 >= round.length) setToday(saveDay(daily.day, daily.v, round.reduce((s, a) => s + a.points, 0), marksOf(round)));
     setAt((x) => x + 1);
     setSel(null);
     setLeft(secsOf(round?.[at + 1]?.q));
@@ -333,7 +343,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
         <p className="qz-sub">
           {daily && (
             <>
-              <CalendarDays size={16} aria-hidden /> Tagesquiz {dayLabel(daily)} ·{" "}
+              <CalendarDays size={16} aria-hidden /> Tagesquiz {dayLabel(daily.day)} ·{" "}
             </>
           )}
           {right} von {round.length} richtig · {m.name}
