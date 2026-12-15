@@ -794,7 +794,7 @@ export function Namen({ v }: { v: YoutubeView }) {
         <h2 className="t-2" id="yt-namen">
           {player ? `Wen ${name(player)} im Titel nennt` : "Wer in Titeln genannt wird"}
         </h2>
-        <p className="yt-lead">Name oder Twitch-Name eines anderen Teilnehmers im Titel eines CraftAttack-Uploads (auch als @Erwähnung).</p>
+        <p className="yt-lead" title="Name oder Twitch-Name eines anderen Teilnehmers im Titel eines CraftAttack-Uploads, auch als @Erwähnung">Andere Teilnehmer im Titel</p>
         {named.length ? (
           <ShowMore height={420} label="Spieler">
             <ol className="yt-rank">

@@ -9,6 +9,7 @@ import { postJson } from "@/lib/ui/postJson";
 import { headUrl } from "@/lib/ui/format";
 import { Icon } from "@/components/Icons";
 import { H, makePlan, type Plan } from "./plan";
+import { Explain } from "@/components/Explain";
 
 export interface TreffpunktData {
   day: string;
@@ -1182,8 +1183,12 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
         </span>
         {focus && strip.length > 0 && (
           <small className="wb__legend">
-            Obere Leiste: Farbe = Gruppe, weiß = ohne Gruppe, schraffiert = AFK. Untere: live (lila Twitch, rot nur YouTube), Klick öffnet die
-            Aufzeichnung an dieser Stelle. Im Bild: lila Rahmen = live, äußerer Ring = live, aber nicht auf dem Server, lila Sprechblase = Nachricht im Twitch-Chat eines anderen Spielers, grüne = Ingame-Chat, lila Punkte = Raid.
+            Oben Gruppe · unten live{" "}
+            <Explain label="Legende">
+              Obere Leiste: Farbe = Gruppe, weiß = ohne Gruppe, schraffiert = AFK. Untere: live (lila Twitch, rot nur YouTube), Klick öffnet die
+              Aufzeichnung an dieser Stelle. Im Bild: lila Rahmen = live, äußerer Ring = live, aber nicht auf dem Server, lila Sprechblase = Nachricht im
+              Twitch-Chat eines anderen Spielers, grüne = Ingame-Chat, lila Punkte = Raid.
+            </Explain>
           </small>
         )}
       </div>

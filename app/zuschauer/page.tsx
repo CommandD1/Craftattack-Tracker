@@ -77,7 +77,7 @@ async function Viewers({ searchParams }: { searchParams: PageProps<"/zuschauer">
     <>
       <PageHead eyebrow="Twitch" title="Zuschauer">
         <p>
-          Wohin Zuschauer gehen, wenn ein Stream endet, einbricht oder raidet, und ob sie bleiben. <MethodNote />{" "}
+          Wohin Zuschauer nach Ende, Einbruch oder Raid gehen <MethodNote />{" "}
           <DataAge at={flows.computedAt} prefix="Auswertung" hint="wird alle 10 Minuten im Hintergrund neu berechnet" />
         </p>
         <CaFilter path="/zuschauer" sp={sp} mode={ca} />

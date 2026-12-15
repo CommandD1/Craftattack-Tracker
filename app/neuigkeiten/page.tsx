@@ -30,7 +30,7 @@ export default function News() {
   return (
     <>
       <PageHead eyebrow="Was ist neu?" title="Neuigkeiten" tone="diamond">
-        <p>Neue Auswertungen und Ansichten auf dieser Seite, die neuesten zuerst. Ein Klick öffnet die Stelle, um die es geht.</p>
+        <p>Neueste zuerst · Klick öffnet die Stelle</p>
       </PageHead>
       <Section tone="paper" tight>
         {byMonth(CHANGELOG).map((g) => (

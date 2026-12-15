@@ -108,7 +108,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
     <>
       <PageHead eyebrow="Chronik" title="Ereignisse">
         <p>
-          Jede Änderung, die der Tracker in den offiziellen Stats oder im Twitch-Chat entdeckt hat – mit Uhrzeit.
+          Jede Änderung in den offiziellen Stats oder im Twitch-Chat, mit Uhrzeit
         </p>
       </PageHead>
 

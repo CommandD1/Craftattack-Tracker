@@ -73,7 +73,9 @@ export function TravelMap({ heads, hotspots, places, tiles }: { heads: MapHead[]
           })}
       </svg>
       <figcaption>
-        Norden oben · Kreise: Orte, an denen viele Spieler waren (Spawn u. Ä.) · Köpfe: Basis, also der Ort an den meisten Tagen{places.length ? " · Zahlen: die meistbesuchten Orte" : ""}
+        <span title="Norden oben">N ↑</span> · <span title="Orte, an denen viele Spieler waren (Spawn u. Ä.)">Kreise: Treffpunkte</span> ·{" "}
+        <span title="Der Ort an den meisten Tagen">Köpfe: Basis</span>
+        {places.length ? <> · <span title="Die meistbesuchten Orte">Zahlen: Rang</span></> : null}
       </figcaption>
     </figure>
   );

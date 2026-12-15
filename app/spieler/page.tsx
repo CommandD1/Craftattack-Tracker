@@ -67,7 +67,7 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
     <>
       <PageHead eyebrow="Alle, die der Tracker je gesehen hat" title="Spieler">
         <p>
-          Jeder, der seit Start des Trackers online war, gestreamt hat oder in einer Bestenliste aufgetaucht ist.
+          Online, live oder in einer Bestenliste – seit Tracker-Start
         </p>
       </PageHead>
 
@@ -158,7 +158,7 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
             <h2 className="t-2" id="recent-twitch-chat">
               Chat
             </h2>
-            <p className="muted">Was Spieler in den Twitch-Chats anderer Spieler schreiben. Mehr im Profil jedes Spielers.</p>
+            <p className="muted" title="Mehr im Profil jedes Spielers">Spieler in fremden Twitch-Chats</p>
           </div>
           <div className="chatpair chatpair--single">
             <div className="box chatbox" data-tone="white">

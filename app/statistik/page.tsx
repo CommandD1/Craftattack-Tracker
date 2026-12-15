@@ -241,8 +241,8 @@ async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; pi
     <>
       <PageHead eyebrow={<><Link href="/statistik?spieler=">Statistik</Link> · Spieler</>} title={<>{p.name} auf dem Server</>}>
         <p>
-          Verläufe und Rekorde von {p.name} über die ganze Staffel. Mehr auf dem <Link href={`/spieler/${q}#quelle-server`}>Profil</Link>, in den{" "}
-          <Link href="/bestenlisten">Bestenlisten</Link> und im <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>.
+          Verläufe und Rekorde · <Link href={`/spieler/${q}#quelle-server`}>Profil</Link> · <Link href="/bestenlisten">Bestenlisten</Link> ·{" "}
+          <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>
         </p>
         {picker}
       </PageHead>

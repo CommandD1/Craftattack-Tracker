@@ -68,7 +68,7 @@ export function NetzView({ c }: { c: CommunityCtx }) {
         )}
         <ul className="conn__legend muted">
           {map ? (
-            <li>Ein Kopf je Gruppe (ihr Anführer), Größe = Stärke der Gruppe, Linien = Verbindungen zwischen den Gruppen</li>
+            <li title="Ein Kopf je Gruppe: ihr Anführer">Kopf = Gruppe · Größe = Stärke · Linie = Verbindung</li>
           ) : groups ? (
             <>
               <li>Fläche = Gruppe</li>

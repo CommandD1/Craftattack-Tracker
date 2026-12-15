@@ -24,6 +24,7 @@ import { clock, eurRange, eurRough, FORMATS, len, median, originOf, topicOf, vid
 import { getYoutubePage, type YtVideo } from "@/lib/youtube/youtubePage";
 import { getVideoDetail, type VideoDetail, type VideoStream } from "@/lib/youtube/youtubeVideo";
 import "../youtube.css";
+import { Explain } from "@/components/Explain";
 
 const findVideo = async (props: PageProps<"/youtube/[id]">) => {
   await connection();
@@ -257,7 +258,9 @@ function CutPlan({ s, dur }: { s: VideoStream; dur: number }) {
           );
         })}
       </svg>
-      <figcaption className="muted">Waagerecht die Stelle im Video, senkrecht die Stelle im Stream. Steile Abschnitte sind stark geschnitten.{!s.gone && " Ein Klick auf einen Punkt öffnet die Stelle auf Twitch."}</figcaption>
+      <figcaption className="muted" title={`Steile Abschnitte sind stark geschnitten.${s.gone ? "" : " Ein Klick auf einen Punkt öffnet die Stelle auf Twitch."}`}>
+        → Video · ↑ Stream
+      </figcaption>
     </figure>
   );
 }
@@ -313,8 +316,11 @@ function Momente({ v, d, name }: { v: YtVideo; d: VideoDetail; name: string }) {
   return (
     <Section id="ytv-momente" title="Das passiert im Video">
       <p className="yt-lead">
-        Tode, Fortschritte und Raids von {name}. Die Stellen können um einige Sekunden danebenliegen
-        {d.how === "ton" && ". Gezeigt wird nur, was sicher nicht herausgeschnitten ist, es können also Momente fehlen"}.
+        Tode, Fortschritte und Raids von {name}{" "}
+        <Explain>
+          Die Stellen können um einige Sekunden danebenliegen
+          {d.how === "ton" && ". Gezeigt wird nur, was sicher nicht herausgeschnitten ist, es können also Momente fehlen"}.
+        </Explain>
       </p>
       <ShowMore height={480} label="Momente">
         <DataTable head={[{ label: "Im Video", num: true }, "Was", { label: "Auf dem Server", num: true }, "Twitch"]}>

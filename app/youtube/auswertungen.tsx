@@ -144,8 +144,7 @@ export function Interaktion({ v }: { v: YoutubeView }) {
     <Section id="yt-interaktion" title="Likes und Kommentare" tone="paper">
       <p className="yt-lead">
         Je 1.000 Aufrufe gibt es <strong>{x.all.likes !== null ? dec(x.all.likes) : "–"} Likes</strong> und{" "}
-        <strong>{x.all.comments !== null ? dec(x.all.comments) : "–"} Kommentare</strong>. Wie viele es pro Creator sind, steht in der{" "}
-        <Link href="/youtube/creator">Creator-Tabelle</Link>.
+        <strong>{x.all.comments !== null ? dec(x.all.comments) : "–"} Kommentare</strong> · <Link href="/youtube/creator">je Creator</Link>
       </p>
       <div className="yt-two">
         <DataTable head={["Art", { label: "Likes ‰", num: true }, "", { label: "Kommentare ‰", num: true }, ""]}>

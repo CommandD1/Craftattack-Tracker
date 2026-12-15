@@ -41,6 +41,7 @@ import { PlayerMulti } from "@/components/PlayerSearch";
 import { GraphExplain, type ExplainTarget } from "./GraphExplain";
 import { ItemPicker } from "@/components/ItemPicker";
 import { openTab, vodUrl, type ViewVod } from "@/components/ViewerCharts";
+import { Explain } from "@/components/Explain";
 
 /** Reiter der Kennzahl-Auswahl: Server, die Spieler-Rubriken, Ränge und einzelne Blöcke/Mobs */
 const PICKER_TABS = [{ key: "server", label: "Server" }, ...STAT_GROUPS, { key: "rang", label: "Ränge" }, { key: "einzeln", label: "Einzeln" }] as const;
@@ -679,8 +680,8 @@ function MultiChart({
           </div>
         )}
         {normalized && (
-          <p className="muted gb-chart__note">
-            {units.size > 1 ? "Verschiedene Einheiten: " : ""}jede Kennzahl ist auf ihr eigenes Maximum skaliert (100 %). Echte Werte zeigen Tooltip und Legende.
+          <p className="muted gb-chart__note" title="Jede Kennzahl ist auf ihr eigenes Maximum skaliert. Echte Werte zeigen Tooltip und Legende.">
+            {units.size > 1 ? "Verschiedene Einheiten · " : ""}100 % = Maximum je Kennzahl
           </p>
         )}
       </div>
@@ -1364,7 +1365,7 @@ function Zeichnung({ v }: { v: GraphView }) {
           <button type="button" className="tag" onClick={() => setExplain({ from: currentRange()[0], to: currentRange()[1] })} title="Wer hat im gezeigten Zeitraum am meisten beigetragen?">
             ? Zeitraum erklären
           </button>
-          <span className="muted gb-zoom__hint">Ziehen vergrößert · Rechtsklick (Handy: lange drücken) erklärt die Stelle, mit rechts ziehen einen Bereich · Ränder des Bereichs ziehen zum Anpassen</span>
+          <Explain label="Bedienung">Ziehen vergrößert · Rechtsklick (Handy: lange drücken) erklärt die Stelle, mit rechts ziehen einen Bereich · Ränder des Bereichs ziehen zum Anpassen</Explain>
         </div>
         <MultiChart
           lines={lines}

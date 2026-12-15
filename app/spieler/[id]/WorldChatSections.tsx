@@ -7,6 +7,7 @@ import { utcDayLongFmt, dmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
 import { type Params, ctxFor } from "./context";
+import { Explain } from "@/components/Explain";
 
 /** Weltkarte (Server) und Ingame-Chat (Community) eines Spielers, beide aus dem VOD-Scan */
 
@@ -41,8 +42,8 @@ export async function WorldSection({ params }: { params: Params }) {
         }
       >
         <p className="muted">
-          {p.name} blendet im Stream die Koordinaten ein. Daraus: {num(me.n)} Positionen, alle zehn Sekunden eine, solange {p.name} live war – öffentlich bis{" "}
-          {dmFmt.format(w!.index.until * 1000)}
+          {num(me.n)} Positionen bis {dmFmt.format(w!.index.until * 1000)}{" "}
+          <Explain>{p.name} blendet im Stream die Koordinaten ein; gelesen alle zehn Sekunden, solange {p.name} live war.</Explain>
         </p>
       </Fold>
     </Section>
@@ -69,7 +70,7 @@ export async function IngameChatSection({ params }: { params: Params }) {
         }
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Nachrichten von {p.name} im Minecraft-Chat, aus Stream-Aufnahmen gelesen. Nur, was sauber lesbar war – die echte Zahl ist höher.
+          Aus Streams gelesen <Explain>Nachrichten von {p.name} im Minecraft-Chat, aus Stream-Aufnahmen gelesen. Nur, was sauber lesbar war – die echte Zahl ist höher.</Explain>
         </p>
         <dl className="grid st-figs st-figs--auto">
           <Tile label="Nachrichten" sub={`an ${num(c.days)} Tagen`} value={num(c.n)} tone="amethyst" />
