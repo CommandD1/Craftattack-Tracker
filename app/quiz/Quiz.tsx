@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Crown, Flame, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
-import type { QuizCat, QuizQ } from "@/lib/preview/quiz";
+import type { QuizCat, QuizQ } from "@/lib/quiz/quiz";
 import { headUrl } from "@/lib/ui/format";
 
 /** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie, ein 50:50-Joker. */

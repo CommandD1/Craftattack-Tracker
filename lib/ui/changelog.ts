@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "15.12.",
+    title: "Quiz",
+    text: "Wie gut kennst du CraftAttack 14? Zahlen schätzen, zuordnen, sortieren und den Ausreißer finden – alles aus echten Daten des Trackers.",
+    href: "/quiz",
+  },
+  {
+    date: "15.12.",
     title: "Seite für jeden Fortschritt",
     text: "Jeder Fortschritt im Baum ist anklickbar: wer ihn hat, ob laut Feed, Event-Rangliste, Ingame-Chat, abgeleitet oder nur vermutet, mit Ereignis. Der Baum steht jetzt auch auf der Fortschritte-Seite.",
     href: "/fortschritte",
