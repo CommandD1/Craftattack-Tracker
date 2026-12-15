@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
-import { ADVANCEMENTS, ADV_BY_ID } from "./advancements";
+import { ADVANCEMENTS, ADV_BY_ID, advSource, type AdvSource } from "./advancements";
+export { advSource, advSlug, advHref, type AdvSource } from "./advancements";
 import type { PlayerState } from "../core/types";
 import eventRaces from "./eventRaces.json";
 import { getDeaths } from "../stats/deaths";
@@ -220,6 +221,8 @@ function statusOf(
     const more = who.length - 3;
     st[id] = {
       chat: c.at,
+      // Ereignis, das der Tracker aus der Lesung macht (lib/chat/chatScanEvents.ts)
+      ...(p ? { ev: `chatadv-${p.id}-${id}` } : {}),
       chatNote: `Fehlt im offiziellen Feed, zu lesen im Stream von ${who.slice(0, 3).join(", ")}${more > 0 ? ` und ${more} weiteren` : ""}`,
       ...(Date.now() - c.at < VOD_MS ? { href: c.url } : {}),
     };
@@ -258,6 +261,30 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     o[0] = Math.min(total, count);
   }
   return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id), mobDeaths.has(id)), others, players: count };
+}
+
+export interface AdvDetailRow {
+  id: string;
+  s: AdvStatus;
+  src: AdvSource;
+}
+
+/** Ein Fortschritt über alle Spieler (Seite /fortschritte/<Kategorie>/<Name>): wer ihn hat und woher das bekannt ist */
+export async function getAdvancementDetail(advId: string, players: Record<string, PlayerState>): Promise<{ rows: AdvDetailRow[]; open: string[]; eventTotal: number | null }> {
+  const [reported, chat, early, mobDeaths] = await Promise.all([loadReported(), loadChatReads(), loadEarly(), loadMobDeaths()]);
+  const rows: AdvDetailRow[] = [];
+  const open: string[] = [];
+  for (const p of Object.values(players)) {
+    const st = statusOf(p, reported.get(p.id), chat.get(p.id), players, early.get(p.id), mobDeaths.has(p.id));
+    // nur Spieler, die überhaupt etwas haben (sonst nie auf dem Server)
+    if (!Object.keys(st).length) continue;
+    const s = st[advId];
+    const src = advSource(s);
+    if (s && src) rows.push({ id: p.id, s, src });
+    else open.push(p.id);
+  }
+  rows.sort((a, b) => (advTime(a.s) ?? Infinity) - (advTime(b.s) ?? Infinity));
+  return { rows, open, eventTotal: EVENT_TOTAL.get(advId) ?? null };
 }
 
 export interface AdvPlayerRow {

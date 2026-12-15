@@ -158,3 +158,33 @@ export const ADVANCEMENTS: Advancement[] = [
 ];
 
 export const ADV_BY_ID = new Map(ADVANCEMENTS.map((a) => [a.id, a]));
+
+/** URL-Teil eines Fortschritts: „minecraft:story/mine_stone“ ↔ „story/mine_stone“ (Seite /fortschritte/story/mine_stone) */
+export const advSlug = (id: string) => id.replace(/^minecraft:/, "");
+export const advHref = (id: string, player?: string | null) => `/fortschritte/${advSlug(id)}${player ? `?spieler=${encodeURIComponent(player)}` : ""}`;
+
+/**
+ * Woher ein Status kommt (Status aus lib/players/playerAdvancements.ts): feed = Meldung im Feed von craftattack.one,
+ * event = offizielle Rangliste des Nether-/End-Events (ohne Ereignis), chat = im Ingame-Chat von Stream-Aufnahmen
+ * gelesen, implied = Wurzel eines Tabs, sicher abgeleitet, guess = vermutet.
+ */
+export type AdvSource = "feed" | "event" | "chat" | "implied" | "guess";
+export const advSource = (s: { at?: number; ev?: string; chat?: number; implied?: string; guess?: string } | undefined): AdvSource | null =>
+  !s ? null : s.implied ? "implied" : s.at !== undefined ? (s.ev ? "feed" : "event") : s.chat !== undefined ? "chat" : s.guess ? "guess" : null;
+
+/** Kurzbezeichnung je Quelle (Tooltips, Legenden) */
+export const ADV_SOURCE_LABEL: Record<AdvSource, string> = {
+  feed: "Feed",
+  event: "Event-Rangliste",
+  chat: "Ingame-Chat",
+  implied: "abgeleitet",
+  guess: "vermutet",
+};
+/** Was die Quelle bedeutet (Tooltip) */
+export const ADV_SOURCE_HINT: Record<AdvSource, string> = {
+  feed: "Vom Feed auf craftattack.one gemeldet",
+  event: "Offizielle Rangliste des Nether- bzw. End-Events",
+  chat: "Fehlt im Feed, im Ingame-Chat von mindestens zwei Stream-Aufnahmen gelesen",
+  implied: "Wird im Spiel nie gemeldet, folgt aber sicher aus einem anderen Fortschritt oder einer Statistik",
+  guess: "Nicht gemeldet; vermutet aus dem Baum oder aus Statistiken (nur bis 18.10., als der Feed Lücken hatte)",
+};

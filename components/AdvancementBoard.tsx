@@ -4,7 +4,9 @@ import { dMonTimeFmt } from "@/lib/ui/dateFormats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ADVANCEMENTS, ADV_CATEGORIES, type AdvCategory, type Advancement } from "@/lib/players/advancements";
+import { MousePointerClick, Move } from "lucide-react";
+import { SOURCE_ICON } from "./advSourceIcons";
+import { ADVANCEMENTS, ADV_CATEGORIES, ADV_SOURCE_HINT, ADV_SOURCE_LABEL, advHref, advSource, type AdvCategory, type Advancement } from "@/lib/players/advancements";
 import { BASE_PATH } from "@/lib/core/estimateMode";
 import { AdvIcon } from "./AdvIcon";
 
@@ -25,6 +27,9 @@ interface Status {
 
 type State = "done" | "chat" | "guess" | "open";
 const stateOf = (s?: Status): State => (s?.at || s?.implied ? "done" : s?.chat ? "chat" : s?.guess ? "guess" : "open");
+/** Übersicht ohne Spieler: erreicht, wenn mindestens einer ihn sicher hat; vermutet, wenn nur vermutet */
+const shareState = (o?: [number, number]): State => (o?.[0] ? "done" : o?.[1] ? "guess" : "open");
+
 
 const FRAME_LABEL = { task: "Fortschritt", goal: "Ziel", challenge: "Aufgabe" } as const;
 const BG: Record<AdvCategory, string> = { story: "stone", nether: "nether", end: "end", adventure: "adventure", husbandry: "husbandry" };
@@ -70,25 +75,31 @@ function layout(cat: AdvCategory): { nodes: Placed[]; width: number; height: num
 
 /**
  * Fortschritte wie im Spiel: Reiter je Kategorie, Baum mit Original-Rahmen und -Symbolen auf dem Reiter-Hintergrund.
- * Gold = gemeldet, gold mit „C“ = im Ingame-Chat von Stream-Aufnahmen gelesen, gold mit „?“ = vermutet, grau = noch nicht gesehen. Text nur im Tooltip (Zeigen oder Tippen).
- * Die Fläche lässt sich wie im Spiel mit der Maus ziehen.
+ * Gold = sicher (Feed, Event-Rangliste, abgeleitet), gold mit „C“ = im Ingame-Chat von Stream-Aufnahmen gelesen, gold mit
+ * „?“ = vermutet, grau = noch nicht gesehen. Text nur im Tooltip (Zeigen oder Tippen). Die Fläche lässt sich wie im
+ * Spiel mit der Maus ziehen.
  *
- * `eventBase` (z. B. „/ereignis“): gemeldete Fortschritte führen auf `${eventBase}/<Ereignis-ID>` (Maus/Tastatur: Klick;
- * Touch: erstes Tippen zeigt den Tooltip, zweites öffnet). Ohne `eventBase` keine Links.
+ * Jeder Fortschritt führt auf seine Seite /fortschritte/<Kategorie>/<Name> (mit `player` als ?spieler=), dort stehen alle
+ * Spieler mit Quelle und Ereignis (Maus/Tastatur: Klick; Touch: erstes Tippen zeigt den Tooltip, zweites öffnet).
+ * `overview`: kein einzelner Spieler, die Knoten zeigen, wie viele Spieler den Fortschritt haben.
  */
 export function AdvancementBoard({
   mine,
   others,
   players,
-  eventBase,
+  player,
+  overview = false,
 }: {
   mine: Record<string, Status>;
   others: Record<string, [number, number]>;
   players: number;
-  eventBase?: string;
+  /** Spieler-ID für die Links (?spieler=) */
+  player?: string;
+  overview?: boolean;
 }) {
   const router = useRouter();
-  const hrefOf = (s?: Status) => (eventBase && s?.ev ? `${eventBase}/${encodeURIComponent(s.ev)}` : (s?.href ?? null));
+  const hrefOf = (id: string) => advHref(id, player);
+  const nodeState = (id: string): State => (overview ? shareState(others[id]) : stateOf(mine[id]));
   const [cat, setCatState] = useState<AdvCategory>("story");
   // Gewählten Reiter über Neuladen hinweg behalten (z. B. wenn eine neue Version der Website kommt)
   useEffect(() => {
@@ -147,22 +158,34 @@ export function AdvancementBoard({
       const x2 = n.x + NODE / 2;
       const y2 = n.y + NODE / 2;
       const mx = x2 - COL / 2;
-      return { id: n.a.id, d: `M${x1} ${y1}H${mx}V${y2}H${x2}`, on: Boolean(mine[n.a.id]) };
+      return { id: n.a.id, d: `M${x1} ${y1}H${mx}V${y2}H${x2}`, on: nodeState(n.a.id) !== "open" };
     });
 
+  const reached = ADVANCEMENTS.filter((a) => others[a.id]?.[0]).length;
   return (
     <div className="fstree">
+      {overview ? (
+        <div className="fsb__summary">
+          <p>
+            <b className="fsb__big num">{reached}</b> <span className="muted">von {total} von jemandem erreicht</span>
+          </p>
+        </div>
+      ) : (
       <div className="fsb__summary">
         <p>
           <b className="fsb__big num">{done + chatOnly + guessed}</b> <span className="muted">von {total}</span>
           <span className="fsb__legend">
-            <i className="fsb__sw fsb__sw--done" /> {done} gemeldet
+            <span title={`${ADV_SOURCE_HINT.feed}, ${ADV_SOURCE_HINT.event.toLowerCase()} oder sicher abgeleitet`}>
+              <i className="fsb__sw fsb__sw--done" /> {done} sicher
+            </span>
             {withChat && (
-              <>
-                <i className="fsb__sw fsb__sw--chat" /> {chatOnly} aus Streams gelesen
-              </>
+              <span title={ADV_SOURCE_HINT.chat}>
+                <i className="fsb__sw fsb__sw--chat" /> {chatOnly} Chat
+              </span>
             )}
-            <i className="fsb__sw fsb__sw--guess" /> {guessed} vermutet
+            <span title={ADV_SOURCE_HINT.guess}>
+              <i className="fsb__sw fsb__sw--guess" /> {guessed} vermutet
+            </span>
           </span>
         </p>
         <span className="fsb__bar" aria-hidden="true">
@@ -171,12 +194,13 @@ export function AdvancementBoard({
           <i className="fsb__bar-guess" style={{ width: `${(100 * guessed) / total}%` }} />
         </span>
       </div>
+      )}
 
       <div className="fstree__tabs" role="group" aria-label="Kategorie">
         {ADV_CATEGORIES.map((c) => {
           const list = ADVANCEMENTS.filter((a) => a.cat === c.key);
           const root = list.find((a) => !a.parent)!;
-          const n = list.filter((a) => mine[a.id]).length;
+          const n = list.filter((a) => (overview ? others[a.id]?.[0] : mine[a.id])).length;
           return (
             <button
               key={c.key}
@@ -228,13 +252,14 @@ export function AdvancementBoard({
             ))}
           </svg>
           {nodes.map(({ a, x, y }) => {
-            const s = mine[a.id];
-            const state = stateOf(s);
+            const s = overview ? undefined : mine[a.id];
+            const state = nodeState(a.id);
+            const count = overview ? (others[a.id]?.[0] ?? 0) : 0;
             return (
               <button
                 key={a.id}
                 type="button"
-                className={`fstree__node fstree__node--${state}${hrefOf(s) ? " fstree__node--link" : ""}`}
+                className={`fstree__node fstree__node--${state} fstree__node--link`}
                 style={{
                   left: x,
                   top: y,
@@ -242,7 +267,11 @@ export function AdvancementBoard({
                   height: NODE,
                   backgroundImage: `url(${BASE_PATH}/fortschritt/${a.frame}-${state === "open" ? "unobtained" : "obtained"}.png)`,
                 }}
-                aria-label={`${a.title}: ${state === "done" ? "erzielt" : state === "chat" ? "erzielt, aus Streams gelesen" : state === "guess" ? "vermutlich erzielt" : "nicht gesehen"}`}
+                aria-label={
+                  overview
+                    ? `${a.title}: ${count} Spieler`
+                    : `${a.title}: ${state === "done" ? "erzielt" : state === "chat" ? "erzielt, aus Streams gelesen" : state === "guess" ? "vermutlich erzielt" : "nicht gesehen"}`
+                }
                 aria-describedby={tip?.id === a.id ? "advt-tip" : undefined}
                 onPointerEnter={(e) => e.pointerType === "mouse" && !tip?.pinned && setTip({ id: a.id, pinned: false })}
                 onPointerLeave={(e) => e.pointerType === "mouse" && !tip?.pinned && setTip(null)}
@@ -250,11 +279,9 @@ export function AdvancementBoard({
                 onBlur={() => setTip((t) => (t?.pinned ? t : null))}
                 onClick={(e) => {
                   if (drag.current?.moved) return;
-                  const href = hrefOf(s);
                   const touch = (e.nativeEvent as PointerEvent).pointerType === "touch";
-                  if (href && (!touch || (tip?.id === a.id && tip.pinned))) {
-                    if (/^https?:/.test(href)) window.open(href, "_blank", "noopener,noreferrer");
-                    else router.push(href);
+                  if (!touch || (tip?.id === a.id && tip.pinned)) {
+                    router.push(hrefOf(a.id));
                     return;
                   }
                   setTip((t) => (t?.id === a.id && t.pinned ? null : { id: a.id, pinned: true }));
@@ -267,20 +294,22 @@ export function AdvancementBoard({
                     C
                   </span>
                 )}
+                {overview && count > 0 && (
+                  <span className="fstree__count" aria-hidden="true">
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
           {tipNode && (
             <Tip
               a={tipNode.a}
-              s={mine[tipNode.a.id]}
+              s={overview ? undefined : mine[tipNode.a.id]}
+              overview={overview}
               share={others[tipNode.a.id] ?? [0, 0]}
               players={players}
-              link={
-                hrefOf(mine[tipNode.a.id])
-                  ? `${tip?.pinned ? "Nochmal tippen" : "Klicken"} öffnet ${eventBase && mine[tipNode.a.id]?.ev ? "das Ereignis" : "die VOD-Stelle"}`
-                  : undefined
-              }
+              link={`${tip?.pinned ? "Nochmal tippen" : "Klicken"}: wer ihn hat`}
               x={tipNode.x}
               y={tipNode.y}
               flip={tipNode.x + NODE + 300 > width && tipNode.x > 300}
@@ -289,8 +318,13 @@ export function AdvancementBoard({
         </div>
       </div>
       <p className="muted fstree__note">
-        Ziehen zum Verschieben, Zeigen oder Tippen für Details{eventBase ? ", Klick auf einen gemeldeten Fortschritt öffnet sein Ereignis" : ""}. Grafiken aus Minecraft ©
-        Mojang, keine offizielle Seite.
+        <span title="Ziehen verschiebt den Baum">
+          <Move size={14} aria-hidden /> ziehen
+        </span>
+        <span title="Zeigen oder Tippen: Details; Klicken (bzw. zweites Tippen): Seite des Fortschritts mit allen Spielern, Quelle und Ereignis">
+          <MousePointerClick size={14} aria-hidden /> klicken
+        </span>
+        <span>Grafiken © Mojang</span>
       </p>
     </div>
   );
@@ -299,6 +333,7 @@ export function AdvancementBoard({
 function Tip({
   a,
   s,
+  overview,
   share,
   players,
   link,
@@ -308,6 +343,7 @@ function Tip({
 }: {
   a: Advancement;
   s?: Status;
+  overview: boolean;
   share: [number, number];
   players: number;
   link?: string;
@@ -315,8 +351,10 @@ function Tip({
   y: number;
   flip: boolean;
 }) {
-  const state = stateOf(s);
+  const state = overview ? shareState(share) : stateOf(s);
   const [rep, gue] = share;
+  const src = overview ? null : advSource(s);
+  const SrcIcon = src ? SOURCE_ICON[src] : null;
   return (
     <div
       id="advt-tip"
@@ -326,17 +364,17 @@ function Tip({
     >
       <b className="fstree__tiphead">{a.title}</b>
       <span>{a.desc}</span>
+      {src && SrcIcon && (
+        <span className="fstree__tipsrc">
+          <SrcIcon size={14} aria-hidden /> <b>{ADV_SOURCE_LABEL[src]}</b>
+          {(s?.at ?? s?.chat) !== undefined && <> · {dMonTimeFmt.format((s!.at ?? s!.chat)!)}</>}
+        </span>
+      )}
+      {src === "implied" && <span className="fstree__tipmeta">{s!.implied}</span>}
+      {src === "guess" && <span className="fstree__tipmeta">{s!.guess}</span>}
       <span className="fstree__tipmeta">
-        {state === "done" && (s!.at ? <>Erzielt am {dMonTimeFmt.format(s!.at)}</> : <>Sicher erreicht: {s!.implied}</>)}
-        {state === "chat" && <>Erzielt am {dMonTimeFmt.format(s!.chat!)}</>}
-        {state === "guess" && <>Vermutlich erzielt: {s!.guess}</>}
-        {state === "open" && <>Noch nicht gesehen</>} · {FRAME_LABEL[a.frame]}
-      </span>
-      {state === "done" && s?.chat && <span className="fstree__tipmeta">Auch im Chat gelesen am {dMonTimeFmt.format(s.chat)}</span>}
-      {s?.chatNote && <span className="fstree__tipmeta">{s.chatNote}</span>}
-      <span className="fstree__tipmeta">
-        {players ? Math.round((100 * (rep + gue)) / players) : 0} % der Spieler ({rep + gue} von {players}
-        {gue ? `, davon ${gue} vermutet` : ""})
+        {!overview && state === "open" && <>Noch nicht gesehen · </>}
+        {FRAME_LABEL[a.frame]} · {rep} sicher{gue ? ` + ${gue} vermutet` : ""} von {players} ({players ? Math.round((100 * (rep + gue)) / players) : 0} %)
       </span>
       {link && <span className="fstree__tiplink">{link} →</span>}
     </div>

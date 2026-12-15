@@ -31,3 +31,39 @@
 .fs-legend .fsb__sw { margin-left: 0; }
 .fs-legend__open { background: color-mix(in srgb, var(--ink) 15%, transparent); box-shadow: 0 0 0 2px var(--line); }
 .fs-note svg { vertical-align: -3px; }
+
+/* Titel verlinkt auf die Seite des Fortschritts */
+.fs-adv { color: inherit }
+
+/* Seite eines Fortschritts (/fortschritte/<Kategorie>/<Name>) */
+.fs-adv-head { display: flex; align-items: center; gap: 14px }
+.fs-adv-icon { display: grid; place-items: center; flex: none; width: 72px; height: 72px; background-size: 100% 100%; image-rendering: pixelated; background-image: url(/fortschritt/task-obtained.png) }
+.fs-adv-icon--goal { background-image: url(/fortschritt/goal-obtained.png) }
+.fs-adv-icon--challenge { background-image: url(/fortschritt/challenge-obtained.png) }
+.fs-adv-tree { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 0.9rem }
+.fs-adv-tree a { display: inline-flex; align-items: center; gap: 6px; color: inherit }
+.fs-src-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start }
+.fs-src { min-width: 0; display: grid; gap: 10px; align-content: start }
+.fs-src h3 { display: flex; align-items: center; gap: 8px; margin: 0; cursor: help }
+.fs-src--feed h3 svg { color: var(--grass) }
+.fs-src--event h3 svg { color: var(--gold) }
+.fs-src--chat h3 svg { color: var(--twitch) }
+.fs-src--implied h3 svg { color: var(--diamond) }
+.fs-src--guess h3 svg { color: color-mix(in srgb, var(--ink) 55%, transparent) }
+.fs-src--guess .fs-src__list li { opacity: 0.8 }
+.fs-src__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.fs-src__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 4px }
+.fs-src__list li.is-sel, .fs-src__heads a.is-sel { background: color-mix(in srgb, var(--gold) 35%, transparent) }
+.fs-src__list .muted { font-size: 0.85rem }
+.fs-src__ev { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 0.85rem }
+.fs-src__heads { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 }
+.fs-src__heads a { display: inline-flex; padding: 2px }
+
+/* Quellen-Legende (Symbol + Name, Erklärung im Tooltip) */
+.adv-src-legend { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; vertical-align: middle; font-size: 0.9rem; font-weight: 400 }
+.adv-src { display: inline-flex; align-items: center; gap: 4px; cursor: help }
+.adv-src--feed svg { color: var(--grass) }
+.adv-src--event svg { color: var(--gold) }
+.adv-src--chat svg { color: var(--twitch) }
+.adv-src--implied svg { color: var(--diamond) }
+.adv-src--guess svg { opacity: 0.6 }

@@ -5,7 +5,6 @@ import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { ADVANCEMENTS, ADV_BY_ID } from "@/lib/players/advancements";
 import type { AdvPlayerEvent, ChatAdvancements } from "@/lib/preview/chatAdvancements";
-import { EVENT_DETAIL_BASE } from "@/lib/events/events";
 import { num } from "@/lib/ui/format";
 import { getAdvancementBoard, type AdvStatus } from "@/lib/players/playerAdvancements";
 import type { PlayerState } from "@/lib/core/types";
@@ -82,9 +81,9 @@ export async function PlayerAdvancements({
       <>
         <p className="muted">
           {name(player)}: {num(fed)} Fortschritte im Feed, {num(chatOnly)} zusätzlich nur im Chat gelesen ({num(first.size)} verschiedene im Chat, {num(events.length)}{" "}
-          Lesungs-Gruppen). Lila „C“ = im Chat gelesen; Klick auf einen nur im Chat gelesenen Fortschritt öffnet die VOD-Stelle, auf einen gemeldeten das Ereignis.
+          Lesungs-Gruppen). Lila „C“ = im Chat gelesen; Klick öffnet die Seite des Fortschritts.
         </p>
-        <AdvancementBoard mine={mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
+        <AdvancementBoard mine={mine} others={board.others} players={board.players} player={player} />
         {events.length > 0 && (
           <details className="adv-ex" open={events.length <= 30}>
             <summary>
