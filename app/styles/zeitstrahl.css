@@ -424,6 +424,6 @@
 .gantt__voice--est {
   background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 3px, transparent 3px 7px) !important;
 }
-.legend__est {
-  background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 3px, transparent 3px 7px);
+.legend__voice.legend__est {
+  background: repeating-linear-gradient(45deg, rgb(255 255 255 / .55) 0 3px, transparent 3px 7px), linear-gradient(90deg, #4e79a7 0 33%, #f28e2b 33% 66%, #59a14f 66%);
 }
