@@ -7,6 +7,7 @@
 .qz[data-cat="voice"] { --qz: var(--sky) }
 .qz[data-cat="welt"] { --qz: var(--diamond) }
 .qz[data-cat="fortschritte"] { --qz: var(--gold) }
+.qz[data-cat="chat"] { --qz: var(--amethyst) }
 .qz h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.4rem); margin: 8px 0 }
 .qz-sub { font-size: 1.1rem; margin: 0 0 20px }
 
@@ -22,6 +23,7 @@
 .qz-cats li[data-cat="voice"] svg { color: var(--sky) }
 .qz-cats li[data-cat="welt"] svg { color: var(--diamond) }
 .qz-cats li[data-cat="fortschritte"] svg { color: var(--gold) }
+.qz-cats li[data-cat="chat"] svg { color: var(--amethyst) }
 .qz-rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin: 0 0 28px; padding: 0; list-style: none; opacity: 0.85 }
 .qz-rules li { display: inline-flex; align-items: center; gap: 6px }
 .qz-rules svg { color: var(--gold) }
