@@ -12,6 +12,7 @@ import { DEFAULT_WEIGHTS } from "../community/connectionWeights";
 import { caPairTest, onlineIndex, type CaMode } from "../players/onlineSpans";
 import { loadAllSessions } from "../players/sessions";
 import { berlinDay, splitByBerlinDay } from "../core/berlin";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Zuschauer: Basisdaten (Zuschauerverlauf je Streamer, Starts, Raids, Titel, geteilte Chats, Server-Termine), die
@@ -93,7 +94,7 @@ function pointAt(s: Series, x: number) {
 
 const mean = (l: number[]) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0);
 const berlinHour = new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const hourCache = new Map<number, number>();
+const hourCache = processShared("viewers/viewerMigration:hourCache", () => new Map<number, number>());
 function hourBlock(min: number) {
   const h = Math.floor(min / 60);
   let v = hourCache.get(h);
@@ -129,12 +130,15 @@ export function dayBounds(day: string): [number, number] {
  * sonst nur die letzten 30 Minuten neu (überschreibt das Ende, falls Werte nachträglich kamen) und angehängt: die
  * ganze Reihe (über 1,2 Mio. Verlaufszeilen lesen und sortieren) war die häufigste teure Datenbankabfrage.
  */
-let viewerCache: { day: number; lastMin: number; rows: Map<string, { ts: Int32Array; vs: Int32Array }> } | null = null;
+const M = processShared("viewers/viewerMigration", () => ({
+  viewerCache: null as { day: number; lastMin: number; rows: Map<string, { ts: Int32Array; vs: Int32Array }> } | null,
+  caLiveBase: null as { cut: number; days: Map<string, Set<string>> } | null,
+}));
 async function viewerRows(): Promise<{ player: string; ts: Int32Array; vs: Int32Array }[]> {
   const db = await getDb();
   const day = Math.floor(Date.now() / 86_400_000);
   // Minuten sind gerundet ((epoch / 60)::int): ab `cut - 0.5` gelesene Zeilen landen genau in Minuten ≥ cut
-  const cut = viewerCache && viewerCache.day === day && Number.isFinite(viewerCache.lastMin) ? Math.floor(viewerCache.lastMin) - 30 : null;
+  const cut = M.viewerCache && M.viewerCache.day === day && Number.isFinite(M.viewerCache.lastMin) ? Math.floor(M.viewerCache.lastMin) - 30 : null;
   const got = (
     await db.query<{ player: string; ts: number[]; vs: number[] }>(
       // Je Spieler eine Zeile mit Zeit- und Zuschauerreihe: ~100 Zeilen statt ~800.000 Objekte
@@ -144,13 +148,13 @@ async function viewerRows(): Promise<{ player: string; ts: Int32Array; vs: Int32
     )
   ).rows;
   // Als Int32Array (4 Byte je Wert) statt Zahlenlisten: liegt dauerhaft auch im Website-Prozess (Heap-Grenze 280 MB)
-  if (cut === null || !viewerCache) {
-    viewerCache = { day, lastMin: -Infinity, rows: new Map(got.map((r) => [r.player, { ts: Int32Array.from(r.ts), vs: Int32Array.from(r.vs) }])) };
+  if (cut === null || !M.viewerCache) {
+    M.viewerCache = { day, lastMin: -Infinity, rows: new Map(got.map((r) => [r.player, { ts: Int32Array.from(r.ts), vs: Int32Array.from(r.vs) }])) };
   } else {
     // Alles ab `cut` ersetzen (auch bei Spielern ohne neue Zeile: dort ist der Bereich dann leer)
     const fresh = new Map(got.map((r) => [r.player, r]));
-    for (const id of new Set([...viewerCache.rows.keys(), ...fresh.keys()])) {
-      const s = viewerCache.rows.get(id) ?? { ts: new Int32Array(0), vs: new Int32Array(0) };
+    for (const id of new Set([...M.viewerCache.rows.keys(), ...fresh.keys()])) {
+      const s = M.viewerCache.rows.get(id) ?? { ts: new Int32Array(0), vs: new Int32Array(0) };
       let n = s.ts.length;
       while (n > 0 && s.ts[n - 1] >= cut) n--;
       const add = fresh.get(id);
@@ -164,13 +168,13 @@ async function viewerRows(): Promise<{ player: string; ts: Int32Array; vs: Int32
         ts.set(add.ts, n);
         vs.set(add.vs, n);
       }
-      viewerCache.rows.set(id, { ts, vs });
+      M.viewerCache.rows.set(id, { ts, vs });
     }
   }
-  let last = viewerCache.lastMin;
-  for (const s of viewerCache.rows.values()) if (s.ts.length) last = Math.max(last, s.ts[s.ts.length - 1]);
-  viewerCache.lastMin = last;
-  return [...viewerCache.rows].filter(([, s]) => s.ts.length).map(([player, s]) => ({ player, ts: s.ts, vs: s.vs }));
+  let last = M.viewerCache.lastMin;
+  for (const s of M.viewerCache.rows.values()) if (s.ts.length) last = Math.max(last, s.ts[s.ts.length - 1]);
+  M.viewerCache.lastMin = last;
+  return [...M.viewerCache.rows].filter(([, s]) => s.ts.length).map(([player, s]) => ({ player, ts: s.ts, vs: s.vs }));
 }
 
 async function loadBase(): Promise<Base> {
@@ -396,7 +400,6 @@ function liveDays(base: Base, online: ReturnType<typeof onlineIndex>, from: numb
   return out;
 }
 /** Fester Teil von `live`: ältere Messpunkte und Sitzungen ändern sich nicht mehr (Nachgetragenes zählt ab dem nächsten Tag) */
-let caLiveBase: { cut: number; days: Map<string, Set<string>> } | null = null;
 
 async function computeCaDays(): Promise<CaDays> {
   const [base, sessions] = await Promise.all([getBase(), loadAllSessions()]);
@@ -412,10 +415,10 @@ async function computeCaDays(): Promise<CaDays> {
   }
   // Messpunkte vor `cut` (Beginn des vorletzten Tages, UTC) einmal je Tag, sonst nur die neueren (über 800.000 Punkte)
   const cut = Math.floor((now - 2 * 86_400_000) / 86_400_000) * 86_400_000;
-  if (caLiveBase?.cut !== cut) caLiveBase = { cut, days: liveDays(base, online, -Infinity, cut) };
+  if (M.caLiveBase?.cut !== cut) M.caLiveBase = { cut, days: liveDays(base, online, -Infinity, cut) };
   const recent = liveDays(base, online, cut, Infinity);
   const live: Record<string, string[]> = {};
-  for (const id of new Set([...caLiveBase.days.keys(), ...recent.keys()])) live[id] = [...new Set([...(caLiveBase.days.get(id) ?? []), ...(recent.get(id) ?? [])])].sort();
+  for (const id of new Set([...M.caLiveBase.days.keys(), ...recent.keys()])) live[id] = [...new Set([...(M.caLiveBase.days.get(id) ?? []), ...(recent.get(id) ?? [])])].sort();
   return { online: Object.fromEntries([...on].map(([id, d]) => [id, [...d].sort()])), live };
 }
 
@@ -885,11 +888,11 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
 
 /* ------------------------------------------------------------------ Zwischenspeicher */
 
-const swr = createSwrCache();
+const swr = createSwrCache("viewers/viewerMigration");
 const getBase = () => swr("viewer-base", BASE_CACHE_MS, loadBase);
 
 const berlinHourParts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const hourOfCache = new Map<number, number>();
+const hourOfCache = processShared("viewers/viewerMigration:hourOfCache", () => new Map<number, number>());
 /** Stunde (Berlin, 0–23) einer Minute */
 function berlinHourOf(min: number) {
   const h = Math.floor(min / 60);

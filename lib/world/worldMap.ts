@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { connection } from "next/server";
 import { REVIEW_DIR } from "../core/reviewDir";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Weltkarte aus den gelesenen Minimap-Koordinaten (~/craftattack-stats/scripts/chat/export-worldmap.mjs).
@@ -40,7 +41,9 @@ export async function loadWorldIndex(): Promise<WorldIndex | null> {
 export const readWorldPoints = () => readFile(POINTS).catch(() => null);
 
 // Öffentliche Fassung: ein Eintrag, neu gebaut bei neuer Datei oder neuem Tag (Grenze rückt täglich weiter)
-let cached: { key: string; index: WorldIndex; gz: Buffer } | null = null;
+const M = processShared("world/worldMap", () => ({
+  cached: null as { key: string; index: WorldIndex; gz: Buffer } | null,
+}));
 
 /** Punkte der öffentlichen Karte: alle, oder bei PUBLIC_DELAY_DAYS > 0 nur ältere (bis Mitternacht UTC des Stichtags) */
 export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } | null> {
@@ -48,7 +51,7 @@ export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } |
   const cut = PUBLIC_DELAY_DAYS > 0 ? Math.floor(Date.now() / 86_400_000 - PUBLIC_DELAY_DAYS) * 86_400 : Infinity;
   const mtime = await stat(POINTS).then((s) => s.mtimeMs, () => 0);
   const key = `${mtime}:${cut}`;
-  if (cached?.key === key) return cached;
+  if (M.cached?.key === key) return M.cached;
   const [index, raw] = await Promise.all([loadWorldIndex(), readWorldPoints()]);
   if (!index || !raw) return null;
   const buf = gunzipSync(raw);
@@ -76,6 +79,6 @@ export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } |
     from = Math.min(from, tt[j]);
     until = Math.max(until, tt[j]);
   }
-  cached = { key, index: { ...index, n: m, from, until, perDim, players: index.players.map((p, i) => ({ ...p, n: per[i] })) }, gz: gzipSync(out) };
-  return cached;
+  M.cached = { key, index: { ...index, n: m, from, until, perDim, players: index.players.map((p, i) => ({ ...p, n: per[i] })) }, gz: gzipSync(out) };
+  return M.cached;
 }

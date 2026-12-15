@@ -31,7 +31,7 @@ const COLUMN: Record<string, string> = {
   followers: "followers_on_server",
 };
 
-const swr = createSwrCache({ maxEntries: 16 });
+const swr = createSwrCache("stats/fullBoard", { maxEntries: 16 });
 
 /**
  * Zeitpunkt je Spieler, zu dem der Wert zuletzt im Verlauf stand. Teuer (je Spieler rückwärts durch den Verlauf, bei

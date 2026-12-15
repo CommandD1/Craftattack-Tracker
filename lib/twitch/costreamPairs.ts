@@ -11,7 +11,7 @@ import { createSwrCache } from "../core/swrCache";
 
 export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null };
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("twitch/costreamPairs", { maxEntries: 2 });
 const TTL = 10 * 60_000;
 
 type Iv = [number, number];

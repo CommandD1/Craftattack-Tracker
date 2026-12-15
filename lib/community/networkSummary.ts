@@ -5,6 +5,7 @@ import { analyzeGroups, type GroupAnalysis } from "./groups";
 import { DEFAULT_WEIGHTS, type LinkCounts } from "./connectionWeights";
 import type { NetworkNode } from "./connections";
 import { sumDays } from "./dailyNetwork";
+import { processShared } from "@/lib/core/processShared";
 
 export interface NetworkSummary {
   nodes: NetworkNode[];
@@ -20,7 +21,7 @@ export interface NetworkSummary {
 export type NetworkScope = "ca" | "alles";
 
 const TTL_MS = 2 * 60_000;
-const cached = new Map<NetworkScope, { at: number; value: Promise<NetworkSummary> }>();
+const cached = processShared("community/networkSummary:cached", () => new Map<NetworkScope, { at: number; value: Promise<NetworkSummary> }>());
 
 export function getNetworkSummary(scope: NetworkScope = "ca"): Promise<NetworkSummary> {
   const hit = cached.get(scope);

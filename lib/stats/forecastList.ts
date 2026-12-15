@@ -17,7 +17,7 @@ import type { TopCategory } from "./leaderboards";
 
 export type ListForecast = { day0: string; players: Record<string, PlayerForecast> };
 
-const swr = createSwrCache({ maxEntries: 12, idleMs: 60 * 60_000 });
+const swr = createSwrCache("stats/forecastList", { maxEntries: 12, idleMs: 60 * 60_000 });
 const TTL = 60 * 60_000;
 /** Weniger Läufe als die große Prognose: es geht nur um die nächste Bewegung */
 const RUNS = 200;

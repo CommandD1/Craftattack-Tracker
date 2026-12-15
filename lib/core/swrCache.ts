@@ -1,3 +1,5 @@
+import { processShared } from "./processShared";
+
 /**
  * Zwischenspeicher für teure Abfragen, ausgelegt für einen kleinen Server (Render, 512 MB):
  * - Single-Flight: Gleichzeitige Anfragen teilen sich eine Berechnung, statt sie mehrfach zu starten.
@@ -16,8 +18,9 @@ interface Entry {
   pending: Promise<unknown> | null;
 }
 
-export function createSwrCache({ maxEntries = 48, idleMs = 30 * 60_000 }: { maxEntries?: number; idleMs?: number } = {}) {
-  const entries = new Map<string, Entry>();
+/** `name`: eindeutig im Projekt; derselbe Speicher für alle Modul-Kopien im Prozess (lib/core/processShared.ts) */
+export function createSwrCache(name: string, { maxEntries = 48, idleMs = 30 * 60_000 }: { maxEntries?: number; idleMs?: number } = {}) {
+  const entries = processShared(`swr:${name}`, () => new Map<string, Entry>());
   let swept = 0;
 
   /** Ungelesene raus; die Map ist nach letztem Lesen sortiert (touch setzt neu ein) */

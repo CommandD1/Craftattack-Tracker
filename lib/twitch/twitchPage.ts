@@ -17,6 +17,7 @@ import { createSwrCache } from "../core/swrCache";
 import { ON_SERVER_GAP } from "../players/onServer";
 import { getAllEarningStreams, type EarningStream } from "./earnings";
 import { CA_TITLE } from "../players/craftScope";
+import { processShared } from "@/lib/core/processShared";
 
 const SEASON_FROM = Date.parse("2026-10-01T00:00:00Z");
 const HOUR = 3600_000;
@@ -120,8 +121,11 @@ function unpack(k: Packed): TwHour[] {
   return Array.from(k.h, (h, i) => ({ player: k.players[k.p[i]], h: h * HOUR, s: k.s[i], so: k.so[i], vh: k.vh[i], vhOn: k.vhOn[i], mxOn: k.mxOn[i] }));
 }
 
-const swr = createSwrCache({ maxEntries: 1 });
-let packed: Packed | null = null;
+const swr = createSwrCache("twitch/twitchPage", { maxEntries: 1 });
+const M = processShared("twitch/twitchPage", () => ({
+  packed: null as Packed | null,
+  presenceCache: null as { mtime: number; byPlayer: Map<string, [number, number][]> } | null,
+}));
 /** Minuten (seit 1970) mit mindestens einer Zeile in player_history, aufsteigend; ~6 KB je Tag */
 let minutes: Int32Array = new Int32Array(0);
 
@@ -129,7 +133,7 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
   await ensureLoaded();
   const db = await getDb();
   // Ab der vorletzten Stunde neu rechnen: die laufende und die letzte könnten noch Zeilen bekommen haben
-  const from = packed ? packed.upTo - HOUR : SEASON_FROM;
+  const from = M.packed ? M.packed.upTo - HOUR : SEASON_FROM;
   // lead() über alle Zeilen (auch ohne Zuschauer), damit das Stream-Ende nicht bis zur nächsten Messung zählt.
   // Lücken über ON_SERVER_GAP (Tracker-Ausfall) zählen nicht, jede Messung höchstens 5 Minuten.
   const r = await db.query<{ player: string; h: Date; s: number; so: number; vh: number; vh_on: number; mx_on: number }>(
@@ -156,7 +160,7 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
     vhOn: x.vh_on,
     mxOn: x.mx_on,
   }));
-  const kept = packed ? unpack(packed).filter((x) => x.h < from) : [];
+  const kept = M.packed ? unpack(M.packed).filter((x) => x.h < from) : [];
   const rows = [...kept, ...fresh].sort((a, b) => a.h - b.h);
   // Abgedeckte Minuten (für die Lücken) im selben Zeitraum nachziehen
   const fromMin = Math.floor(from / 60_000);
@@ -166,9 +170,9 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
   next.set(keptMin);
   next.set(mins.rows.map((r) => r.m), keptMin.length);
   minutes = next;
-  packed = pack(rows, Math.max(from, rows.length ? rows[rows.length - 1].h : from));
+  M.packed = pack(rows, Math.max(from, rows.length ? rows[rows.length - 1].h : from));
   const { fill, gaps } = await vodFill();
-  return { k: packed, fill: estimateViewers(fill, rows), gaps };
+  return { k: M.packed, fill: estimateViewers(fill, rows), gaps };
 }
 
 
@@ -202,18 +206,17 @@ function estimateViewers(fill: Omit<TwFill, "vhEst" | "estFrom">[], rows: TwHour
  * Fehlt die Datei, gilt nur die Regel davor/danach und der Titel.
  */
 const PRESENCE_FILE = join(REVIEW_DIR, "gap-presence.json");
-let presenceCache: { mtime: number; byPlayer: Map<string, [number, number][]> } | null = null;
 async function gapPresence(): Promise<Map<string, [number, number][]>> {
   const m = await stat(PRESENCE_FILE).then((x) => x.mtimeMs, () => 0);
   if (!m) return new Map();
-  if (presenceCache?.mtime === m) return presenceCache.byPlayer;
+  if (M.presenceCache?.mtime === m) return M.presenceCache.byPlayer;
   try {
     const j = JSON.parse(await readFile(PRESENCE_FILE, "utf8")) as { players?: Record<string, [number, number][]> };
-    presenceCache = { mtime: m, byPlayer: new Map(Object.entries(j.players ?? {})) };
+    M.presenceCache = { mtime: m, byPlayer: new Map(Object.entries(j.players ?? {})) };
   } catch {
-    presenceCache = { mtime: m, byPlayer: new Map() };
+    M.presenceCache = { mtime: m, byPlayer: new Map() };
   }
-  return presenceCache.byPlayer;
+  return M.presenceCache.byPlayer;
 }
 
 /** Überschneidung (s) von [a, b) mit sortierten Zeiträumen */

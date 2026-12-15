@@ -80,7 +80,7 @@ export function classify(msg: string, killer: string | null, isPlayer: (name: st
   return { cause, killer, mob, weapon };
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("stats/deaths", { maxEntries: 2 });
 
 export function getDeaths(): Promise<Death[]> {
   return swr("deaths", 5 * 60_000, async () => {

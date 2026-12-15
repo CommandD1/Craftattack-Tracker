@@ -3,6 +3,7 @@ import { berlinDay } from "../core/berlin";
 import { getDb } from "../core/db";
 import { FEED_MIN_DELTA, isShownEvent } from "./events";
 import type { TrackerEvent } from "../core/types";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Feed-Schwellen relativ zum jeweiligen Tag: Am Anfang der Staffel sind 2.000 Blöcke am Stück kaum möglich, später
@@ -13,8 +14,10 @@ import type { TrackerEvent } from "../core/types";
 const DAY_SHARE = 0.03;
 const CACHE_MS = 30 * 60_000;
 
-let cache: { at: number; map: Map<string, number> } | null = null;
-let loading: Promise<Map<string, number>> | null = null;
+const M = processShared("events/feedThresholds", () => ({
+  cache: null as { at: number; map: Map<string, number> } | null,
+  loading: null as Promise<Map<string, number>> | null,
+}));
 
 const dayOf = (iso: string) => berlinDay(Date.parse(iso));
 
@@ -37,19 +40,19 @@ async function load(): Promise<Map<string, number>> {
 
 /** Filter für Feeds: Sammel-Sprünge raus, Zähler ab der Tages-Schwelle */
 export async function getFeedFilter(): Promise<(e: TrackerEvent) => boolean> {
-  if (!cache || Date.now() - cache.at > CACHE_MS) {
-    loading ??= load()
+  if (!M.cache || Date.now() - M.cache.at > CACHE_MS) {
+    M.loading ??= load()
       .then((map) => {
-        cache = { at: Date.now(), map };
+        M.cache = { at: Date.now(), map };
         return map;
       })
       .finally(() => {
-        loading = null;
+        M.loading = null;
       });
     // Erstes Laden abwarten, danach im Hintergrund erneuern
-    if (!cache) await loading;
+    if (!M.cache) await M.loading;
   }
-  const map = cache!.map;
+  const map = M.cache!.map;
   return (e) => {
     if (e.meta?.catchUp === true) return false;
     const fixed = FEED_MIN_DELTA[e.type];
@@ -63,7 +66,7 @@ export async function getFeedFilter(): Promise<(e: TrackerEvent) => boolean> {
 /** Feed-Schwelle für eine Art an einem Tag (gleiche Regel wie getFeedFilter); undefined = keine Schwelle */
 export async function getFeedMin(): Promise<(type: TrackerEvent["type"], iso: string) => number | undefined> {
   await getFeedFilter(); // lädt bzw. erneuert den Zwischenspeicher
-  const map = cache!.map;
+  const map = M.cache!.map;
   return (type, iso) => {
     const fixed = FEED_MIN_DELTA[type];
     if (fixed === undefined) return undefined;

@@ -61,7 +61,7 @@ export interface AdvancementBoard {
   players: number;
 }
 
-const swr = createSwrCache();
+const swr = createSwrCache("players/playerAdvancements");
 
 /** Ab hier (Berlin, 19.10.2026 00:00) meldete der Feed alle Fortschritte */
 const FEED_COMPLETE = Date.parse("2026-10-18T22:00:00Z");

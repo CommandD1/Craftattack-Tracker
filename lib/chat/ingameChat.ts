@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { getDb } from "../core/db";
 import { isValidDay } from "../core/days";
 import { REVIEW_DIR } from "../core/reviewDir";
+import { processShared } from "@/lib/core/processShared";
 
 /** VOD-Stelle: [VOD, Sekunde, Streamer] */
 type VodSpot = [string, number, string];
@@ -62,11 +63,13 @@ const read = async <T>(file: string): Promise<T | null> => {
 };
 
 // Ein Eintrag, neu gelesen, wenn sich die Datei ändert (Spielerseiten fragen oft)
-let index: { mtime: number; data: ChatIndex | null } | null = null;
+const M = processShared("chat/ingameChat", () => ({
+  index: null as { mtime: number; data: ChatIndex | null } | null,
+}));
 export async function loadChatIndex(): Promise<ChatIndex | null> {
-  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
-  if (index?.mtime !== mtime) index = { mtime, data: await read<ChatIndex>("index.json") };
-  return index.data;
+  const mtime = await stat(join(DIR, "M.index.json")).then((s) => s.mtimeMs, () => 0);
+  if (M.index?.mtime !== mtime) M.index = { mtime, data: await read<ChatIndex>("M.index.json") };
+  return M.index.data;
 }
 
 /** Von diesen VODs die, die Twitch noch hat (der Tracker sieht vorhandene VODs mehrmals täglich; gelöscht wird nach 60 Tagen) */

@@ -4,6 +4,7 @@ import { vodLink } from "../twitch/twitch";
 import { getAudioUploads, type AudioHit } from "../youtube/youtubeAudio";
 import { youtubeMomentUrl } from "../youtube/youtubeLive";
 import { placeInVideo } from "../youtube/youtubeVideo";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Die beste noch vorhandene Aufzeichnung einer Stelle (Spieler + Zeitpunkt), das Sicherste zuerst:
@@ -51,7 +52,9 @@ interface Index {
   ytTon: Map<string, { id: string; hits: AudioHit[] }[]>;
 }
 
-let cache: { at: number; p: Promise<Index> } | null = null;
+const M = processShared("media/moments", () => ({
+  cache: null as { at: number; p: Promise<Index> } | null,
+}));
 
 async function build(): Promise<Index> {
   const db = await getDb();
@@ -84,12 +87,12 @@ async function build(): Promise<Index> {
 }
 
 function index(): Promise<Index> {
-  if (!cache || Date.now() - cache.at > TTL_MS) {
+  if (!M.cache || Date.now() - M.cache.at > TTL_MS) {
     const p = build();
-    cache = { at: Date.now(), p };
-    p.catch(() => (cache = null));
+    M.cache = { at: Date.now(), p };
+    p.catch(() => (M.cache = null));
   }
-  return cache.p;
+  return M.cache.p;
 }
 
 const cover = (list: Span[] | undefined, at: number, tol = 60_000) => list?.find((x) => at >= x.start - tol && at <= x.end + tol);

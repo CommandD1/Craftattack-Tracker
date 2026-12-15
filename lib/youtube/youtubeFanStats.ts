@@ -39,7 +39,7 @@ export interface FanStats {
   pairsMade: string | null;
 }
 
-const swr = createSwrCache({ maxEntries: 1 });
+const swr = createSwrCache("youtube/youtubeFanStats", { maxEntries: 1 });
 /** Clips desselben Streamers so nah beieinander gehören zu einem Moment */
 const MOMENT_GAP_MS = 3 * 60_000;
 
