@@ -107,7 +107,7 @@
 .qz-mleft.is-sel { box-shadow: 0 0 0 3px var(--qz), var(--outline) }
 .qz-mleft.is-right .qz-mleft__pick { background: var(--grass); color: var(--on-tone, #111) }
 .qz-mleft.is-wrong .qz-mleft__pick { background: var(--redstone); color: #fff; text-decoration: line-through }
-.qz-mleft__fix { font-weight: 700; color: var(--grass) }
+.qz-mleft__fix { font-weight: 700; color: color-mix(in srgb, var(--grass) 55%, var(--ink)) }
 .qz-mleft:disabled { cursor: default }
 .qz-match__right { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center }
 .qz-mright { padding: 10px 14px; font: inherit; font-weight: 700; color: var(--ink); background: var(--white); border: 0; box-shadow: var(--outline); cursor: pointer }

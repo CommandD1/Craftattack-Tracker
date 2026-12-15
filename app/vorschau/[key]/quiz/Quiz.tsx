@@ -54,9 +54,18 @@ function draw(pool: QuizQ[]): Asked[] {
     kinds.add(FAMILY.has(kindBase(q.kind)) ? kindBase(q.kind) : q.kind);
     cats.set(q.cat, (cats.get(q.cat) ?? 0) + 1);
   };
+  // jede Runde mindestens eine Zuordnen-/Sortier-Frage und eine „Wert auswählen“/„Wer nicht“-Frage
+  const count = new Map<number, number>();
+  for (const fam of [["match", "sort"], ["wert", "nicht"]]) {
+    const [q] = shuffle(pool.filter((x) => fam.includes(kindBase(x.kind))));
+    if (q) {
+      take(q);
+      count.set(q.level, (count.get(q.level) ?? 0) + 1);
+    }
+  }
   for (const lv of [1, 2, 3] as const) {
     const cand = shuffle(pool.filter((q) => q.level === lv));
-    let n = 0;
+    let n = count.get(lv) ?? 0;
     // erst neue Bereiche, dann den Rest
     for (const pass of [0, 1, 2])
       for (const q of cand) {
