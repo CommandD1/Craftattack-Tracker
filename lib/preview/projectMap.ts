@@ -59,7 +59,7 @@ export interface ProjectNumbers {
   chat: { lines: number; events: number; open: number; until: string | null } | null;
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("preview/projectMap", { maxEntries: 2 });
 
 export function getProjectNumbers(): Promise<ProjectNumbers> {
   return swr("project", 10 * 60_000, async () => {

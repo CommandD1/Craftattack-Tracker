@@ -157,7 +157,7 @@ function circleLists(edges: LinkCounts[], costream: Map<string, number>, voice: 
   });
 }
 
-const swr = createSwrCache({ maxEntries: 32 });
+const swr = createSwrCache("community/thirdParties", { maxEntries: 32 });
 
 /** „Gemeinsam streamen“: Sekunden je Spielerpaar (`a|b`, alphabetisch), aus den beobachteten Anwesenheiten */
 async function costreamPairs(): Promise<Map<string, number>> {

@@ -60,7 +60,7 @@ export interface YoutubeInsights {
   live: YtLiveTime[];
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("youtube/youtubeInsights", { maxEntries: 2 });
 
 export function getYoutubeInsights(): Promise<YoutubeInsights> {
   return swr("insights", 15 * 60_000, async () => {

@@ -14,7 +14,7 @@ export interface YtWeek {
   gains: Map<string, number[]>;
 }
 
-const swr = createSwrCache({ maxEntries: 1 });
+const swr = createSwrCache("youtube/youtubeAnalyses", { maxEntries: 1 });
 /** So viele Tage zurück */
 const WEEK_DAYS = 14;
 

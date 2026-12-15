@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "./db";
 import { runsTracker, servesWeb } from "./mode";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Vorberechnete Auswertungen: Der Tracker rechnet teure Dinge (Zuschauerwanderung, Netz, Gruppen über die Zeit) alle
@@ -20,8 +21,8 @@ export interface Snapshot<T> {
 /** So oft fragt die Website nach, ob es ein neueres Ergebnis gibt */
 const CHECK_MS = 60_000;
 
-const mem = new Map<string, { at: number; checked: number; value: unknown }>();
-const pending = new Map<string, Promise<Snapshot<unknown>>>();
+const mem = processShared("core/snapshots:mem", () => new Map<string, { at: number; checked: number; value: unknown }>());
+const pending = processShared("core/snapshots:pending", () => new Map<string, Promise<Snapshot<unknown>>>());
 
 /** JSON mit Maps (als {"__map": [[k, v], …]}) */
 const replacer = (_k: string, v: unknown) => (v instanceof Map ? { __map: [...v] } : v);

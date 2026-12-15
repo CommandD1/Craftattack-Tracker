@@ -25,7 +25,7 @@ export type RaidNetzData = {
 /** Ein Raid gehört zum Stream, der ihn umschließt; so viel Spielraum am Rand (Stream-Ende kommt oft kurz nach dem Raid) */
 const SLACK = 15 * 60_000;
 
-const swr = createSwrCache({ maxEntries: 1 });
+const swr = createSwrCache("community/raidNetwork", { maxEntries: 1 });
 
 /**
  * Raid-Netz der ganzen Staffel: jeder Raid sind zwei Knoten (Raider und Geraideter zur selben Zeit) und eine Kante

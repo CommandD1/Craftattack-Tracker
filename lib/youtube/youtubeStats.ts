@@ -27,7 +27,7 @@ export interface YoutubeStats {
   top: { id: string; title: string; format: YoutubeFormat; views: number; at: string; channel: string }[];
 }
 
-const swr = createSwrCache();
+const swr = createSwrCache("youtube/youtubeStats");
 
 /** YouTube-Zahlen eines Spielers (lib/youtube/youtube.ts füllt die Tabellen); null = keine CraftAttack-14-Uploads */
 export function getYoutubeStats(player: string): Promise<YoutubeStats | null> {

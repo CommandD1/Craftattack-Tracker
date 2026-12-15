@@ -218,7 +218,7 @@ function compute(rows: Row[], player: string | null): ClipStats {
   };
 }
 
-const swr = createSwrCache({ maxEntries: 6, idleMs: 20 * 60_000 });
+const swr = createSwrCache("twitch/clipStats", { maxEntries: 6, idleMs: 20 * 60_000 });
 
 /** Auswertung aller Clips oder eines Streamers (je 15 Minuten neu, nur das Ergebnis bleibt im Speicher) */
 export async function getClipStats(player: string | null): Promise<ClipStats> {

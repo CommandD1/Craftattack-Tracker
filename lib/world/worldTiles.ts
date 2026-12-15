@@ -2,10 +2,11 @@ import "server-only";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { REVIEW_DIR } from "../core/reviewDir";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Rekonstruierte Oberwelt (Hintergrund der Weltkarte) aus ~/craftattack-stats/scripts/chat/export-welt.mjs:
- * REVIEW_DIR/welt/index.json und je Kachel welt/<Stufe>_<x>_<z>.png (Stufe 1: 512 Blöcke, Stufe 8: 4096 Blöcke je Kachel).
+ * REVIEW_DIR/welt/M.index.json und je Kachel welt/<Stufe>_<x>_<z>.png (Stufe 1: 512 Blöcke, Stufe 8: 4096 Blöcke je Kachel).
  * Dazu welt/waypoints.json: Waypoints der Spieler.
  */
 const DIR = join(REVIEW_DIR, "welt");
@@ -19,17 +20,19 @@ export interface WorldWaypoint {
   to: string;
 }
 type Data = { one: string[]; eight: string[]; waypoints: WorldWaypoint[] };
-let index: { mtime: number; data: Data | null } | null = null;
+const M = processShared("world/worldTiles", () => ({
+  index: null as { mtime: number; data: Data | null } | null,
+}));
 
 const readJson = async <T>(name: string, fallback: T): Promise<T> => JSON.parse(await readFile(join(DIR, name), "utf8").catch(() => "null")) ?? fallback;
 
 export async function loadWorldTiles(): Promise<Data | null> {
-  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
-  if (index?.mtime !== mtime) {
-    const idx = mtime ? await readJson<{ one: string[]; eight: string[] } | null>("index.json", null) : null;
-    index = { mtime, data: idx && { ...idx, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []) } };
+  const mtime = await stat(join(DIR, "M.index.json")).then((s) => s.mtimeMs, () => 0);
+  if (M.index?.mtime !== mtime) {
+    const idx = mtime ? await readJson<{ one: string[]; eight: string[] } | null>("M.index.json", null) : null;
+    M.index = { mtime, data: idx && { ...idx, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []) } };
   }
-  return index.data;
+  return M.index.data;
 }
 
 /** Eine Kachel; name = <Stufe>_<x>_<z> */

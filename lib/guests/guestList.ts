@@ -2,6 +2,7 @@ import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Gästeliste (lib/guests/guests.ts) in FACE_REVIEW_DIR/guests.json, ohne Datei nur JJCrash:
@@ -32,13 +33,15 @@ interface GuestFile {
   dismissed: string[];
 }
 
-let cache: { mtime: number; data: GuestFile } | null = null;
+const M = processShared("guests/guestList", () => ({
+  cache: null as { mtime: number; data: GuestFile } | null,
+}));
 
 /** Ganze Datei (bei jedem Aufruf nur ein stat, gelesen nur nach Änderung) */
 export async function loadGuestFile(): Promise<GuestFile> {
   const m = await stat(FILE).catch(() => null);
   if (!m) return { guests: DEFAULT_GUESTS, dismissed: [] };
-  if (cache?.mtime === m.mtimeMs) return cache.data;
+  if (M.cache?.mtime === m.mtimeMs) return M.cache.data;
   try {
     const j = JSON.parse(await readFile(FILE, "utf8")) as Partial<GuestFile>;
     const guests = (j.guests ?? [])
@@ -46,11 +49,11 @@ export async function loadGuestFile(): Promise<GuestFile> {
       .filter((g) => LOGIN.test(g.login))
       .slice(0, 50);
     const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);
-    cache = { mtime: m.mtimeMs, data: { guests, dismissed } };
-    return cache.data;
+    M.cache = { mtime: m.mtimeMs, data: { guests, dismissed } };
+    return M.cache.data;
   } catch (e) {
     console.warn("[gaeste] guests.json unlesbar:", e instanceof Error ? e.message : e);
-    return cache?.data ?? { guests: DEFAULT_GUESTS, dismissed: [] };
+    return M.cache?.data ?? { guests: DEFAULT_GUESTS, dismissed: [] };
   }
 }
 

@@ -49,7 +49,7 @@ export interface YoutubePageData {
   made: number;
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("youtube/youtubePage", { maxEntries: 2 });
 
 export function getYoutubePage(): Promise<YoutubePageData> {
   return swr("page", 15 * 60_000, async () => {

@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 import { ON_SERVER_GAP as COVER_GAP, onServerSql } from "../players/onServer";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * Geschätzte Twitch-Einnahmen aus Abos und Bits. Werbung ist nicht sichtbar und fehlt.
@@ -174,10 +175,10 @@ interface SubCols {
   flags: Uint8Array;
   points: Int16Array;
 }
-const subNames: string[] = [];
-const subNameIdx = new Map<string, number>();
-const subPlans: (string | null)[] = [];
-const subPlanIdx = new Map<string | null, number>();
+const subNames: string[] = processShared("twitch/earnings:subNames", () => []);
+const subNameIdx = processShared("twitch/earnings:subNameIdx", () => new Map<string, number>());
+const subPlans: (string | null)[] = processShared("twitch/earnings:subPlans", () => []);
+const subPlanIdx = processShared("twitch/earnings:subPlanIdx", () => new Map<string | null, number>());
 const idxOf = <K,>(list: K[], idx: Map<K, number>, v: K) => idx.get(v) ?? (list.push(v), idx.set(v, list.length - 1), list.length - 1);
 
 function toCols(rows: SubRow[]): SubCols {
@@ -225,11 +226,14 @@ function eachSub(c: SubCols, fn: (r: SubLite) => void) {
  * jedem Neuladen alle ~470.000 Meldungen samt Prüfung „auf dem Server“, ~0,5–4 s). Geschenk-Gruppen über die Grenze
  * (eine Gruppe dauert höchstens Minuten) zählen ganz zum neueren Teil, damit keine doppelt oder halb zählt.
  */
-let subBase: { day: number; from: number; cut: Date; groups: string[]; cols: SubCols } | null = null;
+const M = processShared("twitch/earnings", () => ({
+  subBase: null as { day: number; from: number; cut: Date; groups: string[]; cols: SubCols } | null,
+  streamVals: null as { day: number; vals: Map<string, StreamVals> } | null,
+}));
 async function loadSubCols(db: Awaited<ReturnType<typeof getDb>>, from: Date): Promise<SubCols> {
   const day = Math.floor(Date.now() / 86_400_000);
-  if (subBase?.day !== day || subBase.from !== from.getTime()) {
-    subBase = null;
+  if (M.subBase?.day !== day || M.subBase.from !== from.getTime()) {
+    M.subBase = null;
     const cut = new Date((day - 2) * 86_400_000);
     const groups = (
       await db.query<{ g: string }>(
@@ -238,15 +242,15 @@ async function loadSubCols(db: Awaited<ReturnType<typeof getDb>>, from: Date): P
       )
     ).rows.map((r) => r.g);
     const old = (await db.query<SubRow>(subRowsSql("t.at >= $1 AND t.at < $2 AND (t.gift_group IS NULL OR t.gift_group <> ALL($3::text[]))"), [from, cut, groups])).rows;
-    subBase = { day, from: from.getTime(), cut, groups, cols: toCols(old) };
+    M.subBase = { day, from: from.getTime(), cut, groups, cols: toCols(old) };
   }
   const recent = (
     await db.query<SubRow>(
       subRowsSql("t.at >= $1 AND t.at >= $2::timestamptz - interval '1 hour' AND (t.at >= $2 OR t.gift_group = ANY($3::text[]))"),
-      [from, subBase.cut, subBase.groups],
+      [from, M.subBase.cut, M.subBase.groups],
     )
   ).rows;
-  return concatCols(subBase.cols, toCols(recent));
+  return concatCols(M.subBase.cols, toCols(recent));
 }
 
 type StreamRow = { player: string; st: Date; en: Date; vod: string | null; running: boolean; server_min: number; legacy: number; bits_server: number; bits_all: number };
@@ -257,7 +261,6 @@ type StreamVals = Pick<StreamRow, "server_min" | "legacy" | "bits_server" | "bit
  * sonst nur laufende und die der letzten zwei Tage (dort kann der VOD-Chat noch Abos/Cheers nachtragen). Vorher alle
  * ~3.400 Streams bei jedem Neuladen (~9 s, häufigste lange Datenbankabfrage).
  */
-let streamVals: { day: number; vals: Map<string, StreamVals> } | null = null;
 async function loadStreams(db: Awaited<ReturnType<typeof getDb>>): Promise<{ rows: StreamRow[] }> {
   const list = (
     await db.query<{ player: string; st: Date; en: Date; vod: string | null; running: boolean }>(
@@ -281,8 +284,8 @@ async function loadStreams(db: Awaited<ReturnType<typeof getDb>>): Promise<{ row
     )
   ).rows;
   const day = Math.floor(Date.now() / 86_400_000);
-  if (streamVals?.day !== day) streamVals = { day, vals: new Map() };
-  const vals = streamVals.vals;
+  if (M.streamVals?.day !== day) M.streamVals = { day, vals: new Map() };
+  const vals = M.streamVals.vals;
   const keyOf = (r: { player: string; st: Date; en: Date }) => `${r.player}|${r.st.getTime()}|${r.en.getTime()}`;
   const recent = Date.now() - 2 * 86_400_000;
   const now = new Map<string, StreamVals>();
@@ -457,7 +460,7 @@ async function loadBase(): Promise<Base> {
   return { streams, preciseFrom, countedFrom, calibration, perEntry, channels, timeline, subsTimeline, loadedAt };
 }
 
-const swr = createSwrCache();
+const swr = createSwrCache("twitch/earnings");
 const getBase = () => swr("earnings-base", BASE_CACHE_MS, loadBase);
 
 /* ------------------------------------------------------------------ Bewertung */

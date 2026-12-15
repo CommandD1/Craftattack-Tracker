@@ -1,6 +1,7 @@
 import "server-only";
 import { gunzipSync } from "node:zlib";
 import { publicWorld } from "./worldMap";
+import { processShared } from "@/lib/core/processShared";
 
 /**
  * „Unterwegs“ (/unterwegs): Auswertung der öffentlichen Weltkarten-Punkte je Spieler – Zeit je
@@ -86,14 +87,16 @@ export interface WorldTravel {
   hotspots: Hotspot[];
 }
 
-let cached: { key: Buffer; value: WorldTravel } | null = null;
+const M = processShared("world/worldTravel", () => ({
+  cached: null as { key: Buffer; value: WorldTravel } | null,
+}));
 
 export async function getWorldTravel(): Promise<WorldTravel | null> {
   const w = await publicWorld();
   if (!w) return null;
-  if (cached?.key === w.gz) return cached.value;
+  if (M.cached?.key === w.gz) return M.cached.value;
   const value = compute(w.index.players.map((p) => p.id), gunzipSync(w.gz), w.index.n, w.index.from, w.index.until);
-  cached = { key: w.gz, value };
+  M.cached = { key: w.gz, value };
   return value;
 }
 

@@ -61,7 +61,7 @@ export interface QuizQ {
   more?: string;
 }
 
-const swr = createSwrCache({ maxEntries: 1 });
+const swr = createSwrCache("preview/quiz", { maxEntries: 1 });
 
 const shuffle = <T,>(a: T[]): T[] => {
   const b = [...a];

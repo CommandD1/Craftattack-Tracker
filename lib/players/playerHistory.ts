@@ -295,7 +295,7 @@ function decodeExtraStats(values: (number | null)[] | null | undefined): Record<
  * Profile mit je 3000 Punkten (~1,4 MB) – rund 70 MB des Heaps (scripts/memwho.mjs, 1.12.2026) – und verdrängten
  * nebenbei die Bestenlisten.
  */
-const historySwr = createSwrCache({ maxEntries: 4, idleMs: 2 * 60_000 });
+const historySwr = createSwrCache("players/playerHistory", { maxEntries: 4, idleMs: 2 * 60_000 });
 
 export async function getPlayerHistory(id: string, limit = 3000): Promise<PlayerPoint[]> {
   await connection();

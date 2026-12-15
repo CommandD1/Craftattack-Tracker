@@ -8,6 +8,7 @@ import { extraStatSql } from "./playerStats";
 import { keep, keptKey, loadKept, snapshot } from "../core/snapshots";
 import { cached } from "../stats/analyticsCache";
 import { firstDataAt } from "./liveSessions";
+import { processShared } from "@/lib/core/processShared";
 
 /** Einzelheiten eines AFK-Farm-Abschnitts innerhalb einer AFK-Phase (für den rückwirkenden Nachtrag der Farm-Ereignisse) */
 export interface AfkFarmInfo {
@@ -432,7 +433,9 @@ export const AFK_SNAPSHOT_MS = 10 * 60_000;
  * Nachträglich geänderter Verlauf älterer Tage (Nachtragen) zeigt sich so erst mit dem nächsten Tageswechsel.
  */
 const AFK_TAIL_MS = 2 * 86_400_000;
-let afkBase: { cut: number; spans: Map<string, Span[]> } | null = null;
+const M = processShared("players/afk", () => ({
+  afkBase: null as { cut: number; spans: Map<string, Span[]> } | null,
+}));
 
 /** Zwei an `cut` zerschnittene Teile derselben Phase wieder zusammensetzen (Farm-Abschnitte bleiben getrennt) */
 function joinAt(cut: number, a: Span[], b: Span[]): Span[] {
@@ -446,18 +449,18 @@ function joinAt(cut: number, a: Span[], b: Span[]): Span[] {
 export async function computeAllAfkSpans(): Promise<Map<string, Span[]>> {
   const now = Date.now();
   const cut = Math.floor((now - AFK_TAIL_MS) / 86_400_000) * 86_400_000;
-  if (afkBase?.cut !== cut) {
+  if (M.afkBase?.cut !== cut) {
     const key = keptKey("afk", [loadAfkSpans, afkFromRows, ownAfkFromRows, sourceAfkFromRows, farmSpans, AFK_MS, AFK_FARM_WINDOW_MS, POLL_INTERVAL_MS, AFK_GAP_MS]);
     const kept = await loadKept<{ cut: number; spans: Map<string, Span[]> }>(key);
-    if (kept?.cut === cut) afkBase = kept;
+    if (kept?.cut === cut) M.afkBase = kept;
     else {
-      afkBase = { cut, spans: await loadAfkSpans(0, cut, now) };
-      await keep(key, afkBase);
+      M.afkBase = { cut, spans: await loadAfkSpans(0, cut, now) };
+      await keep(key, M.afkBase);
     }
   }
   const tail = await loadAfkSpans(cut, now, now);
   const out = new Map<string, Span[]>();
-  for (const id of new Set([...afkBase.spans.keys(), ...tail.keys()])) out.set(id, joinAt(cut, afkBase.spans.get(id) ?? [], tail.get(id) ?? []));
+  for (const id of new Set([...M.afkBase.spans.keys(), ...tail.keys()])) out.set(id, joinAt(cut, M.afkBase.spans.get(id) ?? [], tail.get(id) ?? []));
   return out;
 }
 

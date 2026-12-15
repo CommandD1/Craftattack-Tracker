@@ -37,7 +37,7 @@ export interface VideoDetail {
   clips: Clip[];
 }
 
-const swr = createSwrCache({ maxEntries: 60 });
+const swr = createSwrCache("youtube/youtubeVideo", { maxEntries: 60 });
 /** So nah (s) muss ein Ereignis an einer erkannten Tonstelle liegen, wenn davor oder danach geschnitten ist */
 const NEAR_S = 8;
 /** Bei 94 % der am Ton erkannten Videos gehört einer der letzten fünf Streams vor dem Upload dazu (75 % der Aufzeichnungen, 8.12.2026) */

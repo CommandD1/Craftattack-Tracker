@@ -8,7 +8,7 @@ import { classifyAll, rhythmMedians, rhythmOf, type Rhythm, type RhythmMedians, 
 
 export type { Rhythm } from "./rhythmCore";
 
-const swr = createSwrCache();
+const swr = createSwrCache("players/rhythm");
 
 /** Laufende Sessions enden „jetzt“ */
 const toSpans = (list: { start: string; end: string | null }[], now: number): SpanLike[] =>

@@ -22,7 +22,7 @@ export interface YoutubeSubsData {
   measured: Record<string, SubsMeasured>;
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("youtube/youtubeSubsView", { maxEntries: 2 });
 
 export function getYoutubeSubs(): Promise<YoutubeSubsData> {
   return swr("subs", 15 * 60_000, async () => {

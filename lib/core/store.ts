@@ -4,6 +4,7 @@ import { runsTracker } from "./mode";
 import { ESTIMATE } from "./estimateMode";
 import type { TrackerEvent, TrackerState } from "./types";
 import { type EventRow, type HistoryRow, type MetaRow, type PlayerRow, insertRows, iso, rowToEvent, rowToPlayer, rowToPoint, toDate } from "./storeRows";
+import { processShared } from "@/lib/core/processShared";
 
 const MAX_EVENTS_IN_MEMORY = 20000;
 /**
@@ -183,28 +184,31 @@ const WEB_FULL_RELOAD_MS = 6 * 3600_000;
 /** So weit zurück werden Ereignisse beim leichten Abgleich neu gelesen: der Tracker ergänzt Ereignisse nachträglich
  * (VOD-Links, Abo-Minuten, Todesursachen) */
 const WEB_EVENT_WINDOW_MS = 2 * 3600_000;
-const refreshedAt = { light: 0, full: 0 };
+const refreshedAt = processShared("core/store:refreshedAt", () => ({ light: 0, full: 0 }));
 /** Zeitpunkt des neuesten Nachtrags, den die Website schon kennt (null = noch nicht abgeglichen) */
-let backfillSeen: string | null = null;
-let refreshing: Promise<void> | null = null;
+const M = processShared("core/store", () => ({
+  backfillSeen: null as string | null,
+  refreshing: null as Promise<void> | null,
+  eventTotal: { at: 0, n: 0 },
+}));
 
 function maybeRefreshFromDb() {
   const now = Date.now();
-  if (refreshing || now - refreshedAt.light < WEB_REFRESH_MS) return;
+  if (M.refreshing || now - refreshedAt.light < WEB_REFRESH_MS) return;
   const full = now - refreshedAt.full >= WEB_FULL_RELOAD_MS;
-  refreshing = (full ? reloadAllFromDb() : refreshRecentFromDb())
+  M.refreshing = (full ? reloadAllFromDb() : refreshRecentFromDb())
     .catch((err: unknown) => console.warn("[web] Abgleich mit der DB fehlgeschlagen:", err instanceof Error ? err.message : err))
     .finally(() => {
       refreshedAt.light = Date.now();
       if (full) refreshedAt.full = Date.now();
-      refreshing = null;
+      M.refreshing = null;
     });
 }
 
 async function reloadAllFromDb() {
   await loadFromDb();
   // Vollständig geladen: alle bisherigen Nachträge sind dabei
-  backfillSeen = null;
+  M.backfillSeen = null;
 }
 
 /**
@@ -216,11 +220,11 @@ async function loadBackfills(meta: MetaRow | undefined, before: Date): Promise<b
   const list = meta?.backfills ?? [];
   const newest = list.at(-1)?.at ?? null;
   // Erster Abgleich nach dem vollständigen Laden: alles davor steckt schon in der Ladung (1 Minute Sicherheit)
-  if (backfillSeen === null) backfillSeen = new Date((refreshedAt.full || Date.now()) - 60_000).toISOString();
-  const fresh = list.filter((b) => b.at > backfillSeen!);
+  if (M.backfillSeen === null) M.backfillSeen = new Date((refreshedAt.full || Date.now()) - 60_000).toISOString();
+  const fresh = list.filter((b) => b.at > M.backfillSeen!);
   if (!fresh.length) return true;
   // Älteste gemerkte Meldung ist schon neuer als unser Stand und die Liste voll: dazwischen fehlt etwas
-  if (list.length >= MAX_BACKFILLS && list[0].at > backfillSeen) return false;
+  if (list.length >= MAX_BACKFILLS && list[0].at > M.backfillSeen) return false;
   const types = [...new Set(fresh.flatMap((b) => b.types))];
   const from = new Date(Math.min(...fresh.map((b) => Date.parse(b.from))));
   const store = g();
@@ -236,11 +240,10 @@ async function loadBackfills(meta: MetaRow | undefined, before: Date): Promise<b
       console.log(`[web] ${added.length} nachgetragene Ereignisse geladen (${types.join(", ")})`);
     }
   }
-  backfillSeen = newest ?? backfillSeen;
+  M.backfillSeen = newest ?? M.backfillSeen;
   return true;
 }
 
-let eventTotal = { at: 0, n: 0 };
 
 async function refreshRecentFromDb() {
   const store = g();
@@ -257,12 +260,12 @@ async function refreshRecentFromDb() {
     db.query<EventRow>(`SELECT * FROM events WHERE at >= $1 ORDER BY at, id`, [since]).then((r) => r.rows),
     // Alle Ereignisse zählen liest die ganze Tabelle (~140 ms): nur alle 10 Minuten, dazwischen zählt der Tracker
     // (tracker_meta.event_count) und der letzte gezählte Stand gilt als Untergrenze
-    Date.now() - eventTotal.at > 10 * 60_000
+    Date.now() - M.eventTotal.at > 10 * 60_000
       ? db.query<{ n: number | string }>(`SELECT count(*)::int AS n FROM events`).then((r) => {
-          eventTotal = { at: Date.now(), n: Number(r.rows[0]?.n ?? 0) };
-          return eventTotal;
+          M.eventTotal = { at: Date.now(), n: Number(r.rows[0]?.n ?? 0) };
+          return M.eventTotal;
         })
-      : eventTotal,
+      : M.eventTotal,
   ]);
   if (meta) applyMeta(state, meta);
   const nextPlayers: TrackerState["players"] = {};

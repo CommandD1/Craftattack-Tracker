@@ -16,7 +16,7 @@ export interface YoutubeLive {
   ca: boolean;
 }
 
-const swr = createSwrCache({ maxEntries: 2 });
+const swr = createSwrCache("youtube/youtubeLive", { maxEntries: 2 });
 /** Vorlauf beim Sprung an eine Stelle, wie bei Twitch-Links */
 const LEAD_S = 15;
 

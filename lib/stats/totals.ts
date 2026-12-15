@@ -6,6 +6,7 @@ import type { TotalsPoint, TrackerEvent } from "../core/types";
 import { cached } from "../core/statsCache";
 import { ensureLoaded } from "../core/store";
 import { type EventRow, type HistoryRow, bucketMinutes, rowToEvent, rowToPoint } from "../core/storeRows";
+import { processShared } from "@/lib/core/processShared";
 
 /** Summen und Rekorde der Statistik-Seite */
 
@@ -52,7 +53,9 @@ export async function getBoardTotalsOverTime(): Promise<{ points: TotalsSeriesPo
 }
 
 type TotalsRow = { player: string; bucket: Date; diamonds: number | null; blocks_broken: number | null; mobs_killed: number | null; distance: number | string | null; damage_dealt: number | string | null; totems_used: number | null; food_eaten: number | null };
-let totalsBase: { minutes: number; day: number; cut: Date; rows: TotalsRow[] } | null = null;
+const M = processShared("stats/totals", () => ({
+  totalsBase: null as { minutes: number; day: number; cut: Date; rows: TotalsRow[] } | null,
+}));
 
 /** Letzter Stand je Spieler und Abschnitt für Verlaufspunkte in [from, to) (null = offen; Grenzen auf Abschnitte ausgerichtet) */
 async function totalsRows(minutes: number, from: Date | null, to: Date | null): Promise<TotalsRow[]> {
@@ -84,18 +87,18 @@ export async function computeBoardTotals(): Promise<{ points: TotalsSeriesPoint[
     const step = minutes * 60_000;
     const day = Math.floor(Date.now() / 86_400_000);
     const cut = new Date(Math.floor((day * 86_400_000 - 86_400_000) / step) * step);
-    if (totalsBase?.minutes !== minutes || totalsBase.day !== day) {
+    if (M.totalsBase?.minutes !== minutes || M.totalsBase.day !== day) {
       // Abgelegt mit Abschnitten als ms (JSON kennt kein Date)
       type Kept = { minutes: number; day: number; rows: (Omit<TotalsRow, "bucket"> & { bucket: number })[] };
       const key = keptKey("summen", [totalsRows]);
       const kept = await loadKept<Kept>(key);
-      if (kept && kept.minutes === minutes && kept.day === day) totalsBase = { minutes, day, cut, rows: kept.rows.map((r) => ({ ...r, bucket: new Date(r.bucket) })) };
+      if (kept && kept.minutes === minutes && kept.day === day) M.totalsBase = { minutes, day, cut, rows: kept.rows.map((r) => ({ ...r, bucket: new Date(r.bucket) })) };
       else {
-        totalsBase = { minutes, day, cut, rows: await totalsRows(minutes, null, cut) };
-        await keep(key, { minutes, day, rows: totalsBase.rows.map((r) => ({ ...r, bucket: r.bucket.getTime() })) } satisfies Kept);
+        M.totalsBase = { minutes, day, cut, rows: await totalsRows(minutes, null, cut) };
+        await keep(key, { minutes, day, rows: M.totalsBase.rows.map((r) => ({ ...r, bucket: r.bucket.getTime() })) } satisfies Kept);
       }
     }
-    const rows = [...totalsBase.rows, ...(await totalsRows(minutes, cut, null))];
+    const rows = [...M.totalsBase.rows, ...(await totalsRows(minutes, cut, null))];
     // Nach Bündel sortieren und je Spieler den letzten Stand fortschreiben
     rows.sort((a, b) => a.bucket.getTime() - b.bucket.getTime());
     const last = new Map<string, TotalsSeriesPoint>();
