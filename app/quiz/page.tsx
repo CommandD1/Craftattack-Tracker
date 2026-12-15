@@ -20,7 +20,7 @@ async function Inner() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Community" title="Quiz" figs={0} />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Chronik" title="Quiz" figs={0} />}>
       <Inner />
     </Suspense>
   );

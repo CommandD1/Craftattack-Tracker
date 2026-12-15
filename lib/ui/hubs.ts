@@ -29,8 +29,9 @@ export const HUBS: Hub[] = [
       { href: "/", label: "Heute" },
       { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
       { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"] },
-      { href: "/graph", label: "Graph" },
       { href: "/rueckblick", label: "Rückblick" },
+      { href: "/quiz", label: "Quiz" },
+      { href: "/graph", label: "Graph" },
     ],
   },
   {
@@ -39,9 +40,9 @@ export const HUBS: Hub[] = [
     tabs: [
       { href: "/spieler", label: "Alle Spieler" },
       { href: "/bestenlisten", label: "Bestenlisten" },
+      { href: "/prognose", label: "Prognose" },
       { href: "/vergleich", label: "Vergleich" },
       { href: "/spielertypen", label: "Spielertypen" },
-      { href: "/prognose", label: "Prognose" },
     ],
   },
   {
@@ -50,11 +51,11 @@ export const HUBS: Hub[] = [
     src: "server",
     tabs: [
       { href: "/statistik", label: "Statistik" },
-      { href: "/events", label: "Events" },
-      { href: "/tode", label: "Tode" },
       { href: "/fortschritte", label: "Fortschritte" },
+      { href: "/tode", label: "Tode" },
       { href: "/weltkarte", label: "Weltkarte" },
       { href: "/unterwegs", label: "Unterwegs" },
+      { href: "/events", label: "Events" },
     ],
   },
   {
@@ -63,9 +64,9 @@ export const HUBS: Hub[] = [
     src: "twitch",
     tabs: [
       { href: "/twitch", label: "Übersicht", also: ["/live"] },
-      { href: "/zuschauer", label: "Zuschauer" },
       { href: "/raids", label: "Raids" },
       { href: "/twitch/clips", label: "Clips" },
+      { href: "/zuschauer", label: "Zuschauer" },
     ],
   },
   {
@@ -86,10 +87,9 @@ export const HUBS: Hub[] = [
     src: "community",
     tabs: [
       { href: "/verbindungen", label: "Verbindungen", also: ["/gruppen"] },
+      { href: "/treffpunkt", label: "Treffpunkt" },
       { href: "/voicechat", label: "Voicechat" },
       { href: "/ingame-chat", label: "Ingame-Chat" },
-      { href: "/treffpunkt", label: "Treffpunkt" },
-      { href: "/quiz", label: "Quiz" },
     ],
   },
 ];
