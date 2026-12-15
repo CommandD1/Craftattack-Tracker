@@ -1,5 +1,6 @@
+import { momentHref } from "@/lib/media/momentHref";
 import "server-only";
-import { findVodAt, vodLink } from "@/lib/twitch/twitch";
+import { findVodAt } from "@/lib/twitch/twitch";
 import type { TrackerEvent } from "@/lib/core/types";
 import type { StoredSession } from "@/lib/players/sessions";
 
@@ -85,7 +86,7 @@ export async function getPlayerEventTimeState({
     return {
       server,
       live: Boolean(stream),
-      href: hit ? vodLink(hit.vodId, hit.offset + (at - hit.at) / 1000) : undefined,
+      href: hit ? momentHref(hit.vodId, hit.offset + (at - hit.at) / 1000) : undefined,
     };
   };
 }

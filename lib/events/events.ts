@@ -1,4 +1,5 @@
 import type { BoardKey, EventType, TrackerEvent } from "../core/types";
+import { EVENT_LEAD_S, viaMoment } from "../media/momentHref";
 import { duration, hearts, num, distance } from "../ui/format";
 import { BOARD_TONE, GROUP_TONE, METRIC_TONE } from "../ui/statTone";
 import { EXTRA_STATS, FORMATTERS, type ExtraStatKey } from "../players/playerStats";
@@ -678,7 +679,7 @@ export function eventHref(e: Pick<TrackerEvent, "id" | "player" | "type">): stri
 export function chatVodLinks(events: TrackerEvent[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of events) {
-    if (e.type === "chat" && typeof e.meta?.vodUrl === "string") out.set(e.id.slice("chat-".length), e.meta.vodUrl);
+    if (e.type === "chat" && typeof e.meta?.vodUrl === "string") out.set(e.id.slice("chat-".length), viaMoment(e.meta.vodUrl, EVENT_LEAD_S));
   }
   return out;
 }
@@ -686,10 +687,11 @@ export function chatVodLinks(events: TrackerEvent[]): Map<string, string> {
 /**
  * Link zu genau diesem Moment in einer Aufzeichnung: Twitch-VOD zuerst; der YouTube-Livestream (`meta.ytUrl`,
  * gesetzt von lib/youtube/youtube.ts) nur, wenn es kein Twitch-VOD gibt oder es gelöscht ist (`meta.vodGone`).
+ * Twitch-Links gehen über /moment: ist das VOD inzwischen weg, öffnet sich YouTube-Upload oder Clip (lib/media/moments.ts).
  */
 export function momentLink(e: TrackerEvent): { href: string; youtube: boolean } | null {
   const tw = typeof e.meta?.vodUrl === "string" ? e.meta.vodUrl : null;
   const yt = typeof e.meta?.ytUrl === "string" ? e.meta.ytUrl : null;
-  if (tw && !(yt && e.meta?.vodGone === true)) return { href: tw, youtube: false };
+  if (tw && !(yt && e.meta?.vodGone === true)) return { href: viaMoment(tw, EVENT_LEAD_S), youtube: false };
   return yt ? { href: yt, youtube: true } : null;
 }

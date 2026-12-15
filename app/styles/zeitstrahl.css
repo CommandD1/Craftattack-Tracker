@@ -397,3 +397,20 @@
 .legend__live {
   background: color-mix(in srgb, var(--twitch) 22%, transparent);
 }
+/* Clip auf dem Live-Balken (Zeitstrahl): kleine Raute, Klick öffnet den Clip */
+.gantt__clip {
+  position: absolute;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--twitch);
+  transform: rotate(45deg);
+  z-index: 2;
+}
+.gantt__clip:hover,
+.gantt__clip:focus-visible {
+  background: var(--twitch);
+  transform: rotate(45deg) scale(1.4);
+}

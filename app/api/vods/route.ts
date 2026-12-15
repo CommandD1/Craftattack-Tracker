@@ -1,5 +1,6 @@
 import { NextResponse, connection } from "next/server";
 import { loadTracker } from "@/lib/core/data";
+import { vodsOverlapping } from "@/lib/media/moments";
 import { vodsBetween } from "@/lib/twitch/twitch";
 
 /**
@@ -19,10 +20,18 @@ export async function GET(req: Request) {
     players.map(async (id) => {
       const p = state.players[id];
       const login = p?.twitchLogin ?? p?.live?.login;
-      if (!login) return;
+      if (!login) {
+        const gone = await vodsOverlapping(id, from, to);
+        if (gone.length) out[id] = gone.map((v) => ({ from: v.start, to: v.end, vodId: v.id, vodStart: v.start }));
+        return;
+      }
       // Twitch langsam oder gesperrt: lieber ohne VODs als ein hängender Graph
       const list = await Promise.race([vodsBetween(login, from, to).catch((e: Error) => (console.warn(`[vods] ${login}: ${e.message}`), [])), new Promise<[]>((r) => setTimeout(() => r([]), 4000))]);
-      if (list.length) out[id] = list.map((v) => ({ from: v.start, to: v.end, vodId: v.id, vodStart: v.start }));
+      // Dazu bei Twitch gelöschte VODs aus der Datenbank: ihre Links öffnen über /moment YouTube oder einen Clip
+      const known = new Set(list.map((v) => v.id));
+      const gone = (await vodsOverlapping(id, from, to)).filter((v) => !known.has(v.id));
+      const all = [...list.map((v) => ({ from: v.start, to: v.end, vodId: v.id, vodStart: v.start })), ...gone.map((v) => ({ from: v.start, to: v.end, vodId: v.id, vodStart: v.start }))];
+      if (all.length) out[id] = all.sort((x, y) => x.from - y.from);
     }),
   );
   return NextResponse.json({ vods: out }, { headers: { "cache-control": "private, max-age=300" } });

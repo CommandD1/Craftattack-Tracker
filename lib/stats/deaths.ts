@@ -1,3 +1,4 @@
+import { EVENT_LEAD_S, viaMoment } from "@/lib/media/momentHref";
 import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
@@ -112,7 +113,7 @@ export function getDeaths(): Promise<Death[]> {
         killer: c?.killer ?? killer,
         mob: c?.mob ?? null,
         weapon: c?.weapon ?? null,
-        vod: typeof m.chatVodUrl === "string" ? m.chatVodUrl : typeof m.vodUrl === "string" ? m.vodUrl : null,
+        vod: typeof m.chatVodUrl === "string" ? viaMoment(m.chatVodUrl, EVENT_LEAD_S) : typeof m.vodUrl === "string" ? viaMoment(m.vodUrl, EVENT_LEAD_S) : null,
         chat: m.deathSource === "chat",
       };
     });
