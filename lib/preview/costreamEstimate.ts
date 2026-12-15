@@ -6,8 +6,9 @@ import { getCostreamSpans, intersect, merge, type Iv } from "../twitch/costreamP
 /**
  * „Gemeinsam gestreamt“ aus Clips geschätzt (Vorschau). Jeder Clip kennt die Stream-Together-Runde zur Zeit seiner
  * Szene (twitch_clips.costream_session/_guests, lib/twitch/costream.ts). Szene = VOD-Start + vod_offset, ohne VOD die
- * Erstellzeit minus Cliplänge. Je Runde und Paar: vom ersten bis zum letzten Clip, auf dem beide zu sehen sind, ±PAD,
- * beschnitten auf die Zeit, in der beide live waren (VODs). Wo die Live-Erfassung (seit 13.11.) das Paar schon hat,
+ * Erstellzeit minus Cliplänge. Je Runde und Paar: Folgen von Clips, auf denen beide zu sehen sind, ±PAD. Getrennt wird
+ * bei mehr als GAP ohne gemeinsamen Clip oder wenn ein Clip derselben Runde einen der beiden nicht zeigt. Beschnitten
+ * auf die Zeit, in der beide live waren (VODs). Wo die Live-Erfassung (seit 13.11.) das Paar schon hat,
  * zählt nur sie; die Schätzung füllt die Lücken.
  */
 
@@ -20,6 +21,8 @@ export type CostreamEstimate = {
 };
 
 const PAD_MS = 2 * 60_000;
+const GAP_MS = 60 * 60_000;
+const SEASON = "2026-10-10";
 const swr = createSwrCache("preview/costreamEstimate", { maxEntries: 1 });
 
 export function getCostreamEstimate(): Promise<CostreamEstimate> {
@@ -34,12 +37,12 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
            FROM twitch_clips c
            LEFT JOIN twitch_vods v ON v.id = c.vod_id
            LEFT JOIN twitch_vods_pre vp ON vp.id = c.vod_id
-          WHERE c.created_at >= '2026-10-01' AND c.costream_session IS NOT NULL AND cardinality(c.costream_guests) > 0`,
+          WHERE c.created_at >= '${SEASON}' AND c.costream_session IS NOT NULL AND cardinality(c.costream_guests) > 0`,
       ),
       db.query<{ player: string; s: number; e: number }>(
         `SELECT player, extract(epoch FROM created_at)::float8 * 1000 AS s, (extract(epoch FROM created_at) + duration_s)::float8 * 1000 AS e
            FROM (SELECT player, created_at, duration_s FROM twitch_vods UNION ALL SELECT player, created_at, duration_s FROM twitch_vods_pre) x
-          WHERE created_at >= '2026-09-25'`,
+          WHERE created_at >= '${SEASON}'::date - 3`,
       ),
       db.query<{ id: string; login: string }>(`SELECT id, lower(twitch_login) AS login FROM players WHERE twitch_login IS NOT NULL`),
       getCostreamSpans(),
@@ -49,17 +52,46 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
     for (const v of vods.rows) (liveOf.get(v.player) ?? liveOf.set(v.player, []).get(v.player)!).push([v.s, v.e]);
     for (const [k, l] of liveOf) liveOf.set(k, merge(l));
 
-    // Runde → Paar → Szenen-Zeitpunkte
-    const pairTimes = new Map<string, number[]>();
-    const sessions = new Set<string>();
+    // Runde → Clips (Zeitpunkt, Beteiligte)
+    const bySession = new Map<string, { t: number; who: Set<string> }[]>();
     for (const c of clips.rows) {
-      const who = [...new Set([c.player, ...c.guests.map((g) => byLogin.get(g.toLowerCase())).filter((x): x is string => !!x)])].sort();
-      if (who.length < 2) continue;
-      sessions.add(c.session);
-      for (let i = 0; i < who.length; i++)
-        for (let j = i + 1; j < who.length; j++) {
-          const k = `${c.session}\n${who[i]}\n${who[j]}`;
-          (pairTimes.get(k) ?? pairTimes.set(k, []).get(k)!).push(c.t);
+      const who = new Set([c.player, ...c.guests.map((g) => byLogin.get(g.toLowerCase())).filter((x): x is string => !!x)]);
+      if (who.size < 2) continue;
+      (bySession.get(c.session) ?? bySession.set(c.session, []).get(c.session)!).push({ t: c.t, who });
+    }
+    const sessions = new Set(bySession.keys());
+    // Paar → Abschnitte (Folgen gemeinsamer Clips)
+    const segs = new Map<string, { iv: Iv[]; clips: number }>();
+    for (const list of bySession.values()) {
+      list.sort((x, y) => x.t - y.t);
+      const ids = [...new Set(list.flatMap((c) => [...c.who]))].sort();
+      for (let i = 0; i < ids.length; i++)
+        for (let j = i + 1; j < ids.length; j++) {
+          const [a, b] = [ids[i], ids[j]];
+          const pk = `${a}\n${b}`;
+          let cur: [number, number] | null = null;
+          let n = 0;
+          const flush = () => {
+            if (!cur) return;
+            const e = segs.get(pk) ?? segs.set(pk, { iv: [], clips: 0 }).get(pk)!;
+            e.iv.push([cur[0] - PAD_MS, cur[1] + PAD_MS]);
+            e.clips += n;
+            cur = null;
+            n = 0;
+          };
+          for (const c of list) {
+            const both = c.who.has(a) && c.who.has(b);
+            if (!both) {
+              // Clip derselben Runde ohne einen der beiden: nur trennen, wenn einer der beiden darauf ist (sonst unbekannt)
+              if (c.who.has(a) || c.who.has(b)) flush();
+              continue;
+            }
+            if (cur && c.t - cur[1] > GAP_MS) flush();
+            if (cur) cur[1] = c.t;
+            else cur = [c.t, c.t];
+            n++;
+          }
+          flush();
         }
     }
 
@@ -69,15 +101,7 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
     for (const [k, l] of liveByPair) liveByPair.set(k, merge(l));
 
     const spans: EstSpan[] = live.map((s) => ({ a: s.a, b: s.b, from: s.from, to: s.to, clips: 0, kind: "live" }));
-    const est = new Map<string, { iv: Iv[]; clips: number }>();
-    for (const [k, ts] of pairTimes) {
-      const [, a, b] = k.split("\n");
-      ts.sort((x, y) => x - y);
-      const e = est.get(`${a}\n${b}`) ?? est.set(`${a}\n${b}`, { iv: [], clips: 0 }).get(`${a}\n${b}`)!;
-      e.iv.push([ts[0] - PAD_MS, ts[ts.length - 1] + PAD_MS]);
-      e.clips += ts.length;
-    }
-    for (const [pk, { iv, clips: n }] of est) {
+    for (const [pk, { iv, clips: n }] of segs) {
       const [a, b] = pk.split("\n");
       let both = intersect(intersect(merge(iv), liveOf.get(a) ?? []), liveOf.get(b) ?? []);
       both = subtract(both, liveByPair.get(pk) ?? []);
