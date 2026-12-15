@@ -273,7 +273,11 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   /** Kommt der Name (Anzeigename, Twitch, ID) im Titel vor? Dann wäre die Frage verraten */
   const named = (pid: string, title: string) => {
     const t = title.toLowerCase();
-    return [P(pid)?.name, P(pid)?.twitchLogin, pid].some((n) => n && n.length >= 3 && t.includes(n.toLowerCase()));
+    const names = [P(pid)?.name, P(pid)?.twitchLogin, pid].filter((n): n is string => !!n && n.length >= 3).map((n) => n.toLowerCase());
+    if (names.some((n) => t.includes(n))) return true;
+    // auch Kurzformen („Gtime“ für GTimeTV): ein Wort ab 4 Zeichen, mit dem ein Name beginnt
+    const words = t.split(/[^a-z0-9äöüß_]+/).filter((w) => w.length >= 4);
+    return words.some((w) => names.some((n) => n.startsWith(w)));
   };
   const titleQ = (kind: string, cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string }[], n: number, more: string) => {
     const pool = rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
