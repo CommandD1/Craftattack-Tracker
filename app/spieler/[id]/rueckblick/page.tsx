@@ -46,7 +46,7 @@ const dayLabel = (d: string) => dayLongFmt.format(new Date(`${d}T12:00:00Z`));
 
 const STATS: BoardKey[] = ["diamonds", "blocksBroken", "mobsKilled", "distance", "damageDealt", "deaths"];
 const LABEL: Partial<Record<BoardKey, string>> = {
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   blocksBroken: "Blöcke abgebaut",
   mobsKilled: "Mobs erledigt",
   distance: "Strecke",
@@ -76,7 +76,7 @@ function vsMedian(v: number, med: number) {
 function example(k: BoardKey, v: number, hours: number): string | null {
   switch (k) {
     case "diamonds":
-      return v >= 24 ? `reicht für ${num(Math.floor(v / 24))} komplette Diamantrüstungen (je 24)` : `noch ${num(24 - v)} bis zur ersten kompletten Rüstung`;
+      return v >= 24 ? `auf der Diabank: reicht für ${num(Math.floor(v / 24))} komplette Diamantrüstungen (je 24)` : `noch ${num(24 - v)} bis zur ersten kompletten Rüstung`;
     case "blocksBroken":
       return hours > 1 ? `${num(Math.round(v / hours))} Blöcke pro Spielstunde, etwa ${num(Math.round(v / hours / 60))} pro Minute` : null;
     case "mobsKilled":
@@ -147,7 +147,7 @@ async function loadWrapped({ params }: { params: PageProps<"/spieler/[id]/rueckb
   const topSum = top ? dailyHighlights(events, id, top.day).summary : null;
   const topFacts = topSum
     ? [
-        topSum.diamonds && `${num(topSum.diamonds)} Diamanten`,
+        topSum.diamonds && `${num(topSum.diamonds)} auf die Diabank`,
         topSum.blocksBroken && `${num(topSum.blocksBroken)} Blöcke`,
         topSum.mobsKilled && `${num(topSum.mobsKilled)} Mobs`,
         topSum.deaths && `${num(topSum.deaths)}× gestorben`,
@@ -507,7 +507,7 @@ function RekordKarte({ v }: { v: WrappedView }) {
   const { milestones, leads, records, p } = v;
   return (
     (milestones.length > 0 || leads > 0 || records > 0) && (
-      <Card tone="white" span={12} kicker="Meilensteine" help="Runde Marken (z. B. 1.000 Diamanten), Platz 1 in einer Bestenliste übernommen, neue Server-Rekorde.">
+      <Card tone="white" span={12} kicker="Meilensteine" help="Runde Marken (z. B. 1.000 Diamanten auf der Diabank), Platz 1 in einer Bestenliste übernommen, neue Server-Rekorde.">
         <dl className="wr-mini">
           <div>
             <dt>Marken geknackt</dt>

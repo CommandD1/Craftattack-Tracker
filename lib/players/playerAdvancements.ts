@@ -14,7 +14,7 @@ import { getDeaths } from "../stats/deaths";
  * Fortschritte je Spieler. Sicher ist nur, was der Feed von craftattack.one gemeldet hat (seit dem 10. Okt., und nur,
  * was der Tracker mitbekam). Vieles fehlt; deshalb wird zusätzlich vermutet:
  * - aus dem Baum: Wer einen Fortschritt hat, hat sehr wahrscheinlich auch die davor (Netheritrüstung → im Nether),
- * - aus Statistiken und Top-Listen: Diamanten abgebaut, Totem benutzt, gehandelt, Netherrack abgebaut, …
+ * - aus Statistiken und Top-Listen: Diamanten auf der Diabank, Totem benutzt, gehandelt, Netherrack abgebaut, …
  * Vermutungen sind als solche gekennzeichnet und haben einen Grund.
  *
  * Lücken hatte der Feed nur in den ersten Tagen (zu viele Meldungen auf einmal; alle Chat-Lesungen sind vom 10. bis 18.
@@ -141,7 +141,7 @@ function fromStats(p: PlayerState, early: Early): [string, string][] {
   const out: [string, string][] = [];
   const add = (id: string, why: string) => out.push([`minecraft:${id}`, why]);
   if ((s.blocksBroken ?? 0) > 0 && early.blocks > 0) add("story/mine_stone", "hat Blöcke abgebaut");
-  if ((s.diamonds ?? 0) > 0 && early.diamonds > 0) add("story/mine_diamond", "hat Diamanten abgebaut");
+  if ((s.diamonds ?? 0) > 0 && early.diamonds > 0) add("story/mine_diamond", "hat Diamanten auf der Diabank");
   if ((s.totemsUsed ?? 0) > 0 && early.totems > 0) add("adventure/totem_of_undying", "hat ein Totem benutzt");
   if ((s.mobsKilled ?? 0) > 0 && early.mobs > 0) add("adventure/kill_a_mob", "hat Monster getötet");
   if ((s.tradedWithVillagers ?? 0) > 0) add("adventure/trade", "hat mit Dorfbewohnern gehandelt");

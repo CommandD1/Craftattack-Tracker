@@ -4,7 +4,7 @@ import type { TrackerEvent } from "../core/types";
 /**
  * Tageshighlights eines Spielers: die Momente, die er selbst als Höhepunkte seines Tages nennen würde.
  * Gewichtet wird nach "Würde man davon im Stream erzählen?": schwere Achievements, einen anderen Spieler
- * erledigen, von einem Spieler erledigt werden, Rekorde, Führungen in Bestenlisten, große Diamantenfunde,
+ * erledigen, von einem Spieler erledigt werden, Rekorde, Führungen in Bestenlisten, große Diabank-Einzahlungen,
  * Raids. Normale Zähler (Blöcke, Strecke, Essen) sind nie Highlights, sie stehen nur in der Tagesbilanz.
  */
 
@@ -52,7 +52,7 @@ function weight(e: TrackerEvent): number {
       if (typeof e.meta?.killerId === "string" && e.meta.killerId) return 5;
       return typeof e.meta?.deathMessage === "string" ? 2 : 1;
     case "diamonds": {
-      // Ab 16 Diamanten auf einmal (ein guter Fund) aufwärts, je Verdopplung etwas mehr
+      // Ab 16 Diamanten auf einmal auf die Diabank aufwärts, je Verdopplung etwas mehr
       const d = e.delta ?? 0;
       return d >= 16 ? Math.min(7, 3 + Math.log2(d / 16) * 1.5) : 0;
     }

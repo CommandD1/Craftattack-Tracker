@@ -154,7 +154,7 @@ const MILESTONES: Partial<Record<BoardKey, number[]>> = {
 };
 const BOARD_LABEL: Record<BoardKey, string> = {
   playtimeSeconds: "Dauerzocker",
-  diamonds: "Diamantenbank",
+  diamonds: "Diabank",
   deaths: "Friedhof",
   blocksBroken: "Abrissbirne",
   mobsKilled: "Monsterjäger",

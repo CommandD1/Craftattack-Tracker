@@ -61,7 +61,7 @@ export function DayHighlights({
     summary.kills > 0 ? { tone: BOARD_TONE.deaths, text: `${num(summary.kills)} Spieler erledigt` } : null,
     summary.deaths > 0 ? { tone: BOARD_TONE.deaths, text: `${num(summary.deaths)} ${summary.deaths === 1 ? "Tod" : "Tode"}` } : null,
     summary.achievements > 0 ? { tone: "white", text: `${num(summary.achievements)} Achievement${summary.achievements === 1 ? "" : "s"}` } : null,
-    summary.diamonds > 0 ? { tone: BOARD_TONE.diamonds, text: `${num(summary.diamonds)} Diamanten` } : null,
+    summary.diamonds > 0 ? { tone: BOARD_TONE.diamonds, text: `${num(summary.diamonds)} auf die Diabank` } : null,
     summary.blocksBroken > 0 ? { tone: BOARD_TONE.blocksBroken, text: `${num(summary.blocksBroken)} Blöcke` } : null,
     summary.mobsKilled > 0 ? { tone: BOARD_TONE.mobsKilled, text: `${num(summary.mobsKilled)} Mobs` } : null,
     summary.distance > 0 ? { tone: BOARD_TONE.distance, text: `${distance(summary.distance)} gelaufen` } : null,

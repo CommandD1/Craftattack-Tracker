@@ -22,7 +22,7 @@ import { BandNote, type Params, ctxFor, graphHrefFor } from "./context";
 
 const LABEL: Record<BoardKey, string> = {
   playtimeSeconds: "Spielzeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "Blöcke",
   mobsKilled: "Mobs",

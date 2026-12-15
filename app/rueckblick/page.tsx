@@ -38,7 +38,7 @@ const shortDay = (d: string) => dmShortFmt.format(new Date(`${d}T12:00:00Z`));
 
 /** Spitzenreiter-Listen (Server-Zähler) */
 const TOPS: { k: BoardKey; label: string }[] = [
-  { k: "diamonds", label: "Diamanten" },
+  { k: "diamonds", label: "Diabank" },
   { k: "blocksBroken", label: "Blöcke abgebaut" },
   { k: "mobsKilled", label: "Mobs erledigt" },
   { k: "distance", label: "Strecke" },
@@ -199,7 +199,7 @@ function GesamtKarte({ v }: { v: SeasonView }) {
       <dl className="wr-stats">
         {(
           [
-            ["diamonds", v.diamonds, "Diamanten"],
+            ["diamonds", v.diamonds, "Diamanten auf der Diabank"],
             ["blocksBroken", v.blocks, "Blöcke abgebaut"],
             ["mobsKilled", v.mobs, "Mobs erledigt"],
             ["distance", v.distance, "Strecke"],
