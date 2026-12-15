@@ -14,28 +14,31 @@ import "./st.css";
 export const metadata: Metadata = { title: "Gemeinsam gestreamt (Clips)" };
 
 const TZ = "Europe/Berlin";
-const dayOf = (t: number) => new Date(t).toLocaleDateString("sv-SE", { timeZone: TZ });
+/** Abstand Berlin–UTC (Sommerzeit bis 25.10.2026, ab 28.3.2027 wieder): schnell, ohne Intl je Aufruf */
+const off = (t: number) => (t < Date.UTC(2026, 9, 25, 1) || t >= Date.UTC(2027, 2, 28, 1) ? 7_200_000 : 3_600_000);
+const dayOf = (t: number) => new Date(t + off(t)).toISOString().slice(0, 10);
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
 const hrs = (ms: number) => (ms / 3600_000).toLocaleString("de-DE", { maximumFractionDigits: 1 });
 /** Minuten seit Mitternacht (Berlin) */
 const minOfDay = (t: number) => {
-  const [h, m] = new Date(t).toLocaleTimeString("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).split(":").map(Number);
-  return (h % 24) * 60 + m;
+  const d = new Date(t + off(t));
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
 };
 const clock = (t: number) => new Date(t).toLocaleTimeString("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+/** Nächste Mitternacht (Berlin) nach t */
+const nextMidnight = (t: number) => {
+  const d = new Date(t + off(t));
+  const m = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+  return m - off(m - 3_600_000);
+};
 
 /** Abschnitt auf Tage (Berlin) aufteilen */
 function splitDays(s: EstSpan): { day: string; from: number; to: number }[] {
   const out: { day: string; from: number; to: number }[] = [];
-  let a = s.from;
-  while (a < s.to) {
-    const d = dayOf(a);
-    let b = a;
-    // Ende des Tages: in 15-Minuten-Schritten suchen reicht für die Darstellung
-    while (b < s.to && dayOf(b) === d) b = Math.min(s.to, b + 15 * 60_000);
-    if (dayOf(b) !== d) b -= 15 * 60_000 - 1;
-    out.push({ day: d, from: a, to: Math.max(a + 1, Math.min(b, s.to)) });
-    a = Math.max(b, a + 1);
+  for (let a = s.from; a < s.to; ) {
+    const b = Math.min(s.to, nextMidnight(a));
+    out.push({ day: dayOf(a), from: a, to: b });
+    a = b;
   }
   return out;
 }
