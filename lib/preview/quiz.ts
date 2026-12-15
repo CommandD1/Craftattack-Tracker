@@ -18,6 +18,9 @@ import { getYoutubePage } from "../youtube/youtubePage";
  * Schwierigkeit 1–3: aus dem Abstand zwischen richtiger und nächstbester Antwort, sonst fest je Fragenart.
  * Nur öffentliche Daten: Weltkarte (getWorldTravel), Ingame-Chat (wie /ingame-chat), kein Zuschauerchat, keine Fans.
  * Titel-Rätsel (Clip, Video) nur ohne Namen des Gesuchten im Titel.
+ *
+ * Formen: Auswahl (opts, richtige vorn), Zuordnen (pairs: links ↔ rechts, die Seite mischt die rechte Spalte) und
+ * Sortieren (pairs mit sorted: rechts stehen die Plätze 1–4 in fester Reihenfolge).
  */
 
 export type QuizCat = "server" | "tode" | "twitch" | "youtube" | "voice" | "welt" | "fortschritte" | "chat";
@@ -31,6 +34,11 @@ export interface QuizOpt {
   value?: string;
 }
 
+export interface QuizPair {
+  left: QuizOpt;
+  right: string;
+}
+
 export interface QuizQ {
   /** Fragenart (damit eine Runde abwechslungsreich ist) */
   kind: string;
@@ -41,8 +49,14 @@ export interface QuizQ {
   about?: { id: string; uuid?: string; name: string };
   /** Kopf-Rätsel: großer Kopf ohne Namen, Antworten ohne Köpfe */
   face?: { id: string; uuid?: string };
-  /** Richtige Antwort = opts[0] */
+  /** Richtige Antwort = opts[0] (bei Zuordnen leer) */
   opts: QuizOpt[];
+  /** Zuordnen: richtige Paare */
+  pairs?: QuizPair[];
+  /** Sortieren: rechts Plätze in fester Reihenfolge */
+  sorted?: boolean;
+  /** Zuordnen mit Köpfen ohne Namen links */
+  faces?: boolean;
   /** Wo man mehr sieht */
   more?: string;
 }
@@ -115,6 +129,55 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     out.push({ kind, cat, level: fixed ?? levelOf(r[0][1], r[1][1]), q, opts: [r[0], ...others].map(([id, v]) => who(id, fmt(v))), more });
   };
 
+  /** Zuordnen: 4 Paare [links, rechts] mit lauter verschiedenen rechten Werten */
+  const matchQ = (kind: string, cat: QuizCat, q: string, rows: [QuizOpt, string][], level: 1 | 2 | 3, more?: string, faces?: boolean) => {
+    const seen = new Set<string>();
+    const pick: [QuizOpt, string][] = [];
+    for (const r of shuffle(rows)) {
+      if (seen.has(r[1]) || pick.some(([l]) => l.label === r[0].label)) continue;
+      seen.add(r[1]);
+      pick.push(r);
+      if (pick.length === 4) break;
+    }
+    if (pick.length === 4) out.push({ kind, cat, level, q, opts: [], pairs: pick.map(([left, right]) => ({ left, right })), more, ...(faces && { faces }) });
+  };
+  /** Sortieren: 4 Spieler, deren Werte sich deutlich unterscheiden (≥ 10 %), größter zuerst */
+  const sortQ = (kind: string, cat: QuizCat, q: string, rows: [string, number][], fmt: (v: number) => string, more?: string) => {
+    const pool = shuffle(rows.filter(([id, v]) => P(id) && v > 0));
+    const pick: [string, number][] = [];
+    for (const r of pool) {
+      if (pick.some(([, v]) => Math.max(v, r[1]) / Math.min(v, r[1]) < 1.1)) continue;
+      pick.push(r);
+      if (pick.length === 4) break;
+    }
+    if (pick.length < 4) return;
+    pick.sort((a, b) => b[1] - a[1]);
+    out.push({ kind, cat, level: 3, q, opts: [], sorted: true, pairs: pick.map(([id, v], i) => ({ left: who(id, fmt(v)), right: `${i + 1}.` })), more });
+  };
+  /** Wert auswählen: der echte Wert eines Spielers zwischen den Werten anderer (deutlich verschieden) */
+  const valueQ = (kind: string, cat: QuizCat, q: (name: string) => string, rows: [string, number][], fmt: (v: number) => string, more?: string) => {
+    const r = rows.filter(([id, v]) => P(id) && v > 0);
+    const [me] = sample(r, 1);
+    if (!me) return;
+    const others: [string, number][] = [];
+    for (const o of shuffle(r)) {
+      if (o[0] === me[0] || [me, ...others].some(([, v]) => Math.max(v, o[1]) / Math.min(v, o[1]) < 1.25)) continue;
+      others.push(o);
+      if (others.length === 3) break;
+    }
+    if (others.length < 3) return;
+    const close = Math.min(...others.map(([, v]) => Math.max(v, me[1]) / Math.min(v, me[1])));
+    out.push({ kind, cat, level: close < 1.6 ? 3 : 2, q: q(P(me[0])!.name), about: about(me[0]), opts: [me, ...others].map(([id, v]) => ({ label: fmt(v), value: id === me[0] ? undefined : `${P(id)!.name}` })), more });
+  };
+  /** Wer gehört NICHT dazu: 3 aus der Liste, 1 aktiver Spieler, der nicht darin vorkommt */
+  const notQ = (kind: string, cat: QuizCat, pid: string, q: string, partners: [string, number][], fmt: (v: number) => string, more?: string) => {
+    const inList = new Set(partners.map(([t]) => t));
+    const ins = sample(partners.filter(([t]) => P(t) && t !== pid), 3);
+    const [odd] = sample(known.filter((x) => x.id !== pid && !inList.has(x.id)), 1);
+    if (ins.length < 3 || !odd) return;
+    out.push({ kind, cat, level: 2, q, about: about(pid), opts: [who(odd.id, "nie"), ...ins.map(([t, v]) => who(t, fmt(v)))], more });
+  };
+
   // ---------- Server: Ranglisten, Duelle, Summen
   for (const [k, text] of BOARD)
     topQ(`board-${k}`, "server", `Wer hat ${text}?`, all.map((p) => [p.id, p.stats[k] ?? 0]), (v) => boardValue(k, v), `/bestenlisten`);
@@ -149,6 +212,18 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   topQ("rate-dia", "server", "Wer baut pro Spielstunde die meisten Diamanten ab?", perHour("diamonds"), (v) => `${num(Math.round(v * 10) / 10)} pro h`, "/bestenlisten");
   topQ("rate-tode", "tode", "Wer stirbt pro Spielstunde am häufigsten?", perHour("deaths"), (v) => `${num(Math.round(v * 100) / 100)} pro h`, "/tode");
   topQ("rate-mobs", "server", "Wer tötet pro Spielstunde die meisten Mobs?", perHour("mobsKilled"), (v) => `${num(Math.round(v))} pro h`, "/bestenlisten");
+  for (const [k] of BOARD)
+    valueQ(`wert-${k}`, "server", (n) => `Welcher Wert gehört zu ${n}? (${BOARD_SHORT[k]})`, known.map((p) => [p.id, p.stats[k] ?? 0]), (v) => boardValue(k, v), "/bestenlisten");
+  sortQ("sort-zeit", "server", "Sortiere nach Spielzeit (meiste zuerst)", known.map((p) => [p.id, p.stats.playtimeSeconds ?? 0]), (v) => boardValue("playtimeSeconds", v), "/bestenlisten");
+  sortQ("sort-dia", "server", "Sortiere nach Diamanten (meiste zuerst)", known.map((p) => [p.id, p.stats.diamonds ?? 0]), num, "/bestenlisten");
+  sortQ("sort-tode", "tode", "Sortiere nach Toden (meiste zuerst)", known.map((p) => [p.id, p.stats.deaths ?? 0]), num, "/tode");
+  sortQ("sort-follower", "twitch", "Sortiere nach Twitch-Followern (meiste zuerst)", all.map((p) => [p.id, p.followers ?? 0]), num, "/twitch");
+  {
+    const k = (["diamonds", "deaths", "playtimeSeconds", "mobsKilled"] as BoardKey[])[Math.floor(Math.random() * 4)];
+    matchQ(`match-${k}`, "server", `Ordne zu: ${BOARD_SHORT[k]}`, known.map((p) => [who(p.id), boardValue(k, p.stats[k] ?? 0)] as [QuizOpt, string]).filter(([, v]) => v !== "0"), 3, "/bestenlisten");
+  }
+  matchQ("match-kopf", "server", "Ordne die Köpfe den Namen zu", known.filter((p) => p.uuid).map((p) => [{ label: p.name, id: p.id, uuid: p.uuid }, p.name] as [QuizOpt, string]), 2, undefined, true);
+  matchQ("match-mob", "server", "Ordne zu: am häufigsten getötetes Monster", known.filter((p) => p.detail?.tops?.mobsKilled?.length).map((p) => [who(p.id), p.detail!.tops.mobsKilled[0].name] as [QuizOpt, string]), 3);
   topQ("afk", "server", "Wer stand am längsten AFK herum?", all.map((p) => [p.id, p.afkSeconds ?? 0]), (v) => `${num(Math.round(v / 3600))} h`, undefined);
   topQ("amstueck", "server", "Wer hat am längsten am Stück gespielt?", all.map((p) => [p.id, p.longestSession ?? 0]), (v) => `${num(Math.round(v / 3600))} h`);
 
@@ -220,6 +295,13 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const wrong = [...r.slice(1).map(([v]) => v), ...sample(known.map((x) => x.id), 8)].filter((v, i, a) => v !== pid && v !== r[0][0] && a.indexOf(v) === i).slice(0, 3);
       out.push({ kind: "pvp-opfer", cat: "tode", level: 2, q: `Wen hat ${P(pid)!.name} am häufigsten getötet?`, about: about(pid), opts: [r[0][0], ...wrong].map((v) => who(v, `${num(m.get(v) ?? 0)}×`)), more: `/tode?spieler=${pid}` });
     }
+    {
+      const main = [...perPlayer].filter(([id, m]) => P(id) && [...m.values()].reduce((s, x) => s + x, 0) >= 5).flatMap(([id, m]) => {
+        const r = [...m].sort((a, b) => b[1] - a[1]);
+        return r.length && r[0][1] !== r[1]?.[1] ? [[who(id), label(r[0][0])] as [QuizOpt, string]] : [];
+      });
+      matchQ("match-ursache", "tode", "Ordne zu: häufigste Todesursache", main, 3, "/tode");
+    }
     for (const [pid, m] of sample([...perPlayer].filter(([id, m]) => P(id) && [...m.values()].reduce((s, x) => s + x, 0) >= 6), 4)) {
       const r = [...m].sort((a, b) => b[1] - a[1]);
       if (r.length < 2 || r[0][1] === r[1][1]) continue;
@@ -243,6 +325,8 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       };
       out.push({ kind: "adv-erster", cat: "fortschritte", level: 3, q: `Wer hat „${ADV_BY_ID.get(id)!.title}“ als Erster geschafft?`, opts: opts.map((p) => who(p, when(p))), more: "/fortschritte" });
     }
+    matchQ("match-adv", "fortschritte", "Ordne zu: Wer hat diesen Fortschritt als Erster geschafft?",
+      cands.flatMap(([id, a]) => (a.first[0] && P(a.first[0].player) ? [[{ label: ADV_BY_ID.get(id)!.title }, P(a.first[0].player)!.name] as [QuizOpt, string]] : [])), 3, "/fortschritte");
     topQ("adv-meiste", "fortschritte", "Wer hat die meisten Fortschritte?", adv.players.map((r) => [r.id, r.got]), (v) => `${num(v)}`, "/fortschritte");
     const rare = Object.entries(adv.advs).filter(([, a]) => a.got >= 1).sort((a, b) => a[1].got - b[1].got);
     if (rare.length > 10) {
@@ -292,8 +376,19 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     }
   };
   titleQ("clip-titel", "twitch", (t) => `Aus wessen Stream stammt der Clip „${t}“?`, topClips.rows.map((r) => ({ ...r, value: `${num(r.views)} Aufrufe` })), 4, "/twitch/clips");
+  {
+    const pool = topClips.rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
+    matchQ("match-clip", "twitch", "Ordne die Clips den Streams zu", pool.slice(0, 40).map((r) => [{ label: `„${r.title.trim()}“` }, P(r.player)!.name] as [QuizOpt, string]), 3, "/twitch/clips");
+  }
   topQ("laengster-stream", "twitch", "Wer hatte den längsten einzelnen Stream?", vods.rows.map((r) => [r.player, r.longest]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
   const SLOTS = [["m", "morgens (6–12 Uhr)"], ["d", "mittags (12–17 Uhr)"], ["a", "abends (17–22 Uhr)"], ["x", "nachts (22–6 Uhr)"]] as const;
+  {
+    const habit = vods.rows.filter((r) => P(r.player) && r.n >= 8).flatMap((r) => {
+      const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
+      return c[0][1] >= r.n * 0.5 && c[0][1] >= c[1][1] * 2 ? [[who(r.player), c[0][0].replace(/ \(.*/, "")] as [QuizOpt, string]] : [];
+    });
+    matchQ("match-uhrzeit", "twitch", "Ordne zu: Wann streamen sie meistens?", habit, 3, "/twitch");
+  }
   for (const r of sample(vods.rows.filter((r) => P(r.player) && r.n >= 8), 12)) {
     const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
     if (c[0][1] < r.n * 0.5 || c[0][1] < c[1][1] * 2) continue; // nur eindeutige Gewohnheiten
@@ -314,6 +409,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const r = [...m].filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
       if (r.length < 2 || r[0][1] < 3600) continue;
       const wrong = [...r.slice(1).map(([t]) => t), ...sample(known.map((x) => x.id), 8)].filter((t, i, a) => t !== pid && t !== r[0][0] && a.indexOf(t) === i).slice(0, 3);
+      notQ("nicht-gemeinsam", "twitch", pid, `Mit wem hat ${P(pid)!.name} NICHT gemeinsam gestreamt?`, r, (s) => hrs(s / 3600), `/spieler/${pid}`);
       out.push({ kind: "gemeinsam-partner", cat: "twitch", level: levelOf(r[0][1], r[1][1]), q: `Mit wem hat ${P(pid)!.name} am längsten gemeinsam gestreamt?`, about: about(pid), opts: [r[0][0], ...wrong].map((t) => who(t, hrs((m.get(t) ?? 0) / 3600))), more: `/spieler/${pid}` });
     }
   }
@@ -357,6 +453,10 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     }, []), num, "/youtube");
     const best = [...yt.videos].sort((a, b) => Number(b.views) - Number(a.views));
     titleQ("yt-titel", "youtube", (t) => `Wer hat das Video „${t}“ hochgeladen?`, best.map((v) => ({ player: v.player, title: v.title, value: `${num(Number(v.views))} Aufrufe` })), 4, "/youtube/videos");
+    {
+      const pool = best.filter((v) => P(v.player) && v.title.trim().length >= 8 && !named(v.player, v.title));
+      matchQ("match-video", "youtube", "Ordne die Videos zu", pool.slice(0, 40).map((v) => [{ label: `„${v.title.trim()}“` }, P(v.player)!.name] as [QuizOpt, string]), 3, "/youtube/videos");
+    }
     guessNum("summe-yt", "youtube", "Wie oft wurden alle CraftAttack-Videos zusammen angesehen?", best.reduce((s, v) => s + Number(v.views), 0), num, 3);
     if (best.length > 4) {
       const top = best[0];
@@ -381,6 +481,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const r = list.filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
       if (r.length < 4) continue;
       const opts = [r[0], ...sample(r.slice(1, 10), 3)];
+      notQ("nicht-voice", "voice", pid, `Mit wem war ${P(pid)!.name} NICHT im Voicechat?`, r, (s) => hrs(s / 3600), "/voicechat");
       out.push({ kind: "voice-partner", cat: "voice", level: levelOf(r[0][1], r[1][1]), q: `Mit wem war ${P(pid)!.name} am längsten im Voicechat?`, about: about(pid), opts: opts.map(([t, s]) => who(t, hrs(s / 3600))), more: `/voicechat` });
     }
   }
@@ -400,6 +501,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     for (const [pid, list] of sample([...meets].filter(([id, l]) => P(id) && l.length >= 4), 4)) {
       const r = list.filter(([t]) => P(t)).sort((a, b) => b[1] - a[1]);
       if (r.length < 4) continue;
+      notQ("nicht-treffen", "welt", pid, `Wen hat ${P(pid)!.name} in der Welt NIE getroffen?`, r, hrs, `/unterwegs?spieler=${pid}`);
       out.push({ kind: "treffen", cat: "welt", level: levelOf(r[0][1], r[1][1]), q: `Wen hat ${P(pid)!.name} in der Welt am häufigsten getroffen?`, about: about(pid), opts: [r[0], ...sample(r.slice(1, 10), 3)].map(([t, h]) => who(t, hrs(h))), more: `/unterwegs?spieler=${pid}` });
     }
     if (wt.meets.length > 4) {
@@ -420,6 +522,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     const quotes = cp.flatMap(([id, c]) =>
       c.some.filter((m) => m.x.length >= 18 && m.x.length <= 90 && m.x.includes(" ") && !/liege wie|lay like/i.test(m.x) && !named(id, m.x)).map((m) => ({ id, m })),
     );
+    matchQ("match-chat", "chat", "Ordne zu: Wer hat das geschrieben?", quotes.map(({ id, m }) => [{ label: `„${m.x}“` }, P(id)!.name] as [QuizOpt, string]), 3, "/ingame-chat");
     const used = new Set<string>();
     for (const { id, m } of sample(quotes, quotes.length)) {
       if (used.size >= 6) break;
