@@ -304,8 +304,9 @@ export async function CostreamSection({ params }: { params: Params }) {
         <p className="muted" style={{ marginBottom: 16 }}>
           {duration(Math.round(total))} gemeinsam live mit {num(partners.length)} {partners.length === 1 ? "Spieler" : "Spielern"}{" "}
           <Explain label="Woher die Daten kommen">
-            Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist. Der Tracker liest das seit 13.11.2026 jede Minute mit. Gezählt wird
-            nur die Zeit, in der beide wirklich live waren, ab 10 Minuten je Paar. Paare können sich überschneiden (zu dritt live zählt für jedes Paar).
+            Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist. Der Tracker liest das seit 13.11.2026 jede Minute mit. Davor ist es aus
+            Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Gezählt
+            wird nur die Zeit, in der beide wirklich live waren, ab 10 Minuten je Paar. Paare können sich überschneiden (zu dritt live zählt für jedes Paar).
           </Explain>
         </p>
         <ol className="st-board__list cs-list">
@@ -315,12 +316,14 @@ export async function CostreamSection({ params }: { params: Params }) {
                 className="st-board__row"
                 style={{ flex: 1 }}
                 href={playerHref(x.partner)}
-                title={`${nameOf(x.partner)}: ${duration(Math.round(x.seconds))} gemeinsam live · ${num(x.times)}× · zuletzt ${shortDate(new Date(x.last).toISOString())}`}
+                title={`${nameOf(x.partner)}: ${duration(Math.round(x.seconds))} gemeinsam live${x.estSeconds >= 60 ? `, davon ${duration(Math.round(x.estSeconds))} aus Clips geschätzt` : ""} · ${num(x.times)}× · zuletzt ${shortDate(new Date(x.last).toISOString())}`}
               >
                 <Head id={x.partner} uuid={state.players[x.partner]?.uuid} name={nameOf(x.partner)} decorative />
                 <span className="st-board__name">{nameOf(x.partner)}</span>
                 <span className="cs-bar" aria-hidden="true">
-                  <i style={{ width: `${Math.max(3, (x.seconds / max) * 100)}%` }} />
+                  <i style={{ width: `${Math.max(3, (x.seconds / max) * 100)}%` }}>
+                    {x.estSeconds > 0 && <b className="cs-bar__est" style={{ width: `${(x.estSeconds / x.seconds) * 100}%` }} />}
+                  </i>
                 </span>
                 <span className="st-board__val num">{duration(Math.round(x.seconds))}</span>
               </Link>

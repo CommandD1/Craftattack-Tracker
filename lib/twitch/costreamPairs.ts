@@ -9,7 +9,8 @@ import { createSwrCache } from "../core/swrCache";
  * um die Twitch-VODs, weil der Tracker nicht jeden Stream als Ereignis hat).
  */
 
-export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null };
+/** estimated: aus Clips geschätzt (vor der Live-Erfassung, lib/twitch/costreamEstimate.ts) */
+export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null; estimated?: boolean };
 
 const swr = createSwrCache("twitch/costreamPairs", { maxEntries: 2 });
 const TTL = 10 * 60_000;
@@ -76,8 +77,19 @@ async function liveSpans(): Promise<Map<string, Iv[]>> {
   return out;
 }
 
-/** Alle Abschnitte, in denen zwei Spieler gemeinsam live waren (a < b), zeitlich sortiert */
+/** Alle Abschnitte, in denen zwei Spieler gemeinsam live waren (a < b): live erfasst und davor aus Clips geschätzt */
 export function getCostreamSpans(): Promise<CostreamSpan[]> {
+  return swr("all", TTL, async () => {
+    const [live, { getCostreamEstimate }] = await Promise.all([getLiveCostreamSpans(), import("./costreamEstimate")]);
+    const est = await getCostreamEstimate().catch(() => null);
+    const out: CostreamSpan[] = [...live];
+    for (const s of est?.spans ?? []) if (s.kind === "clip") out.push({ a: s.a, b: s.b, from: s.from, to: s.to, host: null, estimated: true });
+    return out.sort((p, q) => p.from - q.from);
+  });
+}
+
+/** Nur live erfasste Abschnitte (seit 13.11.2026), zeitlich sortiert */
+export function getLiveCostreamSpans(): Promise<CostreamSpan[]> {
   return swr("spans", TTL, async () => {
     const db = await getDb();
     const [{ rows }, live] = await Promise.all([
@@ -109,13 +121,14 @@ export function getCostreamSpans(): Promise<CostreamSpan[]> {
 }
 
 /** Mit wem ein Spieler gemeinsam gestreamt hat: Partner, Sekunden, Anzahl Abschnitte, zuletzt; längste zuerst */
-export async function getCostreamPartners(id: string): Promise<{ partner: string; seconds: number; times: number; last: number }[]> {
-  const m = new Map<string, { partner: string; seconds: number; times: number; last: number }>();
+export async function getCostreamPartners(id: string): Promise<{ partner: string; seconds: number; estSeconds: number; times: number; last: number }[]> {
+  const m = new Map<string, { partner: string; seconds: number; estSeconds: number; times: number; last: number }>();
   for (const s of await getCostreamSpans()) {
     if (s.a !== id && s.b !== id) continue;
     const o = s.a === id ? s.b : s.a;
-    const e = m.get(o) ?? m.set(o, { partner: o, seconds: 0, times: 0, last: 0 }).get(o)!;
+    const e = m.get(o) ?? m.set(o, { partner: o, seconds: 0, estSeconds: 0, times: 0, last: 0 }).get(o)!;
     e.seconds += (s.to - s.from) / 1000;
+    if (s.estimated) e.estSeconds += (s.to - s.from) / 1000;
     e.times++;
     e.last = Math.max(e.last, s.to);
   }

@@ -13,7 +13,7 @@ import { findVodAt } from "@/lib/twitch/twitch";
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
 type Names = Record<string, { name: string; uuid: string }>;
-type Bar = { a: number; b: number; with: string[]; color: string; dim: boolean; vod: LiveVod | null; offset: number | null };
+type Bar = { a: number; b: number; with: string[]; color: string; dim: boolean; est: boolean; vod: LiveVod | null; offset: number | null };
 
 /** Feste Farbe je Runde (alle Beteiligten), damit dieselbe Runde in jeder Zeile gleich aussieht */
 function colorOf(ids: string[]): string {
@@ -44,10 +44,10 @@ export async function CostreamView({
   const to = Math.min(nav.to, now);
   const spans = (await getCostreamSpans()).filter((s) => s.from < to && s.to > nav.from && names[s.a] && names[s.b]);
   // Je Spieler: Abschnitte mit gleicher Runde zusammenlegen (Grenzen aller Paar-Abschnitte, dazwischen die Partner)
-  const per = new Map<string, { from: number; to: number; o: string }[]>();
+  const per = new Map<string, { from: number; to: number; o: string; est: boolean }[]>();
   for (const s of spans) {
     const a = Math.max(s.from, nav.from), b = Math.min(s.to, to);
-    for (const [x, o] of [[s.a, s.b], [s.b, s.a]]) (per.get(x) ?? per.set(x, []).get(x)!).push({ from: a, to: b, o });
+    for (const [x, o] of [[s.a, s.b], [s.b, s.a]]) (per.get(x) ?? per.set(x, []).get(x)!).push({ from: a, to: b, o, est: Boolean(s.estimated) });
   }
   const rows = await Promise.all(
     [...per].map(async ([id, list]) => {
@@ -55,11 +55,13 @@ export async function CostreamView({
       const bars: Omit<Bar, "vod" | "offset">[] = [];
       for (let i = 0; i + 1 < cuts.length; i++) {
         const a = cuts[i], b = cuts[i + 1];
-        const w = [...new Set(list.filter((l) => l.from <= a && l.to >= b).map((l) => l.o))].sort();
+        const here = list.filter((l) => l.from <= a && l.to >= b);
+        const w = [...new Set(here.map((l) => l.o))].sort();
         if (!w.length) continue;
+        const est = here.every((l) => l.est);
         const last = bars[bars.length - 1];
-        if (last && last.b === a && last.with.join() === w.join()) last.b = b;
-        else bars.push({ a, b, with: w, color: colorOf([id, ...w].sort()), dim: Boolean(player && id !== player && !w.includes(player)) });
+        if (last && last.b === a && last.with.join() === w.join() && last.est === est) last.b = b;
+        else bars.push({ a, b, with: w, est, color: colorOf([id, ...w].sort()), dim: Boolean(player && id !== player && !w.includes(player)) });
       }
       const login = logins[id];
       const withVod: Bar[] = await Promise.all(
@@ -102,6 +104,9 @@ export async function CostreamView({
         <li>
           <i className="legend__voice" /> gemeinsam live, Farbe = Runde
         </li>
+        <li title="Vor dem 13.11.: aus Clips geschätzt (wer in einem Clip mitstreamt; Wechsel in der Mitte zwischen zwei Clips)">
+          <i className="legend__voice legend__est" /> aus Clips geschätzt
+        </li>
         <li>
           <i className="legend__live" /> live
         </li>
@@ -122,14 +127,14 @@ export async function CostreamView({
                 {r.bars.map((v, k) => (
                   <GanttLiveSegment
                     key={`c${k}`}
-                    className="gantt__voice"
+                    className={`gantt__voice${v.est ? " gantt__voice--est" : ""}`}
                     vod={v.vod}
                     startOffset={v.offset}
                     start={v.a}
                     end={v.b}
                     style={{ left: `${pct(v.a)}%`, width: `${Math.max(0.3, pct(v.b) - pct(v.a))}%`, background: v.color, opacity: v.dim ? 0.3 : undefined }}
                     edge={edge(v.a, v.b)}
-                    tip={`${name(r.id)} · ${hm(v.a)}–${hm(v.b)} · ${duration((v.b - v.a) / 1000)} · mit ${v.with.map(name).join(", ")}`}
+                    tip={`${name(r.id)} · ${hm(v.a)}–${hm(v.b)} · ${duration((v.b - v.a) / 1000)} · mit ${v.with.map(name).join(", ")}${v.est ? " · aus Clips geschätzt" : ""}`}
                   />
                 ))}
               </div>
@@ -143,8 +148,9 @@ export async function CostreamView({
       <p className="muted" style={{ fontSize: "0.875rem", marginTop: 8 }}>
         <Play size={14} aria-hidden style={{ verticalAlign: -2 }} /> Klick auf einen Balken öffnet das VOD{" "}
         <Explain label="Woher die Daten kommen">
-          Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist; der Tracker liest das seit 13.11.2026 jede Minute mit. Gezählt wird nur
-          die Zeit, in der beide wirklich live waren.
+          Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist; der Tracker liest das seit 13.11.2026 jede Minute mit. Davor ist es aus
+          Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Gezählt
+          wird nur die Zeit, in der beide wirklich live waren.
         </Explain>
       </p>
     </div>

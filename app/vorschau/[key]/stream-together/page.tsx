@@ -6,7 +6,7 @@ import { Section } from "@/components/Section";
 import { Fig } from "@/components/Fig";
 import { PageSkeleton } from "@/components/Skeletons";
 import { previewGate } from "@/lib/preview/preview";
-import { getCostreamEstimate, type EstSpan } from "@/lib/preview/costreamEstimate";
+import { getCostreamEstimate, type EstSpan } from "@/lib/twitch/costreamEstimate";
 import { loadTracker } from "@/lib/core/data";
 import { headUrl, num } from "@/lib/ui/format";
 import "./st.css";

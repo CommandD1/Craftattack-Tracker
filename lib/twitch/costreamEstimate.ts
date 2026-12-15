@@ -1,10 +1,11 @@
 import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
-import { getCostreamSpans, intersect, merge, type Iv } from "../twitch/costreamPairs";
+import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs";
 
 /**
- * „Gemeinsam gestreamt“ aus Clips geschätzt (Vorschau), für die Zeit vor der Live-Erfassung (13.11.).
+ * „Gemeinsam gestreamt“ aus Clips geschätzt, für die Zeit vor der Live-Erfassung (13.11.). Über getCostreamSpans
+ * (estimated: true) auf Profil, Zeitstrahl und Verbindungen; Übersicht auf /vorschau/<key>/stream-together.
  *
  * Annahme (Nutzer 15.12.): Zeitraum = beide durchgehend live auf Twitch (VODs). Darin zählen alle geprüften Clips, auf
  * denen einer der beiden ist (eigener Kanal oder als Gast); Zustand = beide in derselben Stream-Together-Runde.
@@ -19,13 +20,13 @@ export type EstSpan = { a: string; b: string; from: number; to: number; clips: n
 export type CostreamEstimate = { spans: EstSpan[]; sessions: number; clips: number; liveFrom: number };
 
 const SEASON = "2026-10-10";
-const swr = createSwrCache("preview/costreamEstimate", { maxEntries: 1 });
+const swr = createSwrCache("twitch/costreamEstimate", { maxEntries: 1 });
 
 type Clip = { id: number; t: number; with: string[] };
 
 export function getCostreamEstimate(): Promise<CostreamEstimate> {
-  return swr("all", 15 * 60_000, async () => {
-    const live = await getCostreamSpans();
+  return swr("all", 6 * 3600_000, async () => {
+    const live = await getLiveCostreamSpans();
     const liveFrom = live.length ? Math.min(...live.map((s) => s.from)) : Date.now();
     const db = await getDb();
     const [clips, vods, ids] = await Promise.all([
