@@ -49,14 +49,13 @@ interface Index {
   ytLive: Map<string, Span[]>;
   ytExact: Map<string, Span[]>;
   ytTon: Map<string, { id: string; hits: AudioHit[] }[]>;
-  clips: Map<string, ClipAt[]>;
 }
 
 let cache: { at: number; p: Promise<Index> } | null = null;
 
 async function build(): Promise<Index> {
   const db = await getDb();
-  const [vods, yt, clips, audio] = await Promise.all([
+  const [vods, yt, audio] = await Promise.all([
     db.query<{ id: string; player: string; created_at: Date; duration_s: number; alive: boolean }>(
       `SELECT id, player, created_at, duration_s, fetched_at > now() - interval '30 hours' AS alive FROM twitch_vods`,
     ),
@@ -64,12 +63,9 @@ async function build(): Promise<Index> {
       `SELECT id, player, format, coalesce(live_start, vod_start) AS start, live_end AS end, duration_s, vod_how, twitch_vods FROM youtube_videos
         WHERE (format = 'livestream' AND live_start IS NOT NULL) OR (format = 'vod' AND vod_start IS NOT NULL) OR vod_how = 'ton'`,
     ),
-    db.query<{ player: string; url: string; created_at: Date; vod_id: string | null; vod_offset: number | null; duration: number | null; title: string; view_count: number }>(
-      `SELECT player, url, created_at, vod_id, vod_offset, duration, title, view_count FROM twitch_clips`,
-    ),
     getAudioUploads(),
   ]);
-  const ix: Index = { vods: new Map(), vodsOf: new Map(), ytLive: new Map(), ytExact: new Map(), ytTon: new Map(), clips: new Map() };
+  const ix: Index = { vods: new Map(), vodsOf: new Map(), ytLive: new Map(), ytExact: new Map(), ytTon: new Map() };
   const push = <T>(m: Map<string, T[]>, k: string, v: T) => (m.get(k) ?? m.set(k, []).get(k)!).push(v);
   for (const r of vods.rows) {
     const v = { id: r.id, player: r.player, start: r.created_at.getTime(), end: r.created_at.getTime() + r.duration_s * 1000, alive: r.alive };
@@ -83,13 +79,6 @@ async function build(): Promise<Index> {
     } else if (r.vod_how === "ton") {
       for (const x of audio[r.id]?.vods ?? []) if (x.hits.length) push(ix.ytTon, x.vod, { id: r.id, hits: x.hits });
     }
-  }
-  for (const r of clips.rows) {
-    const dur = (r.duration ?? 30) * 1000;
-    const v = r.vod_id ? ix.vods.get(r.vod_id) : undefined;
-    // Ohne VOD-Bezug: ein Clip wird kurz nach dem Moment erstellt
-    const start = v && r.vod_offset !== null ? v.start + r.vod_offset * 1000 : r.created_at.getTime() - dur;
-    push(ix.clips, r.player, { url: r.url, start, end: start + dur, title: r.title, views: r.view_count });
   }
   return ix;
 }
@@ -105,14 +94,39 @@ function index(): Promise<Index> {
 
 const cover = (list: Span[] | undefined, at: number, tol = 60_000) => list?.find((x) => at >= x.start - tol && at <= x.end + tol);
 
-/** Clips des Spielers, deren Stelle höchstens CLIP_WINDOW_MS von [a, b] entfernt ist, nach Zeit */
+/** Clips werden meist gleich, manchmal erst Tage später aus dem VOD erstellt */
+const CLIP_LATE_MS = 4 * 86400_000;
+
+/**
+ * Clips des Spielers, deren Stelle [a, b] berührt, nach Zeit. Nicht im Index (über 170.000 Clips sprengen den Speicher
+ * der Website), sondern je Abfrage über (player, created_at).
+ */
+async function loadClips(ix: Index, player: string, a: number, b: number): Promise<ClipAt[]> {
+  const rows = (
+    await (await getDb()).query<{ url: string; created_at: Date; vod_id: string | null; vod_offset: number | null; duration: number | null; title: string; view_count: number }>(
+      `SELECT url, created_at, vod_id, vod_offset, duration, title, view_count FROM twitch_clips
+        WHERE player = $1 AND created_at BETWEEN $2 AND $3`,
+      [player, new Date(a - 60_000), new Date(b + CLIP_LATE_MS)],
+    )
+  ).rows;
+  const out: ClipAt[] = [];
+  for (const r of rows) {
+    const dur = (r.duration ?? 30) * 1000;
+    const v = r.vod_id ? ix.vods.get(r.vod_id) : undefined;
+    // Ohne VOD-Bezug: ein Clip wird kurz nach dem Moment erstellt
+    const start = v && r.vod_offset !== null ? v.start + r.vod_offset * 1000 : r.created_at.getTime() - dur;
+    if (start + dur >= a && start <= b) out.push({ url: r.url, start, end: start + dur, title: r.title, views: r.view_count });
+  }
+  return out.sort((x, y) => x.start - y.start);
+}
+
+/** Clips des Spielers, deren Stelle [a, b] berührt, nach Zeit */
 export async function clipsBetween(player: string, a: number, b: number): Promise<ClipAt[]> {
-  const ix = await index();
-  return (ix.clips.get(player) ?? []).filter((c) => c.end >= a && c.start <= b).sort((x, y) => x.start - y.start);
+  return loadClips(await index(), player, a, b);
 }
 
 /** Alles außer Twitch für einen Spieler zu einem Zeitpunkt; `lead` = Sekunden Vorlauf, die schon im Zeitpunkt stecken */
-function fallback(ix: Index, player: string, at: number, lead: number): Moment | null {
+async function fallback(ix: Index, player: string, at: number, lead: number): Promise<Moment | null> {
   const live = cover(ix.ytLive.get(player), at);
   if (live) return { href: youtubeMomentUrl(live.id, (at - live.start) / 1000, 0), kind: "yt-live", label: "YouTube-Livestream" };
   const exact = cover(ix.ytExact.get(player), at, 0);
@@ -129,7 +143,7 @@ function fallback(ix: Index, player: string, at: number, lead: number): Moment |
   const t = at + lead * 1000;
   let best: ClipAt | null = null;
   let bestD = Infinity;
-  for (const c of ix.clips.get(player) ?? []) {
+  for (const c of await loadClips(ix, player, t - CLIP_WINDOW_MS, t + CLIP_WINDOW_MS)) {
     const d = Math.max(0, c.start - t, t - c.end);
     if (d > CLIP_WINDOW_MS) continue;
     if (d < bestD || (d === bestD && best && c.views > best.views)) [best, bestD] = [c, d];
