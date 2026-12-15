@@ -92,13 +92,14 @@ async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
   return (
     <>
       <PageHead eyebrow="Vorschau · Gemeinsam gestreamt" title="Stream Together aus Clips" tone="twitch">
-        <p>Live erfasst seit {dayLabel(liveDay)}; davor und in Lücken aus Clips geschätzt (erster bis letzter Clip einer Runde ±2 Min, nur solange beide live waren).</p>
+        <p>Live erfasst seit {dayLabel(liveDay)}, davor und in Lücken aus Clips geschätzt.</p>
       </PageHead>
       <Section tone="paper" tight>
-        <dl className="grid st-figs st-figs--5">
+        <dl className="grid st-figs st-figs--6">
           <Fig label="Live erfasst" tone="twitch" unit="h" hint="Minutengenau seit 13.11.">{hrs(ms("live"))}</Fig>
           <Fig label="Aus Clips geschätzt" tone="amethyst" unit="h" hint="Nur wo die Live-Erfassung nichts hat">{hrs(ms("clip"))}</Fig>
-          <Fig label="Paare" tone="grass" hint="Davon nur aus Clips bekannt">{`${num(pairs.size)} (${num(onlyClip)} neu)`}</Fig>
+          <Fig label="Paare" tone="grass" hint="Alle Paare, live erfasst oder geschätzt">{num(pairs.size)}</Fig>
+          <Fig label="Nur aus Clips" tone="amethyst" hint="Paare, die die Live-Erfassung nie gesehen hat">{num(onlyClip)}</Fig>
           <Fig label="Runden aus Clips" tone="gold" hint="Stream-Together-Runden mit mindestens zwei Spielern">{num(sessions)}</Fig>
           <Fig label="Clips mit Gästen" tone="diamond">{num(clips)}</Fig>
         </dl>
@@ -107,7 +108,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
       <Section title="Je Tag" id="tage" tone="white">
         <ul className="stt-legend">
           <li><i className="is-live" /> live erfasst</li>
-          <li><i className="is-clip" /> aus Clips geschätzt</li>
+          <li title="Folgen von Clips, auf denen beide zu sehen sind, ±2 Min; getrennt nach 60 Min ohne gemeinsamen Clip oder wenn einer ohne den anderen zu sehen ist; nur solange beide live waren">
+            <i className="is-clip" /> aus Clips geschätzt
+          </li>
         </ul>
         <svg className="stt-days" viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label="Stunden gemeinsam gestreamt je Tag">
           {all.map((d, i) => {
