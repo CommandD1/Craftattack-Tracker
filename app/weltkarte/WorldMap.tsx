@@ -291,10 +291,16 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
       <p className="wm-status" aria-live={running ? "off" : "polite"}>
         {selected ? (
           <>
-            <b>{selected.p.name}</b> · {selected.when} · {selected.pos} ·{" "}
-            <a href={`https://www.twitch.tv/videos/${selected.vod}?t=${hms(selected.off)}`} target="_blank" rel="noopener noreferrer">
-              Im VOD ansehen
-            </a>
+            <b>{selected.p.name}</b> · {selected.when} · {selected.pos}
+            {/* Punkte aus Live-Mitschnitten (Kanäle ohne VOD, ID live-…) haben kein VOD zum Verlinken */}
+            {!String(selected.vod).startsWith("live-") && (
+              <>
+                {" · "}
+                <a href={`https://www.twitch.tv/videos/${selected.vod}?t=${hms(selected.off)}`} target="_blank" rel="noopener noreferrer">
+                  Im VOD ansehen
+                </a>
+              </>
+            )}
           </>
         ) : here ? (
           <>

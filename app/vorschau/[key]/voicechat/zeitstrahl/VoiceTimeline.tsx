@@ -641,9 +641,11 @@ function Panel({
                     <span className="muted">
                       {hm(Math.floor(run[0] / 60))}–{hm(Math.floor((run[1] + 10) / 60))}
                     </span>{" "}
-                    <a href={`https://www.twitch.tv/videos/${run[3]}?t=${hms(sec)}`} target="_blank" rel="noopener noreferrer">
-                      ▶ VOD
-                    </a>
+                    {!String(run[3]).startsWith("live-") && (
+                      <a href={`https://www.twitch.tv/videos/${run[3]}?t=${hms(sec)}`} target="_blank" rel="noopener noreferrer">
+                        ▶ VOD
+                      </a>
+                    )}
                   </p>
                   <ol>
                     {heads.map((h, k) => {
