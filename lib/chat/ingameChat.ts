@@ -67,8 +67,8 @@ const M = processShared("chat/ingameChat", () => ({
   index: null as { mtime: number; data: ChatIndex | null } | null,
 }));
 export async function loadChatIndex(): Promise<ChatIndex | null> {
-  const mtime = await stat(join(DIR, "M.index.json")).then((s) => s.mtimeMs, () => 0);
-  if (M.index?.mtime !== mtime) M.index = { mtime, data: await read<ChatIndex>("M.index.json") };
+  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
+  if (M.index?.mtime !== mtime) M.index = { mtime, data: await read<ChatIndex>("index.json") };
   return M.index.data;
 }
 
