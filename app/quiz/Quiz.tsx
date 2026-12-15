@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { Crown, Flame, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
+import { CalendarDays, Crown, Flame, Share2, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
 import type { QuizCat, QuizQ } from "@/lib/quiz/quiz";
 import { headUrl } from "@/lib/ui/format";
+import { pickRound, ROUND, shuffle } from "@/lib/quiz/draw";
 
 /** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie. Keine Frage zweimal je Sitzung (sessionStorage ac.quiz.gesehen). */
 
-const ROUND = 12;
-const PER_LEVEL: Record<1 | 2 | 3, number> = { 1: 4, 2: 4, 3: 4 };
 const SECONDS = 20;
 /** Zuordnen/Sortieren braucht länger */
 const MATCH_SECONDS = 40;
@@ -31,14 +30,6 @@ const CAT: Record<QuizCat, { label: string; Icon: ComponentType<LucideProps> }> 
  */
 type Asked = { q: QuizQ; order: number[]; rorder: number[]; assign: (number | null)[]; right: number; picked: number | null; points: number; time: number };
 
-const shuffle = <T,>(a: T[]): T[] => {
-  const b = [...a];
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
-  }
-  return b;
-};
 
 /** Schon gestellte Fragen dieser Sitzung, bis der Tab geschlossen wird. Schlüssel: Fragetext + Antworten (ohne Reihenfolge), kurz gehasht */
 const SEEN_KEY = "ac.quiz.gesehen";
@@ -73,60 +64,54 @@ function drawFresh(pool: QuizQ[], seen: Set<string>): Asked[] {
     seen.clear();
     fresh = pool;
   }
-  const round = draw(fresh);
+  const round = toAsked(pickRound(fresh));
   for (const a of round) seen.add(qKey(a.q));
   writeSeen(seen);
   return round;
 }
 
-/** Runde ziehen: je Stufe einige Fragen, keine Fragenart doppelt, Bereiche möglichst verschieden */
-function draw(pool: QuizQ[]): Asked[] {
-  const kinds = new Set<string>();
-  const cats = new Map<QuizCat, number>();
-  const kindBase = (k: string) => k.replace(/-.*$/, "");
-  // Familien, von denen eine Runde möglichst nur eine Frage hat (Duell, Wert auswählen, Zuordnen, Sortieren, Wer nicht)
-  const FAMILY = new Set(["duell", "match", "sort", "nicht"]);
-  // Zahl-Fragen: mehrere je Runde, aber nicht zu viele
-  const ZAHL_MAX = 4;
-  const zahl = () => picked.filter((x) => kindBase(x.kind) === "zahl").length;
-  const picked: QuizQ[] = [];
-  const take = (q: QuizQ) => {
-    picked.push(q);
-    kinds.add(q.kind);
-    kinds.add(FAMILY.has(kindBase(q.kind)) ? kindBase(q.kind) : q.kind);
-    cats.set(q.cat, (cats.get(q.cat) ?? 0) + 1);
-  };
-  // jede Runde: eine Zuordnen-/Sortier-Frage, zwei Zahl-Fragen, eine „Wer nicht“-Frage
-  const count = new Map<number, number>();
-  for (const fam of [["match", "sort"], ["zahl"], ["zahl"], ["nicht"]]) {
-    const [q] = shuffle(pool.filter((x) => fam.includes(kindBase(x.kind)) && !picked.includes(x) && !kinds.has(x.kind)));
-    if (q) {
-      take(q);
-      count.set(q.level, (count.get(q.level) ?? 0) + 1);
-    }
+/** Tagesquiz: Ergebnis von heute und Tage-Serie (localStorage ac.quiz.tag) */
+const DAY_KEY = "ac.quiz.tag";
+type DayResult = { day: string; score: number; marks: string; streak: number };
+const berlinDay = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
+const readDay = (): DayResult | null => {
+  try {
+    return JSON.parse(localStorage.getItem(DAY_KEY) ?? "null") as DayResult | null;
+  } catch {
+    return null;
   }
-  for (const lv of [1, 2, 3] as const) {
-    const cand = shuffle(pool.filter((q) => q.level === lv));
-    let n = count.get(lv) ?? 0;
-    // erst neue Bereiche, dann den Rest
-    for (const pass of [0, 1, 2])
-      for (const q of cand) {
-        if (n >= PER_LEVEL[lv]) break;
-        if (picked.includes(q) || kinds.has(q.kind) || (FAMILY.has(kindBase(q.kind)) && kinds.has(kindBase(q.kind)) && pass < 2)) continue;
-        if (kindBase(q.kind) === "zahl" && zahl() >= ZAHL_MAX) continue;
-        if (pass === 0 && (cats.get(q.cat) ?? 0) > 0) continue;
-        if (pass === 1 && (cats.get(q.cat) ?? 0) > 2) continue;
-        take(q);
-        n++;
-      }
+};
+function saveDay(day: string, score: number, marks: string): DayResult {
+  const prev = readDay();
+  const yesterday = berlinDay(new Date(`${day}T12:00:00Z`).getTime() - 86_400_000);
+  const streak = prev?.day === day ? prev.streak : prev?.day === yesterday ? prev.streak + 1 : 1;
+  const res = { day, score, marks, streak };
+  try {
+    localStorage.setItem(DAY_KEY, JSON.stringify(res));
+  } catch {
+    /* gesperrt: dann ohne Merken */
   }
-  // zu wenig Fragen einer Stufe: auffüllen
-  for (const q of shuffle(pool)) {
-    if (picked.length >= ROUND) break;
-    if (!picked.includes(q) && !kinds.has(q.kind)) take(q);
+  return res;
+}
+const marksOf = (round: Asked[]) => round.map((a) => (a.picked === 0 ? "g" : a.right > 0 ? "y" : "r")).join("");
+const emoji = (marks: string) => [...marks].map((m) => (m === "g" ? "🟩" : m === "y" ? "🟨" : "🟥")).join("");
+
+async function share(res: DayResult) {
+  const text = `CraftAttack-Tagesquiz ${dayLabel(res.day)}\n${emoji(res.marks)}\n${res.score.toLocaleString("de-DE")} Punkte${res.streak > 1 ? ` · ${res.streak} Tage in Folge` : ""}`;
+  const url = `${location.origin}/quiz`;
+  try {
+    if (navigator.share) await navigator.share({ text, url });
+    else await navigator.clipboard.writeText(`${text}\n${url}`);
+    return true;
+  } catch {
+    return false;
   }
-  picked.sort((a, b) => a.level - b.level);
-  return picked.slice(0, ROUND).map((q) => {
+}
+
+/** Fragen → Spielzustand (Antworten gemischt) */
+function toAsked(qs: QuizQ[]): Asked[] {
+  return qs.map((q) => {
     const n = q.pairs?.length ?? 0;
     const idx = Array.from({ length: n }, (_, i) => i);
     return {
@@ -158,6 +143,16 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   const [sel, setSel] = useState<number | null>(null);
   const started = useRef(0);
   const seen = useRef<Set<string> | null>(null);
+  // Tagesquiz: daily = laufende Runde ist das Tagesquiz; today = Ergebnis von heute (falls gespielt)
+  const [daily, setDaily] = useState<string | null>(null);
+  const [today, setToday] = useState<DayResult | null>(null);
+  const [loadingDay, setLoadingDay] = useState(false);
+  const [shared, setShared] = useState(false);
+  useEffect(() => {
+    const d = readDay();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage erst im Browser
+    if (d?.day === berlinDay()) setToday(d);
+  }, []);
 
   const cur = round?.[at];
   const done = round && at >= round.length;
@@ -191,8 +186,29 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, round === null]);
 
+  async function startDaily() {
+    setLoadingDay(true);
+    try {
+      const res = await fetch("/api/quiz/tag", { cache: "no-store" });
+      if (!res.ok) return;
+      const d = (await res.json()) as { day: string; questions: QuizQ[] };
+      seen.current ??= readSeen();
+      for (const q of d.questions) seen.current.add(qKey(q));
+      writeSeen(seen.current);
+      setDaily(d.day);
+      setShared(false);
+      setRound(toAsked(d.questions));
+      setAt(0);
+      setSel(null);
+      setLeft(secsOf(d.questions[0]));
+    } finally {
+      setLoadingDay(false);
+    }
+  }
+
   function start() {
     seen.current ??= readSeen();
+    setDaily(null);
     setRound(drawFresh(pool, seen.current));
     setAt(0);
     setSel(null);
@@ -223,6 +239,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   }
 
   function next() {
+    if (daily && round && at + 1 >= round.length) setToday(saveDay(daily, round.reduce((s, a) => s + a.points, 0), marksOf(round)));
     setAt((x) => x + 1);
     setSel(null);
     setLeft(secsOf(round?.[at + 1]?.q));
@@ -275,9 +292,29 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
             <Flame size={18} aria-hidden /> Serie: ab 3 richtigen ×1,5, ab 5 ×2
           </li>
         </ul>
-        <button type="button" className="btn qz-go" onClick={start}>
-          Los geht&apos;s
-        </button>
+        <div className="qz-modes">
+          {today ? (
+            <div className="qz-today" title="Morgen gibt es neue Fragen">
+              <CalendarDays size={20} aria-hidden /> <b>{today.score.toLocaleString("de-DE")}</b>
+              <span className="qz-today__marks" aria-label="Ergebnis">{emoji(today.marks)}</span>
+              {today.streak > 1 && (
+                <span title="Tage in Folge">
+                  <Flame size={16} aria-hidden /> {today.streak}
+                </span>
+              )}
+              <button type="button" className="btn qz-share" onClick={async () => setShared(await share(today))} aria-label="Ergebnis teilen">
+                <Share2 size={16} aria-hidden /> {shared ? "Kopiert" : "Teilen"}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn qz-go" onClick={startDaily} disabled={loadingDay} title="Für alle dieselben 12 Fragen, jeden Tag neu">
+              <CalendarDays size={20} aria-hidden /> Tagesquiz
+            </button>
+          )}
+          <button type="button" className={`btn ${today ? "qz-go" : "qz-free"}`} onClick={start} title="Zufällige Fragen, so oft du willst">
+            Freies Spiel
+          </button>
+        </div>
         <p className="qz-pool">{pool.length} Fragen im Topf, jede Runde neu gemischt</p>
       </div>
     );
@@ -290,7 +327,18 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
         <Medal size={56} aria-hidden className={`qz-medal ${m.cls}`} />
         <h1>{score.toLocaleString("de-DE")} Punkte</h1>
         <p className="qz-sub">
+          {daily && (
+            <>
+              <CalendarDays size={16} aria-hidden /> Tagesquiz {dayLabel(daily)} ·{" "}
+            </>
+          )}
           {right} von {round.length} richtig · {m.name}
+          {daily && today && today.streak > 1 && (
+            <>
+              {" "}
+              · <Flame size={16} aria-hidden /> {today.streak} Tage
+            </>
+          )}
         </p>
         <ol className="qz-review">
           {round.map((a, i) => {
@@ -306,9 +354,16 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
             );
           })}
         </ol>
-        <button type="button" className="btn qz-go" onClick={start}>
-          <RotateCcw size={18} aria-hidden /> Nochmal
-        </button>
+        <div className="qz-modes">
+          {daily && today && (
+            <button type="button" className="btn qz-go" onClick={async () => setShared(await share(today))}>
+              <Share2 size={18} aria-hidden /> {shared ? "Kopiert" : "Teilen"}
+            </button>
+          )}
+          <button type="button" className={`btn ${daily ? "qz-free" : "qz-go"}`} onClick={start}>
+            <RotateCcw size={18} aria-hidden /> {daily ? "Freies Spiel" : "Nochmal"}
+          </button>
+        </div>
       </div>
     );
   }

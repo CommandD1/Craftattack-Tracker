@@ -31,6 +31,7 @@ löschen; `sessionStorage` verschwindet mit dem Schließen des Tabs.
 | `ac.scroll.v1` | sessionStorage | Pfad und Scroll-Position | Beim automatischen Aktualisieren (höchstens einmal pro Minute) bleibt die Position erhalten; wird danach sofort gelöscht | Sekunden | live |
 | `ac.adv.tab` | sessionStorage | Gewählter Reiter der Fortschritte im Spielerprofil | Bedienung | bis der Tab geschlossen wird | live |
 | `ac.quiz.gesehen` | sessionStorage | Kurze Kennungen der schon gestellten Quizfragen | Im Quiz kommt keine Frage zweimal, bis der Tab geschlossen wird | bis der Tab geschlossen wird | 15.12.2026 |
+| `ac.quiz.tag` | localStorage | Datum, Punkte und ✓/✗-Folge des letzten Tagesquiz, Tage in Folge | Tagesquiz nur einmal am Tag, Ergebnis teilen, Serie | bis zum Löschen | 15.12.2026 |
 | `ac.spieler` | localStorage | Kennung des zuletzt gewählten Spielers (z. B. `castcrafter`) | Der gewählte Spieler bleibt auf Zeitstrahl, Verbindungen und Zuschauer ausgewählt; „Alle Spieler“ löscht ihn | bis zum Löschen | 29.11.2026 |
 | `ca:besuch` | localStorage | Zwei Zeitpunkte: Ende des vorigen Besuchs, zuletzt aktiv | „Neu seit deinem letzten Besuch“: Zahl an „Verlauf“, Linie im Feed, „Neu für dich“ im Changelog; „Alles gesehen“ setzt ihn neu | bis zum Löschen | PR #130 (noch nicht live) |
 

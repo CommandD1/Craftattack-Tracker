@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "15.12.",
+    title: "Tagesquiz",
+    text: "Jeden Tag 12 neue Fragen, für alle gleich. Ergebnis als Kästchen teilen und Tage in Folge sammeln.",
+    href: "/quiz",
+  },
+  {
+    date: "15.12.",
     title: "Diabank",
     text: "Die Diamanten-Zahl ist der Kontostand der Diabank, kein Abbau. Überall so benannt.",
     href: "/bestenlisten",
