@@ -5,7 +5,7 @@ import { Crown, Flame, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play,
 import type { QuizCat, QuizQ } from "@/lib/quiz/quiz";
 import { headUrl } from "@/lib/ui/format";
 
-/** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie, ein 50:50-Joker. */
+/** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie. Keine Frage zweimal je Sitzung (sessionStorage ac.quiz.gesehen). */
 
 const ROUND = 12;
 const PER_LEVEL: Record<1 | 2 | 3, number> = { 1: 4, 2: 4, 3: 4 };
@@ -39,6 +39,45 @@ const shuffle = <T,>(a: T[]): T[] => {
   }
   return b;
 };
+
+/** Schon gestellte Fragen dieser Sitzung, bis der Tab geschlossen wird. Schlüssel: Fragetext + Antworten (ohne Reihenfolge), kurz gehasht */
+const SEEN_KEY = "ac.quiz.gesehen";
+const qKey = (q: QuizQ) => {
+  const s = [q.q, ...q.opts.map((o) => o.label).sort(), ...(q.pairs ?? []).map((p) => JSON.stringify(p)).sort()].join("\u0001");
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36) + s.length.toString(36);
+};
+const readSeen = (): Set<string> => {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+};
+const writeSeen = (seen: Set<string>) => {
+  try {
+    sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+  } catch {
+    /* Speicher voll oder gesperrt: dann nur innerhalb der Seite */
+  }
+};
+
+/**
+ * Runde aus den noch nicht gestellten Fragen ziehen. Reichen sie nicht mehr für eine volle Runde, beginnt der Topf von
+ * vorn (alle Fragen wieder frei).
+ */
+function drawFresh(pool: QuizQ[], seen: Set<string>): Asked[] {
+  let fresh = pool.filter((q) => !seen.has(qKey(q)));
+  if (fresh.length < ROUND * 2) {
+    seen.clear();
+    fresh = pool;
+  }
+  const round = draw(fresh);
+  for (const a of round) seen.add(qKey(a.q));
+  writeSeen(seen);
+  return round;
+}
 
 /** Runde ziehen: je Stufe einige Fragen, keine Fragenart doppelt, Bereiche möglichst verschieden */
 function draw(pool: QuizQ[]): Asked[] {
@@ -116,10 +155,9 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   const [round, setRound] = useState<Asked[] | null>(null);
   const [at, setAt] = useState(0);
   const [left, setLeft] = useState(SECONDS);
-  const [joker, setJoker] = useState(true);
-  const [hidden, setHidden] = useState<number[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const started = useRef(0);
+  const seen = useRef<Set<string> | null>(null);
 
   const cur = round?.[at];
   const done = round && at >= round.length;
@@ -154,10 +192,9 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   }, [at, round === null]);
 
   function start() {
-    setRound(draw(pool));
+    seen.current ??= readSeen();
+    setRound(drawFresh(pool, seen.current));
     setAt(0);
-    setJoker(true);
-    setHidden([]);
     setSel(null);
     setLeft(SECONDS);
   }
@@ -187,7 +224,6 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
 
   function next() {
     setAt((x) => x + 1);
-    setHidden([]);
     setSel(null);
     setLeft(secsOf(round?.[at + 1]?.q));
   }
@@ -211,11 +247,6 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
     setSel(free ?? null);
   }
 
-  function fifty() {
-    if (!cur || !joker || cur.picked !== null || cur.q.opts.length < 4) return;
-    setJoker(false);
-    setHidden(shuffle([1, 2, 3]).slice(0, 2));
-  }
 
   if (!round)
     return (
@@ -242,9 +273,6 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
           </li>
           <li>
             <Flame size={18} aria-hidden /> Serie: ab 3 richtigen ×1,5, ab 5 ×2
-          </li>
-          <li>
-            <b>50:50</b> einmal pro Runde
           </li>
         </ul>
         <button type="button" className="btn qz-go" onClick={start}>
@@ -374,9 +402,8 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
           {a.order.map((i) => {
             const o = q.opts[i];
             const state = open ? "" : i === 0 ? "is-right" : i === a.picked ? "is-wrong" : "is-dim";
-            const gone = open && hidden.includes(i);
             return (
-              <button key={i} type="button" className={`qz-opt ${state}${gone ? " is-gone" : ""}`} disabled={!open || gone} onClick={() => answer(i)}>
+              <button key={i} type="button" className={`qz-opt ${state}`} disabled={!open} onClick={() => answer(i)}>
                 {o.id && !q.face && (
                   <img src={head(o.id, o.uuid, 64)} alt="" width={40} height={40} />
                 )}
@@ -393,11 +420,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
             <button type="button" className="btn qz-next" disabled={a.assign.includes(null)} onClick={() => answer(1)}>
               Prüfen
             </button>
-          ) : open ? (
-            <button type="button" className="btn qz-joker" disabled={!joker || q.opts.length < 4} onClick={fifty}>
-              50:50
-            </button>
-          ) : (
+          ) : open ? null : (
             <span className={`qz-result ${a.picked === 0 ? "is-right" : "is-wrong"}`}>
               {a.picked === 0
                 ? `Richtig! +${a.points}`
