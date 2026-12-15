@@ -14,10 +14,10 @@ export type CostreamSpan = { a: string; b: string; from: number; to: number; hos
 const swr = createSwrCache("twitch/costreamPairs", { maxEntries: 2 });
 const TTL = 10 * 60_000;
 
-type Iv = [number, number];
+export type Iv = [number, number];
 
 /** Schnittmenge zweier sortierter Abschnittslisten */
-function intersect(x: Iv[], y: Iv[]): Iv[] {
+export function intersect(x: Iv[], y: Iv[]): Iv[] {
   const out: Iv[] = [];
   let i = 0, j = 0;
   while (i < x.length && j < y.length) {
@@ -30,7 +30,7 @@ function intersect(x: Iv[], y: Iv[]): Iv[] {
 }
 
 /** Sortierte, zusammengelegte Abschnitte */
-function merge(list: Iv[]): Iv[] {
+export function merge(list: Iv[]): Iv[] {
   list.sort((x, y) => x[0] - y[0]);
   const out: Iv[] = [];
   for (const [a, b] of list) {

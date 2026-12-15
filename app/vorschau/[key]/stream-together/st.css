@@ -1,0 +1,29 @@
+.stt-legend { display: flex; gap: 18px; list-style: none; padding: 0; margin: 0 0 10px; font-size: .9rem }
+.stt-legend i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px }
+.is-live { background: var(--twitch, #9146ff) }
+.is-clip { background: repeating-linear-gradient(45deg, var(--amethyst, #a46be0) 0 4px, color-mix(in srgb, var(--amethyst, #a46be0) 35%, transparent) 4px 8px) }
+.stt-days { width: 100%; height: auto; display: block }
+.stt-hit { fill: transparent }
+.stt-hit.is-pick { fill: color-mix(in srgb, var(--gold, #db3) 30%, transparent) }
+.stt-bar.is-live { fill: var(--twitch, #9146ff) }
+.stt-bar.is-clip { fill: var(--amethyst, #a46be0); opacity: .75 }
+.stt-tick { font-size: 11px; fill: currentColor; opacity: .7 }
+.stt-livefrom { stroke: var(--redstone, #c33); stroke-width: 2; stroke-dasharray: 4 3 }
+.stt-day { position: relative; padding-top: 22px }
+.stt-axis { position: absolute; top: 0; left: 260px; right: 0; height: 18px; font-size: 11px; opacity: .7 }
+.stt-axis span { position: absolute; transform: translateX(-50%) }
+.stt-row { display: grid; grid-template-columns: 260px 1fr; align-items: center; gap: 0; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); min-height: 30px }
+.stt-pair { display: flex; gap: 10px; font-size: .85rem; overflow: hidden; white-space: nowrap }
+.stt-pair a { display: inline-flex; align-items: center; gap: 4px }
+.stt-pair img { image-rendering: pixelated }
+.stt-track { position: relative; height: 16px; background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 8%, transparent) 0 1px, transparent 1px 12.5%) }
+.stt-span { position: absolute; top: 0; bottom: 0; min-width: 3px }
+.stt-table { width: 100%; border-collapse: collapse; font-size: .9rem }
+.stt-table th, .stt-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent) }
+.stt-table td:nth-child(n+2), .stt-table th:nth-child(n+2) { text-align: right }
+.stt-table tr.is-new td:first-child::after { content: " neu"; font-size: .75rem; color: var(--amethyst, #a46be0); font-weight: 700 }
+@media (max-width: 700px) {
+  .stt-row { grid-template-columns: 1fr }
+  .stt-axis { left: 0 }
+  .stt-pair { padding-top: 4px }
+}
