@@ -15,6 +15,7 @@ import { dayRange } from "@/lib/core/dayRange";
 import { Timelapse } from "@/components/Timelapse";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { findVodAt } from "@/lib/twitch/twitch";
+import { clipsBetween, vodsOverlapping } from "@/lib/media/moments";
 import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
 import type { LiveVod } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
@@ -82,11 +83,17 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         r.live.map(async ([a, b]) => {
           const tw = login ? await findVodAt(login, a).catch(() => null) : null;
           if (tw) return { vod: { kind: "twitch", id: tw.vodId } as LiveVod, offset: tw.offset };
-          return ytOver(r.id, a, b);
+          const yt = ytOver(r.id, a, b);
+          if (yt) return yt;
+          // Bei Twitch gelöscht: über /moment zum YouTube-Upload des VODs oder zu einem Clip ±5 Minuten
+          const gone = (await vodsOverlapping(r.id, a, b)).find((v) => a >= v.start - 60_000 && a <= v.end);
+          return gone ? { vod: { kind: "twitch", id: gone.id, gone: true } as LiveVod, offset: Math.max(0, (a - gone.start) / 1000) } : null;
         }),
       );
     }),
   );
+  // Clips je Spieler an diesem Tag: Markierungen auf den Live-Balken, Klick öffnet den Clip
+  const dayClips = await Promise.all((view === "online" ? rows : []).map((r) => clipsBetween(r.id, nav.from, nav.to)));
   // Streams nur auf YouTube (kein Twitch-Stream zur selben Zeit), auf den Tag zugeschnitten
   const ytOnly = rows.map((r) =>
     lives
@@ -262,6 +269,18 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
                         style={{ left: `${pct(a)}%`, width: `${Math.max(0.3, pct(b) - pct(a))}%` }}
                         edge={edge(a, b)}
                         tip={`${r.name} · live ${fmtSpan(a, b)} · ${duration((b - a) / 1000)}`}
+                      />
+                    ))}
+                    {dayClips[rowIndex]?.map((c, k) => (
+                      <a
+                        key={`c${k}`}
+                        className="gantt__clip"
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ left: `${pct(Math.max(nav.from, Math.min(nav.to, c.start)))}%` }}
+                        title={`Clip „${c.title}“ · ${time(new Date(c.start).toISOString())} Uhr · ${num(c.views)} Aufrufe`}
+                        aria-label={`Clip „${c.title}“ öffnen`}
                       />
                     ))}
                     {nowPct !== null && <span className="gantt__now" style={{ left: `${nowPct}%` }} />}

@@ -1,3 +1,4 @@
+import { momentHref } from "@/lib/media/momentHref";
 import "server-only";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -74,12 +75,14 @@ async function aliveVods(ids: string[]): Promise<Set<string>> {
   return new Set(r.rows.map((x) => x.id));
 }
 
-/** Je Liste von VOD-Stellen der erste Link, der noch geht */
+/** Je Liste von VOD-Stellen der erste Link, der noch geht; sind alle VODs weg, die erste Stelle über /moment (YouTube oder Clip) */
 export async function vodLinks(spots: VodSpot[][]): Promise<({ href: string; by: string } | null)[]> {
   const alive = await aliveVods([...new Set(spots.flat().map((s) => s[0]))]);
   return spots.map((list) => {
     const s = list.find(([id]) => alive.has(id));
-    return s ? { href: `https://www.twitch.tv/videos/${s[0]}?t=${s[1]}s`, by: s[2] } : null;
+    if (s) return { href: `https://www.twitch.tv/videos/${s[0]}?t=${s[1]}s`, by: s[2] };
+    const f = list.find(([id]) => !id.startsWith("live-"));
+    return f ? { href: momentHref(f[0], f[1]), by: f[2] } : null;
   });
 }
 

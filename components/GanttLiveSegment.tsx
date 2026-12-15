@@ -1,5 +1,7 @@
 "use client";
 
+import { momentHref } from "@/lib/media/momentHref";
+
 import { useState } from "react";
 import type { CSSProperties, MouseEvent, PointerEvent } from "react";
 
@@ -7,6 +9,8 @@ import type { CSSProperties, MouseEvent, PointerEvent } from "react";
 export interface LiveVod {
   kind: "twitch" | "youtube";
   id: string;
+  /** Twitch-VOD gelöscht: der Link (/moment) öffnet den YouTube-Upload oder einen Clip in der Nähe */
+  gone?: boolean;
 }
 
 interface Props {
@@ -27,10 +31,7 @@ interface Props {
 function vodUrl(vod: LiveVod, offset: number) {
   const seconds = Math.max(0, Math.floor(offset));
   if (vod.kind === "youtube") return `https://www.youtube.com/watch?v=${encodeURIComponent(vod.id)}&t=${seconds}s`;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainder = seconds % 60;
-  return `https://www.twitch.tv/videos/${encodeURIComponent(vod.id)}?t=${hours}h${minutes}m${remainder}s`;
+  return momentHref(vod.id, seconds);
 }
 
 export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, tip, youtube, className }: Props) {
@@ -57,7 +58,7 @@ export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, ti
     window.open(vodUrl(vod, offsetAtRatio(ratio)), "_blank", "noopener,noreferrer");
   };
   const currentTip = cursorTime ? `${tip} · ${onYt ? "YouTube" : "VOD"} ${cursorTime}` : tip;
-  const target = onYt ? "Auf YouTube" : "Im VOD";
+  const target = onYt ? "Auf YouTube" : vod.gone ? "VOD gelöscht – YouTube-Upload oder Clip" : "Im VOD";
 
   return (
     <a

@@ -1,5 +1,7 @@
 "use client";
 
+import { momentHref } from "@/lib/media/momentHref";
+
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
 import { timeFmt, hourFmt } from "@/lib/ui/dateFormats";
 import { niceTicks } from "@/lib/ui/chartScale";
@@ -175,8 +177,7 @@ export function openTab(url: string) {
 }
 
 export function vodUrl(v: ViewVod, at: number, leadS = VOD_LEAD_S) {
-  const o = Math.max(0, Math.floor((at - v.vodStart) / 1000) - leadS);
-  return `https://www.twitch.tv/videos/${encodeURIComponent(v.vodId)}?t=${Math.floor(o / 3600)}h${Math.floor((o % 3600) / 60)}m${o % 60}s`;
+  return momentHref(v.vodId, Math.floor((at - v.vodStart) / 1000) - leadS, leadS);
 }
 
 /** Ab dieser Bedeutung steht der Regler anfangs (die wichtigen Ereignisse) */

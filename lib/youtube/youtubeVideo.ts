@@ -44,7 +44,7 @@ const NEAR_S = 8;
 const MAYBE_N = 5;
 
 /** Stelle im Video zu einer Stelle im Stream; null, wenn sie vielleicht herausgeschnitten ist */
-function placeInVideo(hits: AudioHit[], s: number): number | null {
+export function placeInVideo(hits: AudioHit[], s: number): number | null {
   for (let i = 0; i < hits.length; i++) {
     const [a, b] = hits[i];
     if (s >= b - NEAR_S / 2 && s <= b + 10 + NEAR_S / 2) return a + s - b;

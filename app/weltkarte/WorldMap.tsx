@@ -1,5 +1,7 @@
 "use client";
 
+import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
+
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
 import { MousePointerClick, Move, ZoomIn } from "lucide-react";
 import { Head } from "@/components/Head";
@@ -29,7 +31,6 @@ const SPEEDS = [
   { key: "3600", label: "1 h/s" },
 ] as const;
 const DAY = 86_400;
-const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${Math.floor(s % 60)}s`;
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
 export function WorldMap({ endpoint, n, days, until: last, vods, players, initial, world }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string; /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */ world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null }) {
@@ -225,7 +226,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   const info = (i: number) => {
     if (!points || i < 0) return null;
     const p = players[points.player[i]], [vod, t0] = vods[points.vod[i]];
-    return { p, vod, off: Math.max(0, points.t[i] - t0), when: dayTimeFmt.format(points.t[i] * 1000), pos: `${points.x[i]}, ${points.y[i]}, ${points.z[i]}` };
+    return { p, vod, off: Math.max(0, points.t[i] - t0), at: points.t[i] * 1000, when: dayTimeFmt.format(points.t[i] * 1000), pos: `${points.x[i]}, ${points.y[i]}, ${points.z[i]}` };
   };
   const hovered = info(hover), selected = info(sel);
 
@@ -292,15 +293,18 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
         {selected ? (
           <>
             <b>{selected.p.name}</b> · {selected.when} · {selected.pos}
-            {/* Punkte aus Live-Mitschnitten (Kanäle ohne VOD, ID live-…) haben kein VOD zum Verlinken */}
-            {!String(selected.vod).startsWith("live-") && (
-              <>
+            {/* Über /moment: VOD, sonst YouTube oder Clip; Live-Mitschnitte (Kanäle ohne VOD, ID live-…) nur über Spieler + Zeit */}
+            <>
                 {" · "}
-                <a href={`https://www.twitch.tv/videos/${selected.vod}?t=${hms(selected.off)}`} target="_blank" rel="noopener noreferrer">
-                  Im VOD ansehen
+                <a
+                  href={String(selected.vod).startsWith("live-") ? momentHrefAt(selected.p.id, selected.at) : momentHref(String(selected.vod), selected.off)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Twitch-VOD, sonst YouTube oder Clip"
+                >
+                  Ansehen
                 </a>
               </>
-            )}
           </>
         ) : here ? (
           <>

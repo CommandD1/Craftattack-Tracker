@@ -184,7 +184,15 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
     ? { href: ytUrl, title: e.type === "youtube_stream_start" || e.type === "youtube_stream_end" ? "Livestream auf YouTube ansehen" : "Auf YouTube ansehen", live: false, youtube: true }
     : ytMoment && !liveUrl
       ? { href: ytMoment, title: "Diesen Moment im YouTube-Livestream ansehen", live: false, youtube: true }
-      : liveUrl ? { href: liveUrl, title: "Läuft gerade – Stream auf Twitch ansehen", live: true } : vod ? { href: vod, title: e.type === "clip" ? "Clip auf Twitch ansehen" : e.type === "death" || e.type === "chat" ? "Diesen Moment im VOD ansehen" : "Aufzeichnung auf Twitch ansehen", live: false } : null;
+      : liveUrl
+        ? { href: liveUrl, title: "Läuft gerade – Stream auf Twitch ansehen", live: true }
+        : vod
+          ? {
+              href: vod,
+              title: `${e.type === "clip" ? "Clip auf Twitch ansehen" : e.type === "death" || e.type === "chat" ? "Diesen Moment im VOD ansehen" : "Aufzeichnung auf Twitch ansehen"}${vod.startsWith("/moment") ? " – ist es gelöscht: YouTube oder Clip" : ""}`,
+              live: false,
+            }
+          : null;
   const isShared = e.type === "shared_chat_start" || e.type === "shared_chat_end";
   const withHead = Boolean(e.player) && !SERVER_TYPES.has(e.type) && !isShared;
   // Geteilter Chat: Köpfe aller beteiligten Spieler (höchstens vier), auf jeder Seite
