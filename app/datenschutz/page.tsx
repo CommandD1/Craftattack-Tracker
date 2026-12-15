@@ -254,8 +254,8 @@ export default function Datenschutz() {
                 hast)
               </li>
               <li>
-                <code>ac.scroll.v1</code>, <code>ac.adv.tab</code>: Scrollposition beim automatischen Aktualisieren und
-                gewählter Reiter, nur bis zum Schließen des Tabs
+                <code>ac.scroll.v1</code>, <code>ac.adv.tab</code>, <code>ac.quiz.gesehen</code>: Scrollposition beim
+                automatischen Aktualisieren, gewählter Reiter und schon gestellte Quizfragen, nur bis zum Schließen des Tabs
               </li>
               <li>
                 <code>ac.spieler</code>: der zuletzt gewählte Spieler, damit er auf Zeitstrahl, Verbindungen und Zuschauer
