@@ -221,7 +221,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           {named.length > 0 && (
             <>
               <h3 className="t-3">Benannte Wesen und Gäste</h3>
-              <p className="td-note">Tiere und Monster mit Namensschild, oder Spieler, die nicht auf der offiziellen Liste stehen.</p>
+              <p className="td-note" title="Tiere und Monster mit Namensschild, oder Spieler, die nicht auf der offiziellen Liste stehen">Namensschild oder nicht auf der Liste</p>
               <ol className="td-list">
                 {named.map(([m, n]) => (
                   <li key={m}>

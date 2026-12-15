@@ -146,11 +146,10 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
     <>
       <PageHead eyebrow="Offizielle Termine" title="Events">
         <p>
-          Was auf dem Server geplant ist und wann. Die Termine kommen von der{" "}
-          <a href="https://craftattack.one/events/" target="_blank" rel="noopener">
+          Termine der{" "}
+          <a href="https://craftattack.one/events/" target="_blank" rel="noopener" title="Stündlich abgeglichen">
             offiziellen Events-Seite
-          </a>{" "}
-          und werden stündlich abgeglichen.
+          </a>
           {fetchedAt && <span className="muted"> Stand: {ago(fetchedAt)}.</span>}
         </p>
         {mark && (

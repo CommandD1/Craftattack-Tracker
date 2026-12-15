@@ -120,15 +120,15 @@ function StreamDays({ data, href, active }: { data: TwDay[]; href: (day: string)
       {hasFill && (
         <span>
           <i className="tw-chart__fillon" />
-          <i className="tw-chart__filloff" /> aus VODs ergänzt, wo der Tracker nichts aufgezeichnet hat (auf dem Server laut Titel / daneben)
+          <i className="tw-chart__filloff" /> <span title="Aus VODs ergänzt, wo der Tracker nichts aufgezeichnet hat (auf dem Server laut Titel / daneben)">aus VODs</span>
         </span>
       )}
       <span>
-        <i className="yt-legend__line tw-legend__avg" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(lineMax(avg))})
+        <i className="yt-legend__line tw-legend__avg" /> <span title={`Ø Zuschauer auf dem Server, eigene Skala bis ${num(lineMax(avg))}`}>Ø Zuschauer</span>
       </span>
       {data.some((d) => d.est) && (
         <span>
-          <i className="tw-legend__est" /> Ø teils geschätzt (Zuschauer in Tracker-Lücken aus dem Schnitt)
+          <i className="tw-legend__est" /> <span title="Zuschauer in Tracker-Lücken aus dem Schnitt">teils geschätzt</span>
         </span>
       )}
       <span>Tag anklicken für seine Streams</span>
@@ -170,14 +170,14 @@ function HourChart({ data, gaps }: { data: TwDay[]; gaps: { a: number; b: number
         {data.map((d, i) => (d.avg !== null ? <circle key={i} className={dotClass(d)} cx={i * bw + bw / 2} cy={y(d.avg, maxAvg)} r={4} /> : null))}
       </svg>
       <figcaption className="yt-legend">
-        <span>Balken: Stream-Zeit je Stunde (voll = 60 Min. eines Streamers)</span>
+        <span title="Voll = 60 Minuten eines Streamers">Balken: Stream-Zeit je Stunde</span>
         {gaps.length > 0 && (
           <span>
             <i className="tw-chart__gap" /> {gaps.map((g) => g.label).join(", ")}: Stunden schraffiert aus den VODs
           </span>
         )}
         <span>
-          <i className="tw-legend__dot" /> Ø Zuschauer auf dem Server (eigene Skala, max. {num(Math.round(maxAvg))})
+          <i className="tw-legend__dot" /> <span title={`Ø Zuschauer auf dem Server, eigene Skala bis ${num(Math.round(maxAvg))}`}>Ø Zuschauer</span>
         </span>
       </figcaption>
     </figure>
@@ -562,7 +562,7 @@ function GewaehlterTag({ v }: { v: TwitchView }) {
             </Link>
           </div>
         </div>
-        <p className="yt-lead">Stream-Stunden je Stunde des Tages (deutsche Zeit) und die Streams, die an diesem Tag liefen.</p>
+        <p className="yt-lead">Stream-Stunden je Stunde (deutsche Zeit)</p>
         <HourChart data={dayHours} gaps={dayGaps} />
         {dayStreams.some((x) => !inDay(x.start)) && (
           <p className="tw-est">

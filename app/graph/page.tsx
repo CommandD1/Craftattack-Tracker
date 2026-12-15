@@ -27,7 +27,7 @@ async function Graph(props: PageProps<"/graph">) {
       <section className="block page-head page-head--compact" data-tone="ender">
         <div className="wrap">
           <h1 className="t-1">Graph</h1>
-          <p>Jede Kennzahl, jeder Rang und jeder Block – für den Server oder einzelne Spieler. Der Link lässt sich teilen.</p>
+          <p title="Der Link lässt sich teilen">Jede Kennzahl, jeder Rang, jeder Block – Server oder Spieler</p>
         </div>
       </section>
       <Section tone="paper" tight>

@@ -136,8 +136,8 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
     <>
       <PageHead eyebrow="Ein Tag auf dem Server" title="Zeitstrahl">
         <p>
-          Wer an diesem Tag wann auf dem Server, live und im Voicechat war – im Zeitraffer und als Balken.
-          {nav.dataFrom && <> Daten an diesem Tag ab {time(new Date(nav.dataFrom).toISOString())} Uhr.</>}
+          Server, live und Voicechat an einem Tag
+          {nav.dataFrom && <> · Daten ab {time(new Date(nav.dataFrom).toISOString())} Uhr</>}
         </p>
       </PageHead>
 
@@ -177,7 +177,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         <div className="box" data-tone="white" id="zeitraffer" style={{ marginBottom: 24 }}>
           <div className="stat-card__head">
             <h3 className="t-3">Zeitraffer</h3>
-            <p className="muted">Alle fünf Minuten ein Bild. Abspielen oder mit dem Regler durch den Tag ziehen.</p>
+            <p className="muted" title="Abspielen oder mit dem Regler durch den Tag ziehen">Ein Bild je 5 Minuten</p>
           </div>
           {lapse && <Timelapse data={lapse} />}
         </div>

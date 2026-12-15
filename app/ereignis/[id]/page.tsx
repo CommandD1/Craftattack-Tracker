@@ -588,8 +588,8 @@ function PaarVerlauf({ v }: { v: DetailView }) {
           ].map((side) => (
             <div className="box" data-tone="white" key={side.id}>
               <h3 className="t-3">{side.text}</h3>
-              <p className="muted" style={{ marginBottom: 8 }}>
-                … jemandem bzw. von jemandem, je Tag ({num(side.days.reduce((s, x) => s + x.n, 0))} insgesamt). Klick öffnet das erste des Tages.
+              <p className="muted" style={{ marginBottom: 8 }} title="Je Tag; Klick öffnet das erste des Tages">
+                {num(side.days.reduce((s, x) => s + x.n, 0))} insgesamt
               </p>
               <EventOccurrences
                 points={side.days.map((x, i) => [Date.parse(`${x.day}T12:00:00Z`), x.n, -1, i] as [number, number, number, number])}
@@ -604,10 +604,12 @@ function PaarVerlauf({ v }: { v: DetailView }) {
           ))}
         </div>
         <div className="box" data-tone="white">
-          <h3 className="t-3">Wer → wen</h3>
-          <p className="muted" style={{ marginBottom: 8 }}>
-            {pair.noun} zwischen allen Spielern: Zeilen geben, Spalten bekommen, Kreisfläche = Anzahl. Ring: {pname(pair.giver)} → {pname(pair.receiver)}, gestrichelt: zurück.
-          </p>
+          <h3 className="t-3" style={{ marginBottom: 8 }}>
+            Wer → wen{" "}
+            <Explain>
+              {pair.noun} zwischen allen Spielern: Zeilen geben, Spalten bekommen, Kreisfläche = Anzahl. Ring: {pname(pair.giver)} → {pname(pair.receiver)}, gestrichelt: zurück.
+            </Explain>
+          </h3>
           <PairMatrix matrix={pair.matrix} names={names} giver={pair.giver} receiver={pair.receiver} hrefBase={detailBase} noun={pair.noun} />
         </div>
       </>
@@ -656,8 +658,8 @@ function Haeufigkeit({ v }: { v: DetailView }) {
         {e.player && d.frequency.mine.length > 0 && (
           <div className="box" data-tone="white">
             <h3 className="t-3">Wann noch bei {name}</h3>
-            <p className="muted" style={{ marginBottom: 8 }}>
-              „{label}“ von {name} je Tag ({num(d.frequency.mine.reduce((s, x) => s + x.n, 0))} insgesamt) – alle gleich stark, deshalb zählt, wie oft. Klick öffnet das erste des Tages.
+            <p className="muted" style={{ marginBottom: 8 }} title="Je Tag – alle gleich stark, deshalb zählt, wie oft. Klick öffnet das erste des Tages.">
+              {num(d.frequency.mine.reduce((s, x) => s + x.n, 0))} insgesamt
             </p>
             <EventOccurrences
               points={d.frequency.mine.map((x, i) => [Date.parse(`${x.day}T12:00:00Z`), x.n, -1, i] as [number, number, number, number])}
@@ -671,10 +673,12 @@ function Haeufigkeit({ v }: { v: DetailView }) {
           </div>
         )}
         <div className="box" data-tone="white">
-          <h3 className="t-3">Bei allen Spielern</h3>
-          <p className="muted" style={{ marginBottom: 8 }}>
-            Wie oft die {num(d.frequency.players.length)} aktivsten Spieler „{label}“ hatten, je Tag; Kreisfläche = Anzahl{e.player ? `, Ring: ${name} an diesem Tag` : ""}.
-          </p>
+          <h3 className="t-3" style={{ marginBottom: 8 }}>
+            Bei allen Spielern{" "}
+            <Explain>
+              Wie oft die {num(d.frequency.players.length)} aktivsten Spieler „{label}“ hatten, je Tag; Kreisfläche = Anzahl{e.player ? `, Ring: ${name} an diesem Tag` : ""}.
+            </Explain>
+          </h3>
           <EventMatrix
             players={d.frequency.players.map((pid) => [pid, state.players[pid]?.name ?? pid, state.players[pid]?.uuid ?? ""] as [string, string, string])}
             days={d.frequency.days}
@@ -692,7 +696,10 @@ function Haeufigkeit({ v }: { v: DetailView }) {
         <div className="box" data-tone="white">
           <h3 className="t-3">Wann noch bei {name}</h3>
           <p className="muted" style={{ marginBottom: 8 }}>
-            Jedes „{label}“ von {name} in der Staffel{d.mine.partial ? " (die neuesten)" : ""}; je höher, desto stärker. Dieses ist das {num(d.mine.rank)}.-stärkste von {num(d.mine.total)}.
+            Platz {num(d.mine.rank)} von {num(d.mine.total)}{" "}
+            <Explain>
+              Jedes „{label}“ von {name} in der Staffel{d.mine.partial ? " (die neuesten)" : ""}; je höher, desto stärker.
+            </Explain>
           </p>
           <EventOccurrences points={d.mine.points} ids={d.mine.ids} who={[]} current={e.id} hrefBase={detailBase} format={intensityFormat} label={`Alle „${label}“ von ${name} in der Staffel`} />
         </div>
@@ -702,14 +709,17 @@ function Haeufigkeit({ v }: { v: DetailView }) {
           <>
             <h3 className="t-3">Verlauf dieses Rekords</h3>
             <p className="muted" style={{ marginBottom: 8 }}>
-              Jeder neue Rekord „{String(e.meta?.label ?? label)}“ der Staffel ({num(d.all.total)}), Höhe = Rekordwert. Klick öffnet ihn.
+              {num(d.all.total)} Rekorde <Explain>Jeder neue Rekord „{String(e.meta?.label ?? label)}“ der Staffel, Höhe = Rekordwert. Klick öffnet ihn.</Explain>
             </p>
           </>
         ) : (
           <>
             <h3 className="t-3">Bei allen Spielern</h3>
             <p className="muted" style={{ marginBottom: 8 }}>
-              Die {num(d.all.points.length)} stärksten „{label}“ von {num(playersWithSame)} Spielern, die 60 stärksten mit Kopf. Dieses ist auf Platz {num(d.all.rank)} von {num(d.all.total)}.
+              Platz {num(d.all.rank)} von {num(d.all.total)}{" "}
+              <Explain>
+                Die {num(d.all.points.length)} stärksten „{label}“ von {num(playersWithSame)} Spielern, die 60 stärksten mit Kopf.
+              </Explain>
             </p>
           </>
         )}
@@ -775,7 +785,7 @@ function SonstPassiert({ v }: { v: DetailView }) {
     <div className="box" data-tone="white">
       <h3 className="t-3">Was sonst passierte</h3>
       <p className="muted" style={{ marginBottom: 8 }}>
-        Ereignisse anderer Spieler 15 Minuten davor bis 15 Minuten danach, der Reihe nach ({num(d.around.length)}).
+        <span title="Ereignisse anderer Spieler 15 Minuten davor bis 15 Minuten danach">± 15 Minuten</span> · {num(d.around.length)}
       </p>
       <ShowMore height={700} label="Ereignisse">
         <EventFeed events={d.around} isShown={isShown} hrefFor={href} empty="Sonst passierte in dieser Zeit nichts." />

@@ -242,7 +242,7 @@ function Titel({ v }: { v: WrappedView }) {
       <div className="wr-hero__text">
         <p className="eyebrow">Staffel-Rückblick · CraftAttack 14</p>
         <h1 className="t-2">{p.name}</h1>
-        <p>Dabei seit {dMonthFmt.format(new Date(firstAt))}. Alles, was der Tracker bis heute mitbekommen hat, im Vergleich mit allen anderen Spielern.</p>
+        <p title="Alles, was der Tracker bis heute mitbekommen hat">Dabei seit {dMonthFmt.format(new Date(firstAt))} · im Vergleich mit allen</p>
       </div>
       <div className="wr-actions">
         <Link className="btn btn--small" data-tone="white" href={href}>

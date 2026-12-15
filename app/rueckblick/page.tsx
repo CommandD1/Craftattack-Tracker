@@ -165,7 +165,7 @@ async function Rueckblick() {
           <p className="eyebrow">Staffel-Rückblick</p>
           <h1 className="t-2">CraftAttack 14 in Zahlen</h1>
           <p>
-            {num(v.days)} Tage seit dem Start am {dMonthFmt.format(new Date(SEASON_START_MS))}, {num(v.active)} Spieler. Alles, was der Tracker bis heute mitbekommen hat.
+            {num(v.days)} Tage seit {dMonthFmt.format(new Date(SEASON_START_MS))} · {num(v.active)} Spieler
           </p>
         </div>
         <div className="wr-actions">
