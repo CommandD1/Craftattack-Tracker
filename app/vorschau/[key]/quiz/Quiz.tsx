@@ -10,6 +10,9 @@ import { headUrl } from "@/lib/ui/format";
 const ROUND = 12;
 const PER_LEVEL: Record<1 | 2 | 3, number> = { 1: 4, 2: 4, 3: 4 };
 const SECONDS = 20;
+/** Zuordnen/Sortieren braucht länger */
+const MATCH_SECONDS = 40;
+const secsOf = (q: QuizQ | undefined) => (q?.pairs ? MATCH_SECONDS : SECONDS);
 
 const CAT: Record<QuizCat, { label: string; Icon: ComponentType<LucideProps> }> = {
   server: { label: "Server", Icon: Pickaxe },
@@ -22,7 +25,11 @@ const CAT: Record<QuizCat, { label: string; Icon: ComponentType<LucideProps> }> 
   chat: { label: "Ingame-Chat", Icon: MessageSquare },
 };
 
-type Asked = { q: QuizQ; order: number[]; picked: number | null; points: number; time: number };
+/**
+ * picked: null = offen, 0 = richtig, sonst falsch (-1 = Zeit um). Zuordnen: order = Reihenfolge links, rorder = rechts,
+ * assign[links] = gewählter rechter Index (richtig, wenn gleich), right = Anzahl richtiger Paare
+ */
+type Asked = { q: QuizQ; order: number[]; rorder: number[]; assign: (number | null)[]; right: number; picked: number | null; points: number; time: number };
 
 const shuffle = <T,>(a: T[]): T[] => {
   const b = [...a];
@@ -38,11 +45,13 @@ function draw(pool: QuizQ[]): Asked[] {
   const kinds = new Set<string>();
   const cats = new Map<QuizCat, number>();
   const kindBase = (k: string) => k.replace(/-.*$/, "");
+  // Familien, von denen eine Runde möglichst nur eine Frage hat (Duell, Wert auswählen, Zuordnen, Sortieren, Wer nicht)
+  const FAMILY = new Set(["duell", "wert", "match", "sort", "nicht"]);
   const picked: QuizQ[] = [];
   const take = (q: QuizQ) => {
     picked.push(q);
     kinds.add(q.kind);
-    kinds.add(kindBase(q.kind) === "duell" ? "duell" : q.kind);
+    kinds.add(FAMILY.has(kindBase(q.kind)) ? kindBase(q.kind) : q.kind);
     cats.set(q.cat, (cats.get(q.cat) ?? 0) + 1);
   };
   for (const lv of [1, 2, 3] as const) {
@@ -52,7 +61,7 @@ function draw(pool: QuizQ[]): Asked[] {
     for (const pass of [0, 1, 2])
       for (const q of cand) {
         if (n >= PER_LEVEL[lv]) break;
-        if (picked.includes(q) || kinds.has(q.kind) || (kindBase(q.kind) === "duell" && kinds.has("duell") && pass < 2)) continue;
+        if (picked.includes(q) || kinds.has(q.kind) || (FAMILY.has(kindBase(q.kind)) && kinds.has(kindBase(q.kind)) && pass < 2)) continue;
         if (pass === 0 && (cats.get(q.cat) ?? 0) > 0) continue;
         if (pass === 1 && (cats.get(q.cat) ?? 0) > 2) continue;
         take(q);
@@ -65,7 +74,20 @@ function draw(pool: QuizQ[]): Asked[] {
     if (!picked.includes(q) && !kinds.has(q.kind)) take(q);
   }
   picked.sort((a, b) => a.level - b.level);
-  return picked.slice(0, ROUND).map((q) => ({ q, order: shuffle(q.opts.map((_, i) => i)), picked: null, points: 0, time: 0 }));
+  return picked.slice(0, ROUND).map((q) => {
+    const n = q.pairs?.length ?? 0;
+    const idx = Array.from({ length: n }, (_, i) => i);
+    return {
+      q,
+      order: q.pairs ? shuffle(idx) : shuffle(q.opts.map((_, i) => i)),
+      rorder: q.sorted ? idx : shuffle(idx),
+      assign: idx.map(() => null),
+      right: 0,
+      picked: null,
+      points: 0,
+      time: 0,
+    };
+  });
 }
 
 const head = (id: string, uuid: string | undefined, size: number) => headUrl(uuid, size, id);
@@ -83,6 +105,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   const [left, setLeft] = useState(SECONDS);
   const [joker, setJoker] = useState(true);
   const [hidden, setHidden] = useState<number[]>([]);
+  const [sel, setSel] = useState<number | null>(null);
   const started = useRef(0);
 
   const cur = round?.[at];
@@ -104,8 +127,9 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   useEffect(() => {
     if (!cur || cur.picked !== null) return;
     started.current = Date.now();
+    const total = secsOf(cur.q);
     const t = setInterval(() => {
-      const l = Math.max(0, SECONDS - (Date.now() - started.current) / 1000);
+      const l = Math.max(0, total - (Date.now() - started.current) / 1000);
       setLeft(l);
       if (l <= 0) {
         clearInterval(t);
@@ -121,6 +145,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
     setAt(0);
     setJoker(true);
     setHidden([]);
+    setSel(null);
     setLeft(SECONDS);
   }
 
@@ -130,14 +155,19 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
       const a = r[at];
       if (!a || a.picked !== null) return r;
       const secs = (Date.now() - started.current) / 1000;
-      const right = opt === 0;
+      const total = secsOf(a.q);
+      // Zuordnen: Anteil richtiger Paare (auch bei Zeitablauf zählt, was schon zugeordnet ist)
+      const n = a.q.pairs?.length ?? 0;
+      const good = n ? a.assign.filter((x, i) => x === i).length : 0;
+      const share = n ? good / n : opt === 0 ? 1 : 0;
+      const right = n ? good === n : opt === 0;
       // Serie vor dieser Frage
       let s = 0;
       for (let i = at - 1; i >= 0 && r[i].picked === 0; i--) s++;
       const mult = s >= 4 ? 2 : s >= 2 ? 1.5 : 1;
-      const pts = right ? Math.round((100 * a.q.level + Math.round(50 * Math.max(0, SECONDS - secs) / SECONDS)) * mult) : 0;
+      const pts = share > 0 ? Math.round((100 * a.q.level + Math.round((50 * Math.max(0, total - secs)) / total)) * (right ? mult : 1) * share) : 0;
       const next = [...r];
-      next[at] = { ...a, picked: opt, points: pts, time: secs };
+      next[at] = { ...a, picked: n ? (right ? 0 : opt === -1 ? -1 : 1) : opt, right: good, points: pts, time: secs };
       return next;
     });
   }
@@ -145,7 +175,27 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   function next() {
     setAt((x) => x + 1);
     setHidden([]);
-    setLeft(SECONDS);
+    setSel(null);
+    setLeft(secsOf(round?.[at + 1]?.q));
+  }
+
+  /** Zuordnen: rechten Wert dem gewählten linken Eintrag geben (ein Wert nur einmal) */
+  function assign(ri: number, li: number | null) {
+    if (li === null) return;
+    setRound((r) => {
+      if (!r) return r;
+      const a = r[at];
+      if (!a || a.picked !== null) return r;
+      const as = a.assign.map((x) => (x === ri ? null : x));
+      as[li] = ri;
+      const next = [...r];
+      next[at] = { ...a, assign: as };
+      return next;
+    });
+    // nächster noch freier Eintrag links
+    const a = round![at];
+    const free = a.order.find((x) => x !== li && a.assign[x] === null);
+    setSel(free ?? null);
   }
 
   function fifty() {
@@ -209,7 +259,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
                 <span className="qz-review__mark">{a.picked === 0 ? "✓" : "✗"}</span>
                 <Icon size={16} aria-hidden />
                 <span>{a.q.q}</span>
-                <b>{a.q.opts[0].label}</b>
+                <b>{a.q.pairs ? `${a.right} von ${a.q.pairs.length} Paaren` : a.q.opts[0].label}</b>
                 {a.points > 0 && <em>+{a.points}</em>}
               </li>
             );
@@ -226,6 +276,8 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
   const q = a.q;
   const { label, Icon } = CAT[q.cat];
   const open = a.picked === null;
+  // Zuordnen: gewählter Eintrag links, sonst der erste noch freie
+  const cs = q.pairs && open ? (sel ?? a.order.find((li) => a.assign[li] === null) ?? null) : null;
   return (
     <div className="qz qz-play" data-cat={q.cat}>
       <div className="qz-top">
@@ -244,7 +296,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
         </div>
       </div>
       <div className="qz-timer" aria-hidden>
-        <span style={{ width: `${open ? (left / SECONDS) * 100 : 0}%` }} className={left < 5 ? "is-low" : ""} />
+        <span style={{ width: `${open ? (left / secsOf(q)) * 100 : 0}%` }} className={left < 5 ? "is-low" : ""} />
       </div>
 
       <div className="qz-card">
@@ -270,6 +322,41 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
           {q.q}
         </h2>
 
+        {q.pairs ? (
+          <div className={`qz-match${q.sorted ? " is-sort" : ""}`}>
+            <ol className="qz-match__left">
+              {a.order.map((li) => {
+                const p = q.pairs![li];
+                const ri = a.assign[li];
+                const state = open ? (cs === li ? "is-sel" : "") : ri === li ? "is-right" : "is-wrong";
+                return (
+                  <li key={li}>
+                    <button type="button" className={`qz-mleft ${state}`} disabled={!open} onClick={() => setSel(li)} aria-pressed={cs === li}>
+                      {p.left.id && (
+                        <img src={head(p.left.id, p.left.uuid, q.faces ? 96 : 48)} alt={q.faces ? "Kopf" : ""} width={q.faces ? 56 : 32} height={q.faces ? 56 : 32} />
+                      )}
+                      {!q.faces && <span className="qz-mleft__label">{p.left.label}</span>}
+                      <span className="qz-mleft__pick">
+                        {ri !== null ? q.pairs![ri].right : "?"}
+                      </span>
+                      {!open && ri !== li && <span className="qz-mleft__fix">→ {p.right}</span>}
+                      {!open && p.left.value && <span className="qz-opt__value">{p.left.value}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {open && (
+              <div className="qz-match__right">
+                {a.rorder.map((ri) => (
+                  <button key={ri} type="button" className={`qz-mright${a.assign.includes(ri) ? " is-used" : ""}`} disabled={cs === null} onClick={() => assign(ri, cs)}>
+                    {q.pairs![ri].right}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className={`qz-opts${q.opts.length === 2 ? " is-duel" : ""}`}>
           {a.order.map((i) => {
             const o = q.opts[i];
@@ -286,15 +373,26 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
             );
           })}
         </div>
+        )}
 
         <div className="qz-foot">
-          {open ? (
+          {open && q.pairs ? (
+            <button type="button" className="btn qz-next" disabled={a.assign.includes(null)} onClick={() => answer(1)}>
+              Prüfen
+            </button>
+          ) : open ? (
             <button type="button" className="btn qz-joker" disabled={!joker || q.opts.length < 4} onClick={fifty}>
               50:50
             </button>
           ) : (
             <span className={`qz-result ${a.picked === 0 ? "is-right" : "is-wrong"}`}>
-              {a.picked === 0 ? `Richtig! +${a.points}` : a.picked === -1 ? "Zeit um!" : "Leider falsch"}
+              {a.picked === 0
+                ? `Richtig! +${a.points}`
+                : q.pairs && a.right > 0
+                  ? `${a.right} von ${q.pairs.length} richtig · +${a.points}`
+                  : a.picked === -1
+                    ? "Zeit um!"
+                    : "Leider falsch"}
             </span>
           )}
           {!open && q.more && (
