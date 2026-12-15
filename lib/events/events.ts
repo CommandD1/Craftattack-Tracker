@@ -180,10 +180,10 @@ export const EVENT_META: Record<EventType, EventMeta> = {
         .join(" · ") || null,
   },
   diamonds: {
-    label: "Diamanten",
+    label: "Diabank",
     tone: BOARD_TONE.diamonds,
-    text: (e) => `hat ${num(e.delta ?? 0)} Diamant${e.delta === 1 ? "en" : "en"} gefunden`,
-    sub: (e) => (e.value !== undefined ? `Jetzt ${num(e.value)} insgesamt` : null),
+    text: (e) => `hat ${num(e.delta ?? 0)} Diamant${e.delta === 1 ? "" : "en"} auf die Diabank gelegt`,
+    sub: (e) => (e.value !== undefined ? `Jetzt ${num(e.value)} auf der Diabank` : null),
   },
   blocksBroken: {
     label: "Blöcke",
@@ -379,7 +379,7 @@ export const EVENT_META: Record<EventType, EventMeta> = {
         case "deaths":
           return `ist zum ${num(v)}. Mal gestorben`;
         case "diamonds":
-          return `hat ${num(v)} Diamanten zusammen`;
+          return `hat ${num(v)} Diamanten auf der Diabank`;
         case "blocksBroken":
           return `hat ${num(v)} Blöcke abgebaut`;
         case "mobsKilled":

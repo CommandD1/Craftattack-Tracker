@@ -79,7 +79,7 @@ const levelOf = (best: number, next: number): 1 | 2 | 3 => (next <= 0 || best / 
 
 const BOARD: [BoardKey, string][] = [
   ["playtimeSeconds", "die meiste Spielzeit"],
-  ["diamonds", "die meisten Diamanten abgebaut"],
+  ["diamonds", "die meisten Diamanten auf der Diabank"],
   ["deaths", "die meisten Tode"],
   ["blocksBroken", "die meisten Blöcke abgebaut"],
   ["mobsKilled", "die meisten Mobs getötet"],
@@ -90,7 +90,7 @@ const BOARD: [BoardKey, string][] = [
 ];
 const BOARD_SHORT: Record<BoardKey, string> = {
   playtimeSeconds: "Spielzeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "abgebaute Blöcke",
   mobsKilled: "getötete Mobs",
@@ -224,21 +224,21 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     if (o) out.push({ kind, cat, level: Math.max(level, o.level) as 1 | 2 | 3, q, opts: o.opts });
   };
   guessNum("summe-zeit", "server", "Wie viele Stunden haben alle zusammen gespielt?", sum("playtimeSeconds") / 3600, (v) => `${num(v)} h`);
-  guessNum("summe-dia", "server", "Wie viele Diamanten haben alle zusammen abgebaut?", sum("diamonds"), num);
+  guessNum("summe-dia", "server", "Wie viele Diamanten liegen bei allen zusammen auf der Diabank?", sum("diamonds"), num);
   guessNum("summe-tode", "tode", "Wie oft sind alle zusammen gestorben?", sum("deaths"), num);
   guessNum("summe-bloecke", "server", "Wie viele Blöcke haben alle zusammen abgebaut?", sum("blocksBroken"), num, 3);
   guessNum("summe-mobs", "server", "Wie viele Mobs haben alle zusammen getötet?", sum("mobsKilled"), num, 3);
   guessNum("summe-km", "server", "Wie viele Kilometer sind alle zusammen gelaufen, geflogen und geschwommen?", sum("distance") / 1000, (v) => `${num(v)} km`, 3);
   // pro Spielstunde (nur wer mindestens 20 h gespielt hat), damit nicht immer die Vielspieler gewinnen
   const perHour = (k: BoardKey) => known.map((p) => [p.id, (p.stats[k] ?? 0) / ((p.stats.playtimeSeconds ?? 1) / 3600)] as [string, number]);
-  topQ("rate-dia", "server", "Wer baut pro Spielstunde die meisten Diamanten ab?", perHour("diamonds"), (v) => `${num(Math.round(v * 10) / 10)} pro h`, "/bestenlisten");
+  topQ("rate-dia", "server", "Wer zahlt pro Spielstunde die meisten Diamanten auf die Diabank ein?", perHour("diamonds"), (v) => `${num(Math.round(v * 10) / 10)} pro h`, "/bestenlisten");
   topQ("rate-tode", "tode", "Wer stirbt pro Spielstunde am häufigsten?", perHour("deaths"), (v) => `${num(Math.round(v * 100) / 100)} pro h`, "/tode");
   topQ("rate-mobs", "server", "Wer tötet pro Spielstunde die meisten Mobs?", perHour("mobsKilled"), (v) => `${num(Math.round(v))} pro h`, "/bestenlisten");
   // ---------- Zahlen raten: alle Statistiken je Spieler
   const st = (k: string) => known.map((p) => [p.id, Number(p.detail?.stats?.[k] ?? 0)] as [string, number]);
   const bs = (k: BoardKey) => known.map((p) => [p.id, p.stats[k] ?? 0] as [string, number]);
   numQ("zeit", "server", (n) => `Wie viele Stunden hat ${n} gespielt?`, bs("playtimeSeconds").map(([id, v]) => [id, v / 3600]), (v) => `${num(v)} h`);
-  numQ("dia", "server", (n) => `Wie viele Diamanten hat ${n} abgebaut?`, bs("diamonds"), num);
+  numQ("dia", "server", (n) => `Wie viele Diamanten hat ${n} auf der Diabank?`, bs("diamonds"), num);
   numQ("tode", "tode", (n) => `Wie oft ist ${n} gestorben?`, bs("deaths"), num);
   numQ("bloecke", "server", (n) => `Wie viele Blöcke hat ${n} abgebaut?`, bs("blocksBroken"), num);
   numQ("mobs", "server", (n) => `Wie viele Mobs hat ${n} getötet?`, bs("mobsKilled"), num);
@@ -278,7 +278,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       if (o) out.push({ kind: `zahl-item-${k}-${t.key}`, cat: "server", level: o.level, q: q(t.name, p.name), about: about(p.id), opts: o.opts, more: `/spieler/${p.id}` });
     }
   sortQ("sort-zeit", "server", "Sortiere nach Spielzeit (meiste zuerst)", known.map((p) => [p.id, p.stats.playtimeSeconds ?? 0]), (v) => boardValue("playtimeSeconds", v), "/bestenlisten");
-  sortQ("sort-dia", "server", "Sortiere nach Diamanten (meiste zuerst)", known.map((p) => [p.id, p.stats.diamonds ?? 0]), num, "/bestenlisten");
+  sortQ("sort-dia", "server", "Sortiere nach Diabank (meiste zuerst)", known.map((p) => [p.id, p.stats.diamonds ?? 0]), num, "/bestenlisten");
   sortQ("sort-tode", "tode", "Sortiere nach Toden (meiste zuerst)", known.map((p) => [p.id, p.stats.deaths ?? 0]), num, "/tode");
   {
     const k = (["diamonds", "deaths", "playtimeSeconds", "mobsKilled"] as BoardKey[])[Math.floor(Math.random() * 4)];

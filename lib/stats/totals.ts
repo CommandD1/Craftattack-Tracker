@@ -157,7 +157,7 @@ export async function getDailyEventSum(type: TrackerEvent["type"]): Promise<DayC
   });
 }
 
-/** Die größten Einzel-Ereignisse eines Typs (z. B. größter Diamanten-Fund auf einmal). */
+/** Die größten Einzel-Ereignisse eines Typs (z. B. größte Diabank-Einzahlung auf einmal). */
 /** Größte Ereignisse einer Art (nach `delta`); mit `player` nur die dieses Spielers */
 export async function getBiggestEvents(type: TrackerEvent["type"], limit = 1, player?: string): Promise<TrackerEvent[]> {
   return cached(`biggest:${type}:${limit}:${player ?? ""}`, 60_000, async () => {

@@ -61,7 +61,7 @@ const BASE_METRICS: Record<BaseMetric, MetricMeta> = {
   twitchSubs: { label: "Twitch Subs", perPlayer: true, counter: true, format: num, hint: "Abos, die eingegangen sind, während der Streamer auf dem Server online war", tone: METRIC_TONE.twitchSubs, icon: "star", group: "allgemein", unit: "subs" },
   twitchBits: { label: "Twitch Bits", perPlayer: true, counter: true, format: num, hint: "Bits aus Cheers im Kanal, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchBits, icon: "bits", group: "allgemein", unit: "bits" },
   twitchEarnings: { label: "Twitch-Einnahmen", perPlayer: true, counter: true, format: eur, hint: "Geschätzt aus Abos (Stufe, Prime, Anteil je Kanal) und Bits, während der Streamer auf dem Server war; ohne Werbung", tone: METRIC_TONE.twitchEarnings, icon: "coin", group: "allgemein", unit: "euro" },
-  diamonds: { label: "Diamanten", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.diamonds, icon: "diamond", group: "abbau", unit: "diamanten" },
+  diamonds: { label: "Diabank", perPlayer: true, counter: true, format: num, hint: "Kontostand: Diamanten, die der Spieler auf der Diabank eingelagert hat", tone: METRIC_TONE.diamonds, icon: "diamond", group: "allgemein", unit: "diamanten" },
   blocksBroken: { label: "Blöcke abgebaut", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.blocksBroken, icon: "pickaxe", group: "abbau", unit: "bloecke" },
   deaths: { label: "Tode", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.deaths, icon: "skull", group: "kampf", unit: "tode" },
   mobsKilled: { label: "Mobs", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.mobsKilled, icon: "sword", group: "kampf", unit: "kills" },

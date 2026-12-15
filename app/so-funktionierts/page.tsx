@@ -98,7 +98,7 @@ export default function HowItWorks() {
             <dt>Join, Leave</dt>
             <dd>Aus der Online-Liste, mit Dauer der Session. „Neu“ heißt: der Spieler taucht zum ersten Mal auf, seit der Tracker läuft.</dd>
             <dt>Zähler</dt>
-            <dd>Diamanten, Blöcke, Mobs, Strecke, Schaden, Totems, Essen: Anstieg in den Top 10 oder im Spielerprofil. Kleine Schritte bei Essen und Schaden werden ausgeblendet.</dd>
+            <dd>Diabank, Blöcke, Mobs, Strecke, Schaden, Totems, Essen: Anstieg in den Top 10 oder im Spielerprofil. Kleine Schritte bei Essen und Schaden werden ausgeblendet.</dd>
             <dt>Tode</dt>
             <dd>
               Gezählt über den Todeszähler. Nachricht und Mörder kommen aus Feed und Spielerprofil. Ein Tod, den keinem Spieler zugeordnet werden kann, wartet zehn
@@ -107,7 +107,7 @@ export default function HowItWorks() {
             <dt>Erfolge</dt>
             <dd>Aus Feed und Spielerprofilen, auch rückwirkend aus der Zeit vor dem Tracker-Start.</dd>
             <dt>Highlights</dt>
-            <dd>Meilensteine (z. B. 64 Diamanten, 10.000 Blöcke), Aufstieg in die Top 3 einer Liste und neue Rekorde (Spieler online, Streams live, Zuschauer).</dd>
+            <dd>Meilensteine (z. B. 64 Diamanten auf der Diabank, 10.000 Blöcke), Aufstieg in die Top 3 einer Liste und neue Rekorde (Spieler online, Streams live, Zuschauer).</dd>
           </dl>
         </section>
 
@@ -166,7 +166,7 @@ export default function HowItWorks() {
             <dt>Tageshighlights</dt>
             <dd>
               Die Momente, die der Spieler selbst erzählen würde: schwere Erfolge, andere Spieler erledigt oder von ihnen erledigt, Führung in einer Liste, Rekorde,
-              große Diamantenfunde, Raids. Normale Zähler sind nie Highlights, sie stehen in der Tagesbilanz.
+              große Einzahlungen auf die Diabank, Raids. Normale Zähler sind nie Highlights, sie stehen in der Tagesbilanz.
             </dd>
           </dl>
         </section>

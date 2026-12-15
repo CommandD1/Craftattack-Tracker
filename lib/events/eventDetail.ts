@@ -182,7 +182,7 @@ const BOARD_COL: Record<BoardKey, string> = {
 };
 const BOARD_LABEL: Record<BoardKey, string> = {
   playtimeSeconds: "Spielzeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "Blöcke abgebaut",
   mobsKilled: "Mobs getötet",

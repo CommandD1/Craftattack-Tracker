@@ -60,7 +60,7 @@ const MILESTONES = {
 };
 const BOARD_LABEL = {
   playtimeSeconds: "Dauerzocker",
-  diamonds: "Diamantenbank",
+  diamonds: "Diabank",
   deaths: "Friedhof",
   blocksBroken: "Abrissbirne",
   mobsKilled: "Monsterjäger",

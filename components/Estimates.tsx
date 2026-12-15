@@ -148,7 +148,7 @@ export function EstimateBanner() {
 const STAT_LABEL: Record<string, string> = {
   playtimeSeconds: "Spielzeit",
   deaths: "Tode",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   blocksBroken: "Abgebaute Blöcke",
   mobsKilled: "Mobs",
   distance: "Strecke",

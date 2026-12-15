@@ -105,7 +105,7 @@ function detail(e: TrackerEvent): string | null {
   }
 }
 
-/** Satz ohne den Handelnden (sein Kopf steht auf der Kachel): „hat 339 Diamanten gefunden“ → „339 Diamanten gefunden“ */
+/** Satz ohne den Handelnden (sein Kopf steht auf der Kachel): „hat 339 Diamanten auf die Diabank gelegt“ → „339 Diamanten auf die Diabank gelegt“ */
 function withoutSubject(e: TrackerEvent, text: string): string {
   if (!e.player) return text;
   const rest = text.replace(/^(hat|ist|wurde) /, "");

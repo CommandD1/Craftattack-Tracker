@@ -8,7 +8,7 @@ import { BOARD_ICON, Icon } from "@/components/Icons";
 import { BOARD_TONE } from "@/lib/ui/statTone";
 import { momentLink } from "@/lib/events/events";
 
-const LABEL: Record<RateKey, string> = { deaths: "Tode", diamonds: "Diamanten", blocksBroken: "Blöcke", mobsKilled: "Mobs", distance: "Strecke" };
+const LABEL: Record<RateKey, string> = { deaths: "Tode", diamonds: "Diabank", blocksBroken: "Blöcke", mobsKilled: "Mobs", distance: "Strecke" };
 const TONE: Record<RateKey, string> = BOARD_TONE;
 
 const fmtRate = (k: RateKey, v: number) => (k === "distance" ? distance(v) : k === "blocksBroken" || k === "mobsKilled" ? num(v) : dec1Fmt.format(v));

@@ -436,7 +436,7 @@ export const score = (a: Accuracy) => {
 /** Namen der Werte auf den Seiten */
 export const FORECAST_LABEL: Record<ForecastKey, string> = {
   playtimeSeconds: "Spielzeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "Blöcke abgebaut",
   mobsKilled: "Mobs getötet",

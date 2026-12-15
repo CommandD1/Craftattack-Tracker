@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "15.12.",
+    title: "Diabank",
+    text: "Die Diamanten-Zahl ist der Kontostand der Diabank, kein Abbau. Überall so benannt.",
+    href: "/bestenlisten",
+  },
+  {
+    date: "15.12.",
     title: "Quiz",
     text: "Wie gut kennst du CraftAttack 14? Zahlen schätzen, zuordnen, sortieren und den Ausreißer finden – alles aus echten Daten des Trackers.",
     href: "/quiz",

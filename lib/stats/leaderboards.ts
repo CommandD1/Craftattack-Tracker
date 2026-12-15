@@ -75,7 +75,7 @@ const BOARD_GROUP: Record<BoardKey, LeaderboardGroup> = {
 };
 const BOARD_SUB: Record<BoardKey, string> = {
   playtimeSeconds: "Spielzeit laut API, sonst vom Tracker gemessene Online-Zeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "Abgebaute Blöcke",
   mobsKilled: "Erledigte Mobs",

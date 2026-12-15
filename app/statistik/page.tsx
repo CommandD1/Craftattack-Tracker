@@ -153,7 +153,7 @@ async function Stats(props: PageProps<"/statistik">) {
               Spielstatistik
             </h3>
             <dl className="grid records-grid">
-              <Record label="Größter Diamanten-Fund" tone={BOARD_TONE.diamonds} value={bigDiamonds[0]?.delta ? num(bigDiamonds[0].delta) : "–"} who={bigDiamonds[0]?.player ? { id: bigDiamonds[0].player, name: bigDiamonds[0].playerName ?? bigDiamonds[0].player } : null} uuid={bigDiamonds[0]?.uuid} when={bigDiamonds[0]?.at} />
+              <Record label="Größte Diabank-Einzahlung" tone={BOARD_TONE.diamonds} value={bigDiamonds[0]?.delta ? num(bigDiamonds[0].delta) : "–"} who={bigDiamonds[0]?.player ? { id: bigDiamonds[0].player, name: bigDiamonds[0].playerName ?? bigDiamonds[0].player } : null} uuid={bigDiamonds[0]?.uuid} when={bigDiamonds[0]?.at} />
               <Record label="Meiste Tode" tone={BOARD_TONE.deaths} value={mostDeaths ? num(mostDeaths.stats.deaths ?? 0) : "–"} who={who(mostDeaths)} uuid={mostDeaths?.uuid} />
               <Record label="Größter Abriss am Stück" tone={BOARD_TONE.blocksBroken} value={bigBlocks[0]?.delta ? `${num(bigBlocks[0].delta)} Blöcke` : "–"} who={bigBlocks[0]?.player ? { id: bigBlocks[0].player, name: bigBlocks[0].playerName ?? bigBlocks[0].player } : null} uuid={bigBlocks[0]?.uuid} when={bigBlocks[0]?.at} />
               <Record label="Größte Mob-Schlacht am Stück" tone={BOARD_TONE.mobsKilled} value={bigMobs[0]?.delta ? `${num(bigMobs[0].delta)} Mobs` : "–"} who={bigMobs[0]?.player ? { id: bigMobs[0].player, name: bigMobs[0].playerName ?? bigMobs[0].player } : null} uuid={bigMobs[0]?.uuid} when={bigMobs[0]?.at} />
@@ -182,7 +182,7 @@ async function Stats(props: PageProps<"/statistik">) {
       <Section labelledBy="counter-h" tone="paper" style={{ paddingTop: 0 }}>
         <Fold id="statistik.counter-h" titleId="counter-h" title="Alle Spieler zusammen" aside={<p className="muted num">{num(t.length)} Punkte · {totals.bucketMinutes} Min je Punkt</p>}>
         <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
-          <Chart label="Diamanten" href={graphHref("diamonds")} tone={BOARD_TONE.diamonds} points={tseries("diamonds")} step />
+          <Chart label="Diabank" href={graphHref("diamonds")} tone={BOARD_TONE.diamonds} points={tseries("diamonds")} step />
           <Chart label="Abgebaute Blöcke" href={graphHref("blocksBroken")} tone={BOARD_TONE.blocksBroken} points={tseries("blocksBroken")} step />
           <Chart label="Erledigte Mobs" href={graphHref("mobsKilled")} tone={BOARD_TONE.mobsKilled} points={tseries("mobsKilled")} step />
           <Chart label="Gelaufene Strecke" href={graphHref("distance")} tone={BOARD_TONE.distance} points={tseries("distance")} kind="distance" step />
@@ -202,7 +202,7 @@ const PLAYER_CHARTS: { k: SeriesMetric; label: string; kind?: "playtimeSeconds" 
   { k: "playtimeSeconds", label: "Spielzeit", kind: "playtimeSeconds", tone: BOARD_TONE.playtimeSeconds },
   { k: "afkSeconds", label: "AFK-Zeit", kind: "playtimeSeconds", tone: METRIC_TONE.afkSeconds },
   { k: "deaths", label: "Tode", tone: BOARD_TONE.deaths },
-  { k: "diamonds", label: "Diamanten", tone: BOARD_TONE.diamonds },
+  { k: "diamonds", label: "Diabank", tone: BOARD_TONE.diamonds },
   { k: "blocksBroken", label: "Abgebaute Blöcke", tone: BOARD_TONE.blocksBroken },
   { k: "mobsKilled", label: "Erledigte Mobs", tone: BOARD_TONE.mobsKilled },
   { k: "distance", label: "Gelaufene Strecke", kind: "distance", tone: BOARD_TONE.distance },
@@ -211,7 +211,7 @@ const PLAYER_CHARTS: { k: SeriesMetric; label: string; kind?: "playtimeSeconds" 
   { k: "foodEaten", label: "Essen gegessen", tone: BOARD_TONE.foodEaten },
 ];
 const BIGGEST: { type: "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "totemsUsed" | "damageDealt" | "foodEaten"; label: string; unit: (v: number) => string; tone: string }[] = [
-  { type: "diamonds", label: "Größter Diamanten-Fund", unit: (v) => num(v), tone: BOARD_TONE.diamonds },
+  { type: "diamonds", label: "Größte Diabank-Einzahlung", unit: (v) => num(v), tone: BOARD_TONE.diamonds },
   { type: "blocksBroken", label: "Größter Abriss am Stück", unit: (v) => `${num(v)} Blöcke`, tone: BOARD_TONE.blocksBroken },
   { type: "mobsKilled", label: "Größte Mob-Schlacht am Stück", unit: (v) => `${num(v)} Mobs`, tone: BOARD_TONE.mobsKilled },
   { type: "distance", label: "Weitester Marsch am Stück", unit: (v) => boardValue("distance", v), tone: BOARD_TONE.distance },

@@ -204,7 +204,7 @@ const dec = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigit
 
 const BOARD_LABEL: Record<BoardKey, string> = {
   playtimeSeconds: "Spielzeit",
-  diamonds: "Diamanten",
+  diamonds: "Diabank",
   deaths: "Tode",
   blocksBroken: "Blöcke abgebaut",
   mobsKilled: "Mobs getötet",

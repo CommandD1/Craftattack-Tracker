@@ -7,7 +7,7 @@ import { BOARD_TONE, type Tone } from "../ui/statTone";
  */
 export const BOARD_STYLE: Record<BoardKey, { title: string; sub: string; tone: Tone }> = {
   playtimeSeconds: { title: "Dauerzocker", sub: "Meiste Spielzeit", tone: BOARD_TONE.playtimeSeconds },
-  diamonds: { title: "Diamantenbank", sub: "Wer hat, der hat", tone: BOARD_TONE.diamonds },
+  diamonds: { title: "Diabank", sub: "Wer hat, der hat", tone: BOARD_TONE.diamonds },
   deaths: { title: "Friedhof", sub: "Hier liegen sie. Immer wieder.", tone: BOARD_TONE.deaths },
   blocksBroken: { title: "Abrissbirne", sub: "Meiste Blöcke abgebaut", tone: BOARD_TONE.blocksBroken },
   mobsKilled: { title: "Monsterjäger", sub: "Meiste Mobs erledigt", tone: BOARD_TONE.mobsKilled },
