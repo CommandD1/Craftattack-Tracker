@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "15.12.",
+    title: "Gemeinsam gestreamt ab Staffelbeginn",
+    text: "Vor dem 13.11. aus Clips geschätzt: Jeder Clip zeigt, wer gerade mitstreamt. Schraffiert in Profil und Zeitstrahl, zählt bei Verbindungen mit.",
+    href: "/zeitstrahl?ansicht=gemeinsam&tag=2026-10-20",
+  },
+  {
+    date: "15.12.",
     title: "Tagesquiz",
     text: "Jeden Tag 12 neue Fragen, für alle gleich. Ergebnis als Kästchen teilen und Tage in Folge sammeln.",
     href: "/quiz",

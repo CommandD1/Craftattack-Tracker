@@ -1043,3 +1043,14 @@ a.rankboard__now {
   height: 100%;
   background: var(--redstone);
 }
+/* Anteil aus Clips geschätzt (vor dem 13.11.): schraffiert, rechts im Balken */
+.cs-bar i {
+  position: relative;
+}
+.cs-bar__est {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  background: repeating-linear-gradient(45deg, var(--redstone) 0 3px, color-mix(in srgb, var(--redstone) 40%, transparent) 3px 6px);
+}

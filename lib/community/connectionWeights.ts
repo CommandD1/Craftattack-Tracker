@@ -116,7 +116,7 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
   costream: {
     label: "Gemeinsam gestreamt",
     color: "var(--redstone)",
-    hint: "Zeit, in der beide über „Gemeinsam streamen“ (Stream Together) zusammen live waren, zählt für beide",
+    hint: "Zeit, in der beide über „Gemeinsam streamen“ (Stream Together) zusammen live waren, zählt für beide; vor dem 13.11. aus Clips geschätzt",
     unit: (w) => `1 Std gemeinsam live = ${dec2Fmt.format(BASE_POINTS.costream * w)} P.`,
   },
   voice: {
