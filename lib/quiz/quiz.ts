@@ -13,7 +13,7 @@ import { getWorldTravel } from "../world/worldTravel";
 import { getYoutubePage } from "../youtube/youtubePage";
 
 /**
- * Quiz (Vorschau /vorschau/<key>/quiz): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
+ * Quiz (/quiz, öffentlich seit 15.12.2026): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
  * Antworten, die richtige steht vorn (die Seite mischt), dazu der echte Wert jeder Antwort für die Auflösung.
  * Schwierigkeit 1–3: aus dem Abstand zwischen richtiger und nächstbester Antwort, sonst fest je Fragenart.
  * Nur öffentliche Daten: Weltkarte (getWorldTravel), Ingame-Chat (wie /ingame-chat), kein Zuschauerchat, keine Fans.
@@ -61,7 +61,7 @@ export interface QuizQ {
   more?: string;
 }
 
-const swr = createSwrCache("preview/quiz", { maxEntries: 1 });
+const swr = createSwrCache("quiz/quiz", { maxEntries: 1 });
 
 const shuffle = <T,>(a: T[]): T[] => {
   const b = [...a];
