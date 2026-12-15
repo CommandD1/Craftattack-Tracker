@@ -280,7 +280,6 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   sortQ("sort-zeit", "server", "Sortiere nach Spielzeit (meiste zuerst)", known.map((p) => [p.id, p.stats.playtimeSeconds ?? 0]), (v) => boardValue("playtimeSeconds", v), "/bestenlisten");
   sortQ("sort-dia", "server", "Sortiere nach Diamanten (meiste zuerst)", known.map((p) => [p.id, p.stats.diamonds ?? 0]), num, "/bestenlisten");
   sortQ("sort-tode", "tode", "Sortiere nach Toden (meiste zuerst)", known.map((p) => [p.id, p.stats.deaths ?? 0]), num, "/tode");
-  sortQ("sort-follower", "twitch", "Sortiere nach Twitch-Followern (meiste zuerst)", all.map((p) => [p.id, p.followers ?? 0]), num, "/twitch");
   {
     const k = (["diamonds", "deaths", "playtimeSeconds", "mobsKilled"] as BoardKey[])[Math.floor(Math.random() * 4)];
     matchQ(`match-${k}`, "server", `Ordne zu: ${BOARD_SHORT[k]}`, known.map((p) => [who(p.id), boardValue(k, p.stats[k] ?? 0)] as [QuizOpt, string]).filter(([, v]) => v !== "0"), 3, "/bestenlisten");
@@ -399,15 +398,20 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     }
   }
 
-  // ---------- Twitch
-  topQ("follower", "twitch", "Wer hat die meisten Twitch-Follower?", all.map((p) => [p.id, p.followers ?? 0]), num, "/twitch");
+  // ---------- Twitch: nur Streams, in denen CraftAttack gespielt wurde (Spieler während des VODs online auf dem Server);
+  // keine Kanalwerte wie Follower
   topQ("peak", "twitch", "Wer hatte die meisten Zuschauer gleichzeitig auf CraftAttack?", all.map((p) => [p.id, p.peakViewersOnServer ?? 0]), (v) => `${num(v)} Zuschauer`, "/twitch");
   topQ("streamzeit", "twitch", "Wer hat am längsten CraftAttack gestreamt?", all.map((p) => [p.id, p.streamOnServerSeconds ?? 0]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
   const db = await getDb();
-  const [clips, raids, topClips, vods, fol] = await Promise.all([
+  const CA_VODS = `SELECT v.player, v.created_at, v.duration_s FROM twitch_vods v WHERE v.created_at >= '2026-10-10'
+    AND EXISTS (SELECT 1 FROM player_history h WHERE h.player = v.player AND h.online AND h.at BETWEEN v.created_at AND v.created_at + make_interval(secs => v.duration_s))`;
+  const [clips, raids, topClips, vods, caVods] = await Promise.all([
     db.query<{ player: string; n: number }>(`SELECT player, count(*)::int AS n FROM twitch_clips WHERE on_server GROUP BY player`).catch(() => ({ rows: [] })),
     db.query<{ player: string; target: string; n: number }>(
-      `SELECT player, meta->>'raidTargetPlayerId' AS target, count(*)::int AS n FROM events WHERE type = 'raid' AND player IS NOT NULL AND meta->>'raidTargetPlayerId' IS NOT NULL GROUP BY 1, 2`,
+      `WITH ca AS (${CA_VODS})
+       SELECT player, meta->>'raidTargetPlayerId' AS target, count(*)::int AS n FROM events e WHERE type = 'raid' AND player IS NOT NULL AND meta->>'raidTargetPlayerId' IS NOT NULL
+         AND EXISTS (SELECT 1 FROM ca WHERE ca.player = e.player AND e.at BETWEEN ca.created_at AND ca.created_at + make_interval(secs => ca.duration_s) + interval '20 minutes')
+       GROUP BY 1, 2`,
     ).catch(() => ({ rows: [] })),
     db.query<{ player: string; title: string; views: number }>(`SELECT player, title, view_count AS views FROM twitch_clips WHERE on_server ORDER BY view_count DESC LIMIT 60`).catch(() => ({ rows: [] })),
     // je Spieler: längster Stream, Streams nach Startzeit (Berlin) morgens/mittags/abends/nachts
@@ -415,11 +419,10 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       `SELECT player, max(duration_s)::int AS longest, count(*)::int AS n,
          count(*) FILTER (WHERE h >= 6 AND h < 12)::int AS m, count(*) FILTER (WHERE h >= 12 AND h < 17)::int AS d,
          count(*) FILTER (WHERE h >= 17 AND h < 22)::int AS a, count(*) FILTER (WHERE h >= 22 OR h < 6)::int AS x
-       FROM (SELECT player, duration_s, extract(hour FROM created_at AT TIME ZONE 'Europe/Berlin') AS h FROM twitch_vods WHERE created_at >= '2026-10-10') v GROUP BY player`,
+       FROM (SELECT player, duration_s, extract(hour FROM created_at AT TIME ZONE 'Europe/Berlin') AS h FROM (${CA_VODS}) ca) v GROUP BY player`,
     ).catch(() => ({ rows: [] })),
-    db.query<{ id: string; f0: number | null; n: number }>(
-      `SELECT p.id, (SELECT h.followers_total FROM player_history h WHERE h.player = p.id AND h.at >= '2026-10-10' AND h.followers_total IS NOT NULL ORDER BY h.at LIMIT 1) AS f0,
-         (SELECT count(*)::int FROM twitch_vods v WHERE v.player = p.id AND v.created_at >= '2026-10-10') AS n FROM players p`,
+    db.query<{ player: string; a: number; b: number }>(
+      `SELECT player, extract(epoch FROM created_at)::float8 * 1000 AS a, (extract(epoch FROM created_at) + duration_s)::float8 * 1000 AS b FROM (${CA_VODS}) ca`,
     ).catch(() => ({ rows: [] })),
   ]);
   /** Kommt der Name (Anzeigename, Twitch, ID) im Titel vor? Dann wäre die Frage verraten */
@@ -448,31 +451,31 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     const pool = topClips.rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
     matchQ("match-clip", "twitch", "Ordne die Clips den Streams zu", pool.slice(0, 40).map((r) => [{ label: `„${r.title.trim()}“` }, P(r.player)!.name] as [QuizOpt, string]), 3, "/twitch/clips");
   }
-  numQ("follower", "twitch", (n) => `Wie viele Twitch-Follower hat ${n}?`, all.map((p) => [p.id, p.followers ?? 0]), num, 2, () => "/twitch");
   numQ("peak", "twitch", (n) => `Wie viele Zuschauer hatte ${n} höchstens gleichzeitig auf CraftAttack?`, all.map((p) => [p.id, p.peakViewersOnServer ?? 0]), num, 2, () => "/twitch");
   numQ("streamzeit", "twitch", (n) => `Wie viele Stunden hat ${n} CraftAttack gestreamt?`, all.map((p) => [p.id, (p.streamOnServerSeconds ?? 0) / 3600]), (v) => `${num(v)} h`, 2, () => "/twitch");
-  numQ("streams", "twitch", (n) => `Wie viele Streams hatte ${n} seit Staffelbeginn?`, vods.rows.map((r) => [r.player, r.n]), num, 2, () => "/twitch");
-  numQ("laengster", "twitch", (n) => `Wie viele Stunden dauerte der längste Stream von ${n}?`, vods.rows.map((r) => [r.player, r.longest / 3600]), (v) => `${num(v)} h`, 2, () => "/twitch", false);
+  numQ("streams", "twitch", (n) => `Wie viele CraftAttack-Streams hatte ${n}?`, vods.rows.map((r) => [r.player, r.n]), num, 2, () => "/twitch");
+  numQ("laengster", "twitch", (n) => `Wie viele Stunden dauerte der längste CraftAttack-Stream von ${n}?`, vods.rows.map((r) => [r.player, r.longest / 3600]), (v) => `${num(v)} h`, 2, () => "/twitch", false);
   numQ("clips", "twitch", (n) => `Wie viele CraftAttack-Clips gibt es von ${n}?`, clips.rows.map((r) => [r.player, r.n]), num, 2, () => "/twitch/clips");
-  // Follower-Zuwachs seit Staffelbeginn je Stream (Stand beim ersten Verlaufspunkt der Staffel, plausibel geprüft)
-  numQ("follower-stream", "twitch", (n) => `Wie viele Follower hat ${n} im Schnitt pro Stream dazugewonnen?`,
-    fol.rows.filter((r) => P(r.id) && r.f0 && r.n >= 3 && r.f0 > (P(r.id)!.followers ?? 0) * 0.3).map((r) => [r.id, ((P(r.id)!.followers ?? 0) - (r.f0 ?? 0)) / r.n]), num, 3, () => "/twitch");
-  topQ("laengster-stream", "twitch", "Wer hatte den längsten einzelnen Stream?", vods.rows.map((r) => [r.player, r.longest]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
+  topQ("laengster-stream", "twitch", "Wer hatte den längsten einzelnen CraftAttack-Stream?", vods.rows.map((r) => [r.player, r.longest]), (v) => `${num(Math.round(v / 3600))} h`, "/twitch");
   const SLOTS = [["m", "morgens (6–12 Uhr)"], ["d", "mittags (12–17 Uhr)"], ["a", "abends (17–22 Uhr)"], ["x", "nachts (22–6 Uhr)"]] as const;
   {
     const habit = vods.rows.filter((r) => P(r.player) && r.n >= 8).flatMap((r) => {
       const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
       return c[0][1] >= r.n * 0.5 && c[0][1] >= c[1][1] * 2 ? [[who(r.player), c[0][0].replace(/ \(.*/, "")] as [QuizOpt, string]] : [];
     });
-    matchQ("match-uhrzeit", "twitch", "Ordne zu: Wann streamen sie meistens?", habit, 3, "/twitch");
+    matchQ("match-uhrzeit", "twitch", "Ordne zu: Wann streamen sie CraftAttack meistens?", habit, 3, "/twitch");
   }
   for (const r of sample(vods.rows.filter((r) => P(r.player) && r.n >= 8), 12)) {
     const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
     if (c[0][1] < r.n * 0.5 || c[0][1] < c[1][1] * 2) continue; // nur eindeutige Gewohnheiten
-    out.push({ kind: "stream-uhrzeit", cat: "twitch", level: 2, q: `Wann startet ${P(r.player)!.name} meistens den Stream?`, about: about(r.player), opts: c.map(([label, n]) => ({ label, value: `${num(n)} von ${num(r.n)}` })), more: `/spieler/${r.player}` });
+    out.push({ kind: "stream-uhrzeit", cat: "twitch", level: 2, q: `Wann startet ${P(r.player)!.name} meistens den CraftAttack-Stream?`, about: about(r.player), opts: c.map(([label, n]) => ({ label, value: `${num(n)} von ${num(r.n)}` })), more: `/spieler/${r.player}` });
     if (out.filter((q) => q.kind === "stream-uhrzeit").length >= 4) break;
   }
-  const spans = await getCostreamSpans().catch(() => []);
+  // Gemeinsam gestreamt: nur Zeit, in der beide gerade einen CraftAttack-Stream hatten
+  const caIv = new Map<string, [number, number][]>();
+  for (const v of caVods.rows) (caIv.get(v.player) ?? caIv.set(v.player, []).get(v.player)!).push([v.a, v.b]);
+  const inCa = (pid: string, from: number, to: number) => (caIv.get(pid) ?? []).some(([a, b]) => a < to && b > from);
+  const spans = (await getCostreamSpans().catch(() => [])).filter((s) => inCa(s.a, s.from, s.to) && inCa(s.b, s.from, s.to));
   if (spans.length) {
     const together = new Map<string, Map<string, number>>();
     for (const s of spans)
@@ -524,23 +527,12 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     }
     numQ("yt-views", "youtube", (n) => `Wie oft wurden die CraftAttack-Videos von ${n} insgesamt angesehen?`, [...views], num, 2, () => "/youtube");
     numQ("yt-uploads", "youtube", (n) => `Wie viele CraftAttack-Videos hat ${n} hochgeladen?`, [...uploads], num, 2, () => "/youtube/videos");
-    {
-      const subs = new Map<string, number>();
-      for (const c of yt.channels) if (c.subs) subs.set(c.player, Math.max(subs.get(c.player) ?? 0, c.subs));
-      numQ("yt-abos", "youtube", (n) => `Wie viele YouTube-Abonnenten hat ${n}?`, [...subs], num, 2, () => "/youtube");
-    }
     for (const v of sample(yt.videos.filter((v) => P(v.player) && Number(v.views) >= 1000 && v.title.trim().length >= 8), 3)) {
       const o = numOpts(Number(v.views), num);
       if (o) out.push({ kind: `zahl-yt-video-${v.id}`, cat: "youtube", level: o.level, q: `Wie oft wurde „${v.title.trim()}“ von ${P(v.player)!.name} angesehen?`, about: about(v.player), opts: o.opts, more: "/youtube/videos" });
     }
     topQ("yt-views", "youtube", "Wessen CraftAttack-Videos wurden am häufigsten angesehen?", [...views], (v) => `${num(v)} Aufrufe`, "/youtube");
     topQ("yt-uploads", "youtube", "Wer hat die meisten CraftAttack-Videos hochgeladen?", [...uploads], (v) => `${num(v)} Videos`, "/youtube/videos");
-    topQ("yt-abos", "youtube", "Wer hat die meisten YouTube-Abonnenten?", yt.channels.map((c) => [c.player, c.subs ?? 0] as [string, number]).filter(([, v]) => v > 0).reduce<[string, number][]>((acc, [p, v]) => {
-      const i = acc.findIndex(([x]) => x === p);
-      if (i < 0) acc.push([p, v]);
-      else acc[i][1] = Math.max(acc[i][1], v);
-      return acc;
-    }, []), num, "/youtube");
     const best = [...yt.videos].sort((a, b) => Number(b.views) - Number(a.views));
     titleQ("yt-titel", "youtube", (t) => `Wer hat das Video „${t}“ hochgeladen?`, best.map((v) => ({ player: v.player, title: v.title, value: `${num(Number(v.views))} Aufrufe` })), 4, "/youtube/videos");
     {
