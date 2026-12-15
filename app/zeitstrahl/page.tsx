@@ -92,8 +92,20 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
       );
     }),
   );
-  // Clips je Spieler an diesem Tag: Markierungen auf den Live-Balken, Klick öffnet den Clip
-  const dayClips = await Promise.all((view === "online" ? rows : []).map((r) => clipsBetween(r.id, nav.from, nav.to)));
+  // Clips je Spieler an diesem Tag: Markierungen auf den Live-Balken (nur dort), Klick öffnet den Clip; je 0,5 % der
+  // Breite nur der meistgesehene, damit dichte Stellen nicht verschwimmen
+  const dayClips = await Promise.all(
+    (view === "online" ? rows : []).map(async (r) => {
+      const spans = [...r.live, ...lives.filter((x) => x.player === r.id).map((x) => [x.start, x.end] as const)];
+      const best = new Map<number, Awaited<ReturnType<typeof clipsBetween>>[number]>();
+      for (const c of await clipsBetween(r.id, nav.from, nav.to)) {
+        if (!spans.some(([a, b]) => c.start >= a - 60_000 && c.start <= b + 60_000)) continue;
+        const k = Math.round(((c.start - nav.from) / (nav.to - nav.from)) * 200);
+        if ((best.get(k)?.views ?? -1) < c.views) best.set(k, c);
+      }
+      return [...best.values()];
+    }),
+  );
   // Streams nur auf YouTube (kein Twitch-Stream zur selben Zeit), auf den Tag zugeschnitten
   const ytOnly = rows.map((r) =>
     lives
@@ -221,6 +233,9 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             </li>
             <li>
               <i style={{ background: "var(--youtube)" }} /> live nur auf YouTube
+            </li>
+            <li title="Klick öffnet den Clip; je Stelle der meistgesehene">
+              <i className="legend__clip" /> Clip
             </li>
             {nowPct !== null && (
               <li>

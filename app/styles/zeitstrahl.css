@@ -414,3 +414,8 @@
   background: var(--twitch);
   transform: rotate(45deg) scale(1.4);
 }
+.legend__clip {
+  background: var(--paper) !important;
+  box-shadow: 0 0 0 1.5px var(--twitch);
+  transform: rotate(45deg) scale(0.75);
+}
