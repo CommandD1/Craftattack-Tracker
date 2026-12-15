@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Medal, MousePointer2 } from "lucide-react";
-import { Explain } from "@/components/Explain";
+import { Medal } from "lucide-react";
+import { AdvSourceLegend } from "@/components/AdvSourceLegend";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { AdvIcon } from "@/components/AdvIcon";
 import { DataTable } from "@/components/DataTable";
@@ -19,8 +19,7 @@ import { SegLinks } from "@/components/Seg";
 import { loadTracker } from "@/lib/core/data";
 import { dayKey, shiftDay } from "@/lib/core/days";
 import { SEASON_START_MS } from "@/lib/core/season";
-import { EVENT_DETAIL_BASE } from "@/lib/events/events";
-import { ADVANCEMENTS, ADV_BY_ID, ADV_CATEGORIES, type AdvCategory } from "@/lib/players/advancements";
+import { ADVANCEMENTS, ADV_BY_ID, ADV_CATEGORIES, advHref, type AdvCategory } from "@/lib/players/advancements";
 import { advSure, getAdvancementBoard, getAdvancementOverview } from "@/lib/players/playerAdvancements";
 import { dMonTimeFmt, utcDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
@@ -53,7 +52,8 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
   const pick = [...rows].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id) }));
   const sel = typeof sp.spieler === "string" && rows.some((p) => p.id === sp.spieler) ? sp.spieler : null;
   const cat = isCat(sp.kategorie) ? sp.kategorie : "story";
-  const board = sel ? await getAdvancementBoard(sel, state.players) : null;
+  // ohne Spieler: Baum als Übersicht (wie viele haben ihn)
+  const board = await getAdvancementBoard(sel ?? "", state.players);
   const me = sel ? rows.find((r) => r.id === sel)! : null;
   const rank = me ? rows.filter((r) => r.got > me.got).length + 1 : 0;
   const total = ADVANCEMENTS.length;
@@ -91,14 +91,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
     <>
       <PageHead eyebrow="Server" title="Fortschritte">
         <p className="lead">
-          Alle {num(total)} Fortschritte von Minecraft und wer sie erreicht hat.{" "}
-          <Explain label="Sicher oder vermutet?">
-            Sicher ist, was der offizielle Feed meldete (seit dem 10. Oktober) oder im Ingame-Chat der Streams zu lesen war; vieles davor oder Verpasstes ist nur
-            vermutet und als solches gezählt.
-          </Explain>
+          {num(total)} Fortschritte · <AdvSourceLegend />
         </p>
         <p className="muted">
-          <Link href="/ereignisse?t=achievement">Alle Fortschritte als Ereignisse</Link>
+          <Link href="/ereignisse?t=achievement">Als Ereignisse</Link>
         </p>
       </PageHead>
 
@@ -129,25 +125,13 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         )}
       </Section>
 
-      {sel && board && (
-        <Section title={`Fortschritte von ${name(sel)}`} id="baum" tone="paper">
-          <ul className="fs-legend" aria-label="Legende">
-            <li><i className="fsb__sw fsb__sw--done" aria-hidden /> gemeldet</li>
-            <li><i className="fsb__sw fsb__sw--chat" aria-hidden /> im Ingame-Chat gelesen</li>
-            <li><i className="fsb__sw fsb__sw--guess" aria-hidden /> vermutet</li>
-            <li><i className="fsb__sw fs-legend__open" aria-hidden /> noch nicht gesehen</li>
-            <li title="Im Tooltip jedes Fortschritts: wie viele Spieler ihn haben"><MousePointer2 size={14} aria-hidden /> Tooltip = wie viele ihn haben</li>
-          </ul>
-          <AdvancementBoard mine={board.mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
-        </Section>
-      )}
+      <Section title={sel ? `Fortschritte von ${name(sel)}` : "Alle Fortschritte"} id="baum" tone="paper">
+        <AdvancementBoard mine={board.mine} others={board.others} players={board.players} player={sel ?? undefined} overview={!sel} />
+      </Section>
 
       <Section title="Wer war zuerst?" id="rennen" tone="white">
-        <p className="fs-note">
-          <Medal size={16} aria-hidden /> Die ersten drei je Fortschritt{sel ? ` · ✓ = ${name(sel)} hat ihn · ? = vermutet` : ""}{" "}
-          <Explain label="Was zählt">
-            Gemeldet oder im Ingame-Chat gelesen, dazu wie viele Spieler ihn haben. Bei Nether- und End-Event zählen die offiziellen Ranglisten.
-          </Explain>
+        <p className="fs-note" title="Gemeldet, aus der Event-Rangliste oder im Ingame-Chat gelesen; dahinter, bei wie vielen er nur vermutet ist">
+          <Medal size={16} aria-hidden /> Die ersten drei{sel ? ` · ✓ ${name(sel)} · ? vermutet` : ""}
         </p>
         <SegLinks
           label="Kategorie"
@@ -176,10 +160,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
                   <AdvIcon index={a.icon} size={24} />
                 </td>
                 <td>
-                  <b>{a.title}</b>
+                  <Link href={advHref(a.id, sel)} className="fs-adv" title={a.desc}>
+                    <b>{a.title}</b>
+                  </Link>
                   {a.frame !== "task" && <span className={`fs-frame fs-frame--${a.frame}`}>{FRAME_LABEL[a.frame]}</span>}
-                  <br />
-                  <span className="muted fs-desc">{a.desc}</span>
                 </td>
                 {sel && <td className="fs-mine">{mine ? (advSure(mine) ? "✓" : "?") : ""}</td>}
                 <td className="fs-first">
@@ -216,7 +200,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
               <li key={a.id}>
                 <AdvIcon index={a.icon} size={24} />
                 <span>
-                  <b>{a.title}</b> · {num(gotOf(a.id))} Spieler
+                  <Link href={advHref(a.id, sel)} className="fs-adv" title={a.desc}>
+                    <b>{a.title}</b>
+                  </Link>{" "}
+                  · {num(gotOf(a.id))} Spieler
                   <br />
                   <span className="fs-who-list">{ov.advs[a.id].first.map((f) => name(f.player)).join(", ")}</span>
                 </span>
@@ -233,10 +220,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
                   <li key={a.id}>
                     <AdvIcon index={a.icon} size={24} />
                     <span>
-                      <b>{a.title}</b>
-                      {ov.advs[a.id].guess > 0 && <span className="muted"> · bei {num(ov.advs[a.id].guess)} vermutet</span>}
-                      <br />
-                      <span className="muted fs-desc">{a.desc}</span>
+                      <Link href={advHref(a.id, sel)} className="fs-adv" title={a.desc}>
+                        <b>{a.title}</b>
+                      </Link>
+                      {ov.advs[a.id].guess > 0 && <span className="muted" title="Nicht gemeldet, aber vermutet"> · ? {num(ov.advs[a.id].guess)}</span>}
                     </span>
                   </li>
                 ))}
@@ -282,7 +269,18 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
                   </td>
                   <td className="yt-num">{num(r.guess)}</td>
                   <td className="yt-num">{num(r.challenges)}</td>
-                  <td>{last && r.last ? <>{last.title} <span className="muted">{dMonTimeFmt.format(r.last)}</span></> : "–"}</td>
+                  <td>
+                    {last && r.last ? (
+                      <>
+                        <Link href={advHref(last.id, r.id)} className="fs-adv">
+                          {last.title}
+                        </Link>{" "}
+                        <span className="muted">{dMonTimeFmt.format(r.last)}</span>
+                      </>
+                    ) : (
+                      "–"
+                    )}
+                  </td>
                 </tr>
               );
             })}

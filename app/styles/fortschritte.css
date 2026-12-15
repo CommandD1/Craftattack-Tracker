@@ -223,3 +223,44 @@
   font-size: 0.75rem;
   margin: 0;
 }
+
+/* Übersicht ohne Spieler: Anzahl Spieler am Knoten; Quelle im Tooltip; Hinweise als Symbole */
+.fstree__count {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 3px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #000;
+  z-index: 1;
+}
+.fstree__tipsrc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffff55;
+}
+.fstree__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.fstree__note span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fsb__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: help;
+}

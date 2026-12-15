@@ -1,7 +1,5 @@
 import { Section } from "@/components/Section";
 import { Fold } from "@/components/Fold";
-import { Explain } from "@/components/Explain";
-import { EVENT_DETAIL_BASE } from "@/lib/events/events";
 import { getAllSessions } from "@/lib/players/sessions";
 import { getPlayerHistory, getPlayerTopHistory } from "@/lib/players/playerHistory";
 import { PlayerInsights } from "@/app/spieler/[id]/PlayerInsights";
@@ -18,6 +16,7 @@ import { activeDays, dailyHighlights } from "@/lib/events/highlights";
 import { DayHighlights } from "@/app/spieler/[id]/DayHighlights";
 import { getAdvancementBoard } from "@/lib/players/playerAdvancements";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
+import { AdvSourceLegend } from "@/components/AdvSourceLegend";
 import { EmptySection, type Params, ctxFor, getCtx, getMine } from "./context";
 
 /** Abschnitte mit Daten vom Server */
@@ -106,16 +105,11 @@ export async function AdvancementsSection({ params }: { params: Params }) {
         titleId="fortschritte-h"
         title={
           <>
-            Fortschritte <Explain label="Woher die Fortschritte kommen">
-            Gemeldet: Der Feed von craftattack.one hat den Fortschritt angezeigt (seit dem 10. Oktober, und nur, was der Tracker mitbekam; vieles davor
-            fehlt). Aus Streams gelesen (lila „C“): fehlt im Feed, stand aber im Ingame-Chat von mindestens zwei Stream-Aufnahmen, meist vom 10. bis 18.
-            Oktober. Vermutet (gestrichelt): Ein späterer Fortschritt setzt ihn voraus, oder die Statistik zeigt es (z. B. Diamanten abgebaut,
-            Netherrack abgebaut, Totem benutzt), nur für die ersten Tage bis 18. Oktober, als der Feed Lücken hatte. Prozent: Anteil aller Spieler mit diesem Fortschritt, gemeldet, gelesen oder vermutet.
-          </Explain>
+            Fortschritte <AdvSourceLegend />
           </>
         }
       >
-        <AdvancementBoard mine={board.mine} others={board.others} players={board.players} eventBase={EVENT_DETAIL_BASE ?? undefined} />
+        <AdvancementBoard mine={board.mine} others={board.others} players={board.players} player={id} />
       </Fold>
     </Section>
   );

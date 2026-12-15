@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "15.12.",
+    title: "Seite für jeden Fortschritt",
+    text: "Jeder Fortschritt im Baum ist anklickbar: wer ihn hat, ob laut Feed, Event-Rangliste, Ingame-Chat, abgeleitet oder nur vermutet, mit Ereignis. Der Baum steht jetzt auch auf der Fortschritte-Seite.",
+    href: "/fortschritte",
+  },
+  {
     date: "14.12.",
     title: "Gemeinsam gestreamt",
     text: "Wer mit wem über „Gemeinsam streamen“ live war: neue Verbindungsart, eigener Abschnitt im Spielerprofil und Ansicht im Zeitstrahl.",
