@@ -292,7 +292,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   const SLOTS = [["m", "morgens (6–12 Uhr)"], ["d", "mittags (12–17 Uhr)"], ["a", "abends (17–22 Uhr)"], ["x", "nachts (22–6 Uhr)"]] as const;
   for (const r of sample(vods.rows.filter((r) => P(r.player) && r.n >= 8), 12)) {
     const c = SLOTS.map(([k, label]) => [label, r[k]] as [string, number]).sort((a, b) => b[1] - a[1]);
-    if (c[0][1] < r.n * 0.5) continue; // nur eindeutige Gewohnheiten
+    if (c[0][1] < r.n * 0.5 || c[0][1] < c[1][1] * 2) continue; // nur eindeutige Gewohnheiten
     out.push({ kind: "stream-uhrzeit", cat: "twitch", level: 2, q: `Wann startet ${P(r.player)!.name} meistens den Stream?`, about: about(r.player), opts: c.map(([label, n]) => ({ label, value: `${num(n)} von ${num(r.n)}` })), more: `/spieler/${r.player}` });
     if (out.filter((q) => q.kind === "stream-uhrzeit").length >= 4) break;
   }
@@ -414,7 +414,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     topQ("chat-tage", "chat", "Wer hat an den meisten Tagen im Chat geschrieben?", cp.map(([id, c]) => [id, c.days]), (v) => `${num(v)} Tage`, "/ingame-chat");
     const writers = cp.filter(([, c]) => c.n >= 5).map(([id]) => id);
     const quotes = cp.flatMap(([id, c]) =>
-      c.some.filter((m) => m.x.length >= 12 && m.x.length <= 90 && !/liege wie|lay like/i.test(m.x) && !named(id, m.x)).map((m) => ({ id, m })),
+      c.some.filter((m) => m.x.length >= 18 && m.x.length <= 90 && m.x.includes(" ") && !/liege wie|lay like/i.test(m.x) && !named(id, m.x)).map((m) => ({ id, m })),
     );
     const used = new Set<string>();
     for (const { id, m } of sample(quotes, quotes.length)) {
