@@ -161,7 +161,7 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
       t.voiceSeconds += e.voiceSeconds ?? 0;
       t.costreamSeconds += e.costreamSeconds ?? 0;
       t.titleSeconds += e.titleAB + e.titleBA;
-      t.shelf += (e.shelfAB ? 1 : 0) + (e.shelfBA ? 1 : 0);
+      t.shelf += (e.shelfAB ?? 0) + (e.shelfBA ?? 0);
     } else {
       for (const [x, y, a, b] of [
         [ga, gb, e.a, e.b],

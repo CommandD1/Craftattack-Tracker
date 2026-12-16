@@ -33,7 +33,7 @@ export interface LinkCounts {
   voiceSeconds?: number;
   /** Zeit, in der beide gemeinsam live waren (Twitch „Gemeinsam streamen“, lib/twitch/costreamPairs.ts); fehlt in älteren Vorberechnungen */
   costreamSeconds?: number;
-  /** a empfiehlt b im Twitch-Streamer-Regal (1, im selben Twitch-Team 0,2; neuester Stand, lib/twitch/shelf.ts); fehlt in älteren Vorberechnungen */
+  /** a empfiehlt b im Twitch-Streamer-Regal (0/1, neuester Stand, lib/twitch/shelf.ts); fehlt in älteren Vorberechnungen */
   shelfAB?: number;
   /** b empfiehlt a im Twitch-Streamer-Regal */
   shelfBA?: number;
@@ -52,8 +52,7 @@ export interface LinkCounts {
  * Stunden – deshalb zusätzlich das Knie unten.
  */
 /**
- * Twitch-Regal (16.12.): eine bewusste, dauerhafte Empfehlung – stark: je Richtung 10 Punkte, gegenseitig 20 (= Knie);
- * im selben Twitch-Team (oft Management) nur 2 Punkte.
+ * Twitch-Regal (16.12.): eine bewusste, dauerhafte Empfehlung – stark: je Richtung 10 Punkte, gegenseitig 20 (= Knie).
  */
 export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, costream: 0.3, voice: 0.12, title: 0.5, msgs: 0.05, shelf: 10 };
 export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, costream: 1, voice: 1, title: 1, msgs: 1, shelf: 1 };
@@ -150,7 +149,7 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
   shelf: {
     label: "Twitch-Regal",
     color: "var(--pink)",
-    hint: "Empfiehlt den anderen auf der Twitch-Startseite (Streamer-Regal, aktueller Stand), je Richtung; im selben Twitch-Team (oft Management) nur ein Fünftel",
+    hint: "Empfiehlt den anderen auf der Twitch-Startseite (Streamer-Regal, aktueller Stand), je Richtung",
     unit: (w) => `1 Empfehlung = ${dec2Fmt.format(BASE_POINTS.shelf * w)} P.`,
   },
 };
@@ -185,6 +184,6 @@ export function applyMins(e: LinkCounts, m: Mins): LinkCounts {
   if (m.voice && (e.voiceSeconds ?? 0) < m.voice * 3600) x.voiceSeconds = 0;
   if (m.title && e.titleAB + e.titleBA < m.title * 3600) x.titleAB = x.titleBA = 0;
   if (m.msgs && e.msgsAB + e.msgsBA < m.msgs) x.msgsAB = x.msgsBA = 0;
-  if (m.shelf && Math.floor(e.shelfAB ?? 0) + Math.floor(e.shelfBA ?? 0) < m.shelf) x.shelfAB = x.shelfBA = 0;
+  if (m.shelf && (e.shelfAB ?? 0) + (e.shelfBA ?? 0) < m.shelf) x.shelfAB = x.shelfBA = 0;
   return x;
 }

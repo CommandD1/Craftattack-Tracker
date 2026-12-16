@@ -699,7 +699,7 @@ async function Regal({ v }: { v: TwitchView }) {
       <p className="yt-lead">
         Wen Streamer auf ihrer Twitch-Startseite empfehlen{" "}
         <Explain>
-          Das „Streamer-Regal“ pflegt jeder Streamer selbst. Gezählt werden nur Empfehlungen unter Teilnehmern, ohne Kanäle aus demselben Twitch-Team (oft Management); {num(shelf.withShelf.size)} von ihnen haben ein Regal. Stand {dateTime(new Date(shelf.at).toISOString())}.
+          Das „Streamer-Regal“ pflegt jeder Streamer selbst. Gezählt werden nur Empfehlungen unter Teilnehmern; {num(shelf.withShelf.size)} von ihnen haben ein Regal. Stand {dateTime(new Date(shelf.at).toISOString())}.
         </Explain>
       </p>
       <dl className="grid st-figs st-figs--3">

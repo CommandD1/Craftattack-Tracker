@@ -1001,9 +1001,6 @@ a.rankboard__now {
   outline: 3px solid var(--twitch);
   outline-offset: 1px;
 }
-.pnet__heads a[data-team] {
-  opacity: 0.4;
-}
 .pnet__shelf {
   border-left: 8px solid var(--twitch);
 }
