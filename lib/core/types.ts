@@ -95,6 +95,8 @@ export interface PlayerDetail {
   participantExtra?: Record<string, unknown>;
   /** Namen unbekannter Felder der Antwort */
   apiKeys?: string[];
+  /** Inhalt unbekannter Felder, gekürzt (JSON) */
+  apiExtra?: Record<string, string>;
 }
 
 export interface ApiStats {

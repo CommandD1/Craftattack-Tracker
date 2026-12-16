@@ -350,7 +350,7 @@ function toExtPlayer(data: ApiPlayerDetail, fetchedAt: string): ExtPlayer | null
  * Felder aus /api/player/<id>, die der Tracker (noch) nicht auswertet: weitere Angaben zum Teilnehmer (z. B. ob er
  * Gast ist) und Namen unbekannter Felder oben. Nur kleine Werte, damit `detail` klein bleibt.
  */
-function apiExtras(data: ApiPlayerDetail): Pick<PlayerDetail, "participantExtra" | "apiKeys"> {
+function apiExtras(data: ApiPlayerDetail): Pick<PlayerDetail, "participantExtra" | "apiKeys" | "apiExtra"> {
   const known = new Set(["updatedAt", "serverOnline", "participant", "live", "player", "events"]);
   const participantExtra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(data.participant ?? {})) {
@@ -359,7 +359,13 @@ function apiExtras(data: ApiPlayerDetail): Pick<PlayerDetail, "participantExtra"
     else participantExtra[k] = JSON.stringify(v).slice(0, 300);
   }
   const apiKeys = Object.keys(data).filter((k) => !known.has(k)).slice(0, 20);
-  return { ...(Object.keys(participantExtra).length ? { participantExtra } : {}), ...(apiKeys.length ? { apiKeys } : {}) };
+  // Inhalt unbekannter Felder gekürzt (z. B. channelMates), um sie auswerten zu können
+  const apiExtra: Record<string, string> = {};
+  for (const k of apiKeys) apiExtra[k] = JSON.stringify((data as unknown as Record<string, unknown>)[k]).slice(0, 600);
+  return {
+    ...(Object.keys(participantExtra).length ? { participantExtra } : {}),
+    ...(apiKeys.length ? { apiKeys, apiExtra } : {}),
+  };
 }
 
 /** Nur gültige Einträge, die wirklich diesen Spieler betreffen (Erfolg von ihm, Tod von ihm) */
