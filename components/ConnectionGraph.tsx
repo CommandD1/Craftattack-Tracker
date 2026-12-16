@@ -496,11 +496,26 @@ export function ConnectionGraph({
     };
     // Vorlauf ohne Zeichnen: Das Netz erscheint gleich halbwegs geordnet statt als Knäuel
     if (!known) for (let i = 0; i < 120; i++) step();
+    // Nur zeichnen, wenn sich etwas geändert hat: ein ruhendes Netz kostet sonst bei jedem Bild Zeichnen + CSS-Lesen
+    let lastSig = "";
+    let lastRefs: unknown[] = [];
+    const sigOf = () => {
+      let imgs = 0;
+      for (const n of ns) if (n.img.complete) imgs++;
+      return [view.s.toFixed(4), view.x.toFixed(1), view.y.toFixed(1), hover?.id, focusRef.current, imgs, canvas.width, canvas.height, document.documentElement.dataset.theme].join("|");
+    };
     const loop = () => {
       if (!running) return;
-      if (alpha > 0 || drag) step();
+      const moving = alpha > 0 || !!drag;
+      if (moving) step();
       if (!drag) fit(true);
-      draw();
+      const sig = sigOf();
+      const refs = [layersRef.current, roleRef.current, colorRef.current, territoryRef.current];
+      if (moving || sig !== lastSig || refs.some((r, i) => r !== lastRefs[i])) {
+        draw();
+        lastSig = sig;
+        lastRefs = refs;
+      }
       requestAnimationFrame(loop);
     };
     const point = (ev: MouseEvent): [number, number] => {

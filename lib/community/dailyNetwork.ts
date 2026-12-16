@@ -40,3 +40,35 @@ export function sumDays(daily: DailyNetwork, from: number, to: number): LinkCoun
     }
   return [...pairs.values()];
 }
+
+/** Tagesnetz für die Übertragung an den Browser: Zeilen als ein Text statt verschachtelter Arrays (ein Bruchteil der Größe, schnell zu lesen) */
+export interface PackedDailyNetwork {
+  days: string[];
+  ids: string[];
+  /** Zeilen durch „;“, Werte durch „,“ getrennt, Nullen am Ende weggelassen */
+  rows: string;
+  now: [number, number][];
+}
+
+export function packDaily(d: DailyNetwork): PackedDailyNetwork {
+  const rows = d.rows
+    .map((r) => {
+      let n = r.length;
+      while (n > 3 && !r[n - 1]) n--;
+      return r.slice(0, n).join(",");
+    })
+    .join(";");
+  return { days: d.days, ids: d.ids, rows, now: d.now };
+}
+
+export function unpackDaily(p: PackedDailyNetwork): DailyNetwork {
+  const rows = p.rows
+    ? p.rows.split(";").map((line) => {
+        const r = new Array<number>(13).fill(0);
+        const v = line.split(",");
+        for (let i = 0; i < v.length; i++) r[i] = Number(v[i]);
+        return r;
+      })
+    : [];
+  return { days: p.days, ids: p.ids, rows, now: p.now };
+}

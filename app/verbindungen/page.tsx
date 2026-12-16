@@ -9,6 +9,23 @@ import { connection } from "next/server";
 import { PageSkeleton } from "@/components/Skeletons";
 import { CommunityExplorer, type CommunityView } from "@/app/verbindungen/CommunityExplorer";
 import { getDailyNetwork } from "@/lib/community/connections";
+import { packDaily } from "@/lib/community/dailyNetwork";
+import { seasonResolution } from "@/lib/community/explorerFilter";
+import { SETTINGS_DEFAULTS } from "@/lib/community/communitySettings";
+import { processShared } from "@/lib/core/processShared";
+import type { CaMode } from "@/lib/players/onlineSpans";
+import type { DailyNetwork } from "@/lib/community/dailyNetwork";
+import type { GraphNode } from "@/components/ConnectionGraph";
+
+/** Gruppen-Auflösung der Standard-Einstellungen je Datenmodus, solange sich die Auswertung nicht ändert (höchstens 3 Einträge) */
+const resolutions = processShared("verbindungen/resolution", () => new Map<CaMode, { at: string; r: number }>());
+function defaultResolution(ca: CaMode, at: string, nodes: GraphNode[], daily: DailyNetwork): number {
+  const hit = resolutions.get(ca);
+  if (hit?.at === at) return hit.r;
+  const r = seasonResolution(nodes, daily, SETTINGS_DEFAULTS);
+  resolutions.set(ca, { at, r });
+  return r;
+}
 import { caModeOf } from "@/lib/players/onlineSpans";
 
 export const metadata: Metadata = {
@@ -30,7 +47,8 @@ export default function Page(props: PageProps<"/verbindungen">) {
 async function Community({ searchParams }: { searchParams: PageProps<"/verbindungen">["searchParams"] }) {
   await connection();
   const sp = await searchParams;
-  const [all, einer, beide] = await Promise.all([getDailyNetwork(), getDailyNetwork("einer"), getDailyNetwork("beide")]);
+  const ca = caModeOf(sp);
+  const [all, cur] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca)]);
   // Frühere Ansichten: „naehe“ heißt jetzt Distanz, „gruppen“ ist das Netz mit eingeschalteten Gruppen
   const view: CommunityView = sp.ansicht === "distanz" || sp.ansicht === "naehe" ? "distanz" : "netz";
   const groups = sp.gruppen === "1" || sp.ansicht === "gruppen" ? true : sp.gruppen === "0" ? false : null;
@@ -66,11 +84,11 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
             <b> Daten</b>: „CraftAttack“ (Standard) zählt nur, was geschah, während mindestens einer der beiden auf CraftAttack online war, „Beide auf CraftAttack“
             nur, während beide gleichzeitig dort waren, „Alles“ alle Twitch-Daten; in Lücken des Trackers gilt niemand als online. Die Auswahl gilt auch für Zuschauer und Raids. Kopf anklicken wählt den Spieler aus, Rechtsklick öffnet sein Profil.
           </Explain>{" "}
-          <DataAge at={Math.min(all.at, einer.at, beide.at)} prefix="Auswertung" hint="wird alle 10 Minuten im Hintergrund neu berechnet" />
+          <DataAge at={Math.min(all.at, cur.at)} prefix="Auswertung" hint="wird alle 10 Minuten im Hintergrund neu berechnet" />
         </p>
       </PageHead>
       <Section tone="paper">
-        <CommunityExplorer nodes={all.nodes} daily={all.daily} dailyEiner={einer.daily} dailyBeide={beide.daily} initialView={view} initialCa={caModeOf(sp)} initialFocus={focus} initialGroups={groups} />
+        <CommunityExplorer nodes={all.nodes} initialDaily={packDaily(cur.daily)} initialResolution={defaultResolution(ca, `${all.at}:${cur.at}`, all.nodes, cur.daily)} initialView={view} initialCa={ca} initialFocus={focus} initialGroups={groups} />
       </Section>
     </>
   );

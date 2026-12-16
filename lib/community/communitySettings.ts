@@ -120,3 +120,15 @@ export function saveOpen(v: Record<string, boolean>) {
     /* egal */
   }
 }
+
+/** Gleiche Einstellungen, unabhängig von der Reihenfolge der Schlüssel (gespeicherte vs. Standard) */
+export function sameSettings(a: CommunitySettings, b: CommunitySettings): boolean {
+  const stable = (v: unknown): string =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? `{${Object.keys(v)
+          .sort()
+          .map((k) => `${k}:${stable((v as Record<string, unknown>)[k])}`)
+          .join(",")}}`
+      : JSON.stringify(v);
+  return stable(a) === stable(b);
+}
