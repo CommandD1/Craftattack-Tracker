@@ -6,6 +6,7 @@ const SNAPSHOT_MS = 10 * 60_000;
 import { getDb } from "../core/db";
 import { emptyLink, type LinkCounts } from "./connectionWeights";
 import { mentionMatcher, titleSeconds } from "./titleMentions";
+import { shelfPairs } from "../twitch/shelf";
 import { berlinDay, splitByBerlinDay } from "../core/berlin";
 import type { DailyNetwork } from "./dailyNetwork";
 import { getState } from "../core/store";
@@ -196,6 +197,15 @@ async function computeNetwork(hours: number | null): Promise<{ nodes: NetworkNod
       void last;
       return counts;
     });
+  // Twitch-Regal: aktueller Stand, gilt für jeden Zeitraum
+  const byPair = new Map(edges.map((e) => [`${e.a}|${e.b}`, e]));
+  for (const [a, b, ab, ba] of await shelfPairs(state)) {
+    const k = `${a}|${b}`;
+    const e = byPair.get(k) ?? edges[edges.push(emptyLink(a, b)) - 1];
+    byPair.set(k, e);
+    e.shelfAB = ab;
+    e.shelfBA = ba;
+  }
   const nodes = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, live: Boolean(p.live) }));
   return { nodes, edges };
 }
@@ -345,6 +355,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
       r.costreamSeconds ?? 0,
     ]),
     now: nowPairs.map(([a, b]) => [idIx.get(a)!, idIx.get(b)!]),
+    shelf: (await shelfPairs(state)).filter(([a, b]) => idIx.has(a) && idIx.has(b)).map(([a, b, ab, ba]) => [idIx.get(a)!, idIx.get(b)!, ab, ba]),
   };
   const nodes = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, live: Boolean(p.live) }));
   return { nodes, daily };

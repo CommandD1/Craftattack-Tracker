@@ -103,6 +103,8 @@ function groupMap(analysis: GroupAnalysis, byId: Map<string, GraphNode>, weights
     t.costreamSeconds = (t.costreamSeconds ?? 0) + (e.costreamSeconds ?? 0);
     t.titleAB += flip ? e.titleBA : e.titleAB;
     t.titleBA += flip ? e.titleAB : e.titleBA;
+    t.shelfAB = (t.shelfAB ?? 0) + ((flip ? e.shelfBA : e.shelfAB) ?? 0);
+    t.shelfBA = (t.shelfBA ?? 0) + ((flip ? e.shelfAB : e.shelfBA) ?? 0);
     t.now ||= e.now;
   }
   const mapEdges: GraphEdge[] = [...sums.values()].map((e) => ({ ...e, ...weigh(e, weights) })).filter((e) => e.weight > 0);
@@ -188,6 +190,10 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
             <div>
               <dt>Nachrichten innen</dt>
               <dd className="num">{num(g.inside.msgs)}</dd>
+            </div>
+            <div>
+              <dt title="Empfehlungen untereinander im Twitch-Regal (je Richtung)">Twitch-Regal</dt>
+              <dd className="num">{num(g.inside.shelf)}</dd>
             </div>
             <div>
               <dt title="Gemeinsame Zeit im geteilten Chat">Geteilter Chat</dt>

@@ -11,6 +11,8 @@ export interface DailyNetwork {
   ids: string[];
   rows: number[][];
   now: [number, number][];
+  /** Twitch-Regal (aktueller Stand, kein Tageswert): [a, b, a empfiehlt b, b empfiehlt a], gilt für jedes Zeitfenster */
+  shelf?: [number, number, number, number][];
 }
 
 /** Zeitfenster [from, to] (Tag-Indizes, einschließlich) aus dem Tagesnetz zu Verbindungen zusammenfassen */
@@ -33,6 +35,14 @@ export function sumDays(daily: DailyNetwork, from: number, to: number): LinkCoun
     e.voiceSeconds = (e.voiceSeconds ?? 0) + (r[11] ?? 0);
     e.costreamSeconds = (e.costreamSeconds ?? 0) + (r[12] ?? 0);
   }
+  for (const [x, y, ab, ba] of daily.shelf ?? []) {
+    const a = daily.ids[x];
+    const b = daily.ids[y];
+    const k = `${a}|${b}`;
+    const e = pairs.get(k) ?? pairs.set(k, emptyLink(a, b)).get(k)!;
+    e.shelfAB = ab;
+    e.shelfBA = ba;
+  }
   if (to === daily.days.length - 1)
     for (const [x, y] of daily.now) {
       const e = pairs.get(`${daily.ids[x]}|${daily.ids[y]}`);
@@ -48,6 +58,7 @@ export interface PackedDailyNetwork {
   /** Zeilen durch „;“, Werte durch „,“ getrennt, Nullen am Ende weggelassen */
   rows: string;
   now: [number, number][];
+  shelf?: [number, number, number, number][];
 }
 
 export function packDaily(d: DailyNetwork): PackedDailyNetwork {
@@ -58,7 +69,7 @@ export function packDaily(d: DailyNetwork): PackedDailyNetwork {
       return r.slice(0, n).join(",");
     })
     .join(";");
-  return { days: d.days, ids: d.ids, rows, now: d.now };
+  return { days: d.days, ids: d.ids, rows, now: d.now, shelf: d.shelf };
 }
 
 export function unpackDaily(p: PackedDailyNetwork): DailyNetwork {
@@ -70,5 +81,5 @@ export function unpackDaily(p: PackedDailyNetwork): DailyNetwork {
         return r;
       })
     : [];
-  return { days: p.days, ids: p.ids, rows, now: p.now };
+  return { days: p.days, ids: p.ids, rows, now: p.now, shelf: p.shelf };
 }

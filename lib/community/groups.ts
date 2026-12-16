@@ -71,7 +71,7 @@ export interface Group {
   /** Verbindungen zu anderen Gruppen, stärkste zuerst, mit den stärksten Brücken */
   neighbours: { group: number; weight: number; bridges: { a: string; b: string; weight: number }[] }[];
   /** Summen der Arten innerhalb der Gruppe */
-  inside: { raids: number; msgs: number; chats: number; chatSeconds: number; voiceSeconds: number; costreamSeconds: number; titleSeconds: number };
+  inside: { raids: number; msgs: number; chats: number; chatSeconds: number; voiceSeconds: number; costreamSeconds: number; titleSeconds: number; shelf: number };
 }
 
 export interface GroupAnalysis {
@@ -153,7 +153,7 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
       put(e.b, e.a, ba);
       pairs.set(`${e.a}|${e.b}`, reasonFor(e, e.a, ab));
       pairs.set(`${e.b}|${e.a}`, reasonFor(e, e.b, ba));
-      const t = inside.get(ga) ?? inside.set(ga, { raids: 0, msgs: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleSeconds: 0 }).get(ga)!;
+      const t = inside.get(ga) ?? inside.set(ga, { raids: 0, msgs: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleSeconds: 0, shelf: 0 }).get(ga)!;
       t.raids += e.raidsAB + e.raidsBA;
       t.msgs += e.msgsAB + e.msgsBA;
       t.chats += e.chats;
@@ -161,6 +161,7 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
       t.voiceSeconds += e.voiceSeconds ?? 0;
       t.costreamSeconds += e.costreamSeconds ?? 0;
       t.titleSeconds += e.titleAB + e.titleBA;
+      t.shelf += (e.shelfAB ?? 0) + (e.shelfBA ?? 0);
     } else {
       for (const [x, y, a, b] of [
         [ga, gb, e.a, e.b],
@@ -243,7 +244,7 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
       cohesion: sumTotal ? sumInner / sumTotal : 0,
       density: possible ? members.reduce((s, m) => s + m.links, 0) / 2 / possible : 0,
       neighbours,
-      inside: inside.get(index) ?? { raids: 0, msgs: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleSeconds: 0 },
+      inside: inside.get(index) ?? { raids: 0, msgs: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleSeconds: 0, shelf: 0 },
     });
   }
   return { groups, groupOf, pairs };
@@ -294,7 +295,7 @@ export interface GroupExplanation {
   points: { text: string; ids?: string[] }[];
 }
 
-const KIND_LABEL: Record<LinkKind, string> = { raid: "Raids", shared: "geteilten Chat", costream: "gemeinsames Streamen", voice: "gemeinsame Zeit im Voicechat", title: "Erwähnungen im Stream-Titel", msgs: "Chat-Nachrichten" };
+const KIND_LABEL: Record<LinkKind, string> = { raid: "Raids", shared: "geteilten Chat", costream: "gemeinsames Streamen", voice: "gemeinsame Zeit im Voicechat", title: "Erwähnungen im Stream-Titel", msgs: "Chat-Nachrichten", shelf: "Empfehlungen im Twitch-Regal" };
 const hours = (s: number) => `${Math.round(s / 3600).toLocaleString("de-DE")} Std`;
 
 /**
@@ -305,9 +306,9 @@ const hours = (s: number) => `${Math.round(s / 3600).toLocaleString("de-DE")} St
 export function explainGroup(g: Group, analysis: GroupAnalysis, edges: LinkCounts[], w: Weights, name: (id: string) => string): GroupExplanation {
   const members = new Set(g.members.map((m) => m.id));
   const pts = (e: LinkCounts) => linkPoints(e, w);
-  const inner: Weights = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0 };
-  const all: Weights = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0 };
-  const sum = (p: Weights) => p.raid + p.shared + p.costream + p.voice + p.title + p.msgs;
+  const inner: Weights = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0, shelf: 0 };
+  const all: Weights = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0, shelf: 0 };
+  const sum = (p: Weights) => p.raid + p.shared + p.costream + p.voice + p.title + p.msgs + p.shelf;
   let memberTotal = 0;
   const innerPairs: { a: string; b: string; s: number; e: LinkCounts }[] = [];
   for (const e of edges) {
@@ -350,6 +351,8 @@ export function explainGroup(g: Group, analysis: GroupAnalysis, edges: LinkCount
             ? `${hours(g.inside.voiceSeconds)} zusammen im Voicechat`
             : top === "title"
             ? `${hours(g.inside.titleSeconds)} Stream mit dem anderen im Titel`
+            : top === "shelf"
+            ? `${g.inside.shelf.toLocaleString("de-DE")} Empfehlungen im Twitch-Regal`
             : `${g.inside.msgs.toLocaleString("de-DE")} Nachrichten`;
     points.push({
       text: `Was sie verbindet: vor allem ${KIND_LABEL[top]} (${counts}, ${pct(share)} der Punkte in der Gruppe${Math.abs(share - net) > 0.1 ? `, im ganzen Netz nur ${pct(net)}` : ""}).${kinds[1] ? ` Danach ${KIND_LABEL[kinds[1]]} (${pct(inner[kinds[1]] / innerSum)}).` : ""}`,

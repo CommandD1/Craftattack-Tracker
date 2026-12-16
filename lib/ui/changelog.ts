@@ -14,7 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "16.12.",
     title: "Twitch-Regal",
-    text: "Wer wen auf seiner Twitch-Startseite empfiehlt: Rangliste auf Twitch, im Profil bei den Verbindungen, gegenseitige Empfehlungen markiert.",
+    text: "Wer wen auf seiner Twitch-Startseite empfiehlt: Rangliste auf Twitch, im Profil und als starke Verbindung im Netz (eigener Regler).",
     href: "/twitch#tw-regal",
   },
   {
