@@ -32,7 +32,7 @@ const ROLE_ORDER: Role[] = ["anfuehrer", "kern", "mitglied", "rand"];
  * Mit Gruppen: Flächen und Rollen im Netz, darunter die Gruppen bzw. die Gruppe des Spielers.
  */
 /** Pfeil für das Twitch-Regal aus Sicht der Zeile (ab: links empfiehlt rechts) */
-const shelfArrow = (ab = 0, ba = 0) => (ab && ba ? "↔" : ab ? "→" : ba ? "←" : "–");
+const shelfArrow = (ab = 0, ba = 0) => `${ab && ba ? "↔" : ab ? "→" : ba ? "←" : "–"}${(ab || ba) && Math.max(ab, ba) < 1 ? " Team" : ""}`;
 
 export function NetzView({ c }: { c: CommunityCtx }) {
   const { focus, weighted, s, analysis } = c;
@@ -149,7 +149,7 @@ export function NetzView({ c }: { c: CommunityCtx }) {
                     <th className="num" title="Nachrichten des zweiten Spielers im Chat des ersten">
                       ← Nachr.
                     </th>
-                    <th className="num" title="Empfehlung im Twitch-Regal: → der erste empfiehlt den zweiten, ← umgekehrt, ↔ gegenseitig">
+                    <th className="num" title="Empfehlung im Twitch-Regal: → der erste empfiehlt den zweiten, ← umgekehrt, ↔ gegenseitig; Team = nur im selben Twitch-Team (zählt ein Fünftel)">
                       Regal
                     </th>
                     <th className="num">Punkte</th>
@@ -252,7 +252,7 @@ export function NaeheView({ c }: { c: CommunityCtx }) {
       e.chats ? `${num(e.chats)}× geteilter Chat (${duration(e.chatSeconds)})` : null,
       (e.costreamSeconds ?? 0) >= 60 ? `${duration(e.costreamSeconds ?? 0)} gemeinsam gestreamt` : null,
       (e.voiceSeconds ?? 0) >= 60 ? `${duration(e.voiceSeconds ?? 0)} zusammen im Voicechat` : null,
-      shelf ? `empfiehlt ${c.name(to)} im Twitch-Regal` : null,
+      shelf ? `empfiehlt ${c.name(to)} im Twitch-Regal${shelf < 1 ? " (selbes Team)" : ""}` : null,
     ].filter(Boolean);
     const pts = s.dir === "gegenseitig" ? Math.min(ab, ba) : fwd ? ab : ba;
     return parts.length ? `${parts.join(" · ")} = ${pts.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Punkte` : "";
