@@ -232,6 +232,15 @@ async function migrate(db: Db) {
   // Chat je Spieler im Profil (Tabelle ist auf 10.000 Nachrichten begrenzt, die Indizes bleiben klein)
   await db.query(`CREATE INDEX IF NOT EXISTS twitch_chat_messages_sender_idx ON twitch_chat_messages (sender_id, at DESC)`);
   await db.query(`CREATE INDEX IF NOT EXISTS twitch_chat_messages_channel_idx ON twitch_chat_messages (channel_id, at DESC)`);
+  // Twitch-Streamer-Regal: Schnappschüsse von Hand (scripts/twitch-shelf.mjs), gelesen in lib/twitch/shelf.ts
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_shelf (
+      at     timestamptz NOT NULL,
+      login  text NOT NULL,
+      pos    int NOT NULL,
+      target text NOT NULL,
+      PRIMARY KEY (at, login, pos)
+    )`);
   // Cheers (Bits) in den Kanälen der Spieler, ohne Nachrichtentext. on_server: Streamer war dabei auf dem Server.
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_cheers (

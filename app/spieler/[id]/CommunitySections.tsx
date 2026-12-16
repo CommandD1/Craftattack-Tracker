@@ -2,6 +2,7 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { Section } from "@/components/Section";
 import { compareHref } from "@/lib/ui/compareHref";
 import Link from "next/link";
+import { getShelf } from "@/lib/twitch/shelf";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
 import { ShowMore } from "@/components/ShowMore";
@@ -117,8 +118,8 @@ export async function ChatSection({ params, searchParams }: { params: Params; se
  * ganze Staffel). Ausführlich auf /naehe und /gruppen.
  */
 export async function NetworkSection({ params, searchParams }: { params: Params; searchParams: PageProps<"/spieler/[id]">["searchParams"] }) {
-  const [{ id }, { scope, keep }] = await Promise.all([ctxFor(params), scopeFrom(searchParams)]);
-  const { nodes, edges, out, analysis } = await getNetworkSummary(scope);
+  const [{ id, state }, { scope, keep }] = await Promise.all([ctxFor(params), scopeFrom(searchParams)]);
+  const [{ nodes, edges, out, analysis }, shelf] = await Promise.all([getNetworkSummary(scope), getShelf(state)]);
   if (!edges.some((e) => e.a === id || e.b === id))
     return (
       <EmptySection
@@ -132,6 +133,19 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
   const g = analysis.groups[analysis.groupOf.get(id) ?? -1];
   const me = g?.members.find((m) => m.id === id);
   const members = g ? [...g.members].sort((a, b) => b.rank - a.rank) : [];
+  const recs = shelf.recommends.get(id) ?? [];
+  const recBy = shelf.recommendedBy.get(id) ?? [];
+  const shelfHeads = (list: string[], other: string[]) => (
+    <ul className="pnet__heads">
+      {list.map((x) => (
+        <li key={x}>
+          <Link href={playerHref(x)} title={`${state.players[x]?.name ?? x}${other.includes(x) ? " · gegenseitig" : ""}`} data-mutual={other.includes(x) || undefined}>
+            <Head id={x} uuid={state.players[x]?.uuid} name={state.players[x]?.name ?? x} size={28} src={32} decorative />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <Section labelledBy="net-h" tone="paper" tight>
       <Fold
@@ -186,6 +200,25 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
                 ))}
                 {members.length > 24 && <li className="muted">+{num(members.length - 24)}</li>}
               </ul>
+            </div>
+          )}
+          {(recs.length > 0 || recBy.length > 0) && (
+            <div className="box pnet__shelf" data-tone="white">
+              <h3 className="eyebrow">
+                Twitch-Regal <Explain>Kanäle, die Streamer auf ihrer Twitch-Startseite empfehlen („Streamer-Regal“). Umrandet: empfehlen sich gegenseitig.</Explain>
+              </h3>
+              {recs.length > 0 && (
+                <>
+                  <p className="muted">Empfiehlt</p>
+                  {shelfHeads(recs, recBy)}
+                </>
+              )}
+              {recBy.length > 0 && (
+                <>
+                  <p className="muted">Empfohlen von</p>
+                  {shelfHeads(recBy, recs)}
+                </>
+              )}
             </div>
           )}
         </div>
