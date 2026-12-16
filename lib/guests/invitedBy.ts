@@ -1,0 +1,8 @@
+/**
+ * Wer welchen Gast (später dazugekommene Spieler) vorgeschlagen hat: Spieler-ID des Gastes → Spieler-ID des
+ * Vorschlagenden. Von Hand gepflegt (Angaben des Seitenbetreibers), fehlende Einträge sind unbekannt.
+ */
+export const INVITED_BY: Record<string, string> = {
+  valle: "bastighg",
+  "champ-creations": "larslp",
+};
