@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "16.12.",
+    title: "Twitch-Regal",
+    text: "Wer wen auf seiner Twitch-Startseite empfiehlt: Rangliste auf Twitch, im Profil bei den Verbindungen, gegenseitige Empfehlungen markiert.",
+    href: "/twitch#tw-regal",
+  },
+  {
+    date: "16.12.",
     title: "Twitch-Werbung geschätzt",
     text: "Grobe Spanne der Werbeeinnahmen aus den Zuschauerstunden, auf Twitch, in der Streamer-Tabelle und im Profil.",
     href: "/so-funktionierts#werbung",

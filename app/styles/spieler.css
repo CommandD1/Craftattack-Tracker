@@ -997,6 +997,17 @@ a.rankboard__now {
 .pnet__heads a[data-role="anfuehrer"] {
   box-shadow: 0 0 0 3px var(--gold);
 }
+.pnet__heads a[data-mutual] {
+  outline: 3px solid var(--twitch);
+  outline-offset: 1px;
+}
+.pnet__shelf {
+  border-left: 8px solid var(--twitch);
+}
+.pnet__shelf .muted {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+}
 .rankboard .st-board__head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

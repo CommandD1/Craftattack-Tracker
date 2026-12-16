@@ -7,6 +7,8 @@ export const INVITED_BY: Record<string, string> = {
   "champ-creations": "larslp",
   toeddchen: "huytastic",
   lukasderrapper: "logo",
+  // angenommen: Pumi und Tyralinia empfehlen sich gegenseitig im Twitch-Regal
+  tyralinia: "pumi",
   // noch Gast (nicht in der offiziellen Liste): Profil-Link erst, wenn craftattack.one ihn führt
   daedalcraft: "ioser100",
 };

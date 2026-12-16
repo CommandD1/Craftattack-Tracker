@@ -14,6 +14,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
+import { getShelf } from "@/lib/twitch/shelf";
 import { ShowMore } from "@/components/ShowMore";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
@@ -27,7 +28,7 @@ import { getTwitchSubscriptionBoard, getTwitchSubscriptionMinuteRecord } from "@
 import { getEarningsTotals, getSubsTotals } from "@/lib/twitch/earnings";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { getTwitchPage, type TwHour } from "@/lib/twitch/twitchPage";
-import { eur, eurRange, num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { eur, eurRange, num, bigNum, bigParts, dec, dateTime } from "@/lib/ui/format";
 import { METRIC_TONE } from "@/lib/ui/statTone";
 import { graphHref } from "@/lib/stats/graphQuery";
 import "../youtube/youtube.css";
@@ -373,6 +374,7 @@ async function Twitch(props: PageProps<"/twitch">) {
         </Suspense>
       )}
 
+      {!v.player && <Regal v={v} />}
       <Chronik v={v} />
 
       <MehrZuTwitch v={v} />
@@ -653,6 +655,54 @@ function StreamListe({ v }: { v: TwitchView }) {
       </p>
       <ShowMore height={720} label="Streams">
         <StreamTabelle list={player ? [...shownStreams].reverse() : topStreams} withPlayer={!player} v={v} />
+      </ShowMore>
+    </Section>
+  );
+}
+
+/** Twitch-Streamer-Regal: wer wen auf seiner Kanal-Startseite empfiehlt */
+async function Regal({ v }: { v: TwitchView }) {
+  const { state } = v;
+  const shelf = await getShelf(state);
+  if (!shelf.at || shelf.recommendedBy.size === 0) return null;
+  const rows = [...shelf.recommendedBy]
+    .map(([id, by]) => {
+      const recs = shelf.recommends.get(id) ?? [];
+      return { id, by, mutual: by.filter((x) => recs.includes(x)).length, recs: recs.length };
+    })
+    .sort((a, b) => b.by.length - a.by.length || b.mutual - a.mutual);
+  const pairs = [...shelf.recommends].reduce((n, [a, l]) => n + l.filter((b) => a < b && (shelf.recommends.get(b) ?? []).includes(a)).length, 0);
+  return (
+    <Section id="tw-regal" title="Twitch-Regal" tone="paper">
+      <p className="yt-lead">
+        Wen Streamer auf ihrer Twitch-Startseite empfehlen{" "}
+        <Explain>
+          Das „Streamer-Regal“ pflegt jeder Streamer selbst. Gezählt werden nur Empfehlungen unter Teilnehmern; {num(shelf.withShelf.size)} von ihnen haben ein Regal. Stand {dateTime(new Date(shelf.at).toISOString())}.
+        </Explain>
+      </p>
+      <dl className="grid st-figs st-figs--3">
+        <Fig label="Mit Regal" tone="twitch">{num(shelf.withShelf.size)}</Fig>
+        <Fig label="Empfehlungen" tone="amethyst">{num([...shelf.recommends.values()].reduce((n, l) => n + l.length, 0))}</Fig>
+        <Fig label="Gegenseitig" tone="gold">{num(pairs)}</Fig>
+      </dl>
+      <ShowMore height={520} label="Empfohlene">
+        <DataTable
+          head={[
+            "Streamer",
+            "Empfohlen von",
+            { label: "Anzahl", num: true },
+            { label: "Gegenseitig", num: true, hint: "Davon empfiehlt der Streamer selbst zurück" },
+          ]}
+        >
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td><Wer id={r.id} v={v} /></td>
+              <td className="muted">{r.by.map((x) => v.names[x] ?? x).join(", ")}</td>
+              <td className="yt-num">{num(r.by.length)}</td>
+              <td className="yt-num">{num(r.mutual)}</td>
+            </tr>
+          ))}
+        </DataTable>
       </ShowMore>
     </Section>
   );
