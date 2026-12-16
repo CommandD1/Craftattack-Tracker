@@ -186,6 +186,11 @@ export default function HowItWorks() {
             <dd>Nachrichten eines Spielers im Chat eines anderen, höchstens die letzten 10.000. Im geteilten Chat (Stream Together) zählt jede Nachricht einmal.</dd>
             <dt>VODs</dt>
             <dd>Tode, Streams und Chat-Nachrichten während eines Streams verlinken die Stelle im VOD – sobald Twitch das VOD kennt.</dd>
+            <dt id="werbung">Werbung</dt>
+            <dd>
+              Nicht messbar, nur grob geschätzt aus den Zuschauerstunden auf dem Server: 3 Minuten Werbung je Stunde, 50–75 % der Zuschauer sehen sie,
+              1,50–4 € je 1.000 Spots für den Streamer. Daher die breite Spanne; Sonderverträge und Sponsoren fehlen.
+            </dd>
           </dl>
         </section>
 

@@ -1,4 +1,5 @@
 import { Bar, DayChart, StackBar, WeekHeatmap, lineMax, type Segment } from "@/components/HubCharts";
+import { adRange } from "@/lib/twitch/adEstimate";
 import { Fig } from "@/components/Fig";
 import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
@@ -26,7 +27,7 @@ import { getTwitchSubscriptionBoard, getTwitchSubscriptionMinuteRecord } from "@
 import { getEarningsTotals, getSubsTotals } from "@/lib/twitch/earnings";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { getTwitchPage, type TwHour } from "@/lib/twitch/twitchPage";
-import { eur, num, bigNum, bigParts, dec } from "@/lib/ui/format";
+import { eur, eurRange, num, bigNum, bigParts, dec } from "@/lib/ui/format";
 import { METRIC_TONE } from "@/lib/ui/statTone";
 import { graphHref } from "@/lib/stats/graphQuery";
 import "../youtube/youtube.css";
@@ -242,6 +243,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   const mine = player ? (me ? [me] : []) : per;
   const sumSubs = mine.reduce((x, r) => x + r.subs, 0);
   const sumEur = mine.reduce((x, r) => x + r.eur, 0);
+  const [adLo, adHi] = adRange(mine.reduce((x, r) => x + r.vhAll, 0));
   const maxVh = Math.max(1, ...per.map((r) => r.vhAll));
 
   // Tage seit dem 1.10.
@@ -327,7 +329,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   // Streams des gewählten Tages (Beginn oder Ende an diesem Tag), alle Streamer bzw. der gewählte
   const dayStreams = tag ? shownStreams.filter((s) => inDay(s.start) || inDay(s.end)).sort((a, b) => a.start - b.start) : [];
 
-  return { player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
+  return { player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, adLo, adHi, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
 }
 type TwitchView = Awaited<ReturnType<typeof loadTwitch>>;
 
@@ -478,7 +480,7 @@ function Kopf({ v }: { v: TwitchView }) {
 
 /** Kacheln mit den Summen */
 function Kennzahlen({ v }: { v: TwitchView }) {
-  const { streams, total, fillTotal, player, state, sumSubs, sumEur, me, per, rank } = v;
+  const { streams, total, fillTotal, player, state, sumSubs, sumEur, adLo, adHi, me, per, rank } = v;
   return (
     <Section tone="ink" tight>
       <dl className="grid st-figs">
@@ -488,7 +490,7 @@ function Kennzahlen({ v }: { v: TwitchView }) {
         <Fig href={"#tw-streamer"} tone={METRIC_TONE.viewers} label="Ø Zuschauer" hint="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">{num(Math.round(avgOn(total)))}</Fig>
         <Fig href={player ? "#tw-streams" : "#tw-rekorde"} tone={METRIC_TONE.viewers} label={player ? "Höchstwert" : "Höchstwert gleichzeitig"} hint={player ? "Höchste Zuschauerzahl, während er auf dem Server war" : "Zuschauer aller Streamer auf dem Server zusammen, Höchstwert"}>{num(player ? total.mxOn : (state.records.peakViewers?.value ?? 0))}</Fig>
         <Fig href={boardHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} label="Subs" hint="Abos, während der Streamer auf dem Server war">{num(sumSubs)}</Fig>
-        <Fig href={boardHref("twitchEarnings")} tone={METRIC_TONE.twitchEarnings} label="Einnahmen (geschätzt)" hint="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung">{eur(sumEur)}</Fig>
+        <Fig href={boardHref("twitchEarnings")} tone={METRIC_TONE.twitchEarnings} label="Einnahmen (geschätzt)" hint="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung" note={`+ Werbung ≈ ${eurRange(adLo, adHi)}`} noteHint="Werbung grob geschätzt aus den Zuschauerstunden: 3 Min. je Stunde, 50–75 % sehen sie, 1,50–4 € je 1.000 Spots (So funktioniert's → Werbung)">{eur(sumEur)}</Fig>
         {player && me ? (
           <Fig href={boardHref("viewerHours")} tone="white" label="Platz" hint="Platz nach Zuschauerstunden auf dem Server" unit={`von ${per.length}`}>{num(rank)}</Fig>
         ) : (
@@ -609,6 +611,7 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
               { label: "Einnahmen", num: true, hint: "Geschätzt aus Abos und Bits auf dem Server" },
               { label: "Follower", num: true, hint: "Follower-Zuwachs auf dem Server" },
               { label: "Gesamt", num: true, hint: "Twitch-Follower insgesamt (letzte Messung)" },
+              { label: "Werbung", num: true, hint: "Grob geschätzte Spanne aus den Zuschauerstunden (siehe So funktioniert's)" },
             ]}
           >
             {per.map((r, i) => (
@@ -630,6 +633,7 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
                 <td className="yt-num">{eur(r.eur)}</td>
                 <td className="yt-num">{num(r.followers)}</td>
                 <td className="yt-num">{r.total !== null ? num(r.total) : "–"}</td>
+                <td className="yt-num" data-sort={Math.round(adRange(r.vhAll)[1])}>{eurRange(...adRange(r.vhAll))}</td>
               </tr>
             ))}
           </DataTable>

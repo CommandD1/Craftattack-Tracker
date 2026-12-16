@@ -1,9 +1,10 @@
 import { Section } from "@/components/Section";
+import { adRange, viewerHoursByPlayer } from "@/lib/twitch/adEstimate";
 import Link from "next/link";
 import { BOARD_TONE } from "@/lib/ui/statTone";
 import { thinHistory } from "@/lib/players/thinHistory";
 import { BOARD_KEYS, type BoardKey } from "@/lib/core/types";
-import { boardParts, eur, num } from "@/lib/ui/format";
+import { boardParts, eur, eurRange, num } from "@/lib/ui/format";
 import { getPlayerEarnings, getStreamTotals } from "@/lib/twitch/earnings";
 import { getStreamFollowerGains } from "@/lib/twitch/streamFollowers";
 import { BOARD_ICON, Icon } from "@/components/Icons";
@@ -43,7 +44,7 @@ export async function StatsSection({ params, part }: { params: Params; part: "se
   const streamStartedAt = p.live ? p.live.startedAt ?? p.liveSince ?? null : null;
   // Twitch-Abfragen nur im Twitch-Teil (der Server-Teil braucht nur den Verlauf)
   const only = <T,>(f: () => Promise<T>) => (tw ? f() : Promise.resolve(null));
-  const [history, subscriptions, subscriptionBoard, cheerBoard, followerBoard, cheers, earnings, streamTotals, followerGains] = await Promise.all([
+  const [history, subscriptions, subscriptionBoard, cheerBoard, followerBoard, cheers, earnings, streamTotals, followerGains, viewerHours] = await Promise.all([
     getPlayerHistory(id),
     only(() => getTwitchSubscriptionProfile(id, streamStartedAt)),
     only(() => getTwitchSubscriptionBoard()),
@@ -53,7 +54,9 @@ export async function StatsSection({ params, part }: { params: Params; part: "se
     only(() => getPlayerEarnings(id)),
     only(() => getStreamTotals([{ player: id, startedAt: streamStartedAt }])),
     only(() => getStreamFollowerGains([p])),
+    only(() => viewerHoursByPlayer()),
   ]);
+  const ad = viewerHours?.get(id) ? adRange(viewerHours.get(id)!) : null;
   const thisStream = streamTotals?.get(id);
   const followerGain = followerGains?.get(id) ?? null;
   // Für die Sparklines im Browser reichen ~300 Punkte; der volle Verlauf bleibt auf dem Server
@@ -215,6 +218,13 @@ export async function StatsSection({ params, part }: { params: Params; part: "se
                   {earnings!.perHour !== null ? `ca. ${eur(earnings!.perHour)} je Stunde auf dem Server` : "Geschätzt, ohne Werbung"}
                   {p.live && thisStream ? ` · Dieser Stream: ${eur(thisStream.eur)}` : ""}
                 </p>
+                {ad && (
+                  <p className="muted" style={{ fontSize: ".75rem" }}>
+                    <Link href="/so-funktionierts#werbung" title="Grob geschätzt aus den Zuschauerstunden auf dem Server: 3 Min. Werbung je Stunde, 50–75 % sehen sie, 1,50–4 € je 1.000 Spots">
+                      + Werbung ≈ {eurRange(ad[0], ad[1])}
+                    </Link>
+                  </p>
+                )}
               </div>
             );
           }
