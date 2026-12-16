@@ -41,7 +41,10 @@ export const metadata: Metadata = {
 
 const HOUR = 3600_000;
 const long = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
-const hm = (min: number) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")} h`;
+const hm = (min: number) => {
+  const m = Math.round(min);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`;
+};
 
 /** Summen über Stunden-Zeilen */
 interface Agg {
@@ -236,7 +239,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
       // Subs und Einnahmen wie auf Spielerseite und Graph: alles auf dem Server, nicht nur Streams ab 10 Minuten
       const f = fillOf.get(id) ?? { s: 0, so: 0, vh: 0 };
       // Stunden mit Ergänzung aus VODs; Zuschauerstunden in Lücken geschätzt (est), Ø und Höchstwert nur gemessen
-      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, followers: followers(id), total: state.players[id]?.followers ?? null };
+      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, unknown: st.filter((x) => x.unknown).length, followers: followers(id), total: state.players[id]?.followers ?? null };
     })
     .sort((a, b) => b.vhAll - a.vhAll);
   const me = player ? per.find((r) => r.id === player) : undefined;
@@ -244,6 +247,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   const mine = player ? (me ? [me] : []) : per;
   const sumSubs = mine.reduce((x, r) => x + r.subs, 0);
   const sumEur = mine.reduce((x, r) => x + r.eur, 0);
+  const sumUnknown = mine.reduce((x, r) => x + r.unknown, 0);
   const [adLo, adHi] = adRange(mine.reduce((x, r) => x + r.vhAll, 0));
   const maxVh = Math.max(1, ...per.map((r) => r.vhAll));
 
@@ -330,7 +334,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   // Streams des gewählten Tages (Beginn oder Ende an diesem Tag), alle Streamer bzw. der gewählte
   const dayStreams = tag ? shownStreams.filter((s) => inDay(s.start) || inDay(s.end)).sort((a, b) => a.start - b.start) : [];
 
-  return { player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, adLo, adHi, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
+  return { player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
 }
 type TwitchView = Awaited<ReturnType<typeof loadTwitch>>;
 
@@ -381,6 +385,9 @@ async function Twitch(props: PageProps<"/twitch">) {
     </div>
   );
 }
+
+const UNKNOWN_SUBS = "Abos unbekannt: Stream vor dem 14.10. (Beginn der Abo-Erfassung), VOD nicht mehr nachlesbar";
+const unknownHint = (n: number) => `Mindestens: ${n} ${n === 1 ? "Stream" : "Streams"} vor dem 14.10. ohne Abo-Daten (VOD nicht mehr nachlesbar)`;
 
 /** Streamer mit Kopf, Klick öffnet seine Einzelansicht */
 function Wer({ id, v }: { id: string; v: TwitchView }) {
@@ -443,8 +450,17 @@ function StreamTabelle({ list, withPlayer, v }: { list: TwitchView["shownStreams
           </td>
           <td className="yt-num">{num(Math.round(s.avg))}</td>
           <td className="yt-num">{num(s.peak)}</td>
-          <td className="yt-num">{num(s.subs)}</td>
-          <td className="yt-num">{eur(s.eur)}</td>
+          {s.unknown ? (
+            <>
+              <td className="yt-num muted" data-sort="-1" title={UNKNOWN_SUBS}>?</td>
+              <td className="yt-num muted" data-sort="-1" title={UNKNOWN_SUBS}>?</td>
+            </>
+          ) : (
+            <>
+              <td className="yt-num">{num(s.subs)}</td>
+              <td className="yt-num">{eur(s.eur)}</td>
+            </>
+          )}
           <td>
             {s.vod ? (
               <a href={s.vod} target="_blank" rel="noopener noreferrer">
@@ -482,7 +498,7 @@ function Kopf({ v }: { v: TwitchView }) {
 
 /** Kacheln mit den Summen */
 function Kennzahlen({ v }: { v: TwitchView }) {
-  const { streams, total, fillTotal, player, state, sumSubs, sumEur, adLo, adHi, me, per, rank } = v;
+  const { streams, total, fillTotal, player, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank } = v;
   return (
     <Section tone="ink" tight>
       <dl className="grid st-figs">
@@ -491,8 +507,8 @@ function Kennzahlen({ v }: { v: TwitchView }) {
         <Fig href={boardHref("viewerHours")} tone={METRIC_TONE.viewers} label="Zuschauerstunden" hint="Zuschauer × Stunden, solange der Streamer auf dem Server war" unit={bigParts(total.vhOn + fillTotal.vh)[1]}>{`${fillTotal.vh >= 0.05 * (total.vhOn + fillTotal.vh) ? "≈" : ""}${bigParts(total.vhOn + fillTotal.vh)[0]}`}</Fig>
         <Fig href={"#tw-streamer"} tone={METRIC_TONE.viewers} label="Ø Zuschauer" hint="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">{num(Math.round(avgOn(total)))}</Fig>
         <Fig href={player ? "#tw-streams" : "#tw-rekorde"} tone={METRIC_TONE.viewers} label={player ? "Höchstwert" : "Höchstwert gleichzeitig"} hint={player ? "Höchste Zuschauerzahl, während er auf dem Server war" : "Zuschauer aller Streamer auf dem Server zusammen, Höchstwert"}>{num(player ? total.mxOn : (state.records.peakViewers?.value ?? 0))}</Fig>
-        <Fig href={boardHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} label="Subs" hint="Abos, während der Streamer auf dem Server war">{num(sumSubs)}</Fig>
-        <Fig href={boardHref("twitchEarnings")} tone={METRIC_TONE.twitchEarnings} label="Einnahmen (geschätzt)" hint="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung" note={`+ Werbung ≈ ${eurRange(adLo, adHi)}`} noteHint="Werbung grob geschätzt aus den Zuschauerstunden: 3 Min. je Stunde, 50–75 % sehen sie, 1,50–4 € je 1.000 Spots (So funktioniert's → Werbung)">{eur(sumEur)}</Fig>
+        <Fig href={boardHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} label="Subs" hint={`Abos, während der Streamer auf dem Server war${sumUnknown ? `. ${unknownHint(sumUnknown)}` : ""}`}>{`${sumUnknown ? "≥ " : ""}${num(sumSubs)}`}</Fig>
+        <Fig href={boardHref("twitchEarnings")} tone={METRIC_TONE.twitchEarnings} label="Einnahmen (geschätzt)" hint="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung" note={`+ Werbung ≈ ${eurRange(adLo, adHi)}`} noteHint="Werbung grob geschätzt aus den Zuschauerstunden: 3 Min. je Stunde, 50–75 % sehen sie, 1,50–4 € je 1.000 Spots (So funktioniert's → Werbung)">{`${sumUnknown ? "≥ " : ""}${eur(sumEur)}`}</Fig>
         {player && me ? (
           <Fig href={boardHref("viewerHours")} tone="white" label="Platz" hint="Platz nach Zuschauerstunden auf dem Server" unit={`von ${per.length}`}>{num(rank)}</Fig>
         ) : (
@@ -631,8 +647,14 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
                 </td>
                 <td className="yt-num">{num(Math.round(r.avg))}</td>
                 <td className="yt-num">{num(r.mxOn)}</td>
-                <td className="yt-num">{num(r.subs)}</td>
-                <td className="yt-num">{eur(r.eur)}</td>
+                <td className="yt-num" data-sort={r.subs} title={r.unknown ? unknownHint(r.unknown) : undefined}>
+                  {r.unknown ? "≥ " : ""}
+                  {num(r.subs)}
+                </td>
+                <td className="yt-num" data-sort={Math.round(r.eur)} title={r.unknown ? unknownHint(r.unknown) : undefined}>
+                  {r.unknown ? "≥ " : ""}
+                  {eur(r.eur)}
+                </td>
                 <td className="yt-num">{num(r.followers)}</td>
                 <td className="yt-num">{r.total !== null ? num(r.total) : "–"}</td>
                 <td className="yt-num" data-sort={Math.round(adRange(r.vhAll)[1])}>{eurRange(...adRange(r.vhAll))}</td>

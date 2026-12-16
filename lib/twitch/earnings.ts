@@ -86,6 +86,8 @@ interface BaseStream {
   bitsAll: number;
   /** genaue Erfassung, falls der Stream danach begann */
   precise: { server: Tiers; all: Tiers } | null;
+  /** Abos unbekannt: vor der Live-Erfassung und ohne nachgelesenes VOD (0 hieße sonst „keine Abos“) */
+  unknown: boolean;
 }
 
 export interface ChannelShare {
@@ -321,14 +323,21 @@ async function loadStreams(db: Awaited<ReturnType<typeof getDb>>): Promise<{ row
 
 async function loadBase(): Promise<Base> {
   const db = await getDb();
-  const [first, counted] = await Promise.all([
+  const [first, counted, live, readVods] = await Promise.all([
     // Beginn der genauen Erfassung im Live-Chat. Nicht einfach der früheste Eintrag: Das VOD-Nachtragen schreibt auch
     // ältere Einträge (Kennung „vod-…“, z. B. 10./11. Okt.), davor und dazwischen gilt aber weiter die alte Zählung.
     // Mit dem frühesten Eintrag fiel die alte Zählung vom 12. bis 28. Okt. weg.
     db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM twitch_subs WHERE id LIKE 'twitch-irc-%'`),
     // Abos werden erst seit diesem Zeitpunkt gezählt; frühere Streams hätten scheinbar keine Einnahmen
     db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM events WHERE type = 'subscription' AND meta->>'serverOnline' = 'true'`),
+    // Beginn der Abo-Erfassung im Live-Chat (alte Zählung); davor gibt es Abos nur aus nachgelesenen VODs
+    db.query<{ at: Date | null }>(`SELECT min(at) AS at FROM events WHERE type = 'subscription' AND coalesce(meta->>'source', '') <> 'vod'`),
+    // VODs, deren Chat nachgelesen wurde (scripts/vod-chat.mjs)
+    db.query<{ vod_id: string }>(`SELECT vod_id FROM vod_chat_progress`),
   ]);
+  const liveFrom = live.rows[0]?.at?.getTime() ?? 0;
+  const readVod = new Set(readVods.rows.map((r) => r.vod_id));
+  const vodId = (url: string | null) => url?.match(/videos\/(\d+)/)?.[1] ?? null;
   const preciseFrom = first.rows[0]?.at?.getTime() ?? null;
   const countedFrom = counted.rows[0]?.at?.getTime() ?? null;
   const preciseDate = new Date(preciseFrom ?? 8.64e15);
@@ -365,6 +374,7 @@ async function loadBase(): Promise<Base> {
       bitsServer: r.bits_server,
       bitsAll: r.bits_all,
       precise: preciseFrom !== null && r.st.getTime() >= preciseFrom ? { server: noTiers(), all: noTiers() } : null,
+      unknown: r.st.getTime() < liveFrom && r.legacy === 0 && !readVod.has(vodId(r.vod) ?? ""),
     }))
     .sort((a, b) => a.start - b.start);
   for (const s of streams) {
@@ -481,6 +491,8 @@ export interface EarningStream {
   /** genaue Erfassung: Stufen auf dem Server und Einnahmen im ganzen Stream */
   tiers: Tiers | null;
   eurAll: number | null;
+  /** Abos und Einnahmen unbekannt (vor der Live-Erfassung, VOD nicht nachgelesen) */
+  unknown: boolean;
 }
 
 
@@ -504,6 +516,7 @@ function value(b: Base, s: BaseStream, share: Share): EarningStream {
     eur: (p ? tierEur(p.server, f) : s.legacy * entryEur(b.perEntry, f)) + s.bitsServer * BIT_EUR,
     tiers: p ? p.server : null,
     eurAll: p ? tierEur(p.all, f) + s.bitsAll * BIT_EUR : null,
+    unknown: s.unknown,
   };
 }
 

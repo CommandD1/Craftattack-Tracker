@@ -12,15 +12,15 @@ import { TwitchEmbed } from "@/app/spieler/[id]/TwitchEmbed";
 import { playtimeOf } from "@/lib/players/playtime";
 import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { type Params, ctxFor } from "./context";
-import { INVITED_BY } from "@/lib/guests/invitedBy";
+import { guestsOf, hostsOf } from "@/lib/guests/invitedBy";
 
 /** Kopf, Kacheln der Quellen und Bänder darüber */
 
 export async function HeadSection({ params }: { params: Params }) {
   const { p, state } = await ctxFor(params);
   if (!p) notFound();
-  const host = INVITED_BY[p.id];
-  const invited = Object.keys(INVITED_BY).filter((g) => INVITED_BY[g] === p.id);
+  const hosts = hostsOf(p.id);
+  const invited = guestsOf(p.id);
   const twitchLogin = p.live?.login ?? p.twitchLogin;
   const twitchUrl = twitchLogin ? `https://www.twitch.tv/${encodeURIComponent(twitchLogin)}` : null;
   return (
@@ -67,11 +67,11 @@ export async function HeadSection({ params }: { params: Params }) {
                   Nicht live
                 </span>
               )}
-              {host && (
-                <Link className="tag" data-tone="amethyst" href={playerHref(host)} title={`Als Gast vorgeschlagen von ${state.players[host]?.name ?? host}`}>
+              {hosts.map((host) => (
+                <Link key={host} className="tag" data-tone="amethyst" href={playerHref(host)} title={`Als Gast vorgeschlagen von ${state.players[host]?.name ?? host}`}>
                   ✉ Gast von {state.players[host]?.name ?? host}
                 </Link>
-              )}
+              ))}
               {invited.map((g) =>
                 state.players[g] ? (
                   <Link key={g} className="tag" data-tone="amethyst" href={playerHref(g)} title={`Hat ${state.players[g].name} als Gast vorgeschlagen`}>
