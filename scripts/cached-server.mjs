@@ -246,9 +246,10 @@ async function switchVersion(restart = false) {
   // Seiten der alten Version nicht weiter ausliefern: Sie verweisen auf deren Dateien und passen nicht zu den
   // Daten, die die neue Version beim Aktualisieren liefert (das ließ Abschnitte nach dem Laden verschwinden).
   // Stattdessen gilt der eben mit der neuen Version gefüllte Cache.
-  const before = [...cache.keys()].reverse();
+  const before = [...cache].filter(([, e]) => !e.bot).map(([k]) => k).reverse();
   cache.clear();
   cachedBytes = 0;
+  botBytes = 0;
   for (const [key, entry] of warmed) store(key, entry);
   generation++;
   void warmMore(before).catch(() => {});
@@ -369,11 +370,12 @@ async function warmMore(prev) {
     seen.add(key);
     keys.push(key);
   };
-  for (const key of prev) if (key.split("\n").slice(2).every((v) => !v)) add(key);
+  // Profile zuerst: am meisten besucht und am teuersten zu rendern; danach, was vorher im Cache lag
   try {
     const res = await fetch(`http://127.0.0.1:${current.port}/api/spielerliste`, { headers: { "user-agent": "actracker-cache/rewarm" }, signal: AbortSignal.timeout(30_000) });
     for (const p of await res.json()) add([host, `/spieler/${encodeURIComponent(p.id)}`, ...VARY.map(() => "")].join("\n"));
   } catch {}
+  for (const key of prev) if (key.split("\n").slice(2).every((v) => !v)) add(key);
   let n = 0;
   for (const key of keys.slice(0, AFTER_MAX)) {
     if (gen !== generation) return log(`Nachwärmen abgebrochen (neue Version) nach ${n} Seiten`);
@@ -407,6 +409,7 @@ async function rewarm(port) {
       try {
         const entry = await fetchUpstream(warmReq(key), port);
         entry.key = key;
+        entry.bot = !isBrowser(req);
         if (entry.status === 200 && !entry.headers["set-cookie"]) out.set(key, entry);
       } catch {}
     }
@@ -506,9 +509,18 @@ function serveShare(req, res, url) {
 }
 
 /* ---------- Cache ---------- */
-/** @type {Map<string, { key?: string; at: number; status: number; headers: Record<string, string | string[]>; body: Buffer; gzip: boolean; plain?: Buffer }>} */
+/** @type {Map<string, { key?: string; at: number; status: number; headers: Record<string, string | string[]>; body: Buffer; gzip: boolean; bot?: boolean }>} */
 const cache = new Map();
 let cachedBytes = 0;
+/**
+ * Seiten, die nur Crawler abgerufen haben, bekommen ein eigenes kleines Budget: Sie laufen viele Adress-Varianten ab
+ * und haben sonst die Profile verdrängt, die Besucher brauchen (16.12.: 4 von 5 Profilen fehlten eine Stunde nach
+ * dem Vorwärmen). Ruft ein Besucher so eine Seite auf, zählt sie ab dann normal.
+ */
+const BOT_MAX_BYTES = 25 * 1024 * 1024;
+let botBytes = 0;
+let evicted = 0;
+let evictedBot = 0;
 /** @type {Map<string, Promise<any>>} */
 const rendering = new Map();
 let active = 0;
@@ -518,21 +530,48 @@ const queue = [];
 /** @type {(() => void)[]} */
 const background = [];
 
+function drop(k, e) {
+  cachedBytes -= e.body.length;
+  if (e.bot) botBytes -= e.body.length;
+  cache.delete(k);
+}
+
 function store(key, entry) {
   const old = cache.get(key);
   if (old) {
-    cachedBytes -= old.body.length + (old.plain?.length ?? 0);
-    cache.delete(key);
+    // Eine Besucher-Seite bleibt Besucher-Seite, auch wenn ein Crawler sie erneuert
+    if (old.bot === false) entry.bot = false;
+    drop(key, old);
   }
   cache.set(key, entry);
   cachedBytes += entry.body.length;
-  // Älteste zuerst verdrängen (Map behält die Einfügereihenfolge, Treffer werden hinten neu eingereiht)
+  if (entry.bot) botBytes += entry.body.length;
+  // Älteste zuerst verdrängen (Map behält die Einfügereihenfolge, Treffer werden hinten neu eingereiht):
+  // erst Crawler-Seiten über ihrem Budget bzw. über der Gesamtgrenze, dann alle
+  for (const [k, e] of cache) {
+    if (botBytes <= BOT_MAX_BYTES && cachedBytes <= MAX_BYTES) break;
+    if (!e.bot) continue;
+    drop(k, e);
+    evictedBot++;
+  }
   for (const [k, e] of cache) {
     if (cachedBytes <= MAX_BYTES) break;
-    cachedBytes -= e.body.length + (e.plain?.length ?? 0);
-    cache.delete(k);
+    drop(k, e);
+    evicted++;
   }
 }
+
+/** Besucher hat eine Crawler-Seite abgerufen: ab jetzt normale Seite */
+function promote(entry) {
+  if (!entry.bot) return;
+  entry.bot = false;
+  botBytes -= entry.body.length;
+}
+
+setInterval(() => {
+  log(`Cache: ${cache.size} Seiten, ${Math.round(cachedBytes / 1048576)} MB (Crawler ${Math.round(botBytes / 1048576)} MB), verdrängt ${evicted} + ${evictedBot} Crawler-Seiten`);
+  evicted = evictedBot = 0;
+}, 3600_000).unref();
 
 function slot(bg = false) {
   if (active < MAX_RENDERS) {
@@ -657,13 +696,8 @@ function send(req, res, entry, state) {
   let body = entry.body;
   if (entry.gzip) {
     if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) headers["content-encoding"] = "gzip";
-    else {
-      if (!entry.plain) {
-        entry.plain = gunzipSync(entry.body);
-        if (cache.get(entry.key) === entry) cachedBytes += entry.plain.length;
-      }
-      body = entry.plain;
-    }
+    // Ohne gzip (fast nur Crawler) jedes Mal entpacken statt die zehnmal größere Kopie aufzuheben
+    else body = gunzipSync(entry.body);
   }
   headers["content-length"] = String(body.length);
   headers["x-cache"] = state;
@@ -777,6 +811,7 @@ const server = http.createServer(async (req, res) => {
     // Treffer hinten neu einreihen (zuletzt benutzt)
     cache.delete(key);
     cache.set(key, hit);
+    if (isBrowser(req)) promote(hit);
     if (age >= FRESH_MS) render(key, req, true).catch(() => {});
     return send(req, res, hit, age < FRESH_MS ? "HIT" : "STALE");
   }
