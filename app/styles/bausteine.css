@@ -1281,3 +1281,10 @@
 .day-links a { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap }
 .day-links svg { display: inline-block; flex: none }
 .block[data-tone] .day-links a { color: var(--fg) }
+
+/* Sortierbare Tabellen (components/TableSort.tsx): Pfeil beim Überfahren bzw. für die gewählte Richtung */
+table[data-sortable] th[data-sortcol] { cursor: pointer; user-select: none }
+table[data-sortable] th[data-sortcol]::after { content: ""; display: inline-block; vertical-align: middle; margin-left: 5px; border: 4px solid transparent; border-bottom-width: 0; border-top: 5px solid currentColor; opacity: 0; transition: opacity 0.15s }
+table[data-sortable] th[data-sortcol]:hover::after, table[data-sortable] th[data-sortcol]:focus-visible::after { opacity: 0.35 }
+table[data-sortable] th[aria-sort]::after { opacity: 0.9 }
+table[data-sortable] th[aria-sort="ascending"]::after { border-top-width: 0; border-bottom: 5px solid currentColor; border-top-color: transparent }

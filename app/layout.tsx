@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/layout/AutoRefresh";
 import { HeadTip } from "@/components/layout/HeadTip";
 import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
+import { TableSort } from "@/components/TableSort";
 import { EstimateBanner, EstimateProvider } from "@/components/Estimates";
 import { ESTIMATE } from "@/lib/core/estimateMode";
 import { SITE_URL } from "@/lib/ui/site";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <ThemeScript />
         <FoldScript />
+        <TableSort />
         <a className="skip" href="#inhalt">
           Zum Inhalt
         </a>

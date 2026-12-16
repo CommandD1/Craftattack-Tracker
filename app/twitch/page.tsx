@@ -234,7 +234,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
       // Subs und Einnahmen wie auf Spielerseite und Graph: alles auf dem Server, nicht nur Streams ab 10 Minuten
       const f = fillOf.get(id) ?? { s: 0, so: 0, vh: 0 };
       // Stunden mit Ergänzung aus VODs; Zuschauerstunden in Lücken geschätzt (est), Ø und Höchstwert nur gemessen
-      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, followers: followers(id) };
+      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, followers: followers(id), total: state.players[id]?.followers ?? null };
     })
     .sort((a, b) => b.vhAll - a.vhAll);
   const me = player ? per.find((r) => r.id === player) : undefined;
@@ -608,6 +608,7 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
               { label: "Subs", num: true },
               { label: "Einnahmen", num: true, hint: "Geschätzt aus Abos und Bits auf dem Server" },
               { label: "Follower", num: true, hint: "Follower-Zuwachs auf dem Server" },
+              { label: "Gesamt", num: true, hint: "Twitch-Follower insgesamt (letzte Messung)" },
             ]}
           >
             {per.map((r, i) => (
@@ -628,6 +629,7 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
                 <td className="yt-num">{num(r.subs)}</td>
                 <td className="yt-num">{eur(r.eur)}</td>
                 <td className="yt-num">{num(r.followers)}</td>
+                <td className="yt-num">{r.total !== null ? num(r.total) : "–"}</td>
               </tr>
             ))}
           </DataTable>
