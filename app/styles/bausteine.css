@@ -1288,3 +1288,4 @@ table[data-sortable] th[data-sortcol]::after { content: ""; display: inline-bloc
 table[data-sortable] th[data-sortcol]:hover::after, table[data-sortable] th[data-sortcol]:focus-visible::after { opacity: 0.35 }
 table[data-sortable] th[aria-sort]::after { opacity: 0.9 }
 table[data-sortable] th[aria-sort="ascending"]::after { border-top-width: 0; border-bottom: 5px solid currentColor; border-top-color: transparent }
+.st-fig .st-fig__note { display: block; margin: -6px 0 0; font-size: 0.8rem; line-height: 1.3; opacity: 0.75; font-family: var(--font-body) }

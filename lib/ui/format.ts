@@ -28,6 +28,12 @@ export const bigNum = (n: number) => bigParts(n).filter(Boolean).join(" ");
 const ef = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Euro ohne Cent, z. B. „1.234 €“ */
 export const eur = (n: number) => ef.format(n);
+/** Euro-Spanne in einer Einheit (nach dem oberen Wert): „90–370 Tsd. €“, „1,2–4,8 Mio. €“, „12–48 €“ */
+export function eurRange(lo: number, hi: number): string {
+  if (hi >= 1e6) return `${dec(lo / 1e6)}–${dec(hi / 1e6)} Mio. €`;
+  if (hi >= 10_000) return `${dec(lo / 1000, 0)}–${dec(hi / 1000, 0)} Tsd. €`;
+  return `${num(lo)}–${num(hi)} €`;
+}
 export const hearts = (damage: number) => dec1Fmt.format(damage / 20);
 
 export function duration(sec: number) {
