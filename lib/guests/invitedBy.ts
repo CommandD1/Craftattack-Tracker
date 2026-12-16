@@ -5,4 +5,5 @@
 export const INVITED_BY: Record<string, string> = {
   valle: "bastighg",
   "champ-creations": "larslp",
+  toeddchen: "huytastic",
 };
