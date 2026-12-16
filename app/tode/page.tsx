@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getWorldMarks } from "@/lib/world/worldMarks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Explain } from "@/components/Explain";
@@ -70,10 +71,25 @@ const nowMs = () => Date.now();
 
 async function Inner({ searchParams }: PageProps<"/tode">) {
   const { state } = await loadTracker();
-  const [all, sp] = await Promise.all([getDeaths(), searchParams]);
+  const [all, sp, marks] = await Promise.all([getDeaths(), searchParams, getWorldMarks().catch(() => null)]);
+  // Tode mit Ort auf der Weltkarte (Position kurz davor im Stream zu sehen)
+  const located = new Set(marks?.deaths.map((d) => d.id) ?? []);
   const known = (id: string) => Boolean(state.players[id]);
   const name = (id: string) => state.players[id]?.name ?? id;
   const uuid = (id: string) => state.players[id]?.uuid ?? undefined;
+  // Name des Täters in der Nachricht zum Profil verlinken
+  const linkKiller = (msg: string | null, killer: string | null) => {
+    const kname = killer ? state.players[killer]?.name : undefined;
+    const i = msg && kname ? msg.toLowerCase().indexOf(kname.toLowerCase()) : -1;
+    if (!msg || !killer || i < 0) return msg;
+    return (
+      <>
+        {msg.slice(0, i)}
+        <Link href={playerHref(killer)}>{msg.slice(i, i + kname!.length)}</Link>
+        {msg.slice(i + kname!.length)}
+      </>
+    );
+  };
   const who = (id: string, size = 22) => (
     <Link href={`/tode?spieler=${encodeURIComponent(id)}`} className="td-who">
       <Head id={id} uuid={uuid(id)} name={name(id)} size={size} decorative /> {name(id)}
@@ -178,7 +194,8 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           <PlayerPickNav players={pick} value={sel} base="/tode" label="Spieler" />
           {sel && (
             <p className="td-pick__links">
-              <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=death&spieler=${encodeURIComponent(sel)}`}>Seine Tode als Ereignisse</Link>
+              <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=death&spieler=${encodeURIComponent(sel)}`}>Seine Tode als Ereignisse</Link> ·{" "}
+              <Link href={`/weltkarte?spieler=${encodeURIComponent(sel)}&tode=1`}>Auf der Weltkarte</Link>
             </p>
           )}
         </div>
@@ -354,7 +371,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
                 <i className={`td-dot td-c-${d.cause}`} aria-hidden="true" title={d.cause ? LABEL[d.cause] : undefined} />
                 <span>
                   {!sel && <>{who(d.player, 18)} </>}
-                  {d.message}
+                  {linkKiller(d.message, d.killer)}
                   {d.chat && (
                     <span className="td-chat" title="Aus dem Ingame-Chat einer Stream-Aufnahme gelesen, fehlt im Feed">
                       Chat
@@ -366,6 +383,11 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
                     <a href={d.vod} target="_blank" rel="noopener noreferrer">
                       VOD
                     </a>
+                  )}
+                  {located.has(d.id) && (
+                    <Link href={`/weltkarte?tod=${encodeURIComponent(d.id)}`} title="Wo es passiert ist, auf der Weltkarte">
+                      Karte
+                    </Link>
                   )}
                   {EVENT_DETAIL_BASE && <Link href={`${EVENT_DETAIL_BASE}/${d.id}`}>Details</Link>}
                 </span>

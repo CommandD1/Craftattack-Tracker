@@ -13,6 +13,8 @@ import { dayKey, dayStart, shiftDay } from "@/lib/core/days";
 import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
+import { getWorldMarks } from "@/lib/world/worldMarks";
+import type { MarkSel } from "./worldDraw";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
@@ -24,12 +26,29 @@ export const metadata: Metadata = {
 };
 
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
-  const [w, { state }, sp, tiles] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles()]);
+  const [w, { state }, sp, tiles, marks] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles(), getWorldMarks()]);
   const index = w?.index;
   const days: number[] = [];
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) days.push(dayStart(d) / 1000);
   const players = (index?.players ?? []).map((p) => ({ ...p, name: state.players[p.id]?.name ?? p.id, uuid: state.players[p.id]?.uuid ?? null }));
   const initial = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler && p.n > 0) ? sp.spieler : undefined;
+  // Tode und Basen mit dem Index des Spielers in `players`
+  const idx = new Map(players.map((p, i) => [p.id, i]));
+  const deaths = (marks?.deaths ?? []).flatMap((d) => (idx.has(d.p) ? [{ id: d.id, pl: idx.get(d.p)!, x: d.x, y: d.y, z: d.z, dim: d.dim, t: d.t, text: d.text }] : []));
+  const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days }] : []));
+  // Angesteuerte Stelle: ?tod=<Ereignis>, ?basis=<Spieler> oder ?x=&z=(&dim=)
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const di = one("tod") ? deaths.findIndex((d) => d.id === one("tod")) : -1;
+  const bi = one("basis") ? bases.findIndex((b) => players[b.pl].id === one("basis")) : -1;
+  const fx = Number(one("x")), fz = Number(one("z"));
+  const focus: { x: number; z: number; dim: number; sel?: MarkSel } | undefined =
+    di >= 0
+      ? { x: deaths[di].x, z: deaths[di].z, dim: deaths[di].dim, sel: { kind: "tod", i: di } }
+      : bi >= 0
+        ? { x: bases[bi].x, z: bases[bi].z, dim: 0, sel: { kind: "basis", i: bi } }
+        : Number.isFinite(fx) && Number.isFinite(fz) && one("x") && one("z")
+          ? { x: fx, z: fz, dim: [0, 1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : 0 }
+          : undefined;
   const pick = players
     .filter((p) => p.n > 0)
     .sort((a, b) => a.name.localeCompare(b.name, "de"))
@@ -67,8 +86,10 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               <Fig label="Spieler">{num(players.filter((p) => p.n > 0).length)}</Fig>
               <Fig label="davon im Nether">{num(index.perDim[1])}</Fig>
               <Fig label="davon im End">{num(index.perDim[2])}</Fig>
+              <Fig label="Basen">{num(bases.length)}</Fig>
+              <Fig label="Tode mit Ort" hint="Tode, kurz vor denen die Position im Stream zu sehen war">{num(deaths.length)}</Fig>
             </dl>
-            <WorldMap key={initial} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} />
+            <WorldMap key={`${initial}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} />
           </>
         )}
       </Section>

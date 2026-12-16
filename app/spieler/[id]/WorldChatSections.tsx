@@ -6,6 +6,8 @@ import { loadChatIndex } from "@/lib/chat/ingameChat";
 import { utcDayLongFmt, dmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
+import { getWorldMarks } from "@/lib/world/worldMarks";
+import { House, Skull } from "lucide-react";
 import { type Params, ctxFor } from "./context";
 import { Explain } from "@/components/Explain";
 
@@ -29,6 +31,10 @@ export async function WorldSection({ params }: { params: Params }) {
   const w = await publicWorld();
   const me = w?.index.players.find((x) => x.id === id);
   if (!me?.n) return null;
+  const marks = await getWorldMarks();
+  const base = marks?.bases.find((b) => b.p === id);
+  const deaths = marks?.deaths.filter((d) => d.p === id).length ?? 0;
+  const q = encodeURIComponent(id);
   return (
     <Section labelledBy="world-h" tone="paper" tight>
       <Fold
@@ -45,6 +51,21 @@ export async function WorldSection({ params }: { params: Params }) {
           {num(me.n)} Positionen bis {dmFmt.format(w!.index.until * 1000)}{" "}
           <Explain>{p.name} blendet im Stream die Koordinaten ein; gelesen alle zehn Sekunden, solange {p.name} live war.</Explain>
         </p>
+        {(base || deaths > 0) && (
+          <p className="world-links">
+            {base && (
+              <Link href={`/weltkarte?basis=${q}`} prefetch={false} title={`Ort an den meisten Tagen (${num(base.days)} Tage)`}>
+                <House size={16} aria-hidden /> Basis bei x {base.x}, z {base.z}
+              </Link>
+            )}
+            {deaths > 0 && (
+              <Link href={`/weltkarte?spieler=${q}&tode=1`} prefetch={false} title="Tode, kurz vor denen die Position im Stream zu sehen war">
+                <Skull size={16} aria-hidden /> {num(deaths)} {deaths === 1 ? "Tod" : "Tode"} auf der Karte
+              </Link>
+            )}
+            <Link href={`/unterwegs?spieler=${q}`} prefetch={false}>Orte und Treffen</Link>
+          </p>
+        )}
       </Fold>
     </Section>
   );

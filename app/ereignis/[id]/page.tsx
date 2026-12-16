@@ -1,4 +1,6 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { getDeathMark } from "@/lib/world/worldMarks";
+import { MapPin } from "lucide-react";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Explain } from "@/components/Explain";
@@ -118,7 +120,9 @@ async function loadDetail(props: PageProps<"/ereignis/[id]">) {
   const eventDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(at);
   const playersWithSame = new Set(d.all.points.map((x) => x[2])).size;
 
-  return { e, pair, name, p, IconCmp, label, badge, puuid, pname, sentence, state, at, d, youtube, vod, fmtStat, href, others, marks, graph, milestones, ranks, detailBase, eventDay, names, intensityFormat, playersWithSame, who, isShown, onServer, liveElsewhere };
+  // Tod: Ort kurz davor, falls die Koordinaten im Stream zu sehen waren (Weltkarte)
+  const deathAt = e.type === "death" ? await getDeathMark(e.id).catch(() => null) : null;
+  return { e, pair, name, p, IconCmp, label, badge, puuid, pname, sentence, state, at, d, youtube, vod, fmtStat, href, others, marks, graph, milestones, ranks, detailBase, eventDay, names, intensityFormat, playersWithSame, who, isShown, onServer, liveElsewhere, deathAt };
 }
 type DetailView = Awaited<ReturnType<typeof loadDetail>>;
 
@@ -238,7 +242,7 @@ function Held({ v }: { v: DetailView }) {
 
 /** Zeit, Ort und weiterführende Links */
 function Fakten({ v }: { v: DetailView }) {
-  const { at, e, state, name, pname, d, label, pair, youtube, vod } = v;
+  const { at, e, state, name, pname, d, label, pair, youtube, vod, deathAt } = v;
   return (
     <ul className="vs-facts">
       <li className="tag" data-tone="white">
@@ -251,6 +255,14 @@ function Fakten({ v }: { v: DetailView }) {
         <li>
           <Link className="tag" data-tone="white" href={compareHref(e.player, e.meta.withId)} title="Beide im Spielervergleich öffnen">
             ⇄ {name} und {pname(e.meta.withId)} vergleichen
+          </Link>
+        </li>
+      )}
+      {deathAt && (
+        <li>
+          <Link className="tag" data-tone="white" href={`/weltkarte?tod=${encodeURIComponent(e.id)}`} title="Letzte gelesene Position vor dem Tod">
+            <MapPin size={14} aria-hidden /> x {deathAt.x}, y {deathAt.y}, z {deathAt.z}
+            {deathAt.dim === 1 ? " im Nether" : deathAt.dim === 2 ? " im End" : ""} auf der Weltkarte
           </Link>
         </li>
       )}

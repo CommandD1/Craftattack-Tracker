@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "16.12.",
+    title: "Tode und Basen auf der Weltkarte",
+    text: "Wo jemand gestorben ist und wo jemand wohnt, direkt auf der Karte. Von Profil, Ereignis, Tode-Seite und Unterwegs geht es mit einem Klick zur Stelle.",
+    href: "/weltkarte?tode=1",
+  },
+  {
     date: "15.12.",
     title: "Gemeinsam gestreamt ab Staffelbeginn",
     text: "Vor dem 13.11. aus Clips geschätzt: Jeder Clip zeigt, wer gerade mitstreamt. Schraffiert in Profil und Zeitstrahl, zählt bei Verbindungen mit.",

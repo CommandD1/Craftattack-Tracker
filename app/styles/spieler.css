@@ -1054,3 +1054,5 @@ a.rankboard__now {
   height: 100%;
   background: repeating-linear-gradient(45deg, transparent 0 3px, rgb(255 255 255 / 0.6) 3px 6px);
 }
+.world-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0 }
+.world-links a { display: inline-flex; align-items: center; gap: 6px }
