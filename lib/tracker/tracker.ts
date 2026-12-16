@@ -339,10 +339,27 @@ function toExtPlayer(data: ApiPlayerDetail, fetchedAt: string): ExtPlayer | null
       stats: extraStats,
       ranks: extraRanks,
       tops: data.player.tops ?? {},
+      ...apiExtras(data),
     },
     feed,
     fresh: true,
   };
+}
+
+/**
+ * Felder aus /api/player/<id>, die der Tracker (noch) nicht auswertet: weitere Angaben zum Teilnehmer (z. B. ob er
+ * Gast ist) und Namen unbekannter Felder oben. Nur kleine Werte, damit `detail` klein bleibt.
+ */
+function apiExtras(data: ApiPlayerDetail): Pick<PlayerDetail, "participantExtra" | "apiKeys"> {
+  const known = new Set(["updatedAt", "serverOnline", "participant", "live", "player", "events"]);
+  const participantExtra: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data.participant ?? {})) {
+    if (k === "id" || k === "name" || k === "twitch") continue;
+    if (v === null || ["string", "number", "boolean"].includes(typeof v)) participantExtra[k] = typeof v === "string" ? v.slice(0, 200) : v;
+    else participantExtra[k] = JSON.stringify(v).slice(0, 300);
+  }
+  const apiKeys = Object.keys(data).filter((k) => !known.has(k)).slice(0, 20);
+  return { ...(Object.keys(participantExtra).length ? { participantExtra } : {}), ...(apiKeys.length ? { apiKeys } : {}) };
 }
 
 /** Nur gültige Einträge, die wirklich diesen Spieler betreffen (Erfolg von ihm, Tod von ihm) */

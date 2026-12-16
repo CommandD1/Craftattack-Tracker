@@ -91,6 +91,10 @@ export interface PlayerDetail {
   stats: Record<string, number>;
   ranks: Record<string, PlayerRank>;
   tops: Record<string, PlayerTopEntry[]>;
+  /** Weitere Felder von `participant`, die der Tracker nicht auswertet (z. B. Gast-Hinweis) */
+  participantExtra?: Record<string, unknown>;
+  /** Namen unbekannter Felder der Antwort */
+  apiKeys?: string[];
 }
 
 export interface ApiStats {
