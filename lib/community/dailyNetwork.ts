@@ -12,7 +12,7 @@ export interface DailyNetwork {
   rows: number[][];
   now: [number, number][];
   /** Twitch-Regal (aktueller Stand, kein Tageswert): [a, b, a empfiehlt b, b empfiehlt a], gilt für jedes Zeitfenster */
-  shelf?: [number, number, number, number][];
+  shelf?: [number, number, number, number, number?][];
 }
 
 /** Zeitfenster [from, to] (Tag-Indizes, einschließlich) aus dem Tagesnetz zu Verbindungen zusammenfassen */
@@ -35,7 +35,9 @@ export function sumDays(daily: DailyNetwork, from: number, to: number): LinkCoun
     e.voiceSeconds = (e.voiceSeconds ?? 0) + (r[11] ?? 0);
     e.costreamSeconds = (e.costreamSeconds ?? 0) + (r[12] ?? 0);
   }
-  for (const [x, y, ab, ba] of daily.shelf ?? []) {
+  for (const [x, y, ab, ba, since] of daily.shelf ?? []) {
+    // ein Regal ist ein Zustand, keine Ereignisse: zählt, wenn der Zeitraum bis zum ersten bekannten Tag reicht
+    if (to < (since ?? 0)) continue;
     const a = daily.ids[x];
     const b = daily.ids[y];
     const k = `${a}|${b}`;
@@ -58,7 +60,7 @@ export interface PackedDailyNetwork {
   /** Zeilen durch „;“, Werte durch „,“ getrennt, Nullen am Ende weggelassen */
   rows: string;
   now: [number, number][];
-  shelf?: [number, number, number, number][];
+  shelf?: [number, number, number, number, number?][];
 }
 
 export function packDaily(d: DailyNetwork): PackedDailyNetwork {

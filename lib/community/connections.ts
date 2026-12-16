@@ -222,6 +222,12 @@ export async function getDailyNetwork(mode: CaMode = "alle"): Promise<{ nodes: N
   return { ...value, at };
 }
 
+/** Index des ersten Tages ≥ day (sonst der letzte Tag), damit eine Regal-Empfehlung ab dann zählt */
+function shelfDay(days: string[], day: string): number {
+  const i = days.findIndex((d) => d >= day);
+  return i < 0 ? Math.max(0, days.length - 1) : i;
+}
+
 async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]; daily: DailyNetwork }> {
   const db = await getDb();
   const now = Date.now();
@@ -355,7 +361,10 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
       r.costreamSeconds ?? 0,
     ]),
     now: nowPairs.map(([a, b]) => [idIx.get(a)!, idIx.get(b)!]),
-    shelf: (await shelfPairs(state)).filter(([a, b]) => idIx.has(a) && idIx.has(b)).map(([a, b, ab, ba]) => [idIx.get(a)!, idIx.get(b)!, ab, ba]),
+    // Twitch-Regal: zählt in jedem Zeitraum, der bis zum Tag des ersten Schnappschusses mit der Empfehlung reicht
+    shelf: (await shelfPairs(state))
+      .filter(([a, b]) => idIx.has(a) && idIx.has(b))
+      .map(([a, b, ab, ba, since]) => [idIx.get(a)!, idIx.get(b)!, ab, ba, shelfDay(days, berlinDay(since))]),
   };
   const nodes = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, live: Boolean(p.live) }));
   return { nodes, daily };

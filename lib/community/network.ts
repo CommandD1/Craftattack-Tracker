@@ -4,9 +4,10 @@
  *
  * Richtung: Raids und Chat-Nachrichten sind einseitig. Wer bei jemandem schreibt oder ihn raidet, hat eine Verbindung
  * zu ihm, aber nicht umgekehrt. Titel-Erwähnungen auch (wer den anderen im
- * Stream-Titel nennt). Ein geteilter Chat (Stream Together) und der Voicechat verbinden beide gleich.
+ * Stream-Titel nennt), Empfehlungen im Twitch-Regal ebenso. Ein geteilter Chat (Stream Together) und der Voicechat
+ * verbinden beide gleich.
  */
-import { directedPoints, type LinkCounts, type Weights } from "./connectionWeights";
+import { directedPoints, LINK_KINDS, type LinkCounts, type Weights } from "./connectionWeights";
 
 /**
  * - `von`: was der Spieler selbst tut (er raidet, schreibt bei anderen), weiter über deren Verbindungen
@@ -18,7 +19,7 @@ export type Direction = "von" | "zu" | "gegenseitig";
 /** Stärke a → b und b → a nach den Faktoren `w` */
 export function directed(e: LinkCounts, w: Weights): { ab: number; ba: number } {
   const p = directedPoints(e, w);
-  const sum = (x: Weights) => x.raid + x.shared + x.costream + x.voice + x.title + x.msgs;
+  const sum = (x: Weights) => LINK_KINDS.reduce((a, k) => a + x[k], 0);
   return { ab: sum(p.ab), ba: sum(p.ba) };
 }
 

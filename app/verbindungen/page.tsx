@@ -1,7 +1,7 @@
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { Explain } from "@/components/Explain";
-import { MessageCircle, MessagesSquare, Mic, Rocket, Type } from "lucide-react";
+import { Library, MessageCircle, MessagesSquare, Mic, Rocket, Type } from "lucide-react";
 import { DataAge } from "@/components/DataAge";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -30,7 +30,7 @@ import { caModeOf } from "@/lib/players/onlineSpans";
 
 export const metadata: Metadata = {
   title: "Verbindungen",
-  description: "Wer auf CraftAttack 14 mit wem verbunden ist: Raids, geteilte Chats, Voicechat, Namen im Titel und Chat-Nachrichten als Netz, nach Nähe und in Gruppen.",
+  description: "Wer auf CraftAttack 14 mit wem verbunden ist: Raids, geteilte Chats, Voicechat, Namen im Titel, Chat-Nachrichten und Twitch-Regal als Netz, nach Nähe und in Gruppen.",
 };
 
 
@@ -74,12 +74,15 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
           <li title="Schreibt im Twitch-Chat des anderen">
             <MessageCircle size={16} aria-hidden /> Chat
           </li>
+          <li title="Empfiehlt den anderen im Streamer-Regal auf Twitch">
+            <Library size={16} aria-hidden /> Regal
+          </li>
         </ul>
         <p className="muted">
           <Explain>
             Alle Einstellungen gelten für beide Ansichten, ein ausgewählter Spieler bleibt beim Wechsel ausgewählt. <b>Verbindungen</b>: je enger die
             Verbindung, desto dicker die Linie und desto näher die Köpfe; mit Spieler seine Verbindungen. <b>Distanz</b>: wer allen am nächsten steht; mit Spieler
-            alle nach dem kürzesten Weg zu ihm (Raids, Titel und Nachrichten zählen nur in ihre Richtung, geteilter Chat und Voicechat für beide). <b>Voicechat</b>: Zeit in derselben Gruppe, gelesen aus den Stream-Aufnahmen; die gibt es nur auf dem Server, sie zählt deshalb in jeder Auswahl unten. <b>Gruppen</b>: wer untereinander deutlich enger
+            alle nach dem kürzesten Weg zu ihm (Raids, Titel, Nachrichten und Twitch-Regal zählen nur in ihre Richtung, geteilter Chat und Voicechat für beide). <b>Voicechat</b>: Zeit in derselben Gruppe, gelesen aus den Stream-Aufnahmen; die gibt es nur auf dem Server, sie zählt deshalb in jeder Auswahl unten. <b>Gruppen</b>: wer untereinander deutlich enger
             verbunden ist als mit dem Rest (Louvain), benannt nach dem Mitglied mit der meisten Aufmerksamkeit; das sagt nichts über echte Freundschaften.
             <b> Daten</b>: „CraftAttack“ (Standard) zählt nur, was geschah, während mindestens einer der beiden auf CraftAttack online war, „Beide auf CraftAttack“
             nur, während beide gleichzeitig dort waren, „Alles“ alle Twitch-Daten; in Lücken des Trackers gilt niemand als online. Die Auswahl gilt auch für Zuschauer und Raids. Kopf anklicken wählt den Spieler aus, Rechtsklick öffnet sein Profil.
