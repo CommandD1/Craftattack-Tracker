@@ -1,0 +1,50 @@
+# Baut die Website für den Server (scripts/deploy.sh holt sie ab), damit der kleine Server nicht selbst bauen muss.
+# Der Ordnername (.next-a / .next-b) steckt im Build, deshalb beide Varianten parallel. Ergebnis: Release „ci-build“,
+# Dateien next-a-<commit>.tgz und next-b-<commit>.tgz (je Variante bleiben die 5 neuesten). Gebaut wird ohne
+# Geheimnisse und ohne Datenbank; alles Weitere kommt zur Laufzeit auf dem Server dazu.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        dist: [next-a, next-b]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.0"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v4
+        with:
+          path: .${{ matrix.dist }}/cache
+          key: nextcache-${{ matrix.dist }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: nextcache-${{ matrix.dist }}-${{ hashFiles('package-lock.json') }}-
+      - name: next build
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_DIST_DIR: .${{ matrix.dist }}
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+          DEPLOY_ID: ${{ github.sha }}-${{ github.run_id }}
+      - name: Packen
+        run: tar -czf ${{ matrix.dist }}-${{ github.sha }}.tgz --exclude=.${{ matrix.dist }}/cache --exclude=.${{ matrix.dist }}/types .${{ matrix.dist }}
+      - name: Hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ci-build >/dev/null 2>&1 || gh release create ci-build --prerelease --title "CI-Build" --notes "Gebaute Versionen für den Server (scripts/deploy.sh). Wird automatisch aufgeräumt." || true
+          gh release upload ci-build ${{ matrix.dist }}-${{ github.sha }}.tgz --clobber
+          gh release view ci-build --json assets --jq '[.assets[] | select(.name | startswith("${{ matrix.dist }}-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].name' \
+            | while read -r n; do gh release delete-asset ci-build "$n" -y || true; done
