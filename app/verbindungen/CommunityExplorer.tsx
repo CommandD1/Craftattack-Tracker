@@ -13,12 +13,13 @@ import { Head } from "@/components/Head";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import type { GraphEdge, GraphNode } from "@/components/ConnectionGraph";
 import type { CommunityCtx } from "./communityCtx";
-import { sumDays, type DailyNetwork } from "@/lib/community/dailyNetwork";
+import { filterEdges } from "@/lib/community/explorerFilter";
+import { sumDays, unpackDaily, type DailyNetwork, type PackedDailyNetwork } from "@/lib/community/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
 import { analyzeGroups, resolutionForCount } from "@/lib/community/groups";
-import { isMutual, type Direction } from "@/lib/community/network";
-import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
+import { type Direction } from "@/lib/community/network";
+import { loadOpen, loadSettings, parseSettings, sameSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
 import { num, dec2Fmt } from "@/lib/ui/format";
 
 export type CommunityView = "netz" | "distanz";
@@ -52,9 +53,10 @@ const OPEN_NARROW: Record<Section, boolean> = { verteilung: false, filter: false
 
 type ExplorerProps = {
   nodes: GraphNode[];
-  daily: DailyNetwork;
-  dailyEiner: DailyNetwork;
-  dailyBeide: DailyNetwork;
+  /** Tagesnetz des anfangs gewählten Datenmodus; die anderen werden beim Umschalten nachgeladen */
+  initialDaily: PackedDailyNetwork;
+  /** Gruppen-Auflösung für `initialDaily` mit den Standard-Einstellungen, vom Server gesucht */
+  initialResolution: number;
   initialView: CommunityView;
   initialCa: CaMode;
   initialFocus: string;
@@ -120,28 +122,16 @@ function useSavedState({ nodes, initialView, initialCa, initialFocus, initialGro
 }
 
 /** Verbindungen im Zeitraum nach allen Filtern, mit Stärke und Gruppen */
-function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySettings, from: number, to: number) {
+function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySettings, from: number, to: number, hint: number | null) {
   const last = data.days.length - 1;
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const name = useCallback((id: string) => byId.get(id)?.name ?? id, [byId]);
 
   // Ein Filter für alle Ansichten: Mindestwerte je Art, Spieler (online/live), Mindeststärke, gegenseitig
-  const filter = useCallback(
-    (all: ReturnType<typeof sumDays>) => {
-      const edges = all.map((e) => applyMins(e, s.mins));
-      const visible = (id: string) => {
-        const n = byId.get(id);
-        return !!n && (s.show === "alle" || (s.show === "online" ? n.online : n.live));
-      };
-      return edges.filter((e) => {
-        if (!visible(e.a) || !visible(e.b)) return false;
-        const w = weigh(e, s.weights).weight;
-        return w > 0 && w >= s.min && (!s.mutual || isMutual(e, s.weights));
-      });
-    },
-    [byId, s.show, s.weights, s.min, s.mins, s.mutual],
-  );
-  const summed = useMemo(() => (last < 0 ? [] : sumDays(data, from, to)), [data, from, to, last]);
+  const filter = useCallback((all: ReturnType<typeof sumDays>) => filterEdges(all, byId, s), [byId, s]);
+  // Ganze Staffel nur einmal summieren (Standard-Zeitraum und Gruppenfarben)
+  const full = useMemo(() => (last < 0 ? [] : sumDays(data, 0, last)), [data, last]);
+  const summed = useMemo(() => (from === 0 && to === last ? full : sumDays(data, from, to)), [data, from, to, last, full]);
   // Nach den Mindestwerten je Art (darauf beziehen sich Mindeststärke-Stufen und „von … Verbindungen“)
   const raw = useMemo(() => summed.map((e) => applyMins(e, s.mins)), [summed, s.mins]);
   const counts = useMemo(() => filter(summed), [filter, summed]);
@@ -153,9 +143,11 @@ function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySett
   }, [raw, s.weights, s.min]);
   const weighted: GraphEdge[] = useMemo(() => counts.map((e) => ({ ...e, ...weigh(e, s.weights) })), [counts, s.weights]);
   // Gruppen nur rechnen, wenn sie gezeigt werden (die Suche nach der Anzahl ist teuer)
-  const resolution = useMemo(() => (s.groups ? resolutionForCount(counts, s.weights, s.count) : 1), [counts, s.weights, s.count, s.groups]);
+  // Für die Standard-Einstellungen über die ganze Staffel hat der Server die Auflösung schon gesucht
+  const preset = hint !== null && from === 0 && to === last && sameSettings(s, SETTINGS_DEFAULTS);
+  const resolution = useMemo(() => (!s.groups ? 1 : preset ? hint! : resolutionForCount(counts, s.weights, s.count)), [counts, s.weights, s.count, s.groups, preset, hint]);
   // Gruppenfarben aus der ganzen Staffel (gleiche Einstellungen), damit Gruppen beim Verschieben des Zeitraums ihre Farbe behalten
-  const season = useMemo(() => (last < 0 ? [] : filter(sumDays(data, 0, last))), [data, last, filter]);
+  const season = useMemo(() => filter(full), [full, filter]);
   const anchorColor = useMemo(() => {
     if (!s.groups || (from === 0 && to === last)) return null;
     const a = analyzeGroups(season, s.weights, resolution);
@@ -184,12 +176,33 @@ function sumsOf(counts: ReturnType<typeof sumDays>) {
   return { raids, chats, msgs, titleHours, voiceHours, costreamHours, linked };
 }
 
+/** Tagesnetz des gewählten Datenmodus; andere Modi werden beim ersten Umschalten geladen, bis dahin bleibt der vorige stehen */
+function useDaily(ca: CaMode, initialCa: CaMode, initial: PackedDailyNetwork): DailyNetwork {
+  const [byMode, setByMode] = useState<Partial<Record<CaMode, DailyNetwork>>>(() => ({ [initialCa]: unpackDaily(initial) }));
+  const [shown, setShown] = useState<CaMode>(initialCa);
+  useEffect(() => {
+    if (byMode[ca]) return;
+    let off = false;
+    fetch("/verbindungen/daten", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ca }) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ daily: PackedDailyNetwork }>) : null))
+      .then((j) => {
+        if (off || !j) return;
+        setByMode((m) => ({ ...m, [ca]: unpackDaily(j.daily) }));
+        setShown(ca);
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [ca, byMode]);
+  return (byMode[ca] ?? byMode[shown])!;
+}
+
 /** Einstellungen, gefilterte Verbindungen und Summen */
 function useExplorer({
   nodes,
-  daily,
-  dailyEiner,
-  dailyBeide,
+  initialDaily,
+  initialResolution,
   initialView,
   initialCa,
   initialFocus,
@@ -198,14 +211,14 @@ function useExplorer({
   const { view, setView, ca, setCa, focus, setFocus, s, setS, open, setOpen, sidebar, setSidebar, set } = useSavedState({ nodes, initialView, initialCa, initialFocus, initialGroups });
 
   // Zeitraum: von–bis als Tage; „bis“ leer = immer der neueste Tag
-  const data = ca === "beide" ? dailyBeide : ca === "einer" ? dailyEiner : daily;
+  const data = useDaily(ca, initialCa, initialDaily);
   const last = data.days.length - 1;
   const [range, setRange] = useState<{ from: number; to: number | null }>({ from: 0, to: null });
   const to = range.to === null ? last : Math.min(range.to, last);
   const from = Math.min(range.from, to);
   const pickRange = (f: number, t: number) => setRange({ from: f, to: t >= last ? null : t });
 
-  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, s, from, to);
+  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, s, from, to, ca === initialCa ? initialResolution : null);
 
   const select = useCallback((id: string) => setFocus((cur) => (cur === id && id ? cur : id)), [setFocus]);
   const [hover, setHover] = useState<string | null>(null);
