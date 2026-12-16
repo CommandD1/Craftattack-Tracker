@@ -264,3 +264,9 @@
   gap: 2px;
   cursor: help;
 }
+
+/* Quellen-Legende (Profil, /fortschritte): klein, Erklärung im Tooltip */
+.adv-src-row { margin: 0 0 12px }
+.adv-src-legend { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-family: inherit; font-size: 0.85rem; font-weight: 400; line-height: 1.4; letter-spacing: normal; text-transform: none; vertical-align: middle }
+.adv-src { display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, currentColor 75%, transparent); cursor: help; white-space: nowrap }
+.adv-src svg { display: inline-block; flex: none }

@@ -1,6 +1,7 @@
 import "server-only";
 import { gunzipSync } from "node:zlib";
 import { publicWorld } from "./worldMap";
+import { berlinDay } from "../core/berlin";
 import { processShared } from "@/lib/core/processShared";
 
 /**
@@ -65,6 +66,8 @@ export interface Meet {
   b: string;
   hours: number;
   days: number;
+  /** Tag (YYYY-MM-DD, Berlin), an dem sie am längsten zusammen waren */
+  day: string;
   /** Wo am meisten (Oberwelt, Nether oder End) */
   x: number;
   z: number;
@@ -223,6 +226,8 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
       if (t[la[0]] > t[lb[lb.length - 1]] + MEET_SECONDS || t[lb[0]] > t[la[la.length - 1]] + MEET_SECONDS) continue;
       let secs = 0;
       const days = new Set<number>();
+      // Zeit je Berliner Tag (ungefähr: Winterzeit), dazu ein Zeitpunkt des Tages
+      const perDay = new Map<number, { s: number; t: number }>();
       const where = new Map<string, CellAcc & { dim: number }>();
       for (const i of la) {
         for (let m = lower(lb, t[i] - MEET_SECONDS); m < lb.length && t[lb[m]] <= t[i] + MEET_SECONDS; m++) {
@@ -231,6 +236,10 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
           secs += dt[i];
           const day = Math.floor(t[i] / 86_400);
           days.add(day);
+          const bd = Math.floor((t[i] + 3600) / 86_400);
+          const pd = perDay.get(bd);
+          if (pd) pd.s += dt[i];
+          else perDay.set(bd, { s: dt[i], t: t[i] });
           const k = `${dim[i]}:${cellKey(x[i], z[i])}`;
           let c = where.get(k);
           if (!c) where.set(k, (c = { t: 0, sx: 0, sz: 0, n: 0, days: new Set(), dim: dim[i] }));
@@ -243,7 +252,8 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
       }
       if (!secs) continue;
       const top = [...where.values()].sort((a, b) => b.t - a.t)[0];
-      meets.push({ a: ids[pa], b: ids[pb], hours: secs / 3600, days: days.size, x: Math.round(top.sx / top.n), z: Math.round(top.sz / top.n), dim: top.dim });
+      const best = [...perDay.values()].sort((u, w) => w.s - u.s)[0];
+      meets.push({ a: ids[pa], b: ids[pb], hours: secs / 3600, days: days.size, day: berlinDay(best.t * 1000), x: Math.round(top.sx / top.n), z: Math.round(top.sz / top.n), dim: top.dim });
     }
   meets.sort((a, b) => b.hours - a.hours);
   return { from, until, players, meets, hotspots };

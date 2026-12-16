@@ -1,4 +1,6 @@
 import { GanttHead } from "@/components/GanttHead";
+import { DayLinks } from "@/components/DayLinks";
+import { dayLinkKinds } from "@/lib/ui/dayLinkKinds";
 import { SegLinks } from "@/components/Seg";
 import { playerHref } from "@/lib/ui/playerHref";
 import { PageHead } from "@/components/PageHead";
@@ -164,6 +166,9 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         <div className="section-head">
           <div>
             <h2 className="t-2">{dayLong.format(nav.from + 12 * 3600_000)}</h2>
+            <p style={{ marginTop: 6 }}>
+              <DayLinks day={nav.day} players={player ? [player] : []} kinds={await dayLinkKinds(nav.day, ["weltkarte", "chat", "treffpunkt"])} />
+            </p>
             <p className="muted num" style={{ marginTop: 8 }}>
               {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream
               {peak !== null && <> · Spitze {num(peak)} gleichzeitig</>}

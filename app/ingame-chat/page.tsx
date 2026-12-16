@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { DayLinks } from "@/components/DayLinks";
+import { dayLinkKinds } from "@/lib/ui/dayLinkKinds";
 import type { Metadata } from "next";
 import { BedDouble, Flag, ScanText } from "lucide-react";
 import { DataTable } from "@/components/DataTable";
@@ -219,9 +221,7 @@ async function Inner(props: PageProps<"/ingame-chat">) {
       <Section tone="ink" id="chat" title="Der Chat an einem Tag">
         <div className="ic-daybar">
           <DayPicker hrefs={hrefs} day={day.day} />
-          <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?tag=${day.day}`} prefetch={false}>
-            Dieser Tag im Zeitstrahl
-          </Link>
+          <DayLinks day={day.day} players={who} kinds={await dayLinkKinds(day.day, ["zeitstrahl", "weltkarte", "treffpunkt"])} />
         </div>
         <dl className="grid st-figs">
           <Fig tone="white" label="Nachrichten">{num(day.n)}</Fig>

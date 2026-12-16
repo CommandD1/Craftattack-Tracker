@@ -13,7 +13,8 @@ import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs
  * - ein Clip → sein Zustand gilt für den ganzen Zeitraum
  * - mehrere: der erste gilt ab Beginn, der letzte bis zum Ende; zwischen zwei unterschiedlichen Zuständen liegt die
  *   Grenze in der Mitte.
- * Szene eines Clips = VOD-Start + vod_offset, ohne VOD die Erstellzeit minus Cliplänge.
+ * Szene eines Clips = Mitte des Clip-Inhalts: VOD-Start + vod_offset (= Clip-ENDE, Audio-Abgleich 2.12.2026) bzw. ohne VOD
+ * die Erstellzeit, jeweils minus halbe Cliplänge.
  */
 
 export type EstSpan = { a: string; b: string; from: number; to: number; clips: number; kind: "live" | "clip" };
@@ -34,7 +35,7 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
         `SELECT c.player, c.costream_session AS session, c.costream_guests AS guests,
                 (CASE WHEN c.vod_offset IS NOT NULL AND coalesce(v.created_at, vp.created_at) IS NOT NULL
                       THEN extract(epoch FROM coalesce(v.created_at, vp.created_at)) + c.vod_offset
-                      ELSE extract(epoch FROM c.created_at) - coalesce(c.duration, 30) END)::float8 * 1000 AS t
+                      ELSE extract(epoch FROM c.created_at) END - coalesce(c.duration, 30) / 2.0)::float8 * 1000 AS t
            FROM twitch_clips c
            LEFT JOIN twitch_vods v ON v.id = c.vod_id
            LEFT JOIN twitch_vods_pre vp ON vp.id = c.vod_id
