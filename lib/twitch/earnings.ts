@@ -124,7 +124,7 @@ const POINTS_SQL = `CASE WHEN kind IN ('sub', 'resub') THEN CASE plan WHEN '1000
  * Einzelmeldungen, ein Community-Geschenk zählt einmal (größer aus Ankündigung und Einzelmeldungen), Weitergaben
  * zählen nicht (das Geschenk selbst kommt als eigene Meldung). `where` filtert twitch_subs (Alias t).
  */
-const subRowsSql = (where: string) => `
+export const subRowsSql = (where: string) => `
   WITH grouped AS (
     SELECT channel_id, min(at) AS at, max(plan) AS plan, bool_or(on_server AND ${covered("t.channel_id", "t.at")}) AS on_server,
            greatest(coalesce(max(gift_count) FILTER (WHERE kind LIKE '%submysterygift'), 0),

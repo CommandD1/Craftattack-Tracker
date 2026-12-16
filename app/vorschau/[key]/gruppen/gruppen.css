@@ -1,0 +1,13 @@
+.gf-bar { margin-bottom: 16px }
+.gf-wrap { overflow-x: auto }
+.gf { display: block; width: 100%; min-width: 900px; height: auto; font-family: var(--font-body) }
+.gf__week { font-size: 12px; fill: currentColor; opacity: 0.7 }
+.gf__band { fill-opacity: 0.22 }
+.gf__band--same { fill-opacity: 0.45 }
+.gf__band:hover { fill-opacity: 0.75 }
+.gf__band--mine { stroke: var(--ink); stroke-width: 1 }
+.gf__node { stroke: var(--line); stroke-width: 1 }
+.gf__name { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px }
+.gf__path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 5 4 }
+.gf__dot { fill: var(--ink); stroke: var(--paper); stroke-width: 2 }
+.gf-note { margin-top: 12px; font-size: 0.85rem }
