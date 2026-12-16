@@ -1,0 +1,37 @@
+.hb-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 16px }
+.hb-wrap { overflow-x: auto; margin-top: 16px }
+.hb { display: block; width: 100%; min-width: 900px; height: auto; font-family: var(--font-body) }
+.hb__grid { stroke: var(--line); stroke-opacity: 0.18 }
+.hb__tick, .hb__axis { font-size: 11px; fill: currentColor; opacity: 0.6 }
+.hb__label { font-size: 12px; font-weight: 600; fill: currentColor }
+.hb__lane { stroke: var(--line); stroke-opacity: 0.25 }
+.hb__area { fill: var(--twitch); fill-opacity: 0.35; stroke: var(--twitch); stroke-width: 1.5 }
+.hb__shared { fill: var(--diamond); fill-opacity: 0.14 }
+.hb__anom--hype { fill: var(--grass); fill-opacity: 0.18 }
+.hb__anom--dip { fill: var(--redstone); fill-opacity: 0.14 }
+.hb__raid line { stroke: currentColor; stroke-width: 2 }
+.hb__raid--in circle { fill: var(--grass); stroke: var(--line) }
+.hb__raid--out circle { fill: var(--redstone); stroke: var(--line) }
+.hb__burst path { fill: var(--pink) }
+.hb__sub { fill: var(--twitch) }
+.hb__bits { fill: var(--gold) }
+.hb__clip { fill: var(--diamond); fill-opacity: 0.7; stroke: var(--line); stroke-width: 0.8; cursor: pointer }
+.hb__on { fill: var(--grass); fill-opacity: 0.55 }
+.hb__afk { fill: var(--line); fill-opacity: 0.35 }
+.hb__chat { stroke: var(--amethyst); stroke-width: 1.5 }
+.hb__adv path { fill: var(--gold); stroke: var(--line); stroke-width: 0.6 }
+.hb__death path { stroke: var(--redstone); stroke-width: 2.5 }
+.hb__death { cursor: pointer }
+.hb__voice { fill: var(--amethyst); fill-opacity: 0.5 }
+.hb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 12px 0 0; font-size: 0.85rem }
+.hb-legend li { display: inline-flex; align-items: center; gap: 6px }
+.hb-k { display: inline-block; width: 14px; height: 10px; border: 1px solid var(--line) }
+.hb-k--area { background: color-mix(in srgb, var(--twitch) 40%, transparent) }
+.hb-k--raid { background: var(--grass); border-radius: 50% }
+.hb-k--shared { background: color-mix(in srgb, var(--diamond) 25%, transparent) }
+.hb-k--hype { background: linear-gradient(90deg, color-mix(in srgb, var(--grass) 30%, transparent) 50%, color-mix(in srgb, var(--redstone) 25%, transparent) 50%) }
+.hb-k--burst { background: var(--pink) }
+.hb-k--clip { background: var(--diamond); border-radius: 50% }
+.hb-k--death { background: var(--redstone); height: 4px }
+.hb-k--adv { background: var(--gold) }
+.hb-k--chat { background: var(--amethyst); width: 3px }
