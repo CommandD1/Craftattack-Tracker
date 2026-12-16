@@ -72,11 +72,17 @@ export async function HeadSection({ params }: { params: Params }) {
                   ✉ Gast von {state.players[host]?.name ?? host}
                 </Link>
               )}
-              {invited.map((g) => (
-                <Link key={g} className="tag" data-tone="amethyst" href={playerHref(g)} title={`Hat ${state.players[g]?.name ?? g} als Gast vorgeschlagen`}>
-                  ✉ Lud {state.players[g]?.name ?? g} ein
-                </Link>
-              ))}
+              {invited.map((g) =>
+                state.players[g] ? (
+                  <Link key={g} className="tag" data-tone="amethyst" href={playerHref(g)} title={`Hat ${state.players[g].name} als Gast vorgeschlagen`}>
+                    ✉ Lud {state.players[g].name} ein
+                  </Link>
+                ) : (
+                  <span key={g} className="tag" data-tone="amethyst" title={`Hat ${g} als Gast vorgeschlagen`}>
+                    ✉ Lud {g} ein
+                  </span>
+                ),
+              )}
               <span className="tag" data-tone="white">
                 Erfasst seit {dateTime(p.firstSeen)}
               </span>
