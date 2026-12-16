@@ -103,12 +103,11 @@ export async function AdvancementsSection({ params }: { params: Params }) {
       <Fold
         id="profil.fortschritte"
         titleId="fortschritte-h"
-        title={
-          <>
-            Fortschritte <AdvSourceLegend />
-          </>
-        }
+        title="Fortschritte"
       >
+        <p className="adv-src-row">
+          <AdvSourceLegend />
+        </p>
         <AdvancementBoard mine={board.mine} others={board.others} players={board.players} player={id} />
       </Fold>
     </Section>
