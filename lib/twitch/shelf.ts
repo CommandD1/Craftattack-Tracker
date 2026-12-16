@@ -60,3 +60,18 @@ export async function getShelf(state: TrackerState): Promise<Shelf> {
   }
   return { at: raw.at, recommends, recommendedBy, withShelf, others };
 }
+
+/** Paare aus dem Regal für das Netz: [a, b, a empfiehlt b, b empfiehlt a] mit a < b */
+export async function shelfPairs(state: TrackerState): Promise<[string, string, number, number][]> {
+  const { recommends } = await getShelf(state);
+  const m = new Map<string, [string, string, number, number]>();
+  for (const [x, list] of recommends)
+    for (const y of list) {
+      const [a, b] = x < y ? [x, y] : [y, x];
+      const k = `${a}|${b}`;
+      const e = m.get(k) ?? m.set(k, [a, b, 0, 0]).get(k)!;
+      if (x === a) e[2] = 1;
+      else e[3] = 1;
+    }
+  return [...m.values()];
+}

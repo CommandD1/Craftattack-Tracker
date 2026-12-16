@@ -5,7 +5,7 @@ import { dec2Fmt } from "../ui/format";
  * Punkte und Farbe rechnet der Browser mit den Faktoren, die der Besucher einstellt.
  */
 
-export type LinkKind = "raid" | "shared" | "costream" | "voice" | "title" | "msgs";
+export type LinkKind = "raid" | "shared" | "costream" | "voice" | "title" | "msgs" | "shelf";
 export type Weights = Record<LinkKind, number>;
 
 /** Zählwerte einer Verbindung zweier Spieler, ohne Gewicht */
@@ -33,6 +33,10 @@ export interface LinkCounts {
   voiceSeconds?: number;
   /** Zeit, in der beide gemeinsam live waren (Twitch „Gemeinsam streamen“, lib/twitch/costreamPairs.ts); fehlt in älteren Vorberechnungen */
   costreamSeconds?: number;
+  /** a empfiehlt b im Twitch-Streamer-Regal (0/1, neuester Stand, lib/twitch/shelf.ts); fehlt in älteren Vorberechnungen */
+  shelfAB?: number;
+  /** b empfiehlt a im Twitch-Streamer-Regal */
+  shelfBA?: number;
   /** Gerade im geteilten Chat verbunden */
   now: boolean;
 }
@@ -47,9 +51,12 @@ export interface LinkCounts {
  * gestreut (fast jedes Paar ein paar Minuten), geteilter Chat und Titel stecken fast ganz in einer WG mit Hunderten
  * Stunden – deshalb zusätzlich das Knie unten.
  */
-export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, costream: 0.3, voice: 0.12, title: 0.5, msgs: 0.05 };
-export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, costream: 1, voice: 1, title: 1, msgs: 1 };
-export const LINK_KINDS: LinkKind[] = ["raid", "shared", "costream", "voice", "title", "msgs"];
+/**
+ * Twitch-Regal (16.12.): eine bewusste, dauerhafte Empfehlung – stark: je Richtung 10 Punkte, gegenseitig 20 (= Knie).
+ */
+export const BASE_POINTS: Weights = { raid: 1, shared: 0.4, costream: 0.3, voice: 0.12, title: 0.5, msgs: 0.05, shelf: 10 };
+export const DEFAULT_WEIGHTS: Weights = { raid: 1, shared: 1, costream: 1, voice: 1, title: 1, msgs: 1, shelf: 1 };
+export const LINK_KINDS: LinkKind[] = ["raid", "shared", "costream", "voice", "title", "msgs", "shelf"];
 
 /**
  * Bis zu so vielen Punkten je Art und Paar zählt jede Einheit voll, darüber wächst es nur noch logarithmisch
@@ -61,7 +68,7 @@ const damp = (p: number) => (p <= POINTS_KNEE ? p : POINTS_KNEE * (1 + Math.log(
 
 /** Leere Zählwerte für ein Paar */
 export function emptyLink(a: string, b: string): LinkCounts {
-  return { a, b, raidsAB: 0, raidsBA: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleAB: 0, titleBA: 0, msgsAB: 0, msgsBA: 0, now: false };
+  return { a, b, raidsAB: 0, raidsBA: 0, chats: 0, chatSeconds: 0, voiceSeconds: 0, costreamSeconds: 0, titleAB: 0, titleBA: 0, msgsAB: 0, msgsBA: 0, shelfAB: 0, shelfBA: 0, now: false };
 }
 
 /** Gedämpfte Punkte einer Art (beide Richtungen zusammen), anteilig auf die Richtungen verteilt */
@@ -80,23 +87,25 @@ export function directedPoints(e: LinkCounts, w: Weights): { ab: Weights; ba: We
   const [raidAB, raidBA] = split(e.raidsAB, e.raidsBA, BASE_POINTS.raid, w.raid);
   const [titleAB, titleBA] = split(e.titleAB / 3600, e.titleBA / 3600, BASE_POINTS.title, w.title);
   const [msgsAB, msgsBA] = split(e.msgsAB, e.msgsBA, BASE_POINTS.msgs, w.msgs);
+  const shelfAB = (e.shelfAB ?? 0) * BASE_POINTS.shelf * (w.shelf ?? 1);
+  const shelfBA = (e.shelfBA ?? 0) * BASE_POINTS.shelf * (w.shelf ?? 1);
   return {
-    ab: { raid: raidAB, shared, costream, voice, title: titleAB, msgs: msgsAB },
-    ba: { raid: raidBA, shared, costream, voice, title: titleBA, msgs: msgsBA },
+    ab: { raid: raidAB, shared, costream, voice, title: titleAB, msgs: msgsAB, shelf: shelfAB },
+    ba: { raid: raidBA, shared, costream, voice, title: titleBA, msgs: msgsBA, shelf: shelfBA },
   };
 }
 
 /** Punkte einer Verbindung je Art, mit den Faktoren `w` */
 export function linkPoints(e: LinkCounts, w: Weights): Weights {
   const { ab, ba } = directedPoints(e, w);
-  return { raid: ab.raid + ba.raid, shared: ab.shared, costream: ab.costream, voice: ab.voice, title: ab.title + ba.title, msgs: ab.msgs + ba.msgs };
+  return { raid: ab.raid + ba.raid, shared: ab.shared, costream: ab.costream, voice: ab.voice, title: ab.title + ba.title, msgs: ab.msgs + ba.msgs, shelf: ab.shelf + ba.shelf };
 }
 
 /** Gesamtgewicht und die Art, die am meisten beiträgt (bestimmt die Linienfarbe) */
 export function weigh(e: LinkCounts, w: Weights): { weight: number; kind: LinkKind } {
   const p = linkPoints(e, w);
   const kind = LINK_KINDS.reduce((best, k) => (p[k] > p[best] ? k : best), "raid" as LinkKind);
-  return { weight: p.raid + p.shared + p.costream + p.voice + p.title + p.msgs, kind };
+  return { weight: p.raid + p.shared + p.costream + p.voice + p.title + p.msgs + p.shelf, kind };
 }
 
 /** So viele Nachrichten ergeben bei Faktor 1 einen Punkt */
@@ -137,11 +146,17 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
     hint: "Nachrichten im Chat des anderen",
     unit: (w) => `${MSGS_PER_POINT} Nachrichten = ${dec2Fmt.format(MSGS_PER_POINT * BASE_POINTS.msgs * w)} P.`,
   },
+  shelf: {
+    label: "Twitch-Regal",
+    color: "var(--pink)",
+    hint: "Empfiehlt den anderen auf der Twitch-Startseite (Streamer-Regal, aktueller Stand), je Richtung",
+    unit: (w) => `1 Empfehlung = ${dec2Fmt.format(BASE_POINTS.shelf * w)} P.`,
+  },
 };
 
 /** Mindestwert je Art in ihrer eigenen Einheit (Raids, Stunden, Nachrichten); 0 = jeder Wert zählt */
 export type Mins = Record<LinkKind, number>;
-export const NO_MINS: Mins = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0 };
+export const NO_MINS: Mins = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0, shelf: 0 };
 
 const hrs = (v: number) => (v < 1 ? `${Math.round(v * 60)} Min` : `${dec2Fmt.format(v)} Std`);
 /** Regler-Stufen je Art: fein bei kleinen Werten (eine Viertelstunde Voicechat ist oft nur Vorbeischauen) */
@@ -153,6 +168,7 @@ export const MIN_INFO: Record<LinkKind, { steps: number[]; label: (v: number) =>
   voice: { steps: HOUR_STEPS, label: hrs, hint: "Voicechat zählt erst ab so viel gemeinsamer Zeit in einer Gruppe" },
   title: { steps: HOUR_STEPS, label: hrs, hint: "Titel zählen erst ab so viel Stream-Zeit mit Namen im Titel (beide Richtungen zusammen)" },
   msgs: { steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000], label: (v) => `${dec2Fmt.format(v)} Nachr.`, hint: "Chat-Nachrichten zählen erst ab so vielen (beide Richtungen zusammen)" },
+  shelf: { steps: [0, 1, 2], label: (v) => (v >= 2 ? "gegenseitig" : v >= 1 ? "einseitig" : "0"), hint: "Twitch-Regal zählt erst, wenn sich beide gegenseitig empfehlen (2) oder schon einseitig (1)" },
 };
 
 /** Arten unter ihrem Mindestwert fallen für dieses Paar weg (die anderen Arten zählen weiter) */
@@ -168,5 +184,6 @@ export function applyMins(e: LinkCounts, m: Mins): LinkCounts {
   if (m.voice && (e.voiceSeconds ?? 0) < m.voice * 3600) x.voiceSeconds = 0;
   if (m.title && e.titleAB + e.titleBA < m.title * 3600) x.titleAB = x.titleBA = 0;
   if (m.msgs && e.msgsAB + e.msgsBA < m.msgs) x.msgsAB = x.msgsBA = 0;
+  if (m.shelf && (e.shelfAB ?? 0) + (e.shelfBA ?? 0) < m.shelf) x.shelfAB = x.shelfBA = 0;
   return x;
 }
