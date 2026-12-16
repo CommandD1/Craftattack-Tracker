@@ -187,7 +187,7 @@ function mappedChannels(players: Record<string, PlayerState>): Map<string, Chann
   const channels = new Map<string, ChannelOwner>();
   const ordered = Object.values(players).sort((a, b) => Number(Boolean(b.live)) - Number(Boolean(a.live)));
   for (const player of ordered) {
-    const login = safeChannel(player.twitchLogin ?? player.id);
+    const login = safeChannel(KNOWN_LOGINS[player.id] ?? player.twitchLogin ?? player.id);
     if (login && !channels.has(login)) {
       channels.set(login, {
         id: player.id,
@@ -213,7 +213,7 @@ function playerForTwitchLogin(players: Record<string, PlayerState>, login: strin
   const normalized = safeChannel(login);
   if (!normalized) return undefined;
   return Object.values(players).find((player) =>
-    [player.twitchLogin, KNOWN_LOGINS[player.id], player.id]
+    (KNOWN_LOGINS[player.id] ? [KNOWN_LOGINS[player.id]] : [player.twitchLogin, player.id])
       .some((candidate) => candidate && safeChannel(candidate) === normalized),
   );
 }

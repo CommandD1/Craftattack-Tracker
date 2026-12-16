@@ -434,7 +434,7 @@ function extLogins(state: TrackerState, stats: ApiStats, ids: Iterable<string>):
   for (const l of stats.live ?? []) liveLogin.set(l.id, l.login);
   for (const p of stats.online) if (p.live?.login) liveLogin.set(p.id, p.live.login);
   const logins = new Map<string, string>();
-  for (const id of ids) logins.set(id, state.players[id]?.twitchLogin ?? liveLogin.get(id) ?? KNOWN_LOGINS[id] ?? id);
+  for (const id of ids) logins.set(id, KNOWN_LOGINS[id] ?? state.players[id]?.twitchLogin ?? liveLogin.get(id) ?? id);
   return logins;
 }
 
@@ -477,6 +477,8 @@ export const KNOWN_LOGINS: Record<string, string> = {
   noway4u: "noway4u_sir",
   henkenbergen: "henke",
   rgbpixel: "rgbpixl",
+  // twitch.tv/valle ist jemand anderes (GTA-RP); erst am 16.12. aufgefallen
+  valle: "hawaiivalle",
   // Ohne Twitch in der API: benx streamte Craft Attack 13 dort; toobadyoutube = sein TikTok- und Minecraft-Name
   benx: "benx",
   toobad: "toobadyoutube",
@@ -559,10 +561,13 @@ function ensurePlayer(
   return ps;
 }
 
-/** Fester Twitch-Login, falls noch keiner bekannt ist. Follower vom Kanal mit dem Namen der Spieler-ID zählen dann nicht */
+/**
+ * Fester Twitch-Login geht vor jedem anderen (auch einem früher falsch geratenen). Follower vom bisherigen Kanal
+ * zählen dann nicht.
+ */
 function applyKnownLogin(ps: PlayerState) {
   const login = KNOWN_LOGINS[ps.id];
-  if (ps.twitchLogin || !login) return;
+  if (!login || ps.twitchLogin === login) return;
   ps.twitchLogin = login;
   if (login === ps.id) return;
   ps.followers = null;
@@ -666,7 +671,7 @@ function mergeLiveSources(ctx: DiffContext, twitch: Map<string, TwitchStream> | 
   }
   // Logins aus der API merken, damit Twitch-Login und Spieler-ID zusammenfinden
   for (const l of apiLive.values()) {
-    if (l.login) ensurePlayer(state, { id: l.id, name: l.name, uuid: state.players[l.id]?.uuid ?? "" }, now).twitchLogin = l.login;
+    if (l.login) ensurePlayer(state, { id: l.id, name: l.name, uuid: state.players[l.id]?.uuid ?? "" }, now).twitchLogin = KNOWN_LOGINS[l.id] ?? l.login;
   }
   if (twitch) {
     const byLogin = new Map<string, PlayerState>();
@@ -776,7 +781,7 @@ function diffStreams(ctx: DiffContext, liveNow: Map<string, ApiStats["live"][num
       ...(l.gameId ? { gameId: l.gameId } : {}),
       ...(l.gameName ? { gameName: l.gameName } : {}),
     };
-    if (l.login) ps.twitchLogin = l.login;
+    if (l.login) ps.twitchLogin = KNOWN_LOGINS[ps.id] ?? l.login;
   }
   for (const ps of Object.values(state.players)) {
     if (ps.live && !liveNow.has(ps.id)) {
