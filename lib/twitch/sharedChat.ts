@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { getActiveSharedChatSessions, saveSharedChatSession, type SharedChatSession } from "./chatStore";
 import { fetchSharedChatSession, TWITCH_ENABLED } from "./twitch";
 import type { PlayerState, TrackerEvent } from "../core/types";
+import { processShared } from "../core/processShared";
 
 /**
  * Geteilter Chat (Twitch „Shared Chat", beim gemeinsamen Streamen „Stream Together").
@@ -18,12 +19,10 @@ import type { PlayerState, TrackerEvent } from "../core/types";
 
 const CHAT_SESSION_IDLE_MS = 30 * 60_000;
 
-type Globals = typeof globalThis & { __acShared?: { active: Map<string, SharedChatSession>; loaded: Promise<void> | null } };
-
+// Früher eigenes globalThis.__acShared – derselbe Name, den processShared seit 15.12. als Map nutzt: Im Tracker fehlte
+// danach `active`, und der geteilte Chat wurde bis 16.12. nicht mehr abgefragt
 function g() {
-  const gl = globalThis as Globals;
-  if (!gl.__acShared) gl.__acShared = { active: new Map(), loaded: null };
-  return gl.__acShared;
+  return processShared("twitch/sharedChat", () => ({ active: new Map<string, SharedChatSession>(), loaded: null as Promise<void> | null }));
 }
 
 async function ensureActive() {
