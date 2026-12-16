@@ -241,7 +241,6 @@ async function migrate(db: Db) {
       target text NOT NULL,
       PRIMARY KEY (at, login, pos)
     )`);
-  await db.query(`ALTER TABLE twitch_shelf ADD COLUMN IF NOT EXISTS team boolean NOT NULL DEFAULT false`);
   // Cheers (Bits) in den Kanälen der Spieler, ohne Nachrichtentext. on_server: Streamer war dabei auf dem Server.
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_cheers (

@@ -62,7 +62,7 @@ function describe(e: GraphEdge, self: string) {
   if (msgsIn) parts.push(`${num(msgsIn)} Nachr. im eigenen Chat`);
   const shelfOut = mine ? e.shelfAB : e.shelfBA;
   const shelfIn = mine ? e.shelfBA : e.shelfAB;
-  if (shelfOut || shelfIn) parts.push(`${shelfOut && shelfIn ? "empfehlen sich im Twitch-Regal" : shelfOut ? "empfiehlt im Twitch-Regal" : "wird im Twitch-Regal empfohlen"}${Math.max(shelfOut ?? 0, shelfIn ?? 0) < 1 ? " (selbes Team)" : ""}`);
+  if (shelfOut || shelfIn) parts.push(shelfOut && shelfIn ? "empfehlen sich im Twitch-Regal" : shelfOut ? "empfiehlt im Twitch-Regal" : "wird im Twitch-Regal empfohlen");
   return parts.join(" · ");
 }
 
