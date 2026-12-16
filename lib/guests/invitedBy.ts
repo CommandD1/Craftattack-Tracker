@@ -6,6 +6,7 @@ export const INVITED_BY: Record<string, string> = {
   valle: "bastighg",
   "champ-creations": "larslp",
   toeddchen: "huytastic",
+  lukasderrapper: "logo",
   // noch Gast (nicht in der offiziellen Liste): Profil-Link erst, wenn craftattack.one ihn führt
   daedalcraft: "ioser100",
 };
