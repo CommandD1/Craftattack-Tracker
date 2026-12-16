@@ -103,6 +103,8 @@ const UPSTREAM_TIMEOUT_MS = 90_000;
 const RETIRE_MS = 15_000;
 /** Vor dem Umschalten immer rendern, auch wenn sie gerade niemand besucht hat */
 const WARM = ["/", "/spieler", "/bestenlisten", "/live", "/ereignisse", "/graph", "/verbindungen", "/verbindungen?gruppen=1", "/verbindungen?ansicht=distanz", "/zuschauer", "/statistik", "/twitch", "/youtube"];
+/** Nach dem Umschalten/Start im Hintergrund nacheinander nachrendern: bisher zwischengespeicherte Seiten und alle Spielerprofile */
+const AFTER_MAX = 400;
 /** Dazu die meistbesuchten Seiten (nur Adresse und Anzahl, überlebt Neustarts) */
 const TOP_PAGES = 25;
 const VISITS_STATE = process.env.WEB_VISITS_STATE ?? join(homedir(), ".local/state/actracker-web-visits.json");
@@ -111,7 +113,7 @@ const DIST_DIRS = [".next-a", ".next-b", ".next"];
 /** Statische Dateien früherer Versionen (scripts/deploy.sh hebt sie 7 Tage auf), für Seiten, die noch offen sind */
 const STATIC_ARCHIVE = ".next-static-archive";
 /** Nie zwischenspeichern: Cron/Poll, Vorwärmen, Status */
-const BYPASS = [/^\/api\/cron\//, /^\/api\/tracker(\/|$|\?)/, /^\/api\/warm/, /^\/api\/version/];
+const BYPASS = [/^\/api\/cron\//, /^\/api\/tracker(\/|$|\?)/, /^\/api\/warm/, /^\/api\/version/, /^\/api\/quiz\/tag/];
 /** Diese Anfrage-Header ändern die Antwort von Next.js (siehe dessen `Vary`) und gehören in den Schlüssel */
 const VARY = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
 /** Nicht an den Besucher weiterreichen; Länge und Kodierung setzt dieser Prozess selbst */
@@ -244,9 +246,12 @@ async function switchVersion(restart = false) {
   // Seiten der alten Version nicht weiter ausliefern: Sie verweisen auf deren Dateien und passen nicht zu den
   // Daten, die die neue Version beim Aktualisieren liefert (das ließ Abschnitte nach dem Laden verschwinden).
   // Stattdessen gilt der eben mit der neuen Version gefüllte Cache.
+  const before = [...cache.keys()].reverse();
   cache.clear();
   cachedBytes = 0;
   for (const [key, entry] of warmed) store(key, entry);
+  generation++;
+  void warmMore(before).catch(() => {});
   log(`${warmed.size} Seiten mit der neuen Version vorgerendert`);
   log(`Umgeschaltet auf ${dist} nach ${Math.round((Date.now() - t0) / 1000)} s`);
   setTimeout(() => old.child.kill("SIGTERM"), RETIRE_MS).unref();
@@ -343,6 +348,39 @@ async function warmAfterStart() {
     await render(key, warmReq(key), true).then(() => n++, () => {});
   }
   log(`nach dem Start ${n} Seiten vorgerendert in ${Math.round((Date.now() - t0) / 1000)} s`);
+  await warmMore([]);
+}
+
+/**
+ * Nach dem Umschalten bzw. Start: Seiten, die vorher im Cache lagen (ohne RSC-Varianten, zuletzt benutzte zuerst), und
+ * alle Spielerprofile nacheinander mit der aktuellen Version rendern. Eine Seite nach der anderen in der
+ * Hintergrund-Warteschlange, Besucher gehen vor. Bricht ab, sobald wieder umgeschaltet wird.
+ */
+let generation = 0;
+async function warmMore(prev) {
+  const gen = generation;
+  const t0 = Date.now();
+  const host = warmKeys()[0].split("\n")[0];
+  const keys = [];
+  const seen = new Set();
+  const add = (key) => {
+    const url = key.split("\n")[1];
+    if (seen.has(key) || cache.has(key) || isUnknown(url) || BYPASS.some((r) => r.test(url))) return;
+    seen.add(key);
+    keys.push(key);
+  };
+  for (const key of prev) if (key.split("\n").slice(2).every((v) => !v)) add(key);
+  try {
+    const res = await fetch(`http://127.0.0.1:${current.port}/api/spielerliste`, { headers: { "user-agent": "actracker-cache/rewarm" }, signal: AbortSignal.timeout(30_000) });
+    for (const p of await res.json()) add([host, `/spieler/${encodeURIComponent(p.id)}`, ...VARY.map(() => "")].join("\n"));
+  } catch {}
+  let n = 0;
+  for (const key of keys.slice(0, AFTER_MAX)) {
+    if (gen !== generation) return log(`Nachwärmen abgebrochen (neue Version) nach ${n} Seiten`);
+    if (cache.has(key)) continue;
+    await render(key, warmReq(key), true).then(() => n++, () => {});
+  }
+  log(`nachgewärmt: ${n} von ${Math.min(keys.length, AFTER_MAX)} Seiten in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
 /**
