@@ -12,15 +12,15 @@ import { TwitchEmbed } from "@/app/spieler/[id]/TwitchEmbed";
 import { playtimeOf } from "@/lib/players/playtime";
 import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { type Params, ctxFor } from "./context";
-import { guestsOf, hostsOf } from "@/lib/guests/invitedBy";
+import { guestsOf, hostsOf, loadInvitedBy } from "@/lib/guests/invitedBy";
 
 /** Kopf, Kacheln der Quellen und Bänder darüber */
 
 export async function HeadSection({ params }: { params: Params }) {
-  const { p, state } = await ctxFor(params);
+  const [{ p, state }, invitedBy] = await Promise.all([ctxFor(params), loadInvitedBy()]);
   if (!p) notFound();
-  const hosts = hostsOf(p.id);
-  const invited = guestsOf(p.id);
+  const hosts = hostsOf(invitedBy, p.id);
+  const invited = guestsOf(invitedBy, p.id);
   const twitchLogin = p.live?.login ?? p.twitchLogin;
   const twitchUrl = twitchLogin ? `https://www.twitch.tv/${encodeURIComponent(twitchLogin)}` : null;
   return (
