@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "16.12.",
+    title: "Ein Tag, alle Seiten",
+    text: "Zeitstrahl, Weltkarte, Ingame-Chat, Treffpunkt und die Treffen auf Unterwegs springen jetzt direkt zum selben Tag auf den anderen Seiten.",
+    href: "/unterwegs#treffen",
+  },
+  {
+    date: "16.12.",
     title: "Tode und Basen auf der Weltkarte",
     text: "Wo jemand gestorben ist und wo jemand wohnt, direkt auf der Karte. Von Profil, Ereignis, Tode-Seite und Unterwegs geht es mit einem Klick zur Stelle.",
     href: "/weltkarte?tode=1",

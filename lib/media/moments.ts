@@ -116,8 +116,9 @@ async function loadClips(ix: Index, player: string, a: number, b: number): Promi
   for (const r of rows) {
     const dur = (r.duration ?? 30) * 1000;
     const v = r.vod_id ? ix.vods.get(r.vod_id) : undefined;
+    // vod_offset ist in der Praxis das ENDE des Clips (Audio-Abgleich 2.12.2026: der Ton liegt eine Cliplänge davor).
     // Ohne VOD-Bezug: ein Clip wird kurz nach dem Moment erstellt
-    const start = v && r.vod_offset !== null ? v.start + r.vod_offset * 1000 : r.created_at.getTime() - dur;
+    const start = (v && r.vod_offset !== null ? v.start + r.vod_offset * 1000 : r.created_at.getTime()) - dur;
     if (start + dur >= a && start <= b) out.push({ url: r.url, start, end: start + dur, title: r.title, views: r.view_count });
   }
   return out.sort((x, y) => x.start - y.start);

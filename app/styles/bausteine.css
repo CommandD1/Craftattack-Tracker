@@ -1275,3 +1275,9 @@
 .src-tile__val .unit { font-size: 0.6em; }
 .src-tile__sub { opacity: 0.75; }
 .src-tile[data-empty] .src-tile__val { opacity: 0.45; }
+
+/* Derselbe Tag auf anderen Seiten (components/DayLinks.tsx) */
+.day-links { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; vertical-align: middle; font-size: 0.85rem }
+.day-links a { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap }
+.day-links svg { display: inline-block; flex: none }
+.block[data-tone] .day-links a { color: var(--fg) }

@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { DayLinks } from "@/components/DayLinks";
+import { dayLinkKinds } from "@/lib/ui/dayLinkKinds";
 import type { Metadata } from "next";
 import { Focus, LogIn, MessageCircle, MessageSquare, Mic, Send } from "lucide-react";
 import { PageHead } from "@/components/PageHead";
@@ -63,7 +65,12 @@ async function Inner(props: PageProps<"/treffpunkt">) {
         </ul>
       </PageHead>
       <Section tight>
-        {day && <DayPicker hrefs={hrefs} day={day} />}
+        {day && (
+          <div className="ic-daybar">
+            <DayPicker hrefs={hrefs} day={day} />
+            <DayLinks day={day} players={spieler ? [spieler] : []} kinds={await dayLinkKinds(day, ["zeitstrahl", "weltkarte", "chat"])} />
+          </div>
+        )}
         {data ? <Treffpunkt key={data.day} data={data} endpoint="/treffpunkt/daten" spieler={spieler} zeit={zeit} /> : <p>Noch keine Voicechat-Daten.</p>}
         <HowLink section="treffpunkt" />
       </Section>

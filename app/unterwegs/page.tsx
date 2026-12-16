@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { DayLinks } from "@/components/DayLinks";
+import { dayDmFmt } from "@/lib/ui/dateFormats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpDown, Footprints, House, Layers, Users } from "lucide-react";
@@ -185,7 +187,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             </p>
             {myMeets.length ? (
               <ShowMore height={640} label="Treffen">
-                <DataTable head={[me ? "Mit" : "Paar", { label: "Zeit", num: true }, { label: "Tage", num: true }, { label: "Meist bei", hint: "Ort, an dem sie am längsten zusammen waren" }, ""]}>
+                <DataTable head={[me ? "Mit" : "Paar", { label: "Zeit", num: true }, { label: "Tage", num: true }, { label: "Meist bei", hint: "Ort, an dem sie am längsten zusammen waren" }, { label: "Längster Tag", hint: "Der Tag, an dem sie am längsten zusammen waren, auf den anderen Seiten" }, ""]}>
                   {myMeets.slice(0, 80).map((m) => (
                     <tr key={`${m.a}-${m.b}`}>
                       <td>
@@ -202,6 +204,10 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                           {pos(m)}
                         </Link>
                         {m.dim ? ` (${DIMS[m.dim]})` : ""}
+                      </td>
+                      <td>
+                        <DayLinks day={m.day} players={[m.a, m.b]} kinds={["zeitstrahl", "weltkarte", "chat"]} at={{ x: m.x, z: m.z, dim: m.dim }} labels={false} />{" "}
+                        <span className="muted">{dayDmFmt.format(new Date(`${m.day}T12:00:00Z`))}</span>
                       </td>
                       <td>
                         <Link href={compareHref(m.a, m.b)} title={`${name(m.a)} und ${name(m.b)} vergleichen`} aria-label={`${name(m.a)} und ${name(m.b)} vergleichen`}>

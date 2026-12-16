@@ -9,7 +9,7 @@ import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
-import { dayKey, dayStart, shiftDay } from "@/lib/core/days";
+import { dayKey, dayStart, isValidDay, shiftDay } from "@/lib/core/days";
 import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
@@ -49,6 +49,8 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
         : Number.isFinite(fx) && Number.isFinite(fz) && one("x") && one("z")
           ? { x: fx, z: fz, dim: [0, 1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : 0 }
           : undefined;
+  // ?tag=YYYY-MM-DD: nur diesen Tag zeigen (Links von Zeitstrahl, Treffen, Ingame-Chat)
+  const dayIdx = isValidDay(one("tag")) ? days.indexOf(dayStart(one("tag")!) / 1000) : -1;
   const pick = players
     .filter((p) => p.n > 0)
     .sort((a, b) => a.name.localeCompare(b.name, "de"))
@@ -77,7 +79,12 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               <PlayerPickNav players={pick} value={initial ?? null} base="/weltkarte" label="Spieler" />
               {initial && (
                 <p className="uw-pick__links">
-                  <Link href={`/unterwegs?spieler=${encodeURIComponent(initial)}`}>Basis, Orte und Treffen</Link>
+                  {bases.some((b) => players[b.pl].id === initial) && (
+                    <>
+                      <Link href={`/weltkarte?spieler=${encodeURIComponent(initial)}&basis=${encodeURIComponent(initial)}`}>Basis zeigen</Link> ·{" "}
+                    </>
+                  )}
+                  <Link href={`/unterwegs?spieler=${encodeURIComponent(initial)}`}>Orte und Treffen</Link> · <Link href={`/tode?spieler=${encodeURIComponent(initial)}`}>Tode</Link>
                 </p>
               )}
             </div>
@@ -89,7 +96,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               <Fig label="Basen">{num(bases.length)}</Fig>
               <Fig label="Tode mit Ort" hint="Tode, kurz vor denen die Position im Stream zu sehen war">{num(deaths.length)}</Fig>
             </dl>
-            <WorldMap key={`${initial}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} />
+            <WorldMap key={`${initial}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} />
           </>
         )}
       </Section>
