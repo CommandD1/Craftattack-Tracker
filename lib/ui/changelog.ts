@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "16.12.",
+    title: "Tabellen sortieren",
+    text: "Spaltenkopf anklicken sortiert jede Tabelle, nochmal anklicken dreht um. Neu auf Twitch: Follower gesamt.",
+    href: "/twitch",
+  },
+  {
+    date: "16.12.",
     title: "Ein Tag, alle Seiten",
     text: "Zeitstrahl, Weltkarte, Ingame-Chat, Treffpunkt und die Treffen auf Unterwegs springen jetzt direkt zum selben Tag auf den anderen Seiten.",
     href: "/unterwegs#treffen",
