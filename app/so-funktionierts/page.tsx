@@ -370,7 +370,7 @@ export default function HowItWorks() {
           </h2>
           <p>
             Inoffiziell und ohne Gewähr. Koordinaten liefert die API nicht, „wo“ heißt also nur Server oder Twitch. Alles, was zwischen zwei Abrufen passiert und
-            sich wieder aufhebt, bleibt unsichtbar. Die Rohdaten gibt es als <Link href="/api/tracker">JSON-API</Link>; der Quellcode liegt auf{" "}
+            sich wieder aufhebt, bleibt unsichtbar. Geteilte Twitch-Chats fehlen vom 15.12., 15:49 Uhr, bis 16.12., 12:40 Uhr (Fehler im Tracker); sie lassen sich nicht nachtragen, gemeinsames Streamen ist davon nicht betroffen. Die Rohdaten gibt es als <Link href="/api/tracker">JSON-API</Link>; der Quellcode liegt auf{" "}
             <a href="https://github.com/CommandD1/Craftattack-Tracker" target="_blank" rel="noopener">
               GitHub
             </a>
