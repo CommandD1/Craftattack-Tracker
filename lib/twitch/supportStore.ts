@@ -5,6 +5,10 @@ import { getPlayerSubs, getSubsTotals } from "./earnings";
 import { iso, toDate } from "../core/storeRows";
 import type { FullBoardEntry } from "../stats/fullBoard";
 import { ensureLoaded, g } from "../core/store";
+import { createSwrCache } from "../core/swrCache";
+
+/** Rekorde ändern sich selten, die Abfrage prüft aber jedes Abo gegen den Verlauf (~0,6 s) */
+const recordSwr = createSwrCache("twitch/subRecord", { maxEntries: 2 });
 
 /** Abos und Bits in der Datenbank */
 
@@ -162,6 +166,9 @@ interface TwitchSubscriptionMinuteRecord {
 }
 
 export async function getTwitchSubscriptionMinuteRecord(): Promise<TwitchSubscriptionMinuteRecord | null> {
+  return recordSwr("minute", 10 * 60_000, loadMinuteRecord);
+}
+async function loadMinuteRecord(): Promise<TwitchSubscriptionMinuteRecord | null> {
   await ensureLoaded();
   const db = await getDb();
   const row = (

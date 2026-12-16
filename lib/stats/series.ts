@@ -7,6 +7,7 @@ import type { TrackerEvent } from "../core/types";
 import { ensureLoaded, g } from "../core/store";
 import { type EventRow, bucketMinutes, iso, rowToEvent } from "../core/storeRows";
 import type { TopSnapshot } from "../players/playerHistory";
+import { createSwrCache } from "../core/swrCache";
 
 /** Zeitreihen für den eigenen Graphen und wer hinter einer Veränderung steckt */
 
@@ -89,7 +90,18 @@ function toDelta(points: { at: string; v: number }[]) {
 }
 
 /** Zeitreihe(n) für den Graph-Baukasten auf der Statistik-Seite. */
+/**
+ * Abfragen „bis jetzt“ (ohne `to` oder höchstens 2 Minuten alt) eine Minute zwischenspeichern: /twitch und /statistik
+ * fragten bei jedem Rendern die ganze Laufzeit neu ab (Abos mit Server-Prüfung: einige hundert Millisekunden).
+ */
+const seriesSwr = createSwrCache("stats/series", { maxEntries: 40, idleMs: 30 * 60_000 });
 export async function getSeries(q: SeriesQuery): Promise<{ series: SeriesLine[]; bucketMinutes: number }> {
+  const live = q.to == null || Math.abs(Date.now() - new Date(q.to).getTime()) < 120_000;
+  if (!live) return getSeriesNow(q);
+  return seriesSwr(`series:${JSON.stringify({ ...q, to: null })}`, 60_000, () => getSeriesNow({ ...q, to: null }));
+}
+
+async function getSeriesNow(q: SeriesQuery): Promise<{ series: SeriesLine[]; bucketMinutes: number }> {
   await ensureLoaded();
   const db = await getDb();
   const players = g().state?.players ?? {};
@@ -99,9 +111,9 @@ export async function getSeries(q: SeriesQuery): Promise<{ series: SeriesLine[];
 
   const firstRow = (await db.query<{ at: Date | null }>(
     q.metric === "twitchBits"
-      ? `SELECT min(at) AS at FROM twitch_cheers WHERE twitch_cheers.on_server AND ${onServerSql("twitch_cheers.channel_id", "twitch_cheers.at")}`
+      ? `SELECT at FROM twitch_cheers WHERE twitch_cheers.on_server AND ${onServerSql("twitch_cheers.channel_id", "twitch_cheers.at")} ORDER BY at LIMIT 1`
       : twitch
-        ? `SELECT min(at) AS at FROM events WHERE type IN ('subscription', 'subscription_gift') AND meta->>'serverOnline' = 'true' AND ${onServerSql("events.player", "events.at")}`
+        ? `SELECT at FROM events WHERE type IN ('subscription', 'subscription_gift') AND meta->>'serverOnline' = 'true' AND ${onServerSql("events.player", "events.at")} ORDER BY at LIMIT 1`
         : `SELECT min(at) AS at FROM ${table}`,
   )).rows[0];
   const firstAt = firstRow?.at ? new Date(firstRow.at) : null;
