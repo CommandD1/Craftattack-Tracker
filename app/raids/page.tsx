@@ -5,6 +5,7 @@ import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
@@ -71,6 +72,8 @@ const COLS: { key: string; label: string; hint: string; v: (p: RaidPlayer) => nu
 ];
 
 async function Raids(props: PageProps<"/raids">) {
+  // Zur Anfragezeit rendern: getRaidAnalysis liest über snapshot() Date.now(), beim Vorrendern meldete Next.js das
+  await connection();
   const sp = await props.searchParams;
   const ca = caModeOf(sp);
   const [a, { state }] = await Promise.all([getRaidAnalysis(ca), loadTracker()]);

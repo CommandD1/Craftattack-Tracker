@@ -60,6 +60,10 @@ function Legend({ items }: { items: { color: string; label: string }[] }) {
   );
 }
 
+/** Links auf die Weltkarte: Basis eines Spielers bzw. eine Stelle */
+const baseHref = (id: string) => `/weltkarte?basis=${encodeURIComponent(id)}`;
+const mapHref = (x: number, z: number, dim = 0) => `/weltkarte?x=${x}&z=${z}${dim ? `&dim=${dim}` : ""}`;
+
 async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const { state } = await loadTracker();
   const [tr, sp, tiles] = await Promise.all([getWorldTravel(), searchParams, loadWorldTiles()]);
@@ -141,7 +145,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                 <Fig tone="white" label="Gesehen" hint={`Zeit mit Koordinaten im Bild, an ${num(me.days)} Tagen`}>{hoursText(me.hours)}</Fig>
                 <Fig tone="white" label="Strecke" hint="Luftlinie zwischen den Messpunkten, alle Dimensionen; echte Wege sind länger">{km(me.blocks[0] + me.blocks[1] + me.blocks[2])}</Fig>
                 <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((me.dims[1] / me.hours) * 100)} / ${Math.round((me.dims[2] / me.hours) * 100)} %`}</Fig>
-                <Fig tone="white" label="Basis" hint={me.base ? `Ort an den meisten Tagen (${num(me.base.days)} Tage, ${hoursText(me.base.hours)})` : "Kein Ort an mindestens 3 Tagen"}>{me.base ? pos(me.base) : "–"}</Fig>
+                <Fig tone="white" label="Basis" hint={me.base ? `Ort an den meisten Tagen (${num(me.base.days)} Tage, ${hoursText(me.base.hours)})` : "Kein Ort an mindestens 3 Tagen"}href={me.base ? baseHref(me.id) : undefined}>{me.base ? pos(me.base) : "–"}</Fig>
               </dl>
             ) : (
               <dl className="grid st-figs">
@@ -159,7 +163,10 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
               <ol className="uw-places">
                 {me.places.map((p, i) => (
                   <li key={i}>
-                    <b>{pos(p)}</b> · {hoursText(p.hours)} an {num(p.days)} {p.days === 1 ? "Tag" : "Tagen"}
+                    <Link href={i === 0 && me.base === p ? baseHref(me.id) : mapHref(p.x, p.z)} title="Auf der Weltkarte zeigen">
+                      <b>{pos(p)}</b>
+                    </Link>{" "}
+                    · {hoursText(p.hours)} an {num(p.days)} {p.days === 1 ? "Tag" : "Tagen"}
                     {i === 0 && me.base === p ? " · Basis" : p.hot ? " · gemeinsamer Ort" : ""}
                   </li>
                 ))}
@@ -191,7 +198,9 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                       <td className="yt-num">{hoursText(m.hours)}</td>
                       <td className="yt-num">{num(m.days)}</td>
                       <td>
-                        {pos(m)}
+                        <Link href={mapHref(m.x, m.z, m.dim)} title="Auf der Weltkarte zeigen">
+                          {pos(m)}
+                        </Link>
                         {m.dim ? ` (${DIMS[m.dim]})` : ""}
                       </td>
                       <td>
@@ -241,8 +250,16 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                       <td>{dimBar(p)}</td>
                       <td>{p.dims[0] > 0 ? heightBar(p) : "–"}</td>
                       <td className="yt-num">{km(p.blocks[0] + p.blocks[1] + p.blocks[2])}</td>
-                      <td>{p.base ? pos(p.base) : "–"}</td>
-                      <td>{nb ? `${name(nb.id)} (${num(nb.d)} Blöcke)` : "–"}</td>
+                      <td>{p.base ? <Link href={baseHref(p.id)} title="Auf der Weltkarte zeigen">{pos(p.base)}</Link> : "–"}</td>
+                      <td>
+                        {nb ? (
+                          <>
+                            <Link href={`/unterwegs?spieler=${encodeURIComponent(nb.id)}`}>{name(nb.id)}</Link> ({num(nb.d)} Blöcke)
+                          </>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

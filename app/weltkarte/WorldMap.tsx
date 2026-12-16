@@ -3,11 +3,14 @@
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
-import { MousePointerClick, Move, ZoomIn } from "lucide-react";
+import { House, MousePointerClick, Move, Skull, ZoomIn } from "lucide-react";
 import { Head } from "@/components/Head";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
+import Link from "next/link";
+import { playerHref } from "@/lib/ui/playerHref";
+import { type BasePin, type DeathPin, type MarkSel, baseShown, deathShown, drawMarks, nearestMark } from "./worldDraw";
 import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 
 /**
@@ -33,15 +36,50 @@ const SPEEDS = [
 const DAY = 86_400;
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
-export function WorldMap({ endpoint, n, days, until: last, vods, players, initial, world }: { endpoint: string; n: number; days: number[]; until: number; vods: [string, number][]; players: MapPlayer[]; /** Spieler-ID, vorgewählt (?spieler=) */ initial?: string; /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */ world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null }) {
+export function WorldMap({
+  endpoint,
+  n,
+  days,
+  until: last,
+  vods,
+  players,
+  initial,
+  world,
+  deaths = [],
+  bases = [],
+  focus,
+  deathsOn = false,
+}: {
+  endpoint: string;
+  n: number;
+  days: number[];
+  until: number;
+  vods: [string, number][];
+  players: MapPlayer[];
+  /** Spieler-ID, vorgewählt (?spieler=) */
+  initial?: string;
+  /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */
+  world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null;
+  /** Tode (Ort kurz davor) und Basen */
+  deaths?: DeathPin[];
+  bases?: BasePin[];
+  /** Startansicht auf eine Stelle (?x=&z=, ?tod=, ?basis=) statt auf alle Punkte */
+  focus?: { x: number; z: number; dim: number; sel?: MarkSel };
+  /** Tode von Anfang an zeigen (?tode=1) */
+  deathsOn?: boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<View>({ x: 0, z: 0, k: 0.15 });
+  const view = useRef<View>(focus ? { x: focus.x, z: focus.z, k: 1.2 } : { x: 0, z: 0, k: 0.15 });
+  const focusPending = useRef(!!focus);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
   const frame = useRef(0);
   const [points, setPoints] = useState<Points | null>(null);
   const [failed, setFailed] = useState(false);
-  const [dim, setDim] = useState(0);
+  const [dim, setDim] = useState(focus?.dim ?? 0);
+  const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
+  const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
+  const [showBases, setShowBases] = useState(true);
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (p.id === initial ? [i] : []))));
   const [mode, setMode] = useState<Mode>(initial ? "ways" : "heat");
   const [d0, setD0] = useState(0);
@@ -92,6 +130,7 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
     if (!g) return;
     g.setTransform(r, 0, 0, r, 0, 0);
     draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null);
+    drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
     (s: Scene) => {
@@ -105,10 +144,18 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps, mark, showDeaths, showBases]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
-  const start = useEffectEvent(() => fit(scene));
+  const start = useEffectEvent(() => {
+    // Angesteuerte Stelle (Link von Ereignis, Profil, Unterwegs): einmal dort bleiben statt alles zu zeigen
+    if (focusPending.current) {
+      focusPending.current = false;
+      repaint();
+      return;
+    }
+    fit(scene);
+  });
   useEffect(() => {
     if (points) start();
   }, [points, dim]);
@@ -198,13 +245,24 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
   };
   const onUp = (e: PointerEvent<HTMLCanvasElement>) => {
     const had = pointers.current.delete(e.pointerId);
-    if (had && e.type === "pointerup" && !moved.current) setSel(find(block(at(e), e.currentTarget)));
+    if (!had || e.type !== "pointerup" || moved.current) return;
+    const c = e.currentTarget, p = at(e);
+    const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
+    setMark(m);
+    setSel(m ? -1 : find(block(p, c)));
   };
 
   // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
   const reset = () => {
     setSel(-1);
     setHover(-1);
+    setMark(null);
+  };
+  const goTo = (x: number, z: number, m: MarkSel) => {
+    view.current = { x, z, k: Math.max(view.current.k, 1) };
+    setSel(-1);
+    setMark(m);
+    repaint();
   };
   const toggle = (i: number) => {
     const s = new Set(picked);
@@ -245,6 +303,20 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
             <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)} title="Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams">
               Landschaft
             </button>
+          </div>
+        )}
+        {(deaths.length > 0 || bases.length > 0) && (
+          <div className="gb__seg" role="group" aria-label="Markierungen">
+            {deaths.length > 0 && (
+              <button type="button" aria-pressed={showDeaths} onClick={() => { setShowDeaths(!showDeaths); setMark(null); }} title="Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod">
+                <Skull size={14} aria-hidden /> Tode
+              </button>
+            )}
+            {bases.length > 0 && dim === 0 && (
+              <button type="button" aria-pressed={showBases} onClick={() => { setShowBases(!showBases); setMark(null); }} title="Basis: der Ort, an dem ein Spieler an den meisten Tagen war (ohne Spawn und andere gemeinsame Orte)">
+                <House size={14} aria-hidden /> Basen
+              </button>
+            )}
           </div>
         )}
         {wps.length > 0 && dim === 0 && (
@@ -290,9 +362,13 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
         </p>
       </div>
       <p className="wm-status" aria-live={running ? "off" : "polite"}>
-        {selected ? (
+        {mark?.kind === "tod" && deaths[mark.i] ? (
+          <DeathInfo d={deaths[mark.i]} p={players[deaths[mark.i].pl]} />
+        ) : mark?.kind === "basis" && bases[mark.i] ? (
+          <BaseInfo b={bases[mark.i]} p={players[bases[mark.i].pl]} />
+        ) : selected ? (
           <>
-            <b>{selected.p.name}</b> · {selected.when} · {selected.pos}
+            <Link href={playerHref(selected.p.id)}><b>{selected.p.name}</b></Link> · {selected.when} · {selected.pos}
             {/* Über /moment: VOD, sonst YouTube oder Clip; Live-Mitschnitte (Kanäle ohne VOD, ID live-…) nur über Spieler + Zeit */}
             <>
                 {" · "}
@@ -321,6 +397,13 @@ export function WorldMap({ endpoint, n, days, until: last, vods, players, initia
 
       {showWp && dim === 0 && picked.size > 0 && picked.size <= 3 && (
         <WaypointList list={wps.filter((w) => order.some((p) => picked.has(p.i) && p.id === w.p))} players={players} onPick={(w) => { view.current = { x: w.x, z: w.z, k: Math.max(view.current.k, 1) }; repaint(); }} />
+      )}
+
+      {showBases && dim === 0 && bases.length > 0 && (
+        <BaseList list={bases.map((b, i) => ({ b, i })).filter(({ b }) => baseShown(b, scene))} players={players} sel={mark?.kind === "basis" ? mark.i : -1} onPick={(i) => goTo(bases[i].x, bases[i].z, { kind: "basis", i })} />
+      )}
+      {showDeaths && picked.size > 0 && picked.size <= 3 && (
+        <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
 
       <div className="wm-players">
@@ -355,6 +438,75 @@ function WaypointList({ list, players, onPick }: { list: Waypoint[]; players: Ma
               {name.get(w.p) ?? w.p}: x {w.x}, z {w.z}
               <span className="wm-wps__when">{w.from === w.to ? `gesehen am ${day(w.from)}` : `gesehen ${day(w.from)} bis ${day(w.to)}`}</span>
             </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const pos = (x: number, z: number, y?: number) => (y === undefined ? `x ${x}, z ${z}` : `x ${x}, y ${y}, z ${z}`);
+const DIM_NAME = ["Oberwelt", "Nether", "End"];
+
+function DeathInfo({ d, p }: { d: DeathPin; p: MapPlayer }) {
+  return (
+    <>
+      <Skull size={14} aria-hidden /> <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {d.text || "gestorben"} · {dayTimeFmt.format(d.t * 1000)} · {pos(d.x, d.z, d.y)}
+      {d.dim ? ` (${DIM_NAME[d.dim]})` : ""} · <Link href={`/ereignis/${encodeURIComponent(d.id)}`}>Ereignis</Link> ·{" "}
+      <a href={momentHrefAt(p.id, d.t * 1000)} target="_blank" rel="noopener noreferrer" title="Twitch-VOD, sonst YouTube oder Clip">
+        Ansehen
+      </a>
+    </>
+  );
+}
+
+function BaseInfo({ b, p }: { b: BasePin; p: MapPlayer }) {
+  return (
+    <>
+      <House size={14} aria-hidden /> Basis von <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {pos(b.x, b.z)} · <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h an {num(b.days)} Tagen</span> ·{" "}
+      <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`}>Orte und Treffen</Link>
+    </>
+  );
+}
+
+/** Basen (gezeigte Spieler); ein Klick fährt hin, der Name führt zum Profil */
+function BaseList({ list, players, sel, onPick }: { list: { b: BasePin; i: number }[]; players: MapPlayer[]; sel: number; onPick: (i: number) => void }) {
+  if (!list.length) return null;
+  const sorted = [...list].sort((a, b) => players[a.b.pl].name.localeCompare(players[b.b.pl].name, "de"));
+  return (
+    <div className="wm-wps">
+      <h3 className="wm-wps__h"><House size={16} aria-hidden /> Basen</h3>
+      <ul>
+        {sorted.map(({ b, i }) => (
+          <li key={players[b.pl].id}>
+            <Link href={playerHref(players[b.pl].id)} className="wm-wps__name">
+              <Head id={players[b.pl].id} uuid={players[b.pl].uuid} name={players[b.pl].name} size={16} decorative /> {players[b.pl].name}
+            </Link>
+            <button type="button" aria-pressed={sel === i} onClick={() => onPick(i)} title="Auf der Karte zeigen">
+              {pos(b.x, b.z)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Tode der gewählten Spieler im Zeitraum */
+function DeathList({ list, players, sel, onPick }: { list: { d: DeathPin; i: number }[]; players: MapPlayer[]; sel: number; onPick: (i: number) => void }) {
+  if (!list.length) return <p className="wm-wps__none">Keine Tode mit bekannter Position in diesem Zeitraum und dieser Dimension.</p>;
+  return (
+    <div className="wm-wps">
+      <h3 className="wm-wps__h"><Skull size={16} aria-hidden /> Tode</h3>
+      <ul>
+        {list.map(({ d, i }) => (
+          <li key={d.id}>
+            <button type="button" aria-pressed={sel === i} onClick={() => onPick(i)} title="Auf der Karte zeigen">
+              <span className="wm-wps__dot" style={{ background: playerColor(d.pl) }} aria-hidden />
+              {d.text || players[d.pl].name}
+              <span className="wm-wps__when">{dayTimeFmt.format(d.t * 1000)}</span>
+            </button>
+            <Link href={`/ereignis/${encodeURIComponent(d.id)}`} className="wm-wps__link">Ereignis</Link>
           </li>
         ))}
       </ul>

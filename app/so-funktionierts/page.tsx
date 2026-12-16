@@ -326,6 +326,16 @@ export default function HowItWorks() {
               Aus der Farbe der Minimap (Netherstein, die Leere des End), der Höhe und Portal-Sprüngen (Nether-Koordinaten = Oberwelt ÷ 8), über den ganzen Stream
               hinweg geglättet. Einzelne Punkte können in der falschen Dimension landen.
             </dd>
+            <dt>Tode</dt>
+            <dd>
+              Ort eines Tods = die letzte gelesene Position des Spielers höchstens zweieinhalb Minuten davor. Nur Tode, bei denen die Koordinaten kurz vorher im
+              Stream zu sehen waren; Tode aus der Statistik ohne Nachricht fallen weg, wenn es denselben Tod mit Nachricht gibt.
+            </dd>
+            <dt>Basen</dt>
+            <dd>
+              Das 64 × 64 Blöcke große Feld der Oberwelt, in dem ein Spieler an den meisten Tagen war (mindestens drei Tage und eine Stunde), ohne Spawn und andere
+              Orte, an denen viele Spieler sind. Gezählt wird nur Zeit, in der er live war.
+            </dd>
             <dt>Landschaft</dt>
             <dd>
               Die Oberwelt ist aus den Minimap-Bildern zusammengesetzt: Jedes Bild wird anhand der Koordinaten und der Drehung der Karte an seine Stelle gelegt,

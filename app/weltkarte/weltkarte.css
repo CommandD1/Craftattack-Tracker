@@ -28,3 +28,11 @@
 /* Bedienhinweise als Symbole */
 .wm-hints { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
 .wm-hints > span { display: inline-flex; align-items: center; gap: 4px; }
+.wm-wps li { display: inline-flex; align-items: stretch }
+.wm-wps__name, .wm-wps__link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); font-size: 0.9rem }
+.wm-wps__name { border-right: 0 }
+.wm-wps__link { border-left: 0 }
+.wm-wps button[aria-pressed="true"] { background: var(--ink); color: var(--white) }
+.wm-wps__h svg, .wm-status svg, .wm-bar svg, .world-links svg { display: inline-block; vertical-align: -2px }
+.wm-bar .gb__seg button { display: inline-flex; align-items: center; gap: 6px }
+.wm-wps__h { display: flex; align-items: center; gap: 6px }

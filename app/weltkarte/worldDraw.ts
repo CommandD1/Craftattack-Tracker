@@ -192,7 +192,7 @@ function grid(g: CanvasRenderingContext2D, v: View, w: number, h: number) {
 
 const heads = new Map<string, HTMLImageElement>();
 /** Kopf laden (einmal je Spieler, höchstens so viele wie Spieler auf der Karte) */
-function headImage(p: MapPlayer, onLoad: () => void): HTMLImageElement | null {
+export function headImage(p: MapPlayer, onLoad: () => void): HTMLImageElement | null {
   let im = heads.get(p.id);
   if (!im) {
     im = new Image();
@@ -343,5 +343,103 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
     g.beginPath();
     g.arc(X(p.x[hover]), Z(p.z[hover]), 6, 0, 7);
     g.stroke();
+  }
+}
+
+/** Tod auf der Karte (lib/world/worldMarks.ts), `pl` = Index in `players` */
+export interface DeathPin {
+  id: string;
+  pl: number;
+  x: number;
+  y: number;
+  z: number;
+  dim: number;
+  t: number;
+  text: string;
+}
+/** Basis eines Spielers (Oberwelt) */
+export interface BasePin {
+  pl: number;
+  x: number;
+  z: number;
+  hours: number;
+  days: number;
+}
+export type MarkSel = { kind: "tod"; i: number } | { kind: "basis"; i: number } | null;
+
+/** Gezeigte Tode: Dimension, Zeitraum, Spielerauswahl */
+export const deathShown = (d: DeathPin, s: Scene) => d.dim === s.dim && d.t >= s.from && d.t < s.until && shown(s, d.pl);
+export const baseShown = (b: BasePin, s: Scene) => s.dim === 0 && shown(s, b.pl);
+
+/** Markierung unter der Maus (Bildpunkte), Basen vor Toden */
+export function nearestMark(deaths: readonly DeathPin[] | null, bases: readonly BasePin[] | null, s: Scene, v: View, w: number, h: number, px: number, py: number): MarkSel {
+  const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
+  let best: MarkSel = null, d = 14 * 14;
+  bases?.forEach((b, i) => {
+    if (!baseShown(b, s)) return;
+    const e = (X(b.x) - px) ** 2 + (Z(b.z) - 4 - py) ** 2;
+    if (e < d) { d = e; best = { kind: "basis", i }; }
+  });
+  if (best) return best;
+  d = 9 * 9;
+  deaths?.forEach((m, i) => {
+    if (!deathShown(m, s)) return;
+    const e = (X(m.x) - px) ** 2 + (Z(m.z) - py) ** 2;
+    if (e < d) { d = e; best = { kind: "tod", i }; }
+  });
+  return best;
+}
+
+/** Tode als Kreuze in der Farbe des Spielers, Basen als Haus mit Kopf */
+export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: Scene, v: View, w: number, h: number, deaths: readonly DeathPin[] | null, bases: readonly BasePin[] | null, sel: MarkSel, redraw: () => void) {
+  const X = (x: number) => Math.round((x - v.x) * v.k + w / 2), Z = (z: number) => Math.round((z - v.z) * v.k + h / 2);
+  const out = (x: number, z: number) => x < -30 || z < -30 || x > w + 30 || z > h + 30;
+  if (deaths) {
+    g.lineCap = "round";
+    deaths.forEach((m, i) => {
+      if (!deathShown(m, s)) return;
+      const x = X(m.x), z = Z(m.z);
+      if (out(x, z)) return;
+      const on = sel?.kind === "tod" && sel.i === i, r = on ? 6 : 4;
+      for (const [lw, col] of [[4.5, "rgb(0 0 0 / 0.85)"], [2, on ? "#fff" : playerColor(m.pl)]] as const) {
+        g.lineWidth = lw;
+        g.strokeStyle = col;
+        g.beginPath();
+        g.moveTo(x - r, z - r);
+        g.lineTo(x + r, z + r);
+        g.moveTo(x + r, z - r);
+        g.lineTo(x - r, z + r);
+        g.stroke();
+      }
+    });
+  }
+  if (bases && s.dim === 0) {
+    const named = v.k >= 0.25;
+    g.font = "11px ui-monospace, monospace";
+    bases.forEach((b, i) => {
+      if (!baseShown(b, s)) return;
+      const x = X(b.x), z = Z(b.z);
+      if (out(x, z)) return;
+      const on = sel?.kind === "basis" && sel.i === i, S = 16;
+      // Dach und Rahmen in der Farbe des Spielers, darin der Kopf
+      g.fillStyle = on ? "#fff" : playerColor(b.pl);
+      g.beginPath();
+      g.moveTo(x - S / 2 - 4, z - S / 2 + 1);
+      g.lineTo(x, z - S / 2 - 8);
+      g.lineTo(x + S / 2 + 4, z - S / 2 + 1);
+      g.closePath();
+      g.fill();
+      g.fillRect(x - S / 2 - 2, z - S / 2, S + 4, S + 4);
+      g.imageSmoothingEnabled = false;
+      const im = headImage(players[b.pl], redraw);
+      if (im) g.drawImage(im, x - S / 2, z - S / 2 + 2, S, S);
+      if (named || on) {
+        const t = players[b.pl].name;
+        g.fillStyle = "rgb(0 0 0 / 0.7)";
+        g.fillRect(x + S / 2 + 5, z - 6, g.measureText(t).width + 6, 16);
+        g.fillStyle = "#fff";
+        g.fillText(t, x + S / 2 + 8, z + 6);
+      }
+    });
   }
 }
