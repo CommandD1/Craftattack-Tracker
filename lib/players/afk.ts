@@ -50,7 +50,8 @@ export function clip(sessions: StoredSession[], from: number, to: number, now: n
 
 type AfkRow = {
   player: string;
-  at: Date;
+  /** Millisekunden seit 1970 (als Zahl abgefragt: Datumswerte zu parsen kostete beim Profil den Großteil der Zeit) */
+  at: number;
   online: boolean;
   distance: number | string | null;
   mobs: number | string | null;
@@ -58,7 +59,7 @@ type AfkRow = {
   /** AFK-Zähler der Quelle (Sekunden), nur in Punkten mit Zusatzwerten */
   src: number | null;
 };
-const AFK_COLS = `player, at, online, distance, mobs_killed AS mobs, blocks_broken AS blocks, ${extraStatSql("afkSeconds")} AS src`;
+const AFK_COLS = `player, (extract(epoch FROM at) * 1000)::float8 AS at, online, distance, mobs_killed AS mobs, blocks_broken AS blocks, ${extraStatSql("afkSeconds")} AS src`;
 
 /**
  * Liegen zwei Verlaufspunkte weiter auseinander, hat der Tracker nichts aufgezeichnet: Online-Spieler bekommen
@@ -228,7 +229,7 @@ function sourceAfkFromRows(rows: AfkRow[], now: number, state: TrackerState): Ma
     };
     for (; i < rows.length && rows[i].player === id; i++) {
       const r = rows[i];
-      const t = new Date(r.at).getTime();
+      const t = Number(r.at);
       if (t - lastAt > AFK_GAP_MS) prev = null;
       lastAt = t;
       if (!r.online) {
@@ -335,7 +336,7 @@ function ownAfkFromRows(rows: AfkRow[], from: number, to: number, now: number, s
   };
   let lastAt = 0;
   for (const r of rows) {
-    const t = new Date(r.at).getTime();
+    const t = Number(r.at);
     const d = r.distance === null ? null : Number(r.distance);
     if (r.player !== cur) {
       if (cur) finish(cur);
@@ -553,7 +554,16 @@ export async function getPlayerAfkSpans(id: string): Promise<Span[]> {
     await ensureLoaded();
     const db = await getDb();
     const now = Date.now();
-    const rows = (await db.query<AfkRow>(`SELECT ${AFK_COLS} FROM player_history WHERE player = $1 ORDER BY at`, [id])).rows;
+    // Offline-Punkte mitten in einer Offline-Strecke tragen nichts bei: Der erste beendet die Sitzung, der letzte liefert
+    // die Zählerstände vor dem Join. Die übrigen weglassen, das sind bei Streamern rund 40 % der Zeilen.
+    const rows = (
+      await db.query<AfkRow>(
+        `SELECT ${AFK_COLS}
+           FROM (SELECT *, lag(online) OVER w AS was, lead(online) OVER w AS nxt FROM player_history WHERE player = $1 WINDOW w AS (ORDER BY at)) h
+          WHERE online OR was IS DISTINCT FROM false OR nxt IS DISTINCT FROM false ORDER BY h.at`,
+        [id],
+      )
+    ).rows;
     return afkFromRows(rows, 0, now, now, await getState()).get(id) ?? [];
   });
 }
