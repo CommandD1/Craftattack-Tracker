@@ -8,6 +8,7 @@ export const INVITED_BY: Record<string, string | string[]> = {
   toeddchen: "huytastic",
   lukasderrapper: "logo",
   joulinara: "justnoah",
+  geschichtsfenstr: "crocodileandy",
   // etwa gleichzeitig von beiden eingeladen
   cezzy: ["rumathra", "trymacs"],
   // angenommen: Pumi und Tyralinia empfehlen sich gegenseitig im Twitch-Regal

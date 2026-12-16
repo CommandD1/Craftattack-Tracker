@@ -135,11 +135,17 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
   const members = g ? [...g.members].sort((a, b) => b.rank - a.rank) : [];
   const recs = shelf.recommends.get(id) ?? [];
   const recBy = shelf.recommendedBy.get(id) ?? [];
-  const shelfHeads = (list: string[], other: string[]) => (
+  const teamRecs = shelf.teamRecs.get(id) ?? [];
+  const shelfHeads = (list: string[], other: string[], team = false) => (
     <ul className="pnet__heads">
       {list.map((x) => (
         <li key={x}>
-          <Link href={playerHref(x)} title={`${state.players[x]?.name ?? x}${other.includes(x) ? " · gegenseitig" : ""}`} data-mutual={other.includes(x) || undefined}>
+          <Link
+            href={playerHref(x)}
+            title={`${state.players[x]?.name ?? x}${team ? " · selbes Twitch-Team" : other.includes(x) ? " · gegenseitig" : ""}`}
+            data-mutual={(!team && other.includes(x)) || undefined}
+            data-team={team || undefined}
+          >
             <Head id={x} uuid={state.players[x]?.uuid} name={state.players[x]?.name ?? x} size={28} src={32} decorative />
           </Link>
         </li>
@@ -202,15 +208,16 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
               </ul>
             </div>
           )}
-          {(recs.length > 0 || recBy.length > 0) && (
+          {(recs.length > 0 || recBy.length > 0 || teamRecs.length > 0) && (
             <div className="box pnet__shelf" data-tone="white">
               <h3 className="eyebrow">
-                Twitch-Regal <Explain>Kanäle, die Streamer auf ihrer Twitch-Startseite empfehlen („Streamer-Regal“). Umrandet: empfehlen sich gegenseitig.</Explain>
+                Twitch-Regal <Explain>Kanäle, die Streamer auf ihrer Twitch-Startseite empfehlen („Streamer-Regal“). Umrandet: empfehlen sich gegenseitig. Blass: nur im selben Twitch-Team (oft Management), zählt im Netz ein Fünftel.</Explain>
               </h3>
-              {recs.length > 0 && (
+              {(recs.length > 0 || teamRecs.length > 0) && (
                 <>
                   <p className="muted">Empfiehlt</p>
                   {shelfHeads(recs, recBy)}
+                  {teamRecs.length > 0 && shelfHeads(teamRecs, [], true)}
                 </>
               )}
               {recBy.length > 0 && (

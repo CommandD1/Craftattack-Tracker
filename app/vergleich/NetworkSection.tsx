@@ -51,6 +51,8 @@ function FriendList({ list, max, names, mark, other, title, empty = "Keine." }: 
   );
 }
 
+const shelfWord = (v = 0) => (!v ? "–" : v < 1 ? "Team" : "ja");
+
 export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
   const n = d.net;
   const { a, b, link } = d;
@@ -133,7 +135,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
             { label: "Geteilter Chat (zusammen)", a: chat, b: chat },
             { label: "Gemeinsam gestreamt", a: costream, b: costream, hint: "Zeit, in der beide über „Gemeinsam streamen“ zusammen live waren" },
             { label: "Voicechat (zusammen)", a: voice, b: voice, hint: "Zeit in derselben Voicechat-Gruppe, aus den Stream-Aufnahmen" },
-            { label: "Empfiehlt den anderen im Twitch-Regal", a: link.shelfAB ? "ja" : "–", b: link.shelfBA ? "ja" : "–", hint: "Streamer-Regal auf der Twitch-Startseite, aktueller Stand" },
+            { label: "Empfiehlt den anderen im Twitch-Regal", a: shelfWord(link.shelfAB), b: shelfWord(link.shelfBA), hint: "Streamer-Regal auf der Twitch-Startseite, aktueller Stand; „Team“ = nur im selben Twitch-Team (oft Management)" },
           ]}
         />
       </div>
