@@ -40,7 +40,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/netz3d">) {
           initialCa={ca}
           initialFocus={focus}
           initialGroups={groups}
-          view3d
+          variant="3d"
         />
       </Section>
     </>

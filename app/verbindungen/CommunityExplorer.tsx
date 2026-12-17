@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 
 // Nur die Vorschau nutzt das 3D-Netz: eigener Teil, den /verbindungen nicht lädt
 const Net3dView = dynamic(() => import("@/app/vorschau/[key]/netz3d/Net3dView"), { ssr: false });
+const TreeView = dynamic(() => import("@/app/vorschau/[key]/baum/TreeView"), { ssr: false });
 import { PlayerSearch } from "@/components/PlayerSearch";
 import type { GraphEdge, GraphNode } from "@/components/ConnectionGraph";
 import type { CommunityCtx } from "./communityCtx";
@@ -66,8 +67,8 @@ type ExplorerProps = {
   initialFocus: string;
   /** Aus der Adresse (?gruppen=1 / ?gruppen=0); sonst gilt die gespeicherte Einstellung */
   initialGroups: boolean | null;
-  /** Nur Vorschau (/vorschau/<key>/netz3d): Hauptbild als 3D-Netz statt Netz/Distanz */
-  view3d?: boolean;
+  /** Nur Vorschau: Hauptbild als 3D-Netz (/vorschau/<key>/netz3d) oder Baum ohne Gruppen (/vorschau/<key>/baum) */
+  variant?: "3d" | "baum";
 };
 
 /** Ansicht, Filter und Spieler (in der Adresse) und die übrigen Einstellungen (im Browser gespeichert) */
@@ -214,7 +215,7 @@ function useExplorer({
   initialCa,
   initialFocus,
   initialGroups,
-  view3d = false,
+  variant,
 }: ExplorerProps) {
   const { view, setView, ca, setCa, focus, setFocus, s, setS, open, setOpen, sidebar, setSidebar, set } = useSavedState({ nodes, initialView, initialCa, initialFocus, initialGroups });
 
@@ -226,7 +227,9 @@ function useExplorer({
   const from = Math.min(range.from, to);
   const pickRange = (f: number, t: number) => setRange({ from: f, to: t >= last ? null : t });
 
-  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, s, from, to, ca === initialCa ? initialResolution : null);
+  // Baum-Vorschau ohne Gruppen: die (teure) Gruppensuche gar nicht erst rechnen, gespeicherte Einstellung bleibt
+  const sUsed = useMemo(() => (variant === "baum" && s.groups ? { ...s, groups: false } : s), [s, variant]);
+  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, sUsed, from, to, ca === initialCa ? initialResolution : null);
 
   const select = useCallback((id: string) => setFocus((cur) => (cur === id && id ? cur : id)), [setFocus]);
   const [hover, setHover] = useState<string | null>(null);
@@ -262,7 +265,7 @@ function useExplorer({
     </details>
   );
 
-  return { view3d, raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
+  return { variant, raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
 }
 type ExplorerView = ReturnType<typeof useExplorer>;
 
@@ -313,7 +316,7 @@ function Leiste({ v }: { v: ExplorerView }) {
     sidebar && (
       <aside className="conn__side box cs" data-tone="white" id="comm-settings" aria-label="Einstellungen">
         <div className="cs__head">
-          <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht" hidden={v.view3d}>
+          <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht" hidden={!!v.variant}>
             {VIEWS.map((v) => (
               <button key={v.key} type="button" role="tab" aria-selected={view === v.key} title={v.hint} onClick={() => setView(v.key)}>
                 {v.label}
@@ -329,9 +332,11 @@ function Leiste({ v }: { v: ExplorerView }) {
         </div>
         <ProfilLink v={v} />
         <div className="cs__toggles">
-          <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
-            Gruppen
-          </Toggle>
+          {v.variant !== "baum" && (
+            <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
+              Gruppen
+            </Toggle>
+          )}
           <Seg label="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
         </div>
         <GruppenZeile v={v} />
@@ -375,9 +380,10 @@ function ProfilLink({ v }: { v: ExplorerView }) {
 
 /** Anzahl der Gruppen */
 function GruppenZeile({ v }: { v: ExplorerView }) {
-  const { s, analysis, sizes, set, view, focus } = v;
+  const { s, analysis, sizes, set, view, focus, variant } = v;
   return (
-    s.groups && (
+    s.groups &&
+    variant !== "baum" && (
       <div className="cs__groupbar">
         <label className="cs__row" title={`Gewünschte Zahl, so nah wie möglich. Gefunden: ${num(analysis.groups.length)} Gruppen, größte ${num(sizes[0] ?? 0)} Spieler, ${num(sizes.filter((n) => n === 1).length)} allein`}>
           <span>Anzahl</span>
@@ -550,7 +556,7 @@ function Filter({ v }: { v: ExplorerView }) {
 
 /** Netz oder Distanz */
 function Hauptbild({ v }: { v: ExplorerView }) {
-  const { sidebar, setSidebar, last, view, c, view3d } = v;
+  const { sidebar, setSidebar, last, view, c, variant } = v;
   return (
     <div className="conn__main">
       {!sidebar && (
@@ -560,8 +566,10 @@ function Hauptbild({ v }: { v: ExplorerView }) {
       )}
       {last < 0 ? (
         <p className="muted">Noch keine Verbindungen erfasst.</p>
-      ) : view3d ? (
+      ) : variant === "3d" ? (
         <Net3dView c={c} />
+      ) : variant === "baum" ? (
+        <TreeView c={c} />
       ) : view === "netz" ? (
         <NetzView c={c} />
       ) : (

@@ -227,23 +227,22 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
       }
       return a;
     };
-    // Blick zur stärksten Verbindung (Kanten sind nach Stärke sortiert: die erste je Spieler)
-    const look = data.nodes.map(() => ({ yaw: 0, pitch: 0 }));
-    const seen = new Set<number>();
-    for (const [a, b] of data.edges)
-      for (const [x, y] of [
-        [a, b],
-        [b, a],
-      ]) {
-        if (seen.has(x)) continue;
-        seen.add(x);
-        const dx = P[y][0] - P[x][0];
-        const dy = P[y][1] - P[x][1];
-        const dz = P[y][2] - P[x][2];
-        const len = Math.hypot(dx, dy, dz) || 1;
-        // Gesicht (−z) nach (dx, dy, dz) drehen; Nicken begrenzt wie bei Minecraft-Köpfen
-        look[x] = { yaw: Math.atan2(-dx, -dz), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(dy / len))) };
-      }
+    // Blickziel: stärkste Verbindung (Kanten sind nach Stärke sortiert: die erste je Spieler)
+    const strongest = data.nodes.map(() => -1);
+    for (const [a, b] of data.edges) {
+      if (strongest[a] < 0) strongest[a] = b;
+      if (strongest[b] < 0) strongest[b] = a;
+    }
+    /** Gieren/Nicken, damit das Gesicht (−z) von x nach y zeigt; Nicken begrenzt */
+    const aim = (x: number, y: number) => {
+      const dx = P[y][0] - P[x][0];
+      const dy = P[y][1] - P[x][1];
+      const dz = P[y][2] - P[x][2];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      return { yaw: Math.atan2(-dx, -dz), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(dy / len))) };
+    };
+    // aktuelle Blickrichtung, weich zum Ziel nachgeführt
+    const look = data.nodes.map((_, x) => (strongest[x] >= 0 ? aim(x, strongest[x]) : { yaw: 0, pitch: 0 }));
     const neighbours = data.nodes.map(() => new Set<number>());
     for (const [a, b] of data.edges) {
       neighbours[a].add(b);
@@ -355,6 +354,16 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         ctx.globalAlpha = base;
         if (gl?.has(nd.id, skin[p.i])) {
           // 3D-Kopf in WebGL; Kopf-Kante (8 Skin-Pixel) = 2·hb Welt-Einheiten
+          // gewählter Spieler: seine Verbindungen schauen zu ihm, sonst zur eigenen stärksten Verbindung
+          const target = o.focus !== null && p.i !== o.focus && neighbours[o.focus].has(p.i) ? o.focus : strongest[p.i];
+          if (target >= 0) {
+            const want = aim(p.i, target);
+            const lk = look[p.i];
+            let dyaw = want.yaw - lk.yaw;
+            dyaw -= Math.round(dyaw / (2 * Math.PI)) * 2 * Math.PI; // kürzester Weg
+            lk.yaw += dyaw * 0.12;
+            lk.pitch += (want.pitch - lk.pitch) * 0.12;
+          }
           inst.push({ id: nd.id, pos: P[p.i], scale: hb / 4, dim: active(p.i) ? 0 : 0.8, ...look[p.i] });
         } else {
           const size = hb * 2 * p.s;
