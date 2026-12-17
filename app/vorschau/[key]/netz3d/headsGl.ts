@@ -2,7 +2,7 @@
  * Spielerköpfe in WebGL 2, so nah wie möglich an Minecraft: Kopf als 8×8×8-Würfel, zweite Ebene als Würfel mit
  * 0,5 Pixel Aufmaß je Seite (wie `CubeDeformation(0.5F)`), Texel scharf (nearest), durchsichtige Pixel ausgestanzt
  * (Cutout, ohne Rückseiten-Unterdrückung wie bei Köpfen in Minecraft), Beleuchtung wie bei Entities (zwei feste
- * Lichter, 40 % Grundlicht). Alle Köpfe schauen in dieselbe Welt-Richtung; die Kamera ist dieselbe wie im 2D-Canvas
+ * Lichter, 40 % Grundlicht, fest in der Welt). Jeder Kopf hat eine eigene Blickrichtung; die Kamera ist dieselbe wie im 2D-Canvas
  * darunter, damit Köpfe und Linien deckungsgleich liegen.
  */
 
@@ -23,11 +23,18 @@ const SLOTS = ATLAS / 64;
 
 const VS = `#version 300 es
 in vec3 aPos; in vec2 aUv; in vec3 aNorm;
-in vec3 iPos; in float iScale; in vec2 iSlot; in float iDim;
+in vec3 iPos; in float iScale; in vec2 iSlot; in float iDim; in vec2 iLook;
 uniform vec4 uRot; uniform vec4 uView;
 out vec2 vUv; out float vLight; out float vDim;
+// Kopf drehen: erst nicken (um x), dann gieren (um y); Gesicht zeigt ungedreht nach −z
+vec3 turn(vec3 p) {
+  float cb = cos(iLook.y), sb = sin(iLook.y), ca = cos(iLook.x), sa = sin(iLook.x);
+  float y = p.y * cb - p.z * sb;
+  float z = p.y * sb + p.z * cb;
+  return vec3(p.x * ca + z * sa, y, -p.x * sa + z * ca);
+}
 void main() {
-  vec3 q = iPos + aPos * iScale;
+  vec3 q = iPos + turn(aPos) * iScale;
   float x1 = q.x * uRot.x - q.z * uRot.y;
   float z1 = q.x * uRot.y + q.z * uRot.x;
   float y2 = q.y * uRot.z - z1 * uRot.w;
@@ -37,7 +44,8 @@ void main() {
   gl_Position = vec4(x1 * uView.y / (uView.z * 0.5), -y2 * uView.y / (uView.w * 0.5), w * (f + n) / (f - n) - 2.0 * f * n / (f - n), w);
   vUv = (iSlot * 64.0 + aUv) / ${ATLAS}.0;
   // Minecraft-Entity-Licht (y oben): zwei Richtungen, 0,6 je Licht, 0,4 Grundlicht
-  vec3 N = vec3(aNorm.x, -aNorm.y, aNorm.z);
+  vec3 rn = turn(aNorm);
+  vec3 N = vec3(rn.x, -rn.y, rn.z);
   vec3 L0 = normalize(vec3(0.2, 1.0, -0.7));
   vec3 L1 = normalize(vec3(-0.2, 1.0, 0.7));
   vLight = min(1.0, 0.4 + 0.6 * (max(0.0, dot(N, L0)) + max(0.0, dot(N, L1))));
@@ -55,12 +63,15 @@ void main() {
   o = vec4(mix(c.rgb * vLight, vec3(0.09, 0.07, 0.11), vDim), 1.0);
 }`;
 
-/** Ein Kopf zum Zeichnen: Welt-Position (wie im 2D-Netz), Welt-Einheiten je Skin-Pixel, abgeblendet 0–1 */
+/** Ein Kopf zum Zeichnen: Welt-Position (wie im 2D-Netz), Welt-Einheiten je Skin-Pixel, abgeblendet 0–1, Blick */
 export interface HeadInstance {
   id: string;
   pos: V3;
   scale: number;
   dim: number;
+  /** Gieren und Nicken in Bogenmaß (0, 0 = Gesicht nach −z) */
+  yaw: number;
+  pitch: number;
 }
 
 export interface Camera {
@@ -154,10 +165,11 @@ export class HeadRenderer {
     attr("aNorm", 3, 8, 5, 0);
     this.inst = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    attr("iPos", 3, 7, 0, 1);
-    attr("iScale", 1, 7, 3, 1);
-    attr("iSlot", 2, 7, 4, 1);
-    attr("iDim", 1, 7, 6, 1);
+    attr("iPos", 3, 9, 0, 1);
+    attr("iScale", 1, 9, 3, 1);
+    attr("iSlot", 2, 9, 4, 1);
+    attr("iDim", 1, 9, 6, 1);
+    attr("iLook", 2, 9, 7, 1);
     gl.bindVertexArray(null);
     this.vao = vao;
 
@@ -215,10 +227,10 @@ export class HeadRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const list = heads.filter((x) => this.slots.has(x.id));
     if (!list.length) return;
-    const buf = new Float32Array(list.length * 7);
+    const buf = new Float32Array(list.length * 9);
     list.forEach((x, i) => {
       const s = this.slots.get(x.id)!;
-      buf.set([x.pos[0], x.pos[1], x.pos[2], x.scale, s % SLOTS, Math.floor(s / SLOTS), x.dim], i * 7);
+      buf.set([x.pos[0], x.pos[1], x.pos[2], x.scale, s % SLOTS, Math.floor(s / SLOTS), x.dim, x.yaw, x.pitch], i * 9);
     });
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
