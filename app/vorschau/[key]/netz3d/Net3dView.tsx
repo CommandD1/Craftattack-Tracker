@@ -1,13 +1,20 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { headUrl, num } from "@/lib/ui/format";
-import type { Net3d } from "@/lib/preview/net3d";
-import { ROLE_LABEL } from "@/lib/community/groups";
+import { ROLE_LABEL, type Role } from "@/lib/community/groups";
+import type { LinkKind } from "@/lib/community/connectionWeights";
+import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
+
+/**
+ * Netz in 3D (Vorschau): dieselben gefilterten Verbindungen und Gruppen wie die Netz-Ansicht von /verbindungen
+ * (Zeitraum, Verteilung, Filter, Gruppen aus der Seitenleiste), als drehbarer Raum. Canvas 2D mit Perspektive,
+ * ohne 3D-Bibliothek. Die Anordnung rechnet der Browser; bei geänderten Einstellungen startet sie von der vorigen aus.
+ */
 
 type V3 = [number, number, number];
 
 /** Farben der Arten wie in components/ConnectionGraph.tsx */
-const KIND_VAR: Record<string, string> = {
+const KIND_VAR: Record<LinkKind, string> = {
   raid: "--twitch",
   shared: "--diamond",
   costream: "--redstone",
@@ -16,6 +23,13 @@ const KIND_VAR: Record<string, string> = {
   msgs: "--gold",
   shelf: "--pink",
 };
+
+interface Input {
+  nodes: { id: string; name: string; uuid: string; g: number; role: Role | null }[];
+  groups: { color: string; leader: string; size: number }[];
+  /** [Index a, Index b, Stärke, stärkste Art], stärkste zuerst */
+  edges: [number, number, number, LinkKind][];
+}
 
 /** Fester Zufall, damit die Anordnung bei jedem Laden gleich ist */
 function rng(seed: number) {
@@ -26,35 +40,37 @@ function rng(seed: number) {
   };
 }
 
+/** Punkt i von n gleichmäßig auf einer Kugel mit Radius r */
+function sphere(i: number, n: number, r: number): V3 {
+  const y = 1 - (2 * (i + 0.5)) / n;
+  const q = Math.sqrt(1 - y * y);
+  const phi = i * Math.PI * (3 - Math.sqrt(5));
+  return [Math.cos(phi) * q * r, y * r, Math.sin(phi) * q * r];
+}
+
 /**
- * Kräfte-Anordnung in 3D: Abstoßung aller Paare, Federn entlang der Verbindungen (stärker = kürzer) und ein Zug zur
- * Mitte der eigenen Gruppe. Gruppen-Mitten liegen anfangs gleichmäßig auf einer Kugel.
+ * Kräfte-Anordnung in 3D: Abstoßung aller Paare, weiche Federn entlang der Verbindungen (stärker = etwas kürzer)
+ * und ein schwacher Zug zur Mitte. Gruppen spielen für die Anordnung keine Rolle, sie liegen nur so zusammen, wie
+ * ihre Verbindungen sie ziehen. Mit `prev` (Positionen nach Spieler-ID) startet sie dort und rechnet weniger Schritte.
  */
-function layout(data: Net3d): V3[] {
+function layout(data: Input, prev: Map<string, V3> | null): Map<string, V3> {
   const n = data.nodes.length;
   const rand = rng(14);
-  const G = Math.max(1, data.groups.length);
-  const R = 420;
-  const centers: V3[] = Array.from({ length: G + 1 }, (_, i) => {
-    if (i === G) return [0, 0, 0];
-    const y = 1 - (2 * (i + 0.5)) / G;
-    const r = Math.sqrt(1 - y * y);
-    const phi = i * Math.PI * (3 - Math.sqrt(5));
-    return [Math.cos(phi) * r * R, y * R, Math.sin(phi) * r * R];
-  });
-  const cOf = (i: number) => centers[data.nodes[i].g >= 0 ? data.nodes[i].g : G];
-  const p: V3[] = data.nodes.map((_, i) => {
-    const c = cOf(i);
-    return [c[0] + (rand() - 0.5) * 120, c[1] + (rand() - 0.5) * 120, c[2] + (rand() - 0.5) * 120];
+  const warm = !!prev && data.nodes.filter((nd) => prev.has(nd.id)).length >= n * 0.5;
+  // Start: warm an den bisherigen Stellen, sonst zufällig in einer Kugel
+  const p: V3[] = data.nodes.map((nd) => {
+    const old = warm ? prev!.get(nd.id) : undefined;
+    if (old) return [...old];
+    const q = sphere(Math.floor(rand() * 997), 997, 120 + rand() * 280);
+    return q;
   });
   const maxW = Math.max(1, ...data.edges.map((e) => e[2]));
-  // Verbindungen zwischen Gruppen ziehen schwächer, damit die Gruppen als eigene Wolken auseinanderliegen
   const springs = data.edges.map(([a, b, w]) => {
     const t = Math.log1p(w) / Math.log1p(maxW);
-    const same = data.nodes[a].g >= 0 && data.nodes[a].g === data.nodes[b].g;
-    return { a, b, k: (0.004 + 0.03 * t) * (same ? 1 : 0.2), len: (140 - 90 * t) * (same ? 1 : 1.8) };
+    // weich und lang, damit das Netz locker bleibt
+    return { a, b, k: 0.0015 + 0.009 * t, len: 200 - 80 * t };
   });
-  const steps = 360;
+  const steps = warm ? 120 : 360;
   for (let it = 0; it < steps; it++) {
     const cool = 1 - it / steps;
     const f: V3[] = p.map(() => [0, 0, 0]);
@@ -64,7 +80,7 @@ function layout(data: Net3d): V3[] {
         const dy = p[i][1] - p[j][1];
         const dz = p[i][2] - p[j][2];
         const d2 = dx * dx + dy * dy + dz * dz + 25;
-        const s = 1800 / d2 / Math.sqrt(d2);
+        const s = 2600 / d2 / Math.sqrt(d2);
         f[i][0] += dx * s;
         f[i][1] += dy * s;
         f[i][2] += dz * s;
@@ -86,45 +102,67 @@ function layout(data: Net3d): V3[] {
       f[b][2] -= dz * s;
     }
     for (let i = 0; i < n; i++) {
-      const c = cOf(i);
-      const pull = data.nodes[i].g >= 0 ? 0.035 : 0.004;
       for (let d = 0; d < 3; d++) {
-        f[i][d] += (c[d] - p[i][d]) * pull;
-        const step = Math.max(-12, Math.min(12, f[i][d])) * (0.3 + cool);
-        p[i][d] += step;
+        f[i][d] -= p[i][d] * 0.004;
+        p[i][d] += Math.max(-12, Math.min(12, f[i][d])) * (0.3 + (warm ? 0.5 : 1) * cool);
       }
     }
   }
-  // Mittelpunkt in den Ursprung
   const m: V3 = [0, 0, 0];
   for (const q of p) for (let d = 0; d < 3; d++) m[d] += q[d] / Math.max(1, n);
-  return p.map((q) => [q[0] - m[0], q[1] - m[1], q[2] - m[2]]);
+  return new Map(data.nodes.map((nd, i) => [nd.id, [p[i][0] - m[0], p[i][1] - m[1], p[i][2] - m[2]] as V3]));
 }
 
-export function Net3dView({ data }: { data: Net3d }) {
+/** Aus den Daten der Verbindungs-Seite: nur verbundene Spieler, Gruppen nur, wenn eingeschaltet */
+function useInput(c: CommunityCtx): Input {
+  const { weighted, nodes: all, analysis, s } = c;
+  return useMemo(() => {
+    const edges = weighted.filter((e) => e.weight > 0).sort((a, b) => b.weight - a.weight);
+    const used = new Set(edges.flatMap((e) => [e.a, e.b]));
+    const nodes = all.filter((nd) => used.has(nd.id));
+    const ix = new Map(nodes.map((nd, i) => [nd.id, i]));
+    const role = new Map(analysis.groups.flatMap((g) => g.members.map((m) => [m.id, m.role] as const)));
+    return {
+      nodes: nodes.map((nd) => ({ id: nd.id, name: nd.name, uuid: nd.uuid, g: s.groups ? (analysis.groupOf.get(nd.id) ?? -1) : -1, role: s.groups ? (role.get(nd.id) ?? null) : null })),
+      groups: s.groups ? analysis.groups.map((g) => ({ color: g.color, leader: all.find((nd) => nd.id === g.leader)?.name ?? g.leader, size: g.members.length })) : [],
+      edges: edges.map((e) => [ix.get(e.a)!, ix.get(e.b)!, e.weight, e.kind]),
+    };
+  }, [weighted, all, analysis, s.groups]);
+}
+
+export default function Net3dView({ c }: { c: CommunityCtx }) {
+  const data = useInput(c);
+  // Anordnung neu, sobald sich die Daten ändern; warm von der vorigen aus (Zustand während des Renderns anpassen)
+  const [lay, setLay] = useState<{ data: Input | null; pos: Map<string, V3> }>({ data: null, pos: new Map() });
+  if (lay.data !== data) setLay({ data, pos: layout(data, lay.pos.size ? lay.pos : null) });
+  const pos = lay.pos;
+
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pos = useMemo(() => layout(data), [data]);
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
-  const [focus, setFocus] = useState<number | null>(null);
   const [group, setGroup] = useState<number | null>(null);
-  const [showClouds, setShowClouds] = useState(true);
   const [showLines, setShowLines] = useState(true);
   const [spin, setSpin] = useState(true);
-  const view = useRef({ yaw: 0.6, pitch: -0.25, dist: 900, drag: null as null | { x: number; y: number; moved: boolean } });
-  const projected = useRef<{ x: number; y: number; r: number; i: number }[]>([]);
-  const opts = useRef({ focus, group, showClouds, showLines, spin, hover: hover?.i ?? null });
-  useEffect(() => {
-    opts.current = { focus, group, showClouds, showLines, spin, hover: hover?.i ?? null };
-  }, [focus, group, showClouds, showLines, spin, hover]);
+  const focusIx = c.focus ? data.nodes.findIndex((nd) => nd.id === c.focus) : -1;
+  const focus = focusIx >= 0 ? focusIx : null;
+  const groupSel = group !== null && group < data.groups.length ? group : null;
 
-  // Anfangs so weit weg, dass das ganze Netz die Fläche füllt
+  const view = useRef({ yaw: 0.6, pitch: -0.25, dist: 0, drag: null as null | { x: number; y: number; moved: boolean } });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<number | null>(null);
+  const projected = useRef<{ x: number; y: number; r: number; i: number }[]>([]);
+  const heads = useRef(new Map<string, HTMLImageElement>());
+  const opts = useRef({ focus, group: groupSel, showLines, spin, hover: null as number | null });
+  useEffect(() => {
+    opts.current = { focus, group: groupSel, showLines, spin, hover: hover?.i ?? null };
+  }, [focus, groupSel, showLines, spin, hover]);
+
+  // So weit weg, dass 90 % der Spieler die Fläche füllen; nur beim ersten Mal setzen, Zoom danach behalten
   const fitDist = useMemo(() => {
-    // 90 % der Spieler im Bild, einzelne Ausreißer dürfen am Rand liegen
-    const r = pos.map((q) => Math.hypot(q[0], q[1], q[2])).sort((x, y) => x - y);
-    return 2.1 * Math.max(120, r[Math.floor(r.length * 0.9)] ?? 0);
+    const r = [...pos.values()].map((q) => Math.hypot(q[0], q[1], q[2])).sort((x, y) => x - y);
+    return 2.7 * Math.max(120, r[Math.floor(r.length * 0.9)] ?? 0);
   }, [pos]);
   useEffect(() => {
-    view.current.dist = fitDist;
+    if (!view.current.dist) view.current.dist = fitDist;
     const cv = canvas.current;
     if (!cv) return;
     // eigener Listener, weil React onWheel passiv ist und die Seite sonst mitscrollt
@@ -136,16 +174,6 @@ export function Net3dView({ data }: { data: Net3d }) {
     return () => cv.removeEventListener("wheel", onWheel);
   }, [fitDist]);
 
-  // Köpfe einmal laden
-  const heads = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    return data.nodes.map((nd) => {
-      const img = new Image();
-      img.src = headUrl(nd.uuid, 64, nd.id);
-      return img;
-    });
-  }, [data]);
-
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;
@@ -156,18 +184,29 @@ export function Net3dView({ data }: { data: Net3d }) {
     const groupCol = data.groups.map((g) => col(g.color));
     const ink = col("--ink") || "#1a1418";
     const maxW = Math.max(1, ...data.edges.map((e) => e[2]));
-    const neighbours = new Map<number, Set<number>>();
+    const P = data.nodes.map((nd) => pos.get(nd.id) ?? ([0, 0, 0] as V3));
+    const img = data.nodes.map((nd) => {
+      let h = heads.current.get(nd.id);
+      if (!h) {
+        h = new Image();
+        h.src = headUrl(nd.uuid, 64, nd.id);
+        heads.current.set(nd.id, h);
+      }
+      return h;
+    });
+    const neighbours = data.nodes.map(() => new Set<number>());
     for (const [a, b] of data.edges) {
-      (neighbours.get(a) ?? neighbours.set(a, new Set()).get(a)!).add(b);
-      (neighbours.get(b) ?? neighbours.set(b, new Set()).get(b)!).add(a);
+      neighbours[a].add(b);
+      neighbours[b].add(a);
     }
+    const members = data.groups.map((_, g) => data.nodes.map((nd, i) => (nd.g === g ? i : -1)).filter((i) => i >= 0));
     let raf = 0;
     let last = performance.now();
 
     const draw = (now: number) => {
       const o = opts.current;
       const v = view.current;
-      if (o.spin && !v.drag) v.yaw += (now - last) * 0.00012;
+      if (o.spin && !v.drag && pointers.current.size === 0) v.yaw += (now - last) * 0.00012;
       last = now;
       const dpr = window.devicePixelRatio || 1;
       const W = cv.clientWidth;
@@ -188,58 +227,57 @@ export function Net3dView({ data }: { data: Net3d }) {
         const z1 = q[0] * sy + q[2] * cy;
         const y2 = q[1] * cp - z1 * sp;
         const z2 = q[1] * sp + z1 * cp;
-        const s = fl / (z2 + v.dist);
+        const s = fl / Math.max(1, z2 + v.dist);
         return { x: W / 2 + x1 * s, y: H / 2 + y2 * s, s, z: z2 };
       };
-      const pts = pos.map(proj);
+      const pts = P.map(proj);
+      const unit = v.dist / fl;
       const active = (i: number) => {
-        if (o.focus !== null) return i === o.focus || !!neighbours.get(o.focus)?.has(i);
+        if (o.focus !== null) return i === o.focus || neighbours[o.focus].has(i);
         if (o.group !== null) return data.nodes[i].g === o.group;
         return true;
       };
 
-      // Gruppen-Wolken: weicher Fleck um die Mitglieder, nach Tiefe sortiert
-      if (o.showClouds) {
-        const clouds = data.groups.map((_, g) => {
-          const ids = data.nodes.map((nd, i) => (nd.g === g ? i : -1)).filter((i) => i >= 0);
-          const c: V3 = [0, 0, 0];
-          for (const i of ids) for (let d = 0; d < 3; d++) c[d] += pos[i][d] / ids.length;
-          const spread = Math.sqrt(ids.reduce((a, i) => a + (pos[i][0] - c[0]) ** 2 + (pos[i][1] - c[1]) ** 2 + (pos[i][2] - c[2]) ** 2, 0) / Math.max(1, ids.length));
-          return { g, p: proj(c), r: spread * 1.35 + 30 };
-        });
-        clouds.sort((a, b) => b.p.z - a.p.z);
-        for (const { g, p, r } of clouds) {
-          const rr = r * p.s;
-          const dim = o.group !== null && o.group !== g ? 0.25 : 1;
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
-          grad.addColorStop(0, groupCol[g]);
-          grad.addColorStop(1, "transparent");
-          ctx.globalAlpha = 0.4 * dim;
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
+      // Gruppen-Wolken: weicher Fleck um die Mitglieder, hinten zuerst
+      const clouds = members
+        .map((ids, g) => {
+          if (!ids.length) return null;
+          const m: V3 = [0, 0, 0];
+          for (const i of ids) for (let d = 0; d < 3; d++) m[d] += P[i][d] / ids.length;
+          const spread = Math.sqrt(ids.reduce((a, i) => a + (P[i][0] - m[0]) ** 2 + (P[i][1] - m[1]) ** 2 + (P[i][2] - m[2]) ** 2, 0) / ids.length);
+          return { g, p: proj(m), r: spread * 1.35 + 30 };
+        })
+        .filter((x) => x !== null)
+        .sort((a, b) => b.p.z - a.p.z);
+      for (const { g, p, r } of clouds) {
+        const rr = r * p.s;
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
+        grad.addColorStop(0, groupCol[g]);
+        grad.addColorStop(1, "transparent");
+        ctx.globalAlpha = 0.4 * (o.group !== null && o.group !== g ? 0.25 : 1);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.globalAlpha = 1;
 
-      // Linien: die stärksten zuerst begrenzt, bei Auswahl alle des Spielers
+      // Linien: die stärksten 700, bei gewähltem Spieler alle seine
       if (o.showLines || o.focus !== null) {
-        const limit = o.focus !== null ? Infinity : 700;
         let drawn = 0;
         ctx.lineCap = "round";
         for (const [a, b, w, kind] of data.edges) {
           const mine = o.focus !== null && (a === o.focus || b === o.focus);
           if (o.focus !== null && !mine) continue;
           if (o.focus === null && o.group !== null && (data.nodes[a].g !== o.group || data.nodes[b].g !== o.group)) continue;
-          if (drawn++ >= limit) break;
+          if (o.focus === null && drawn++ >= 700) break;
           const t = Math.log1p(w) / Math.log1p(maxW);
           const pa = pts[a];
           const pb = pts[b];
-          const depth = Math.min(1, Math.max(0.25, ((pa.s + pb.s) / 2) * (v.dist / fl)));
-          ctx.globalAlpha = (mine ? 0.35 + 0.6 * t : 0.06 + 0.5 * t) * depth;
+          const sc = ((pa.s + pb.s) / 2) * unit;
+          ctx.globalAlpha = (mine ? 0.35 + 0.6 * t : 0.06 + 0.5 * t) * Math.min(1, Math.max(0.25, sc));
           ctx.strokeStyle = kindCol[kind];
-          ctx.lineWidth = (0.6 + 3.4 * t) * Math.sqrt((pa.s + pb.s) / 2 / (fl / v.dist));
+          ctx.lineWidth = (0.6 + 3.4 * t) * Math.sqrt(sc);
           ctx.beginPath();
           ctx.moveTo(pa.x, pa.y);
           ctx.lineTo(pb.x, pb.y);
@@ -254,22 +292,20 @@ export function Net3dView({ data }: { data: Net3d }) {
       ctx.imageSmoothingEnabled = false;
       for (const p of order) {
         const nd = data.nodes[p.i];
-        const lead = nd.role === "anfuehrer";
-        const size = Math.max(6, (lead ? 30 : nd.role === "kern" ? 24 : 20) * p.s * (v.dist / fl));
-        const on = active(p.i);
-        ctx.globalAlpha = on ? 1 : 0.15;
+        const size = Math.max(6, (nd.role === "anfuehrer" ? 30 : nd.role === "kern" ? 24 : 20) * p.s * unit);
+        ctx.globalAlpha = active(p.i) ? 1 : 0.15;
         const x = p.x - size / 2;
         const y = p.y - size / 2;
-        ctx.fillStyle = nd.g >= 0 ? groupCol[nd.g] : ink;
+        ctx.fillStyle = nd.g >= 0 ? groupCol[nd.g] : "#bbb";
         ctx.fillRect(x - 2, y - 2, size + 4, size + 4);
-        const img = heads[p.i];
-        if (img?.complete && img.naturalWidth) ctx.drawImage(img, x, y, size, size);
+        const h = img[p.i];
+        if (h.complete && h.naturalWidth) ctx.drawImage(h, x, y, size, size);
         else {
           ctx.fillStyle = ink;
           ctx.fillRect(x, y, size, size);
         }
         if (p.i === o.hover || p.i === o.focus) {
-          ctx.strokeStyle = ink;
+          ctx.strokeStyle = "#fff";
           ctx.lineWidth = 2;
           ctx.strokeRect(x - 4, y - 4, size + 8, size + 8);
         }
@@ -281,39 +317,46 @@ export function Net3dView({ data }: { data: Net3d }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [data, pos, heads]);
+  }, [data, pos]);
 
-  const pick = (e: React.PointerEvent | React.MouseEvent) => {
+  const pick = (e: React.PointerEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     const h = projected.current.find((p) => (p.x - x) ** 2 + (p.y - y) ** 2 <= p.r * p.r);
     return h ? { i: h.i, x, y } : null;
   };
+  const spread = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
 
   const sel = focus !== null ? data.nodes[focus] : null;
-  const selLinks = useMemo(() => {
-    if (focus === null) return [];
-    return data.edges
-      .filter(([a, b]) => a === focus || b === focus)
-      .slice(0, 8)
-      .map(([a, b, w]) => ({ other: data.nodes[a === focus ? b : a], w }));
-  }, [data, focus]);
+  const selLinks = useMemo(
+    () =>
+      focus === null
+        ? []
+        : data.edges
+            .filter(([a, b]) => a === focus || b === focus)
+            .slice(0, 8)
+            .map(([a, b, w]) => ({ other: data.nodes[a === focus ? b : a], w })),
+    [data, focus],
+  );
 
   return (
     <div className="n3">
       <div className="n3-bar">
-        <label>
-          <input type="checkbox" checked={showClouds} onChange={(e) => setShowClouds(e.target.checked)} /> Gruppen
-        </label>
         <label>
           <input type="checkbox" checked={showLines} onChange={(e) => setShowLines(e.target.checked)} /> Linien
         </label>
         <label>
           <input type="checkbox" checked={spin} onChange={(e) => setSpin(e.target.checked)} /> Drehen
         </label>
-        <span className="n3-hint" title="Ziehen = drehen, Mausrad = zoomen, Klick auf Kopf = Verbindungen zeigen">
+        <span className="n3-hint" title="Ziehen = drehen, Mausrad oder zwei Finger = zoomen, Klick auf Kopf = seine Verbindungen">
           ?
+        </span>
+        <span className="muted num">
+          {num(data.nodes.length)} Spieler · {num(data.edges.length)} Verbindungen
         </span>
       </div>
       <div className="n3-stage">
@@ -322,32 +365,51 @@ export function Net3dView({ data }: { data: Net3d }) {
           className="n3-canvas"
           onPointerDown={(e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
-            view.current.drag = { x: e.clientX, y: e.clientY, moved: false };
+            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointers.current.size === 2) {
+              pinch.current = spread();
+              view.current.drag = null;
+            } else view.current.drag = { x: e.clientX, y: e.clientY, moved: false };
           }}
           onPointerMove={(e) => {
+            if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointers.current.size === 2 && pinch.current) {
+              // zwei Finger: Abstand der Finger = Zoom
+              const d = spread();
+              view.current.dist = Math.max(fitDist * 0.25, Math.min(fitDist * 2.5, (view.current.dist * pinch.current) / Math.max(1, d)));
+              pinch.current = d;
+              return;
+            }
             const d = view.current.drag;
             if (d) {
               const dx = e.clientX - d.x;
               const dy = e.clientY - d.y;
-              if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
+              if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
               view.current.yaw += dx * 0.006;
               view.current.pitch = Math.max(-1.4, Math.min(1.4, view.current.pitch + dy * 0.006));
               d.x = e.clientX;
               d.y = e.clientY;
               setHover(null);
-            } else setHover(pick(e));
+            } else if (e.pointerType === "mouse") setHover(pick(e));
           }}
           onPointerUp={(e) => {
+            pointers.current.delete(e.pointerId);
+            if (pointers.current.size < 2) pinch.current = null;
             const d = view.current.drag;
             view.current.drag = null;
             if (d && !d.moved) {
               const h = pick(e);
-              setFocus(h ? (h.i === focus ? null : h.i) : null);
+              c.select(h ? (h.i === focus ? "" : data.nodes[h.i].id) : "");
             }
+          }}
+          onPointerCancel={(e) => {
+            pointers.current.delete(e.pointerId);
+            pinch.current = null;
+            view.current.drag = null;
           }}
           onPointerLeave={() => setHover(null)}
         />
-        {hover && (
+        {hover && data.nodes[hover.i] && (
           <div className="n3-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
             <b>{data.nodes[hover.i].name}</b>
             {data.nodes[hover.i].g >= 0 && (
@@ -373,15 +435,25 @@ export function Net3dView({ data }: { data: Net3d }) {
           </div>
         )}
       </div>
-      <ul className="n3-groups" aria-label="Gruppen">
-        {data.groups.map((g, i) => (
-          <li key={i}>
-            <button type="button" aria-pressed={group === i} style={{ "--c": `var(${g.color})` } as React.CSSProperties} onClick={() => { setFocus(null); setGroup(group === i ? null : i); }}>
-              {g.leader} <span className="num">{g.size}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {data.groups.length > 0 && (
+        <ul className="n3-groups" aria-label="Gruppen">
+          {data.groups.map((g, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                aria-pressed={groupSel === i}
+                style={{ "--c": `var(${g.color})` } as React.CSSProperties}
+                onClick={() => {
+                  c.select("");
+                  setGroup(groupSel === i ? null : i);
+                }}
+              >
+                {g.leader} <span className="num">{g.size}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

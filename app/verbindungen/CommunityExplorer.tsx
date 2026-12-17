@@ -10,6 +10,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetzView, NaeheView } from "./CommunityViews";
 import { recolor } from "./GroupViews";
 import { Head } from "@/components/Head";
+import dynamic from "next/dynamic";
+
+// Nur die Vorschau nutzt das 3D-Netz: eigener Teil, den /verbindungen nicht lädt
+const Net3dView = dynamic(() => import("@/app/vorschau/[key]/netz3d/Net3dView"), { ssr: false });
 import { PlayerSearch } from "@/components/PlayerSearch";
 import type { GraphEdge, GraphNode } from "@/components/ConnectionGraph";
 import type { CommunityCtx } from "./communityCtx";
@@ -62,6 +66,8 @@ type ExplorerProps = {
   initialFocus: string;
   /** Aus der Adresse (?gruppen=1 / ?gruppen=0); sonst gilt die gespeicherte Einstellung */
   initialGroups: boolean | null;
+  /** Nur Vorschau (/vorschau/<key>/netz3d): Hauptbild als 3D-Netz statt Netz/Distanz */
+  view3d?: boolean;
 };
 
 /** Ansicht, Filter und Spieler (in der Adresse) und die übrigen Einstellungen (im Browser gespeichert) */
@@ -208,6 +214,7 @@ function useExplorer({
   initialCa,
   initialFocus,
   initialGroups,
+  view3d = false,
 }: ExplorerProps) {
   const { view, setView, ca, setCa, focus, setFocus, s, setS, open, setOpen, sidebar, setSidebar, set } = useSavedState({ nodes, initialView, initialCa, initialFocus, initialGroups });
 
@@ -255,7 +262,7 @@ function useExplorer({
     </details>
   );
 
-  return { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
+  return { view3d, raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
 }
 type ExplorerView = ReturnType<typeof useExplorer>;
 
@@ -306,7 +313,7 @@ function Leiste({ v }: { v: ExplorerView }) {
     sidebar && (
       <aside className="conn__side box cs" data-tone="white" id="comm-settings" aria-label="Einstellungen">
         <div className="cs__head">
-          <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht">
+          <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht" hidden={v.view3d}>
             {VIEWS.map((v) => (
               <button key={v.key} type="button" role="tab" aria-selected={view === v.key} title={v.hint} onClick={() => setView(v.key)}>
                 {v.label}
@@ -543,7 +550,7 @@ function Filter({ v }: { v: ExplorerView }) {
 
 /** Netz oder Distanz */
 function Hauptbild({ v }: { v: ExplorerView }) {
-  const { sidebar, setSidebar, last, view, c } = v;
+  const { sidebar, setSidebar, last, view, c, view3d } = v;
   return (
     <div className="conn__main">
       {!sidebar && (
@@ -553,6 +560,8 @@ function Hauptbild({ v }: { v: ExplorerView }) {
       )}
       {last < 0 ? (
         <p className="muted">Noch keine Verbindungen erfasst.</p>
+      ) : view3d ? (
+        <Net3dView c={c} />
       ) : view === "netz" ? (
         <NetzView c={c} />
       ) : (
