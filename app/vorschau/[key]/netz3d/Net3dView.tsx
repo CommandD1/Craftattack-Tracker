@@ -49,38 +49,43 @@ function sphere(i: number, n: number, r: number): V3 {
 }
 
 /**
- * Kräfte-Anordnung in 3D: Abstoßung aller Paare, weiche Federn entlang der Verbindungen (stärker = etwas kürzer)
- * und ein schwacher Zug zur Mitte. Gruppen spielen für die Anordnung keine Rolle, sie liegen nur so zusammen, wie
- * ihre Verbindungen sie ziehen. Mit `prev` (Positionen nach Spieler-ID) startet sie dort und rechnet weniger Schritte.
+ * Kräfte-Anordnung in 3D nach Art von d3-force-3d: Abstoßung aller Paare (wirkt weit), Federn entlang der
+ * Verbindungen mit Stärke ∝ Gewicht / Grad des schwächer vernetzten Spielers (wer viele Verbindungen hat, wird von
+ * keiner einzelnen festgehalten) und Geschwindigkeit mit Dämpfung. Kein Zug zur Mitte, nur Verschieben in die Mitte:
+ * wenig Verbundene treiben nach außen statt in einen Ball. Gruppen spielen keine Rolle. Mit `prev` (Positionen nach
+ * Spieler-ID) startet sie dort und rechnet weniger Schritte.
  */
 function layout(data: Input, prev: Map<string, V3> | null): Map<string, V3> {
   const n = data.nodes.length;
   const rand = rng(14);
   const warm = !!prev && data.nodes.filter((nd) => prev.has(nd.id)).length >= n * 0.5;
-  // Start: warm an den bisherigen Stellen, sonst zufällig in einer Kugel
   const p: V3[] = data.nodes.map((nd) => {
     const old = warm ? prev!.get(nd.id) : undefined;
-    if (old) return [...old];
-    const q = sphere(Math.floor(rand() * 997), 997, 120 + rand() * 280);
-    return q;
+    return old ? [...old] : sphere(Math.floor(rand() * 997), 997, 60 + rand() * 200);
   });
+  const vel: V3[] = p.map(() => [0, 0, 0]);
   const maxW = Math.max(1, ...data.edges.map((e) => e[2]));
+  const deg = new Array(n).fill(0);
+  for (const [a, b] of data.edges) {
+    deg[a]++;
+    deg[b]++;
+  }
   const springs = data.edges.map(([a, b, w]) => {
     const t = Math.log1p(w) / Math.log1p(maxW);
-    // weich und lang, damit das Netz locker bleibt
-    return { a, b, k: 0.0015 + 0.009 * t, len: 200 - 80 * t };
+    return { a, b, k: (0.9 * t * t) / Math.min(deg[a], deg[b]), len: 40 + 60 * (1 - t) };
   });
-  const steps = warm ? 120 : 360;
+  const steps = warm ? 120 : 320;
   for (let it = 0; it < steps; it++) {
-    const cool = 1 - it / steps;
+    const alpha = 1 - it / steps;
     const f: V3[] = p.map(() => [0, 0, 0]);
+    // Abstoßung ∝ 1/d², ohne Reichweitengrenze
     for (let i = 0; i < n; i++)
       for (let j = i + 1; j < n; j++) {
         const dx = p[i][0] - p[j][0];
         const dy = p[i][1] - p[j][1];
         const dz = p[i][2] - p[j][2];
-        const d2 = dx * dx + dy * dy + dz * dz + 25;
-        const s = 2600 / d2 / Math.sqrt(d2);
+        const d2 = dx * dx + dy * dy + dz * dz + 1;
+        const s = 900 / (d2 * Math.sqrt(d2));
         f[i][0] += dx * s;
         f[i][1] += dy * s;
         f[i][2] += dz * s;
@@ -101,16 +106,17 @@ function layout(data: Input, prev: Map<string, V3> | null): Map<string, V3> {
       f[b][1] -= dy * s;
       f[b][2] -= dz * s;
     }
-    for (let i = 0; i < n; i++) {
+    const m: V3 = [0, 0, 0];
+    for (let i = 0; i < n; i++)
       for (let d = 0; d < 3; d++) {
-        f[i][d] -= p[i][d] * 0.004;
-        p[i][d] += Math.max(-12, Math.min(12, f[i][d])) * (0.3 + (warm ? 0.5 : 1) * cool);
+        vel[i][d] = (vel[i][d] + f[i][d] * (0.2 + alpha)) * 0.6;
+        p[i][d] += Math.max(-25, Math.min(25, vel[i][d]));
+        m[d] += p[i][d] / Math.max(1, n);
       }
-    }
+    // nur verschieben, nicht ziehen
+    for (const q of p) for (let d = 0; d < 3; d++) q[d] -= m[d];
   }
-  const m: V3 = [0, 0, 0];
-  for (const q of p) for (let d = 0; d < 3; d++) m[d] += q[d] / Math.max(1, n);
-  return new Map(data.nodes.map((nd, i) => [nd.id, [p[i][0] - m[0], p[i][1] - m[1], p[i][2] - m[2]] as V3]));
+  return new Map(data.nodes.map((nd, i) => [nd.id, p[i]]));
 }
 
 /** Aus den Daten der Verbindungs-Seite: nur verbundene Spieler, Gruppen nur, wenn eingeschaltet */
