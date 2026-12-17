@@ -59,6 +59,11 @@
     --gap: 12px;
     grid-template-columns: repeat(9, minmax(0, 1fr));
   }
+  /* neun schmale Kacheln: Beschriftung kleiner, damit Wörter nicht mitten drin umbrechen */
+  .st-figs--9 .st-fig dt {
+    font-size: 0.72rem;
+    hyphens: auto;
+  }
 }
 .st-fig {
   container-type: inline-size;

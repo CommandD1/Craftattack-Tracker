@@ -293,7 +293,7 @@ function Kennzahlen({ v }: { v: ExplorerView }) {
       <Fig tone="grass" label="Im Titel genannt" hint="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar" unit="Std">{num(titleHours)}</Fig>
       <Fig tone="gold" label="Chat-Nachrichten" hint="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">{num(msgs)}</Fig>
       <Fig tone="pink" label="Twitch-Regal" hint="Empfehlungen eines Spielers für einen anderen im Streamer-Regal auf Twitch (Stand seit dem ersten Abruf am 16.12.)">{num(shelf)}</Fig>
-      <Fig tone="pink" label="Verbindungen" hint={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>{num(counts.length)}</Fig>
+      <Fig tone="ender" label="Verbindungen" hint={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>{num(counts.length)}</Fig>
       <Fig tone="sky" label={!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"} unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</Fig>
     </dl>
   );
