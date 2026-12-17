@@ -1,0 +1,42 @@
+.tv {
+  display: grid;
+  gap: 12px;
+}
+.tv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.tv-stage {
+  overflow: auto;
+  max-height: 80vh;
+  border: 3px solid var(--ink);
+  background: var(--white, #fff);
+}
+.tv-stage svg {
+  display: block;
+  /* in Originalgröße scrollen statt auf die Breite stauchen */
+  max-width: none;
+  height: auto;
+}
+.tv-node {
+  cursor: pointer;
+}
+.tv-node rect {
+  fill: var(--ink);
+}
+.tv-node[data-focus] rect {
+  fill: var(--gold);
+}
+.tv-node image {
+  image-rendering: pixelated;
+}
+.tv-node text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--white, #fff);
+  stroke-width: 3px;
+}
