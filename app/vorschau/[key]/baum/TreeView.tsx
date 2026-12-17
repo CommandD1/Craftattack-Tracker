@@ -8,8 +8,9 @@ import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 /**
  * Baumgraphen (Vorschau): dieselben gefilterten Verbindungen wie auf /verbindungen (Zeitraum, Daten, Verteilung,
  * Filter aus der Seitenleiste), aber ohne Gruppen und nur mit den stärksten Verbindungen.
- * - „Stärkste Verbindung“: jeder Spieler hängt an seinem stärksten Partner. Das ergibt mehrere Bäume; Wurzel ist
- *   jeweils ein Paar, das sich gegenseitig am stärksten verbunden ist (der Stärkere von beiden oben).
+ * - „Stärkste Verbindung“: jeder Spieler hängt an seinem stärksten Partner. Das ergibt mehrere Bäume; die Wurzel
+ *   ist jeweils ein Paar, das sich gegenseitig am stärksten verbunden ist (ein Kreis aus zwei). Beide stehen oben
+ *   nebeneinander, verbunden durch ihre gegenseitige Verbindung, und jeder hat seinen eigenen Ast darunter.
  * - „Spannbaum“: maximaler Spannbaum (Kruskal), ein Baum je zusammenhängendem Teil mit den stärksten Verbindungen,
  *   die alle zusammenhalten. Wurzel ist der gewählte Spieler, sonst der am stärksten verbundene.
  * Darstellung als Hierarchie (von oben nach unten) oder radial um die Wurzel.
@@ -44,6 +45,8 @@ interface TNode {
   weight: number;
   kind: LinkKind | null;
   children: string[];
+  /** Wurzel-Paar: der andere, der ihn ebenfalls als stärkste Verbindung hat (weight/kind = ihre Verbindung) */
+  partner: string | null;
 }
 
 /** Elternteil je Spieler für beide Baumarten */
@@ -55,7 +58,7 @@ function buildTree(c: CommunityCtx, kind: Kind): Map<string, TNode> {
     total.set(e.b, (total.get(e.b) ?? 0) + e.weight);
   }
   const t = new Map<string, TNode>();
-  const node = (id: string) => t.get(id) ?? t.set(id, { id, parent: null, weight: 0, kind: null, children: [] }).get(id)!;
+  const node = (id: string) => t.get(id) ?? t.set(id, { id, parent: null, weight: 0, kind: null, children: [], partner: null }).get(id)!;
   for (const id of total.keys()) node(id);
 
   if (kind === "staerkste") {
@@ -73,10 +76,9 @@ function buildTree(c: CommunityCtx, kind: Kind): Map<string, TNode> {
       }
     }
     for (const [x, b] of best) {
-      // gegenseitig am stärksten: der mit mehr Gesamtstärke wird Wurzel
-      const back = best.get(b.to);
-      if (back?.to === x && ((total.get(x) ?? 0) > (total.get(b.to) ?? 0) || ((total.get(x) ?? 0) === (total.get(b.to) ?? 0) && x < b.to))) continue;
-      Object.assign(node(x), { parent: b.to, weight: b.weight, kind: b.kind });
+      // gegenseitig am stärksten: beide sind Wurzel, als Paar
+      if (best.get(b.to)?.to === x) Object.assign(node(x), { partner: b.to, weight: b.weight, kind: b.kind });
+      else Object.assign(node(x), { parent: b.to, weight: b.weight, kind: b.kind });
     }
   } else {
     // Kruskal, stärkste zuerst
@@ -124,15 +126,30 @@ interface Placed {
   depth: number;
 }
 
-/** Positionen: Blätter der Reihe nach, Eltern mittig über ihren Kindern; Bäume nebeneinander (größte zuerst) */
+/**
+ * Positionen: Blätter der Reihe nach, Eltern mittig über ihren Kindern; Bäume nebeneinander (größte zuerst). Ein
+ * Wurzel-Paar steht nebeneinander (Hierarchie) bzw. nahe der Mitte gegenüber (radial), jeder über seinem Ast.
+ */
 function place(t: Map<string, TNode>, form: Form) {
   const size = new Map<string, number>();
   const sizeOf = (id: string): number => size.get(id) ?? size.set(id, 1 + t.get(id)!.children.reduce((a, ch) => a + sizeOf(ch), 0)).get(id)!;
-  const roots = [...t.values()].filter((n) => !n.parent).map((n) => n.id);
-  roots.sort((a, b) => sizeOf(b) - sizeOf(a));
   for (const n of t.values()) n.children.sort((a, b) => sizeOf(b) - sizeOf(a));
+  // Wurzeln: Paare (größerer Ast zuerst) oder einzeln
+  const groups: string[][] = [];
+  const seen = new Set<string>();
+  for (const n of t.values()) {
+    if (n.parent || seen.has(n.id)) continue;
+    seen.add(n.id);
+    if (n.partner && t.has(n.partner)) {
+      seen.add(n.partner);
+      groups.push([n.id, n.partner].sort((a, b) => sizeOf(b) - sizeOf(a)));
+    } else groups.push([n.id]);
+  }
+  const groupSize = (g: string[]) => g.reduce((a, id) => a + sizeOf(id), 0);
+  groups.sort((a, b) => groupSize(b) - groupSize(a));
 
   const pos = new Map<string, Placed>();
+  const named = new Set<string>();
   if (form === "hierarchie") {
     const SLOT = 34;
     const ROW = 78;
@@ -145,15 +162,17 @@ function place(t: Map<string, TNode>, form: Form) {
       pos.set(id, { id, x, y: depth * ROW, depth });
       return x;
     };
-    const named = new Set<string>();
-    for (const r of roots) {
-      const first = leaf;
-      walk(r, 0);
-      // Name unter der Wurzel nur, wenn der Baum breit genug ist (sonst im Tooltip)
-      if ((leaf - first) * SLOT >= 100) named.add(r);
-      leaf += 0.8; // Abstand zwischen Bäumen
+    for (const g of groups) {
+      g.forEach((r, i) => {
+        if (i > 0) leaf += 0.4; // etwas Luft zwischen den beiden Ästen eines Paars
+        const first = leaf;
+        walk(r, 0);
+        // Name unter der Wurzel nur, wenn ihr Ast breit genug ist (sonst im Tooltip)
+        if ((leaf - first) * SLOT >= 90) named.add(r);
+      });
+      leaf += 0.9; // Abstand zwischen Bäumen
     }
-    return { pos, roots, named, w: Math.max(1, leaf) * SLOT + 40, h: maxDepth * ROW + 80, ox: 30, oy: 34 };
+    return { pos, groups, named, w: Math.max(1, leaf) * SLOT + 40, h: maxDepth * ROW + 80, ox: 30, oy: 34 };
   }
   // Radial: je Baum ein Kreis, Blätter gleichmäßig auf dem Umfang, Ebenen als Ringe; Kreise in Zeilen
   const RING = 64;
@@ -162,7 +181,9 @@ function place(t: Map<string, TNode>, form: Form) {
   let cy = 0;
   let rowH = 0;
   let maxW = 0;
-  for (const r of roots) {
+  for (const g of groups) {
+    // Paar: beide einen halben Ring von der Mitte, ihre Äste ab da nach außen
+    const inner = g.length > 1 ? 0.5 : 0;
     const leaves: string[] = [];
     let depth = 0;
     const collect = (id: string, d: number) => {
@@ -171,8 +192,8 @@ function place(t: Map<string, TNode>, form: Form) {
       if (!n.children.length) leaves.push(id);
       for (const ch of n.children) collect(ch, d + 1);
     };
-    collect(r, 0);
-    const R = Math.max(1, depth) * RING + 30;
+    for (const r of g) collect(r, 0);
+    const R = (Math.max(1, depth) + inner) * RING + 30;
     if (cx + 2 * R > WIDTH && cx > 0) {
       cx = 0;
       cy += rowH;
@@ -191,29 +212,40 @@ function place(t: Map<string, TNode>, form: Form) {
     };
     const walk = (id: string, d: number) => {
       const a = ang(id);
-      pos.set(id, { id, x: mx + Math.cos(a) * d * RING, y: my + Math.sin(a) * d * RING, depth: d });
+      const r = (d + inner) * RING;
+      pos.set(id, { id, x: mx + Math.cos(a) * r, y: my + Math.sin(a) * r, depth: d });
       for (const ch of t.get(id)!.children) walk(ch, d + 1);
     };
-    walk(r, 0);
+    for (const r of g) {
+      walk(r, 0);
+      named.add(r);
+    }
     cx += 2 * R;
     rowH = Math.max(rowH, 2 * R);
     maxW = Math.max(maxW, cx);
   }
-  return { pos, roots, named: new Set(roots), w: Math.max(maxW, 200), h: cy + rowH, ox: 10, oy: 10 };
+  return { pos, groups, named, w: Math.max(maxW, 200), h: cy + rowH, ox: 10, oy: 10 };
 }
 
 export default function TreeView({ c }: { c: CommunityCtx }) {
   const [kind, setKind] = useState<Kind>("staerkste");
   const [form, setForm] = useState<Form>("hierarchie");
   const tree = useMemo(() => buildTree(c, kind), [c.weighted, c.focus, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { pos, roots, named, w, h, ox, oy } = useMemo(() => place(tree, form), [tree, form]);
+  const { pos, groups, named, w, h, ox, oy } = useMemo(() => place(tree, form), [tree, form]);
   const maxW = Math.max(1, ...[...tree.values()].map((n) => n.weight));
 
   // Gewählter Spieler: Weg zur Wurzel und alles darunter hervorheben
   const lit = useMemo(() => {
     if (!c.focus || !tree.has(c.focus)) return null;
     const set = new Set<string>();
-    for (let x: string | null = c.focus; x; x = tree.get(x)?.parent ?? null) set.add(x);
+    let top = c.focus;
+    for (let x: string | null = c.focus; x; x = tree.get(x)?.parent ?? null) {
+      set.add(x);
+      top = x;
+    }
+    // Wurzel-Paar: der Partner gehört zum Weg dazu
+    const partner = tree.get(top)?.partner;
+    if (partner) set.add(partner);
     const down = (id: string) => {
       set.add(id);
       for (const ch of tree.get(id)!.children) down(ch);
@@ -236,11 +268,11 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
         <Seg label="Baum" items={KINDS} value={kind} onPick={setKind} />
         <Seg label="Form" items={FORMS} value={form} onPick={setForm} />
         <span className="muted num">
-          {num(tree.size)} Spieler · {num(roots.length)} {roots.length === 1 ? "Baum" : "Bäume"}
+          {num(tree.size)} Spieler · {num(groups.length)} {groups.length === 1 ? "Baum" : "Bäume"}
         </span>
       </div>
       <div className="tv-stage">
-        <svg width={w + ox * 2} height={h + oy * 2} viewBox={`${-ox} ${-oy} ${w + ox * 2} ${h + oy * 2}`} role="img" aria-label="Baumgraph der stärksten Verbindungen">
+        <svg width={w + ox * 2} height={h + oy * 2 + 40} viewBox={`${-ox} ${-oy - 40} ${w + ox * 2} ${h + oy * 2 + 40}`} role="img" aria-label="Baumgraph der stärksten Verbindungen">
           <g fill="none" strokeLinecap="round">
             {[...tree.values()].map((n) => {
               if (!n.parent) return null;
@@ -250,6 +282,25 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
               const t = Math.log1p(n.weight) / Math.log1p(maxW);
               const on = !lit || (lit.has(n.id) && lit.has(n.parent));
               return <path key={n.id} d={curve(a, b)} stroke={`var(${KIND_VAR[n.kind!]})`} strokeWidth={1 + 4 * t} opacity={on ? 0.35 + 0.6 * t : 0.08} />;
+            })}
+            {/* Wurzel-Paare: ihre gegenseitige Verbindung als Bogen zwischen beiden */}
+            {[...tree.values()].map((n) => {
+              if (!n.partner || n.id > n.partner) return null;
+              const a = pos.get(n.id);
+              const b = pos.get(n.partner);
+              if (!a || !b) return null;
+              const t = Math.log1p(n.weight) / Math.log1p(maxW);
+              const on = !lit || (lit.has(n.id) && lit.has(n.partner));
+              const lift = form === "hierarchie" ? Math.min(40, 10 + Math.abs(b.x - a.x) * 0.15) : 0;
+              return (
+                <path
+                  key={`paar-${n.id}`}
+                  d={`M${a.x},${a.y} Q${(a.x + b.x) / 2},${(a.y + b.y) / 2 - lift} ${b.x},${b.y}`}
+                  stroke={`var(${KIND_VAR[n.kind!]})`}
+                  strokeWidth={2 + 4 * t}
+                  opacity={on ? 0.5 + 0.5 * t : 0.08}
+                />
+              );
             })}
           </g>
           {[...pos.values()].map((p) => {
@@ -269,7 +320,11 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
               >
                 <title>
                   {nd?.name ?? p.id}
-                  {n.parent ? ` → ${c.name(n.parent)} (${num(Math.round(n.weight))} P.)` : " · Wurzel"}
+                  {n.parent
+                    ? ` → ${c.name(n.parent)} (${num(Math.round(n.weight))} P.)`
+                    : n.partner
+                      ? ` ↔ ${c.name(n.partner)} (${num(Math.round(n.weight))} P., gegenseitig am stärksten)`
+                      : " · Wurzel"}
                 </title>
                 <rect x={-sz / 2 - 2} y={-sz / 2 - 2} width={sz + 4} height={sz + 4} />
                 <image href={headUrl(nd?.uuid, 32, p.id)} x={-sz / 2} y={-sz / 2} width={sz} height={sz} />
