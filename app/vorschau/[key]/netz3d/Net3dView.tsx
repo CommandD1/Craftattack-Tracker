@@ -209,6 +209,41 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
     const skin = data.nodes.map((nd) => load(`skin:${nd.id}`, `/api/skintex/${encodeURIComponent(nd.id)}?u=${encodeURIComponent(nd.uuid)}`));
     if (heads3d.current === undefined) heads3d.current = glCanvas.current ? HeadRenderer.create(glCanvas.current) : null;
     const gl = heads3d.current;
+    // Aura je Farbe einmal als Bild (weicher Verlauf), dann nur noch skaliert zeichnen
+    const auras = new Map<string, HTMLCanvasElement>();
+    const auraOf = (color: string) => {
+      let a = auras.get(color);
+      if (!a) {
+        a = document.createElement("canvas");
+        a.width = a.height = 128;
+        const actx = a.getContext("2d")!;
+        const grad = actx.createRadialGradient(64, 64, 64 * 0.15, 64, 64, 64);
+        grad.addColorStop(0, color);
+        grad.addColorStop(0.45, color);
+        grad.addColorStop(1, "transparent");
+        actx.fillStyle = grad;
+        actx.fillRect(0, 0, 128, 128);
+        auras.set(color, a);
+      }
+      return a;
+    };
+    // Blick zur stärksten Verbindung (Kanten sind nach Stärke sortiert: die erste je Spieler)
+    const look = data.nodes.map(() => ({ yaw: 0, pitch: 0 }));
+    const seen = new Set<number>();
+    for (const [a, b] of data.edges)
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ]) {
+        if (seen.has(x)) continue;
+        seen.add(x);
+        const dx = P[y][0] - P[x][0];
+        const dy = P[y][1] - P[x][1];
+        const dz = P[y][2] - P[x][2];
+        const len = Math.hypot(dx, dy, dz) || 1;
+        // Gesicht (−z) nach (dx, dy, dz) drehen; Nicken begrenzt wie bei Minecraft-Köpfen
+        look[x] = { yaw: Math.atan2(-dx, -dz), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(dy / len))) };
+      }
     const neighbours = data.nodes.map(() => new Set<number>());
     for (const [a, b] of data.edges) {
       neighbours[a].add(b);
@@ -310,19 +345,17 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         const hb = nd.role === "anfuehrer" ? 13 : nd.role === "kern" ? 11 : 9;
         const r = hb * 1.45 * p.s;
         ctx.globalAlpha = active(p.i) ? 1 : 0.15;
-        // Gruppenfarbe als Scheibe hinter dem Kopf
-        ctx.fillStyle = nd.g >= 0 ? groupCol[nd.g] : "rgba(255,255,255,0.35)";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.i === o.hover || p.i === o.focus) {
-          ctx.strokeStyle = "#fff";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
+        // Aura in der Gruppenfarbe: weiches Leuchten um den Kopf, beim Überfahren/Auswählen heller und größer
+        const lit = p.i === o.hover || p.i === o.focus;
+        const ar = r * (lit ? 2.1 : 1.7);
+        const base = ctx.globalAlpha;
+        ctx.globalAlpha = base * (lit ? 0.95 : nd.g >= 0 ? 0.6 : 0.25);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(auraOf(nd.g >= 0 ? groupCol[nd.g] : "#ffffff"), p.x - ar, p.y - ar, ar * 2, ar * 2);
+        ctx.globalAlpha = base;
         if (gl?.has(nd.id, skin[p.i])) {
           // 3D-Kopf in WebGL; Kopf-Kante (8 Skin-Pixel) = 2·hb Welt-Einheiten
-          inst.push({ id: nd.id, pos: P[p.i], scale: hb / 4, dim: active(p.i) ? 0 : 0.8 });
+          inst.push({ id: nd.id, pos: P[p.i], scale: hb / 4, dim: active(p.i) ? 0 : 0.8, ...look[p.i] });
         } else {
           const size = hb * 2 * p.s;
           const h = img[p.i];
