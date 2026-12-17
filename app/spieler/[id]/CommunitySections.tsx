@@ -20,6 +20,7 @@ import { HowLink } from "@/components/HowLink";
 import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { ScopeToggle } from "@/app/spieler/[id]/ScopeToggle";
 import { closeness, distancesFrom } from "@/lib/community/network";
+import { DEFAULT_WEIGHTS, KIND_INFO, weigh, type LinkKind } from "@/lib/community/connectionWeights";
 import { ROLE_LABEL } from "@/lib/community/groups";
 import { EmptySection, type Params, ctxFor, scopeFrom, shortDate } from "./context";
 
@@ -133,6 +134,9 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
   const g = analysis.groups[analysis.groupOf.get(id) ?? -1];
   const me = g?.members.find((m) => m.id === id);
   const members = g ? [...g.members].sort((a, b) => b.rank - a.rank) : [];
+  const best = strongestOf(edges);
+  const mine = best.get(id);
+  const mutual = mine ? best.get(mine.to)?.to === id : false;
   const recs = shelf.recommends.get(id) ?? [];
   const recBy = shelf.recommendedBy.get(id) ?? [];
   const shelfHeads = (list: string[], other: string[]) => (
@@ -158,10 +162,33 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
           <Link className="btn btn--small" data-tone="white" href={`/verbindungen?ansicht=distanz&spieler=${encodeURIComponent(id)}${scope === "alles" ? "&ca=alle" : ""}`}>
             Ringe ansehen
           </Link>
+          <Link className="btn btn--small" data-tone="white" href={`/verbindungen?ansicht=baum&spieler=${encodeURIComponent(id)}${scope === "alles" ? "&ca=alle" : ""}`}>
+            Baum ansehen
+          </Link>
           </>
         }
       >
         <div className="pnet">
+          {mine && (
+            <div className="box pnet__best" data-tone="white" style={{ "--kind": KIND_INFO[mine.kind].color } as React.CSSProperties}>
+              <h3 className="eyebrow">
+                Stärkste Verbindung{" "}
+                <Explain>Der Spieler mit den meisten Punkten zusammen (Standard-Gewichte). ↔: beide sind füreinander die stärkste Verbindung.</Explain>
+              </h3>
+              <p className="pnet__bestrow">
+                <Head id={id} uuid={byId.get(id)?.uuid} name={name(id)} size={28} src={32} decorative />
+                <span className="pnet__arrow" title={mutual ? "Gegenseitig am stärksten" : `Für ${name(mine.to)} ist jemand anderes stärker`}>
+                  {mutual ? "↔" : "→"}
+                </span>
+                <Link href={playerHref(mine.to)}>
+                  <Head id={mine.to} uuid={byId.get(mine.to)?.uuid} name={name(mine.to)} size={28} src={32} decorative /> <span>{name(mine.to)}</span>
+                </Link>
+              </p>
+              <p className="muted num">
+                {num(Math.round(mine.weight))} Punkte · meist {KIND_INFO[mine.kind].label}
+              </p>
+            </div>
+          )}
           <div className="box" data-tone="white">
             <h3 className="eyebrow">
               Am nächsten{" "}
@@ -369,4 +396,25 @@ export async function CostreamSection({ params }: { params: Params }) {
       </Fold>
     </Section>
   );
+}
+
+/**
+ * Stärkste Verbindung je Spieler (Standard-Gewichte); bei Gleichstand entscheidet der Paar-Schlüssel, wie im Baum
+ * auf /verbindungen (TreeView.tsx), damit beide dasselbe zeigen.
+ */
+function strongestOf(edges: Parameters<typeof weigh>[0][]) {
+  const best = new Map<string, { to: string; weight: number; kind: LinkKind; key: string }>();
+  for (const e of edges) {
+    const { weight, kind } = weigh(e, DEFAULT_WEIGHTS);
+    if (weight <= 0) continue;
+    const key = e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`;
+    for (const [x, y] of [
+      [e.a, e.b],
+      [e.b, e.a],
+    ]) {
+      const cur = best.get(x);
+      if (!cur || weight > cur.weight || (weight === cur.weight && key > cur.key)) best.set(x, { to: y, weight, kind, key });
+    }
+  }
+  return best;
 }

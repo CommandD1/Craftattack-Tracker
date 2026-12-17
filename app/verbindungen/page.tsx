@@ -1,4 +1,6 @@
 import { PageHead } from "@/components/PageHead";
+import "./netz3d.css";
+import "./baum.css";
 import { Section } from "@/components/Section";
 import { Explain } from "@/components/Explain";
 import { Library, MessageCircle, MessagesSquare, Mic, Rocket, Type } from "lucide-react";
@@ -30,7 +32,7 @@ import { caModeOf } from "@/lib/players/onlineSpans";
 
 export const metadata: Metadata = {
   title: "Verbindungen",
-  description: "Wer auf CraftAttack 14 mit wem verbunden ist: Raids, geteilte Chats, Voicechat, Namen im Titel, Chat-Nachrichten und Twitch-Regal als Netz, nach Nähe und in Gruppen.",
+  description: "Wer auf CraftAttack 14 mit wem verbunden ist: Raids, geteilte Chats, Voicechat, Namen im Titel, Chat-Nachrichten und Twitch-Regal als Netz, nach Nähe, in Gruppen, als Baum und in 3D.",
 };
 
 
@@ -50,14 +52,14 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
   const ca = caModeOf(sp);
   const [all, cur] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca)]);
   // Frühere Ansichten: „naehe“ heißt jetzt Distanz, „gruppen“ ist das Netz mit eingeschalteten Gruppen
-  const view: CommunityView = sp.ansicht === "distanz" || sp.ansicht === "naehe" ? "distanz" : "netz";
+  const view: CommunityView = sp.ansicht === "distanz" || sp.ansicht === "naehe" ? "distanz" : sp.ansicht === "baum" || sp.ansicht === "3d" ? sp.ansicht : "netz";
   const groups = sp.gruppen === "1" || sp.ansicht === "gruppen" ? true : sp.gruppen === "0" ? false : null;
   const focus = typeof sp.spieler === "string" && all.nodes.some((n) => n.id === sp.spieler) ? sp.spieler : "";
 
   return (
     <>
       <PageHead eyebrow="Community" title="Verbindungen" tone="amethyst">
-        <p className="lead">Wer mit wem verbunden ist – als Netz oder nach Distanz.</p>
+        <p className="lead">Wer mit wem verbunden ist – als Netz, nach Distanz, als Baum oder in 3D.</p>
         <ul className="lead-kinds" aria-label="Was als Verbindung zählt">
           <li title="Raids von einem Stream in den anderen">
             <Rocket size={16} aria-hidden /> Raids

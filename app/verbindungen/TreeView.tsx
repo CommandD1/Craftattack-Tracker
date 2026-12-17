@@ -6,7 +6,7 @@ import type { LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 
 /**
- * Baumgraphen (Vorschau): dieselben gefilterten Verbindungen wie auf /verbindungen (Zeitraum, Daten, Verteilung,
+ * Baum: dieselben gefilterten Verbindungen wie auf /verbindungen (Zeitraum, Daten, Verteilung,
  * Filter aus der Seitenleiste), aber ohne Gruppen und nur mit den stärksten Verbindungen.
  * - „Stärkste Verbindung“: jeder Spieler hängt an seinem stärksten Partner. Das ergibt mehrere Bäume; die Wurzel
  *   ist jeweils ein Paar, das sich gegenseitig am stärksten verbunden ist (ein Kreis aus zwei). Beide stehen oben

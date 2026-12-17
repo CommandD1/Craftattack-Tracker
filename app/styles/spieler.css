@@ -937,6 +937,27 @@ a.rankboard__now {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   align-items: start;
 }
+.pnet__best {
+  border-left: 6px solid var(--kind);
+}
+.pnet__bestrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+.pnet__bestrow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.pnet__arrow {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--kind);
+}
 .pnet__near {
   margin: 8px 0 0;
   padding: 0;
