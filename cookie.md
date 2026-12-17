@@ -70,7 +70,7 @@ erforderlich im Sinne von § 25 Abs. 2 Nr. 2 TDDDG. Übersicht: https://develope
 - **YouTube-Vorschaubilder** (bisher nur auf den versteckten Seiten `/vorschau/<key>/youtube-pruefung`, `/fan-pruefung` und `/short-clips`; dort auch die drei automatischen Standbilder `?f=sd1|sd2|sd3`) laden über
   den eigenen Server (`/api/yt-thumb/<id>`), der sie bei `i.ytimg.com` holt. Der Browser verbindet sich dabei nicht mit
   YouTube.
-- **Spielerköpfe und Skins** laden über den eigenen Server (`/api/head`, `/api/skin`), der sie bei craftattack.one,
+- **Spielerköpfe und Skins** laden über den eigenen Server (`/api/head`, `/api/skin`, `/api/skintex`), der sie bei craftattack.one,
   mc-heads.net oder minotar.net holt. Der Browser des Besuchers verbindet sich dabei nicht mit diesen Diensten.
 - **Schriften** liegen auf dem eigenen Server (`public/fonts`), keine Google Fonts.
 - **Links** zu Twitch, GitHub, craftattack.one usw. sind normale Links; erst ein Klick verbindet mit dem Dienst.

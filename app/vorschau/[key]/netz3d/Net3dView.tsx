@@ -24,6 +24,23 @@ const KIND_VAR: Record<LinkKind, string> = {
   shelf: "--pink",
 };
 
+/**
+ * Seiten des Kopfes in der 64×64-Skin-Textur: [u, v, Ecke oben links, oben rechts, unten links] in Einheiten der
+ * halben Kantenlänge, Würfel-Koordinaten wie die Kamera (x rechts, y unten, z vom Betrachter weg; Gesicht bei z = −1).
+ * Jede Ecke von außen gesehen, damit die Fläche im Bild positiv umläuft, wenn sie sichtbar ist. Die zweite Ebene
+ * (Hut) liegt bei u + 32.
+ */
+const FACES: [number, number, V3, V3, V3][] = [
+  [8, 8, [-1, -1, -1], [1, -1, -1], [-1, 1, -1]], // Gesicht
+  [24, 8, [1, -1, 1], [-1, -1, 1], [1, 1, 1]], // Hinterkopf
+  [0, 8, [-1, -1, 1], [-1, -1, -1], [-1, 1, 1]], // rechte Seite des Spielers (im Bild links)
+  [16, 8, [1, -1, -1], [1, -1, 1], [1, 1, -1]], // linke Seite des Spielers
+  [8, 0, [-1, -1, 1], [1, -1, 1], [-1, -1, -1]], // oben
+  [16, 0, [-1, 1, -1], [1, 1, -1], [-1, 1, 1]], // unten
+];
+/** Die zweite Ebene ist in Minecraft um einen halben Pixel je Seite größer */
+const HAT = 9 / 8;
+
 interface Input {
   nodes: { id: string; name: string; uuid: string; g: number; role: Role | null }[];
   groups: { color: string; leader: string; size: number }[];
@@ -191,14 +208,24 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
     const ink = col("--ink") || "#1a1418";
     const maxW = Math.max(1, ...data.edges.map((e) => e[2]));
     const P = data.nodes.map((nd) => pos.get(nd.id) ?? ([0, 0, 0] as V3));
-    const img = data.nodes.map((nd) => {
-      let h = heads.current.get(nd.id);
+    const load = (key: string, src: string) => {
+      let h = heads.current.get(key);
       if (!h) {
         h = new Image();
-        h.src = headUrl(nd.uuid, 64, nd.id);
-        heads.current.set(nd.id, h);
+        h.src = src;
+        heads.current.set(key, h);
       }
       return h;
+    };
+    // flacher Kopf, bis die Skin-Textur da ist (oder wenn sie fehlt)
+    const img = data.nodes.map((nd) => load(nd.id, headUrl(nd.uuid, 64, nd.id)));
+    const skin = data.nodes.map((nd) => load(`skin:${nd.id}`, `/api/skintex/${encodeURIComponent(nd.id)}?u=${encodeURIComponent(nd.uuid)}`));
+    // Blickrichtung je Kopf (Gieren, Nicken), weich nachgeführt; leichte feste Drehung je Spieler, damit man Seiten sieht
+    const look = data.nodes.map(() => [0, 0.3]);
+    const turn = data.nodes.map((nd) => {
+      let h = 0;
+      for (const ch of nd.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return ((h % 2 ? 1 : -1) * (0.35 + ((h >>> 1) % 100) / 400));
     });
     const neighbours = data.nodes.map(() => new Set<number>());
     for (const [a, b] of data.edges) {
@@ -234,7 +261,12 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         const y2 = q[1] * cp - z1 * sp;
         const z2 = q[1] * sp + z1 * cp;
         const s = fl / Math.max(1, z2 + v.dist);
-        return { x: W / 2 + x1 * s, y: H / 2 + y2 * s, s, z: z2 };
+        return { x: W / 2 + x1 * s, y: H / 2 + y2 * s, s, z: z2, cx: x1, cy: y2 };
+      };
+      /** Punkt in Kamera-Koordinaten aufs Bild */
+      const toScreen = (x: number, y: number, z: number) => {
+        const s = fl / Math.max(1, z + v.dist);
+        return { x: W / 2 + x * s, y: H / 2 + y * s };
       };
       const pts = P.map(proj);
       const unit = v.dist / fl;
@@ -292,30 +324,83 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         ctx.globalAlpha = 1;
       }
 
-      // Köpfe von hinten nach vorn
+      // Köpfe als Würfel von hinten nach vorn
       const order = pts.map((p, i) => ({ ...p, i })).sort((a, b) => b.z - a.z);
       const hit: { x: number; y: number; r: number; i: number }[] = [];
       ctx.imageSmoothingEnabled = false;
+      const face = (tex: HTMLImageElement, u: number, vv: number, a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) => {
+        // Textur-Ausschnitt 8×8 affin auf das Parallelogramm a–b–c (bei kleinen Köpfen kaum von echter Perspektive zu unterscheiden)
+        ctx.setTransform((dpr * (b.x - a.x)) / 8, (dpr * (b.y - a.y)) / 8, (dpr * (c.x - a.x)) / 8, (dpr * (c.y - a.y)) / 8, dpr * a.x, dpr * a.y);
+        ctx.drawImage(tex, u, vv, 8, 8, -0.04, -0.04, 8.08, 8.08);
+      };
+      const fp = o.focus !== null ? pts[o.focus] : null;
       for (const p of order) {
         const nd = data.nodes[p.i];
-        const size = Math.max(6, (nd.role === "anfuehrer" ? 30 : nd.role === "kern" ? 24 : 20) * p.s * unit);
+        const hb = nd.role === "anfuehrer" ? 13 : nd.role === "kern" ? 11 : 9;
+        const r = hb * 1.45 * p.s;
         ctx.globalAlpha = active(p.i) ? 1 : 0.15;
-        const x = p.x - size / 2;
-        const y = p.y - size / 2;
-        ctx.fillStyle = nd.g >= 0 ? groupCol[nd.g] : "#bbb";
-        ctx.fillRect(x - 2, y - 2, size + 4, size + 4);
-        const h = img[p.i];
-        if (h.complete && h.naturalWidth) ctx.drawImage(h, x, y, size, size);
-        else {
-          ctx.fillStyle = ink;
-          ctx.fillRect(x, y, size, size);
-        }
+        // Gruppenfarbe als Scheibe hinter dem Kopf
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = nd.g >= 0 ? groupCol[nd.g] : "rgba(255,255,255,0.35)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
         if (p.i === o.hover || p.i === o.focus) {
           ctx.strokeStyle = "#fff";
           ctx.lineWidth = 2;
-          ctx.strokeRect(x - 4, y - 4, size + 8, size + 8);
+          ctx.stroke();
         }
-        hit.push({ x: p.x, y: p.y, r: size / 2 + 3, i: p.i });
+        const tex = skin[p.i];
+        if (tex.complete && tex.naturalWidth >= 64) {
+          // Blickziel: der gewählte Spieler (für seine Verbindungen), sonst die Kamera mit fester Drehung
+          let dx = -p.cx;
+          let dy = -p.cy;
+          let dz = -v.dist - p.z;
+          let extra = turn[p.i];
+          if (fp && p.i !== o.focus && neighbours[o.focus!].has(p.i)) {
+            dx = fp.cx - p.cx;
+            dy = fp.cy - p.cy;
+            dz = fp.z - p.z;
+            extra = 0;
+          }
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const want = [Math.atan2(-dx, -dz) + extra, Math.max(-0.8, Math.min(0.8, Math.asin(dy / len))) + (extra ? 0.3 : 0)];
+          const lk = look[p.i];
+          lk[0] += (want[0] - lk[0]) * 0.12;
+          lk[1] += (want[1] - lk[1]) * 0.12;
+          const [cyw, syw, cpt, spt] = [Math.cos(lk[0]), Math.sin(lk[0]), Math.cos(lk[1]), Math.sin(lk[1])];
+          // Drehung: erst nicken (um x), dann gieren (um y)
+          const corner = (q: V3, k: number) => {
+            const x = q[0] * hb * k;
+            const y0 = q[1] * hb * k;
+            const z0 = q[2] * hb * k;
+            const y = y0 * cpt - z0 * spt;
+            const z1 = y0 * spt + z0 * cpt;
+            return toScreen(p.cx + x * cyw + z1 * syw, p.cy + y, p.z - x * syw + z1 * cyw);
+          };
+          const sides = (k: number) =>
+            FACES.map(([u, vv, a, b, c]) => {
+              const A = corner(a, k);
+              const B = corner(b, k);
+              const C = corner(c, k);
+              return { u, vv, A, B, C, front: (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) > 0 };
+            });
+          const hat = sides(HAT);
+          // Innenseiten der Hut-Ebene, dann der Kopf, dann die Hut-Ebene außen
+          for (const f of hat) if (!f.front) face(tex, f.u + 32, f.vv, f.A, f.B, f.C);
+          for (const f of sides(1)) if (f.front) face(tex, f.u, f.vv, f.A, f.B, f.C);
+          for (const f of hat) if (f.front) face(tex, f.u + 32, f.vv, f.A, f.B, f.C);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        } else {
+          const size = hb * 2 * p.s;
+          const h = img[p.i];
+          if (h.complete && h.naturalWidth) ctx.drawImage(h, p.x - size / 2, p.y - size / 2, size, size);
+          else {
+            ctx.fillStyle = ink;
+            ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
+          }
+        }
+        hit.push({ x: p.x, y: p.y, r, i: p.i });
       }
       ctx.globalAlpha = 1;
       projected.current = hit.reverse();
