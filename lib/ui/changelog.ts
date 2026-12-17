@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "17.12.",
+    title: "Baum und 3D bei Verbindungen",
+    text: "Zwei neue Ansichten: der Baum zeigt nur die stärksten Verbindungen (wer an wem hängt), 3D das ganze Netz mit Minecraft-Köpfen zum Drehen. Im Profil steht jetzt die stärkste Verbindung.",
+    href: "/verbindungen?ansicht=baum",
+  },
+  {
     date: "16.12.",
     title: "Twitch-Regal",
     text: "Wer wen auf seiner Twitch-Startseite empfiehlt: Rangliste auf Twitch, im Profil und als starke Verbindung im Netz (eigener Regler).",

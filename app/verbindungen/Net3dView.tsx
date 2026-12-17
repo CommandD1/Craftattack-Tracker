@@ -7,7 +7,7 @@ import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 import { HeadRenderer, type HeadInstance } from "./headsGl";
 
 /**
- * Netz in 3D (Vorschau): dieselben gefilterten Verbindungen und Gruppen wie die Netz-Ansicht von /verbindungen
+ * Netz in 3D: dieselben gefilterten Verbindungen und Gruppen wie die Netz-Ansicht von /verbindungen
  * (Zeitraum, Verteilung, Filter, Gruppen aus der Seitenleiste), als drehbarer Raum. Canvas 2D mit Perspektive,
  * ohne 3D-Bibliothek. Die Anordnung rechnet der Browser; bei geänderten Einstellungen startet sie von der vorigen aus.
  */
