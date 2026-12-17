@@ -4,6 +4,7 @@ import { headUrl, num } from "@/lib/ui/format";
 import { ROLE_LABEL, type Role } from "@/lib/community/groups";
 import type { LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
+import { HeadRenderer, type HeadInstance } from "./headsGl";
 
 /**
  * Netz in 3D (Vorschau): dieselben gefilterten Verbindungen und Gruppen wie die Netz-Ansicht von /verbindungen
@@ -23,132 +24,6 @@ const KIND_VAR: Record<LinkKind, string> = {
   msgs: "--gold",
   shelf: "--pink",
 };
-
-/** Größe der vorgerechneten Kopf-Bilder in Pixeln und abgebildeter Ausschnitt in Skin-Pixeln */
-const SPRITE = 112;
-const EXTENT = 15.5;
-
-/**
- * Kopf als festes 3D-Bild aus der 64×64-Skin-Textur, per Raycasting durch ein Voxel-Modell (keine Nähte zwischen
- * Flächen). Kopf = 8×8×8 Voxel, Koordinaten x rechts (vom Betrachter, der das Gesicht ansieht), y unten, z vom
- * Gesicht nach hinten. Die zweite Ebene steht wie bei „3D Skin Layers“ als eigene Voxel einen Pixel vom Kopf ab.
- * Blick schräg von vorn links oben: Gesicht, rechte Seite des Spielers und Oberseite sind zu sehen.
- */
-function renderHead(tex: HTMLImageElement): HTMLCanvasElement | null {
-  const src = document.createElement("canvas");
-  src.width = 64;
-  src.height = 64;
-  const sctx = src.getContext("2d", { willReadFrequently: true });
-  if (!sctx) return null;
-  sctx.drawImage(tex, 0, 0);
-  const px = sctx.getImageData(0, 0, 64, 64).data;
-  const at = (u: number, v: number) => (v * 64 + u) * 4;
-  // Alte Skins haben teils eine voll deckende, einfarbige Hut-Ebene: dann wie Minecraft ohne zweite Ebene
-  let hatOn = false;
-  for (let v = 0; v < 16 && !hatOn; v++)
-    for (let u = 32; u < 64 && !hatOn; u++) {
-      if ((v < 8 && (u < 40 || u >= 56)) || px[at(u, v) + 3] < 255) {
-        if (!(v < 8 && (u < 40 || u >= 56))) hatOn = true;
-        continue;
-      }
-      const a = at(u, v);
-      const b = at(40, 8);
-      if (px[a] !== px[b] || px[a + 1] !== px[b + 1] || px[a + 2] !== px[b + 2]) hatOn = true;
-    }
-  // Voxel-Gitter von −1 bis 8 je Achse: innen der Kopf, außen die Hut-Voxel
-  const G = 10;
-  const hat = new Int32Array(G * G * G).fill(-1);
-  const vi = (x: number, y: number, z: number) => ((x + 1) * G + (y + 1)) * G + (z + 1);
-  if (hatOn)
-    for (let a = 0; a < 8; a++)
-      for (let b = 0; b < 8; b++) {
-        const put = (u: number, v: number, x: number, y: number, z: number) => {
-          if (px[at(u, v) + 3] >= 128) hat[vi(x, y, z)] = at(u, v);
-        };
-        put(40 + a, 8 + b, a, b, -1); // Gesicht
-        put(56 + 7 - a, 8 + b, a, b, 8); // hinten
-        put(32 + 7 - a, 8 + b, -1, b, a); // rechte Seite des Spielers (x = −1)
-        put(48 + a, 8 + b, 8, b, a); // linke Seite
-        put(40 + a, 7 - b, a, -1, b); // oben
-        put(48 + a, b, a, 8, b); // unten
-      }
-  // Farbe einer Kopf-Fläche nach ihrer Normale (Achse, Vorzeichen)
-  const baseAt = (x: number, y: number, z: number, axis: number, sign: number) => {
-    if (axis === 2) return sign < 0 ? at(8 + x, 8 + y) : at(24 + 7 - x, 8 + y);
-    if (axis === 0) return sign < 0 ? at(7 - z, 8 + y) : at(16 + z, 8 + y);
-    return sign < 0 ? at(8 + x, 7 - z) : at(16 + x, z);
-  };
-  const SHADE = [0.78, 1, 0.9]; // je Achse der getroffenen Fläche: Seite, oben/unten, vorn/hinten
-  // Blickrichtung (vom Auge in die Szene), Bild-rechts und Bild-unten
-  const d = [0.5, 0.42, 1];
-  const dl = Math.hypot(d[0], d[1], d[2]);
-  for (let k = 0; k < 3; k++) d[k] /= dl;
-  const rl = Math.hypot(d[2], d[0]);
-  const r = [d[2] / rl, 0, -d[0] / rl];
-  const dn = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];
-  const out = document.createElement("canvas");
-  out.width = SPRITE;
-  out.height = SPRITE;
-  const octx = out.getContext("2d");
-  if (!octx) return null;
-  const img = octx.createImageData(SPRITE, SPRITE);
-  const o = img.data;
-  const inv = d.map((q) => (q === 0 ? 1e9 : 1 / q));
-  for (let py = 0; py < SPRITE; py++)
-    for (let pxl = 0; pxl < SPRITE; pxl++) {
-      const sx = ((pxl + 0.5) / SPRITE - 0.5) * EXTENT;
-      const sy = ((py + 0.5) / SPRITE - 0.5) * EXTENT;
-      const pos = [4 + r[0] * sx + dn[0] * sy - d[0] * 30, 4 + r[1] * sx + dn[1] * sy - d[1] * 30, 4 + r[2] * sx + dn[2] * sy - d[2] * 30];
-      // Eintritt in den Würfel −1 … 9
-      let t0 = 0;
-      let t1 = 1e9;
-      for (let k = 0; k < 3; k++) {
-        const a = (-1 - pos[k]) * inv[k];
-        const b = (9 - pos[k]) * inv[k];
-        t0 = Math.max(t0, Math.min(a, b));
-        t1 = Math.min(t1, Math.max(a, b));
-      }
-      if (t0 > t1) continue;
-      // Gitterschritte (Amanatides & Woo)
-      const p0 = [pos[0] + d[0] * (t0 + 1e-6), pos[1] + d[1] * (t0 + 1e-6), pos[2] + d[2] * (t0 + 1e-6)];
-      const cell = p0.map((q) => Math.min(8, Math.max(-1, Math.floor(q))));
-      const step = d.map((q) => (q > 0 ? 1 : -1));
-      const tMax = [0, 1, 2].map((k) => ((d[k] > 0 ? cell[k] + 1 : cell[k]) - p0[k]) * inv[k]);
-      const tDelta = inv.map((q) => Math.abs(q));
-      // Achse der Fläche, durch die der Strahl in die aktuelle Zelle kam
-      let axis = 0;
-      let best = -1e9;
-      for (let k = 0; k < 3; k++) {
-        const a = (-1 - pos[k]) * inv[k];
-        const b = (9 - pos[k]) * inv[k];
-        if (Math.min(a, b) > best) {
-          best = Math.min(a, b);
-          axis = k;
-        }
-      }
-      for (let n = 0; n < 40; n++) {
-        const [x, y, z] = cell;
-        if (x < -1 || y < -1 || z < -1 || x > 8 || y > 8 || z > 8) break;
-        let c = -1;
-        if (x >= 0 && y >= 0 && z >= 0 && x < 8 && y < 8 && z < 8) c = baseAt(x, y, z, axis, -step[axis]); // Normale der Fläche zeigt dem Strahl entgegen
-        else c = hat[vi(x, y, z)];
-        if (c >= 0) {
-          const f = SHADE[axis];
-          const q = (py * SPRITE + pxl) * 4;
-          o[q] = px[c] * f;
-          o[q + 1] = px[c + 1] * f;
-          o[q + 2] = px[c + 2] * f;
-          o[q + 3] = 255;
-          break;
-        }
-        axis = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
-        cell[axis] += step[axis];
-        tMax[axis] += tDelta[axis];
-      }
-    }
-  octx.putImageData(img, 0, 0);
-  return out;
-}
 
 interface Input {
   nodes: { id: string; name: string; uuid: string; g: number; role: Role | null }[];
@@ -278,13 +153,14 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
   const focus = focusIx >= 0 ? focusIx : null;
   const groupSel = group !== null && group < data.groups.length ? group : null;
 
-  const view = useRef({ yaw: 0.6, pitch: -0.25, dist: 0, drag: null as null | { x: number; y: number; moved: boolean } });
+  const view = useRef({ yaw: Math.PI + 0.6, pitch: 0.3, dist: 0, drag: null as null | { x: number; y: number; moved: boolean } });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
   const projected = useRef<{ x: number; y: number; r: number; i: number }[]>([]);
   const heads = useRef(new Map<string, HTMLImageElement>());
-  /** Vorgerechnete 3D-Köpfe je Spieler (bleiben beim Ändern der Einstellungen erhalten) */
-  const sprites = useRef(new Map<string, HTMLCanvasElement>());
+  /** Köpfe in WebGL über dem Canvas (null = kein WebGL 2, dann flache Köpfe im Canvas) */
+  const glCanvas = useRef<HTMLCanvasElement>(null);
+  const heads3d = useRef<HeadRenderer | null | undefined>(undefined);
   const opts = useRef({ focus, group: groupSel, showLines, spin, hover: null as number | null });
   useEffect(() => {
     opts.current = { focus, group: groupSel, showLines, spin, hover: hover?.i ?? null };
@@ -331,7 +207,8 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
     // flacher Kopf, bis die Skin-Textur da ist (oder wenn sie fehlt)
     const img = data.nodes.map((nd) => load(nd.id, headUrl(nd.uuid, 64, nd.id)));
     const skin = data.nodes.map((nd) => load(`skin:${nd.id}`, `/api/skintex/${encodeURIComponent(nd.id)}?u=${encodeURIComponent(nd.uuid)}`));
-    const sprite = data.nodes.map((nd) => sprites.current.get(nd.id) ?? null);
+    if (heads3d.current === undefined) heads3d.current = glCanvas.current ? HeadRenderer.create(glCanvas.current) : null;
+    const gl = heads3d.current;
     const neighbours = data.nodes.map(() => new Set<number>());
     for (const [a, b] of data.edges) {
       neighbours[a].add(b);
@@ -424,22 +301,10 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         ctx.globalAlpha = 1;
       }
 
-      // Fehlende 3D-Köpfe nach und nach rechnen (wenige je Bild, damit nichts ruckelt)
-      let budget = 4;
-      for (let i = 0; i < sprite.length && budget > 0; i++) {
-        const t = skin[i];
-        if (sprite[i] || !t.complete || t.naturalWidth < 64) continue;
-        budget--;
-        const sp = renderHead(t);
-        if (sp) {
-          sprite[i] = sp;
-          sprites.current.set(data.nodes[i].id, sp);
-        }
-      }
-
       // Köpfe von hinten nach vorn
       const order = pts.map((p, i) => ({ ...p, i })).sort((a, b) => b.z - a.z);
       const hit: { x: number; y: number; r: number; i: number }[] = [];
+      const inst: HeadInstance[] = [];
       for (const p of order) {
         const nd = data.nodes[p.i];
         const hb = nd.role === "anfuehrer" ? 13 : nd.role === "kern" ? 11 : 9;
@@ -455,12 +320,9 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
           ctx.lineWidth = 2;
           ctx.stroke();
         }
-        const sp = sprite[p.i];
-        if (sp) {
-          // Kopf-Kante (8 Skin-Pixel) = 2·hb Welt-Einheiten
-          const S = (EXTENT / 8) * 2 * hb * p.s;
-          ctx.imageSmoothingEnabled = S < SPRITE;
-          ctx.drawImage(sp, p.x - S / 2, p.y - S / 2, S, S);
+        if (gl?.has(nd.id, skin[p.i])) {
+          // 3D-Kopf in WebGL; Kopf-Kante (8 Skin-Pixel) = 2·hb Welt-Einheiten
+          inst.push({ id: nd.id, pos: P[p.i], scale: hb / 4, dim: active(p.i) ? 0 : 0.8 });
         } else {
           const size = hb * 2 * p.s;
           const h = img[p.i];
@@ -474,6 +336,7 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         hit.push({ x: p.x, y: p.y, r, i: p.i });
       }
       ctx.globalAlpha = 1;
+      gl?.draw(inst, { yaw: v.yaw, pitch: v.pitch, dist: v.dist, fl, W, H, dpr });
       projected.current = hit.reverse();
       raf = requestAnimationFrame(draw);
     };
@@ -522,6 +385,7 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         </span>
       </div>
       <div className="n3-stage">
+        <canvas ref={glCanvas} className="n3-gl" aria-hidden="true" />
         <canvas
           ref={canvas}
           className="n3-canvas"
