@@ -27,6 +27,8 @@ export interface PQOpt {
   uuid?: string;
   /** Echter Wert für die Auflösung */
   value?: string;
+  /** Vorschaubild (eigener Bild-Proxy, keine Drittanbieter im Browser) */
+  img?: string;
 }
 
 export interface PQ {
@@ -178,25 +180,38 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   }
   const db = await getDb();
   const [clips, raids] = await Promise.all([
-    db.query<{ title: string; views: number }>(`SELECT title, view_count AS views FROM twitch_clips WHERE on_server AND player = $1 ORDER BY view_count DESC LIMIT 20`, [id]).catch(() => ({ rows: [] })),
+    db.query<{ id: string; title: string; views: number; thumb: boolean; age: number }>(
+      `SELECT id, title, view_count AS views, thumbnail IS NOT NULL AS thumb, extract(epoch FROM now() - created_at)::float8 / 86400 AS age
+         FROM twitch_clips WHERE on_server AND player = $1 ORDER BY view_count DESC LIMIT 200`,
+      [id],
+    ).catch(() => ({ rows: [] })),
     db.query<{ src: string; target: string; n: number }>(
       `SELECT player AS src, meta->>'raidTargetPlayerId' AS target, count(*)::int AS n FROM events
         WHERE type = 'raid' AND player IS NOT NULL AND meta->>'raidTargetPlayerId' IS NOT NULL AND (player = $1 OR meta->>'raidTargetPlayerId' = $1) GROUP BY 1, 2`,
       [id],
     ).catch(() => ({ rows: [] })),
   ]);
-  if (clips.rows.length >= 4) {
-    const r = clips.rows.filter((c) => c.title.trim().length >= 4);
-    if (r.length >= 4 && r[0].views !== r[1].views)
-      pick.push({ kind: "clip", q: "Welcher deiner CraftAttack-Clips hat die meisten Aufrufe?", opts: [r[0], ...shuffle(r.slice(1, 10)).slice(0, 3)].map((c) => ({ label: `„${c.title.trim()}“`, value: `${num(c.views)} Aufrufe` })), more: "/twitch/clips" });
-  }
+  /** Meiste/wenigste Aufrufe mit Vorschaubild; „wenigste“ nur unter Dingen, die älter als eine Woche sind */
+  const views = (kind: string, what: string, items: { title: string; views: number; img?: string; age: number }[], more: string) => {
+    const r = items.filter((x) => x.title.trim().length >= 3).sort((a, b) => b.views - a.views);
+    const opt = (x: (typeof r)[number]): PQOpt => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe`, img: x.img });
+    if (r.length >= 4 && r[0].views > r[1].views)
+      pick.push({ kind: `${kind}-meiste`, q: `Welche${what} hat die meisten Aufrufe?`, opts: [r[0], ...shuffle(r.slice(1, 12)).slice(0, 3)].map(opt), more });
+    const old = r.filter((x) => x.age >= 7);
+    const low = old.at(-1);
+    if (old.length >= 4 && low && low.views < old.at(-2)!.views)
+      pick.push({ kind: `${kind}-wenigste`, q: `Welche${what} hat die wenigsten Aufrufe?`, opts: [low, ...shuffle(old.slice(-12, -1)).slice(0, 3)].map(opt), more });
+  };
+  views("clip", "r deiner CraftAttack-Clips", clips.rows.map((c) => ({ ...c, img: c.thumb ? `/api/clip-thumb/${encodeURIComponent(c.id)}` : undefined })), "/twitch/clips");
   top("raid-an", "Wen hast du am häufigsten geraidet?", raids.rows.filter((r) => r.src === id).map((r) => [r.target, r.n]), (v) => `${num(v)}×`, "/raids");
   top("raid-von", "Wer hat dich am häufigsten geraidet?", raids.rows.filter((r) => r.target === id).map((r) => [r.src, r.n]), (v) => `${num(v)}×`, "/raids");
   if (yt) {
-    const vids = yt.videos.filter((v) => v.player === id).sort((a, b) => Number(b.views) - Number(a.views));
-    guess("yt", "Wie oft wurden deine CraftAttack-Videos auf YouTube insgesamt angesehen?", vids.reduce((t, v) => t + Number(v.views), 0), "Aufrufe", "/youtube/videos");
-    if (vids.length >= 4 && vids[0].views !== vids[1].views)
-      pick.push({ kind: "video", q: "Welches deiner CraftAttack-Videos wurde am häufigsten angesehen?", opts: [vids[0], ...shuffle(vids.slice(1, 10)).slice(0, 3)].map((v) => ({ label: `„${v.title.trim()}“`, value: `${num(Number(v.views))} Aufrufe` })), more: "/youtube/videos" });
+    const mine = yt.videos.filter((v) => v.player === id);
+    const now = Math.max(...yt.videos.map((v) => v.at));
+    guess("yt", "Wie oft wurden deine CraftAttack-Videos auf YouTube insgesamt angesehen?", mine.reduce((t, v) => t + Number(v.views), 0), "Aufrufe", "/youtube/videos");
+    const item = (v: (typeof mine)[number]) => ({ title: v.title, views: Number(v.views), img: `/api/yt-thumb/${encodeURIComponent(v.id)}`, age: (now - v.at) / 86_400_000 });
+    views("video", "s deiner CraftAttack-Videos", mine.filter((v) => v.format !== "short").map(item), "/youtube/videos");
+    views("short", "r deiner CraftAttack-Shorts", mine.filter((v) => v.format === "short").map(item), "/youtube/videos");
   }
 
   // Mischung: alle Auswahlfragen (die „mit wem“-Fragen sind der Kern), mit Schätzfragen aufgefüllt, dann gemischt

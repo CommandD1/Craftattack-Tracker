@@ -195,13 +195,14 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
             )}
           </form>
         ) : (
-          <div className="qz-opts">
+          <div className={`qz-opts${q.opts!.some((o) => o.img) ? " has-img" : ""}`}>
             {orders[at].map((i) => {
               const o = q.opts![i];
               const state = open ? "" : i === 0 ? "is-right" : i === a.pick ? "is-wrong" : "is-dim";
               return (
                 <button key={i} type="button" className={`qz-opt ${state}`} disabled={!open} onClick={() => set({ pick: i, points: i === 0 ? 100 : 0 })}>
                   {o.id && <img src={head(o.id, o.uuid, 64)} alt="" width={40} height={40} />}
+                  {o.img && <img className="qz-opt__thumb" src={o.img} alt="" width={320} height={180} loading="lazy" />}
                   <span className="qz-opt__label">{o.label}</span>
                   {!open && o.value && <span className="qz-opt__value">{o.value}</span>}
                 </button>
