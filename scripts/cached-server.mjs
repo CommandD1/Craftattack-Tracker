@@ -584,6 +584,23 @@ function countHit(key, state) {
   c[state]++;
   hitsBy.set(k, c);
 }
+/**
+ * Schlüssel einer Anfrage: Adresse plus die Kopfzeilen aus VARY. Beim Vorabladen (Prefetch, Seitenteile) schickt der
+ * Browser die Seite mit, auf der er gerade ist (`Next-Url`), und Next.js leitet daraus auch `?_rsc=` ab. Die Antwort
+ * hängt davon nur bei abfangenden Routen („(.)“-Ordner) ab, die es hier nicht gibt. Ohne diese beiden Teile teilen sich
+ * alle Besucher eine Kopie je Zielseite; vorher traf der Cache beim Vorabladen nie (18.12.: 583 Renderings/h, 0 Treffer).
+ */
+function cacheKey(req, url) {
+  const pre = req.headers["next-router-prefetch"] !== undefined || req.headers["next-router-segment-prefetch"] !== undefined;
+  let u = url;
+  if (pre && u.includes("_rsc=")) {
+    const [path, query = ""] = u.split("?");
+    const rest = query.split("&").filter((kv) => kv && !kv.startsWith("_rsc="));
+    u = rest.length ? `${path}?${rest.join("&")}` : path;
+  }
+  return [req.headers.host ?? "", u, ...VARY.map((h) => (pre && h === "next-url" ? "" : (req.headers[h] ?? "")))].join("\n");
+}
+
 /** Wofür der Cache-Speicher draufgeht: je Art Einträge, MB, verschiedene Adressen, Treffer seit der letzten Meldung */
 function reportKinds() {
   const by = new Map();
@@ -842,7 +859,7 @@ const server = http.createServer(async (req, res) => {
   if ((req.method !== "GET" && req.method !== "HEAD") || BYPASS.some((r) => r.test(url))) return pass(req, res);
   if (isUnknown(url)) return sendNotFound(req, res);
   countVisit(req, url);
-  const key = [req.headers.host ?? "", url, ...VARY.map((h) => req.headers[h] ?? "")].join("\n");
+  const key = cacheKey(req, url);
   const hit = cache.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
   if (hit) {
