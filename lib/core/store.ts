@@ -306,9 +306,25 @@ export async function getState(): Promise<TrackerState> {
   return state;
 }
 
+/* Gefilterte Liste je Stand wiederverwenden: Der Filter lief bei jedem Seitenaufbau über alle Ereignisse, und alles
+   Weitere (VOD-Links, Chat-Links) konnte so nichts zwischenspeichern. Neu bei neuer Liste, anderer Länge oder nach 30 s
+   (Metadaten wie serverOnline ändern sich an Ort und Stelle). Aufrufer ändern die Liste nicht. */
+const eventsMemo = processShared("core/store:eventsMemo", () => ({ src: null as TrackerEvent[] | null, len: -1, at: 0, out: [] as TrackerEvent[] }));
+
 export async function getEvents(): Promise<TrackerEvent[]> {
   await ensureLoaded();
-  return g().events.filter(
+  const src = g().events;
+  const m = eventsMemo;
+  if (m.src === src && m.len === src.length && Date.now() - m.at < 30_000) return m.out;
+  m.out = filterVisible(src);
+  m.src = src;
+  m.len = src.length;
+  m.at = Date.now();
+  return m.out;
+}
+
+function filterVisible(events: TrackerEvent[]): TrackerEvent[] {
+  return events.filter(
     (event) =>
       event.type === "subscription_gift"
         ? event.meta?.serverOnline === true

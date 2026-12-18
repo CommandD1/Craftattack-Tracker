@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fold } from "@/components/Fold";
 import { ShowMore } from "@/components/ShowMore";
 import { craftFilter } from "@/lib/core/data";
-import { eventPlayers } from "@/lib/events/events";
+import { eventsOfPlayer } from "@/lib/events/events";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { thinHistory } from "@/lib/players/thinHistory";
 import { type TrackerEvent } from "@/lib/core/types";
@@ -106,9 +106,10 @@ async function loadTimeline({ params, searchParams }: { params: Params; searchPa
   // Verlauf: alles, woran der Spieler beteiligt ist – auch als Täter, Raid-Ziel, Schenker oder Kanal
   const isShown = await getFeedFilter();
   const inCa = scope === "ca" ? await craftFilter(events, state, now) : null;
-  const shown = events.filter((e) => eventPlayers(e).includes(id) && isShown(e) && (!inCa || inCa(e)));
-  // Sichtbar sind ohnehin nur die ersten (ShowMore); der Rest steht unter „Alle …“ in /ereignisse
-  const recent = [...shown].reverse().slice(0, 50);
+  const shown = eventsOfPlayer(events, id).filter((e) => isShown(e) && (!inCa || inCa(e)));
+  // Sichtbar sind ohnehin nur die ersten (ShowMore); der Rest steht unter „Alle …“ in /ereignisse. Jeder weitere
+  // Eintrag kostet Rechenzeit und Seitengröße, auch wenn ihn kaum jemand aufklappt.
+  const recent = [...shown].reverse().slice(0, 25);
   const getTimeState = await getPlayerEventTimeState({
     playerEvents: mine.filter((event) => event.player === id),
     displayEvents: recent,
@@ -277,7 +278,7 @@ function SessionListe({ v }: { v: TimelineView }) {
       ) : (
         <ShowMore height={640} label="Sessions">
         <ul className="sessions">
-          {phases.slice(0, 40).map((s) => {
+          {phases.slice(0, 20).map((s) => {
             const with_ = s.kind === "server" ? companionsOf(id, s.start, s.end, allSessions, now) : [];
             const shown = with_.slice(0, 8);
             const extra =

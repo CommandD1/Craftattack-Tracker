@@ -1,4 +1,4 @@
-import { isoDayFmt } from "../ui/dateFormats";
+import { berlinDay as dayOfMs } from "../core/berlin";
 import type { TrackerEvent } from "../core/types";
 
 /**
@@ -27,7 +27,8 @@ export interface DaySummary {
 }
 
 /** Kalendertag in Berlin als YYYY-MM-DD */
-export const berlinDay = (at: string | number) => isoDayFmt.format(new Date(at));
+/** Berliner Tag; je UTC-Stunde einmal formatiert (lief für jedes Ereignis des Spielers, mehrmals je Seitenaufbau) */
+export const berlinDay = (at: string | number) => dayOfMs(typeof at === "number" ? at : Date.parse(at));
 
 const MAX_HIGHLIGHTS = 6;
 

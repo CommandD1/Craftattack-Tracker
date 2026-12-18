@@ -430,8 +430,20 @@ export async function attachVods(
  * Nur für die Anzeige: die Ereignisse werden kopiert, nichts landet in der DB. Nach Stream-Ende
  * übernimmt `attachVods` mit dem VOD-Link.
  */
+/* Je Ereignis-Liste und Live-Stand nur einmal kopieren (sonst bei jedem Seitenaufbau alle Ereignisse) */
+const liveLinkMemo = new WeakMap<TrackerEvent[], { key: string; out: TrackerEvent[] }>();
+
 export function withLiveLinks(events: TrackerEvent[], liveNow: { player: string; since: string; login: string }[]): TrackerEvent[] {
   if (liveNow.length === 0) return events;
+  const key = liveNow.map((l) => `${l.player}|${l.since}|${l.login}`).join(",");
+  const hit = liveLinkMemo.get(events);
+  if (hit?.key === key) return hit.out;
+  const out = addLiveLinks(events, liveNow);
+  liveLinkMemo.set(events, { key, out });
+  return out;
+}
+
+function addLiveLinks(events: TrackerEvent[], liveNow: { player: string; since: string; login: string }[]): TrackerEvent[] {
   const since = new Map(liveNow.map((l) => [l.player, l]));
   return events.map((e) => {
     if (e.type !== "stream_start" || !e.player) return e;
