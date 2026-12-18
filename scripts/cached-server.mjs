@@ -568,9 +568,47 @@ function promote(entry) {
   botBytes -= entry.body.length;
 }
 
+/** Art einer Anfrage aus dem Schlüssel (Host, URL, VARY-Header): Seite, Navigation (RSC), Vorabladen, Segment */
+function kindOf(key) {
+  const [, , rsc, tree, prefetch, segment] = key.split("\n");
+  if (segment) return "segment";
+  if (prefetch) return "vorab";
+  if (rsc) return tree ? "rsc+baum" : "rsc";
+  return "html";
+}
+/** Treffer/Neu-Rendern je Art seit der letzten Meldung */
+const hitsBy = new Map();
+function countHit(key, state) {
+  const k = kindOf(key);
+  const c = hitsBy.get(k) ?? { HIT: 0, STALE: 0, MISS: 0 };
+  c[state]++;
+  hitsBy.set(k, c);
+}
+/** Wofür der Cache-Speicher draufgeht: je Art Einträge, MB, verschiedene Adressen, Treffer seit der letzten Meldung */
+function reportKinds() {
+  const by = new Map();
+  for (const [k, e] of cache) {
+    const kind = kindOf(k);
+    const b = by.get(kind) ?? { n: 0, bytes: 0, urls: new Set() };
+    b.n++;
+    b.bytes += e.body.length;
+    b.urls.add(k.split("\n")[1].split("?")[0]);
+    by.set(kind, b);
+  }
+  const kinds = new Set([...by.keys(), ...hitsBy.keys()]);
+  const parts = [...kinds].map((kind) => {
+    const b = by.get(kind) ?? { n: 0, bytes: 0, urls: new Set() };
+    const h = hitsBy.get(kind) ?? { HIT: 0, STALE: 0, MISS: 0 };
+    return `${kind} ${b.n} (${(b.bytes / 1048576).toFixed(1)} MB, ${b.urls.size} Pfade) Treffer ${h.HIT + h.STALE}/Neu ${h.MISS}`;
+  });
+  log(`Cache nach Art: ${parts.join(" · ")}`);
+  hitsBy.clear();
+}
+setTimeout(reportKinds, 20 * 60_000).unref();
 setInterval(() => {
   log(`Cache: ${cache.size} Seiten, ${Math.round(cachedBytes / 1048576)} MB (Crawler ${Math.round(botBytes / 1048576)} MB), verdrängt ${evicted} + ${evictedBot} Crawler-Seiten`);
   evicted = evictedBot = 0;
+  reportKinds();
 }, 3600_000).unref();
 
 function slot(bg = false) {
@@ -813,8 +851,10 @@ const server = http.createServer(async (req, res) => {
     cache.set(key, hit);
     if (isBrowser(req)) promote(hit);
     if (age >= FRESH_MS) render(key, req, true).catch(() => {});
+    countHit(key, age < FRESH_MS ? "HIT" : "STALE");
     return send(req, res, hit, age < FRESH_MS ? "HIT" : "STALE");
   }
+  countHit(key, "MISS");
   try {
     if (req.method === "GET" && isBrowser(req) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) await sendLive(req, res, key);
     else send(req, res, await render(key, req), "MISS");
