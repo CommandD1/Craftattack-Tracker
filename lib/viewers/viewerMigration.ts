@@ -1,4 +1,4 @@
-import { isoDayFmt } from "../ui/dateFormats";
+import { berlinHourOf as hourOfMs, dayKey } from "../core/days";
 import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
@@ -105,7 +105,7 @@ function hourBlock(min: number) {
   return v;
 }
 /** Berliner Kalendertag „YYYY-MM-DD“ */
-export const dayOf = (ms: number) => isoDayFmt.format(new Date(ms));
+export const dayOf = dayKey;
 
 /** Mitternacht (Berlin) eines Tages und des Folgetags in ms */
 export function dayBounds(day: string): [number, number] {
@@ -1036,7 +1036,38 @@ export interface StreamerSeason {
   lessCompetition: number | null;
 }
 
-const hourFmtSeason = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
+/** Für alle Streamer gleich, deshalb einmal je Datenstand (base) statt bei jedem Aufruf: Das Zählen ging über alle
+ *  Punkte aller Streams und kostete /vergleich spürbar Rechenzeit */
+const seasonCache = new WeakMap<Base, { marketDay: Map<string, { sum: number; n: number }>; liveCount: Map<number, number> }>();
+function seasonShared(base: Base) {
+  let r = seasonCache.get(base);
+  if (r) return r;
+  // Markt je Tag: Ø Zuschauer aller Streams 18–23 Uhr
+  const marketDay = new Map<string, { sum: number; n: number }>();
+  for (const [k, v] of totals(base)) {
+    const ms = k * 5 * 60_000;
+    const h = hourOfMs(ms);
+    if (h < 18 || h > 22) continue;
+    const d = dayOf(ms);
+    const c = marketDay.get(d) ?? { sum: 0, n: 0 };
+    c.sum += v;
+    c.n++;
+    marketDay.set(d, c);
+  }
+  // Andere live: je 5 Min die Zahl der Streams mit Punkt im Abschnitt
+  const liveCount = new Map<number, number>();
+  for (const sp of base.series.values()) {
+    let lastK = -1;
+    for (let i = 0; i < sp.t.length; i++) {
+      const k = Math.floor(sp.t[i] / 5);
+      if (k !== lastK) liveCount.set(k, (liveCount.get(k) ?? 0) + 1);
+      lastK = k;
+    }
+  }
+  r = { marketDay, liveCount };
+  seasonCache.set(base, r);
+  return r;
+}
 
 /** `caOnly`: nur Tage, an denen der Streamer auf CraftAttack live war */
 export async function getStreamerSeason(id: string, caOnly = false): Promise<StreamerSeason | null> {
@@ -1045,18 +1076,7 @@ export async function getStreamerSeason(id: string, caOnly = false): Promise<Str
   const s = base.series.get(id);
   if (!s || !s.t.length) return null;
   const tot = totals(base);
-  // Markt je Tag: Ø Zuschauer aller Streams 18–23 Uhr
-  const marketDay = new Map<string, { sum: number; n: number }>();
-  for (const [k, v] of tot) {
-    const ms = k * 5 * 60_000;
-    const h = Number(hourFmtSeason.formatToParts(ms).find((p) => p.type === "hour")?.value ?? 0);
-    if (h < 18 || h > 22) continue;
-    const d = dayOf(ms);
-    const c = marketDay.get(d) ?? { sum: 0, n: 0 };
-    c.sum += v;
-    c.n++;
-    marketDay.set(d, c);
-  }
+  const { marketDay, liveCount } = seasonShared(base);
   const raidsIn = new Map<string, number>();
   for (const r of base.raids) if (r.to === id) raidsIn.set(dayOf(r.t * 60_000), (raidsIn.get(dayOf(r.t * 60_000)) ?? 0) + r.viewers);
   const serverDays = new Set(base.markers.filter((m) => m.type === "server_event").map((m) => dayOf(m.t * 60_000)));
@@ -1073,16 +1093,6 @@ export async function getStreamerSeason(id: string, caOnly = false): Promise<Str
     c.share += total > 0 ? s.v[i] / total : 0;
     c.last = s.t[i];
     per.set(d, c);
-  }
-  // Andere live: je Tag einmal je 5 Min aus der Gesamtzahl der Streams mit Punkt im Abschnitt
-  const liveCount = new Map<number, number>();
-  for (const sp of base.series.values()) {
-    let lastK = -1;
-    for (let i = 0; i < sp.t.length; i++) {
-      const k = Math.floor(sp.t[i] / 5);
-      if (k !== lastK) liveCount.set(k, (liveCount.get(k) ?? 0) + 1);
-      lastK = k;
-    }
   }
   for (const [d, c] of per) {
     let sum = 0;

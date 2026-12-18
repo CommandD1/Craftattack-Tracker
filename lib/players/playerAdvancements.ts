@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
+import { processShared } from "../core/processShared";
 import { ADVANCEMENTS, ADV_BY_ID, advSource, type AdvSource } from "./advancements";
 export { advSource, advSlug, advHref, type AdvSource } from "./advancements";
 import type { PlayerState } from "../core/types";
@@ -243,8 +244,29 @@ function statusOf(
   return st;
 }
 
+/* Die Zahlen über alle Spieler sind für jede Spielerseite gleich: höchstens einmal pro Minute (und bei neuen Daten)
+   rechnen statt bei jedem Aufruf für alle Spieler den ganzen Baum */
+const othersMemo = processShared("players/playerAdvancements:others", () => ({ at: 0, deps: [] as unknown[], value: null as { others: Record<string, [number, number]>; count: number } | null }));
+
 export async function getAdvancementBoard(id: string, players: Record<string, PlayerState>): Promise<AdvancementBoard> {
   const [reported, chat, early, mobDeaths] = await Promise.all([loadReported(), loadChatReads(), loadEarly(), loadMobDeaths()]);
+  const deps = [players, reported, chat, early, mobDeaths];
+  if (!othersMemo.value || Date.now() - othersMemo.at > 60_000 || deps.some((d, i) => d !== othersMemo.deps[i])) {
+    othersMemo.value = countOthers(players, reported, chat, early, mobDeaths);
+    othersMemo.at = Date.now();
+    othersMemo.deps = deps;
+  }
+  const { others, count } = othersMemo.value;
+  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id), mobDeaths.has(id)), others, players: count };
+}
+
+function countOthers(
+  players: Record<string, PlayerState>,
+  reported: Awaited<ReturnType<typeof loadReported>>,
+  chat: Awaited<ReturnType<typeof loadChatReads>>,
+  early: Awaited<ReturnType<typeof loadEarly>>,
+  mobDeaths: Awaited<ReturnType<typeof loadMobDeaths>>,
+) {
   const others: Record<string, [number, number]> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, [0, 0]]));
   let count = 0;
   for (const p of Object.values(players)) {
@@ -260,7 +282,7 @@ export async function getAdvancementBoard(id: string, players: Record<string, Pl
     o[1] = Math.max(0, Math.min(o[1], count - total));
     o[0] = Math.min(total, count);
   }
-  return { mine: statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id), mobDeaths.has(id)), others, players: count };
+  return { others, count };
 }
 
 export interface AdvDetailRow {

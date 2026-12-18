@@ -1,5 +1,6 @@
 import "server-only";
 import { isoDayFmt } from "../ui/dateFormats";
+import { processShared } from "./processShared";
 
 /** Tage in Berliner Zeit als YYYY-MM-DD */
 
@@ -7,8 +8,26 @@ import { isoDayFmt } from "../ui/dateFormats";
 
 const partsFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", weekday: "short", hourCycle: "h23" });
 
+/* Berlin liegt immer volle Stunden neben UTC: Tag und Stunde hängen nur von der UTC-Stunde ab. Intl ist langsam
+   (Seitenaufbau rechnet zehntausende Zeitpunkte um), deshalb je Stunde einmal rechnen. Begrenzt: ~6 Jahre Stunden. */
+const byHour = processShared("core/days:byHour", () => new Map<number, { day: string; hour: number }>());
+const hourFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" });
+function berlinAt(ms: number) {
+  const h = Math.floor(ms / 3600_000);
+  let v = byHour.get(h);
+  if (!v) {
+    const d = new Date(h * 3600_000);
+    v = { day: isoDayFmt.format(d), hour: Number(hourFmt.format(d)) % 24 };
+    if (byHour.size >= 50_000) byHour.clear();
+    byHour.set(h, v);
+  }
+  return v;
+}
+
 /** Kalendertag (YYYY-MM-DD) in Berliner Zeit */
-export const dayKey = (ms: number) => isoDayFmt.format(new Date(ms));
+export const dayKey = (ms: number) => berlinAt(ms).day;
+/** Stunde 0–23 in Berliner Zeit */
+export const berlinHourOf = (ms: number) => berlinAt(ms).hour;
 
 /** Mitternacht (Berlin) eines Tages als Millisekunden – robust gegen Sommer-/Winterzeit */
 export function dayStart(day: string): number {
