@@ -125,3 +125,12 @@
 .qz-today__marks i[data-m="y"] { background: var(--gold, #db3) }
 .qz-share { font-size: .9rem; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px }
 .qz-sub svg { vertical-align: -3px }
+
+/* Spieler-Quiz (/quiz/<spieler>): Schätzen */
+.qz-est { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 8px 0 4px }
+.qz-est input { flex: 1 1 180px; min-width: 0; font: inherit; font-family: var(--font-display); font-size: 1.6rem; padding: 10px 14px; background: var(--white); color: var(--ink); border: 0; box-shadow: var(--outline) }
+.qz-est input:focus-visible { outline: 3px solid var(--qz) }
+.qz-est__unit { font-size: 1.1rem; opacity: 0.8 }
+.qz-est__truth { flex-basis: 100%; margin: 6px 0 0; font-size: 1.15rem }
+.qz-est__truth b { font-family: var(--font-display); font-size: 1.5rem; color: var(--qz) }
+.qz-review li b { max-width: 22em; text-align: right }
