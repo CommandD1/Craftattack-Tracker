@@ -1,7 +1,7 @@
 import { Section } from "@/components/Section";
 import { cache } from "react";
 import { loadTracker } from "@/lib/core/data";
-import { sharedChatPlayers } from "@/lib/events/events";
+import { eventsOfPlayer, sharedChatPlayers } from "@/lib/events/events";
 import { type TrackerEvent } from "@/lib/core/types";
 import { graphHref, type Metric } from "@/lib/stats/graphQuery";
 import { scopeOf, type Scope } from "@/lib/players/craftScope";
@@ -50,7 +50,8 @@ export async function ctxFor(params: Params) {
 /** Alle Ereignisse, an denen der Spieler beteiligt ist (selbst, Raid-Ziel oder geteilter Chat) */
 export const getMine = cache(async (raw: string) => {
   const { id, events } = await getCtx(raw);
-  return events.filter((e) => e.player === id || e.meta?.raidTargetPlayerId === id || e.meta?.withId === id || sharedChatPlayers(e).includes(id));
+  // Vorauswahl über den Index (alle Beteiligten), dann die engere Bedingung
+  return eventsOfPlayer(events, id).filter((e) => e.player === id || e.meta?.raidTargetPlayerId === id || e.meta?.withId === id || sharedChatPlayers(e).includes(id));
 });
 
 /** Link auf den Graphen der Statistik-Seite für diese Kennzahl und diesen Spieler */

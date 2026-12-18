@@ -657,6 +657,27 @@ export function eventPlayers(e: Pick<TrackerEvent, "player" | "type" | "meta">):
   return [...new Set(ids.filter((x): x is string => typeof x === "string" && x !== ""))];
 }
 
+/* Ereignisse je beteiligtem Spieler, einmal je Liste (getEvents liefert dieselbe Liste bis zum nächsten Stand). Die
+   Spielerseite filterte sonst mehrmals je Aufruf alle Ereignisse. */
+const byPlayerMemo = new WeakMap<TrackerEvent[], Map<string, TrackerEvent[]>>();
+
+/** Alle Ereignisse, an denen `id` beteiligt ist (wie eventPlayers), in der Reihenfolge der Liste */
+export function eventsOfPlayer(events: TrackerEvent[], id: string): TrackerEvent[] {
+  let m = byPlayerMemo.get(events);
+  if (!m) {
+    m = new Map();
+    for (const e of events) {
+      for (const p of eventPlayers(e)) {
+        const l = m.get(p);
+        if (l) l.push(e);
+        else m.set(p, [e]);
+      }
+    }
+    byPlayerMemo.set(events, m);
+  }
+  return m.get(id) ?? [];
+}
+
 /** Pfad der Detailseiten von Ereignissen (`${EVENT_DETAIL_BASE}/<id>`, app/ereignis/[id]); verlinkt u. a. die Fortschritte im Spielerprofil */
 export const EVENT_DETAIL_BASE: string | null = "/ereignis";
 
@@ -675,9 +696,15 @@ export function eventHref(e: Pick<TrackerEvent, "id" | "player" | "type">): stri
   return `/ereignisse?${p}#ev-${e.id}`;
 }
 
+const chatVodMemo = new WeakMap<TrackerEvent[], Map<string, string>>();
+
 /** VOD-Links der Chat-Ereignisse je Chat-Nachricht (ID ohne `chat-`), für klickbare Nachrichten im Chat-Verlauf */
 export function chatVodLinks(events: TrackerEvent[]): Map<string, string> {
+  // Gleiche Liste (getEvents/withLiveLinks liefern sie je Stand wieder): nicht erneut über alle Ereignisse laufen
+  const hit = chatVodMemo.get(events);
+  if (hit) return hit;
   const out = new Map<string, string>();
+  chatVodMemo.set(events, out);
   for (const e of events) {
     if (e.type === "chat" && typeof e.meta?.vodUrl === "string") out.set(e.id.slice("chat-".length), viaMoment(e.meta.vodUrl, EVENT_LEAD_S));
   }
