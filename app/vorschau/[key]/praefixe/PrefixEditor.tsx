@@ -82,9 +82,18 @@ function ColorPick({ value, onChange, allowInherit }: { value: string | undefine
   );
 }
 
+function seedLabels(data: PrefixData, base: PrefixLabels): PrefixLabels {
+  const prefixes: PrefixDef[] = [];
+  for (const s of suggestPrefixes(data, base)) prefixes.push({ id: newPrefixId(s.text, prefixes.map((p) => p.id)), text: s.text, color: "white", aliases: [] });
+  return { ...base, prefixes };
+}
+
 export function PrefixEditor({ data, initial, endpoint }: Props) {
-  const [labels, setLabels] = useState<PrefixLabels>(initial);
-  const [status, setStatus] = useState<Status | null>(initial.at ? { kind: "ok", text: "Gespeicherter Stand geladen" } : null);
+  // Noch nie gespeichert: mit den Vorschlägen beginnen (weiß), gespeichert wird erst bei der ersten Änderung
+  const [labels, setLabels] = useState<PrefixLabels>(() => (initial.at || initial.prefixes.length ? initial : seedLabels(data, initial)));
+  const [status, setStatus] = useState<Status | null>(
+    initial.at ? { kind: "ok", text: "Gespeicherter Stand geladen" } : { kind: "wait", text: "Vorschlag aus den Lesungen – wird bei der ersten Änderung gespeichert" },
+  );
   const latest = useRef(labels);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -201,7 +210,7 @@ export function PrefixEditor({ data, initial, endpoint }: Props) {
   return (
     <div className="pf-wrap">
       <p className={`pf-status pf-status--${status?.kind ?? "ok"}`} role="status">
-        {status?.text ?? "Noch nichts gespeichert – Vorschläge unten übernehmen oder eigene Präfixe anlegen."}
+        {status?.text}
       </p>
 
       {/* 1. Standards */}
