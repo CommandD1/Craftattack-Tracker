@@ -1,0 +1,79 @@
+/* Interne Seite „Ingame-Präfixe“ (/vorschau/<key>/praefixe) */
+.pf-wrap { display: grid; gap: 14px; min-width: 0 }
+.pf-h { font-family: var(--font-display); font-size: 1.1rem; margin: 18px 0 0 }
+.pf-small { font-size: 0.86rem }
+.pf-muted { opacity: 0.7 }
+.pf-status { position: sticky; top: 8px; z-index: 5; justify-self: start; margin: 0; padding: 3px 10px; border: 2px solid var(--line); background: var(--white); font-size: 0.85rem }
+.pf-status--wait { border-style: dashed }
+.pf-status--err { border-color: #c33; color: #c33 }
+.pf-btn, .pf-tabs button { font: inherit; font-size: 0.9rem; border: 2px solid var(--line); background: var(--white); color: var(--ink); padding: 4px 10px; cursor: pointer }
+.pf-btn--mini { font-size: 0.8rem; padding: 1px 8px }
+.pf-btn:hover, .pf-tabs button:hover { border-color: var(--twitch) }
+.pf-tabs { display: flex; flex-wrap: wrap; gap: 4px }
+.pf-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.pf-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center }
+.pf input[type="text"], .pf input[type="search"], .pf select { font: inherit; font-size: 0.9rem; padding: 3px 8px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); max-width: 100% }
+
+/* Minecraft-Chat */
+.pf-mc { font-family: var(--font-display); white-space: pre; letter-spacing: 0.02em }
+/* Chatfenster wie im Spiel: halbtransparentes Schwarz über Gras */
+.pf-chat { background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), linear-gradient(#6a8f45, #48683a); padding: 6px 10px; overflow: hidden; text-overflow: ellipsis }
+
+/* Standards */
+.pf-defs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px }
+.pf-def { display: grid; gap: 8px; align-content: start; background: var(--white); border: 2px solid var(--line); padding: 10px 12px; min-width: 0 }
+.pf-def--new { border-style: dashed; grid-auto-flow: column; justify-content: start; align-items: end; gap: 10px }
+.pf-def__row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end }
+.pf-def__row input[type="text"] { width: 8.5em; text-transform: uppercase }
+.pf-field { display: grid; gap: 2px; font-size: 0.75rem; font-family: var(--font-display); text-transform: uppercase }
+.pf-field input, .pf-field select, .pf-field summary { font-family: var(--font-body, inherit); text-transform: none; font-size: 0.9rem }
+.pf-check { font-size: 0.85rem; display: flex; gap: 4px; align-items: center }
+.pf-del { margin-left: auto }
+.pf-pick { position: relative }
+.pf-pick summary { list-style: none; cursor: pointer; display: flex; gap: 6px; align-items: center; border: 2px solid var(--line); padding: 2px 8px; background: var(--paper) }
+.pf-pick summary::-webkit-details-marker { display: none }
+.pf-pick__pop { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; background: var(--white); border: 2px solid var(--line); padding: 8px; display: grid; gap: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); width: max-content }
+.pf-pick__grid { display: grid; grid-template-columns: repeat(8, 26px); gap: 4px }
+.pf-swatch { display: inline-block; width: 16px; height: 16px; border: 1px solid rgba(127, 127, 127, 0.7); flex: none }
+.pf-swatch[data-none] { background: repeating-linear-gradient(45deg, transparent 0 3px, rgba(127, 127, 127, 0.5) 3px 5px) !important }
+.pf-swatch--btn { width: 26px; height: 26px; padding: 0; cursor: pointer }
+.pf-swatch--btn[aria-pressed="true"] { outline: 3px solid var(--twitch); outline-offset: 1px }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center }
+.pf-chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); padding: 0 4px 0 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; background: var(--paper); color: var(--ink) }
+.pf-chip small { opacity: 0.6 }
+.pf-chip[data-how="auto"] { border-style: dashed }
+.pf-chip button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; opacity: 0.6 }
+.pf-chip button:hover { opacity: 1 }
+.pf-chip--add { cursor: pointer; padding: 2px 8px }
+.pf-chip--add:hover { border-color: var(--twitch) }
+.pf-sugg { border: 2px dashed var(--line); padding: 8px 12px }
+
+/* Schreibweisen */
+.pf-scroll { overflow-x: auto; max-width: 100% }
+.pf-table { border-collapse: collapse; width: 100%; font-size: 0.9rem }
+.pf-table th, .pf-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: middle }
+.pf-num { text-align: right !important; font-variant-numeric: tabular-nums }
+.pf-raw { font-size: 0.95rem }
+.pf-assign { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.pf-assign .pf-mc { background: rgba(0, 0, 0, 0.6); padding: 1px 5px }
+
+/* Verlauf */
+.pf-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center }
+.pf-legend span { display: inline-flex; gap: 5px; align-items: center }
+.pf-grid { border-collapse: separate; border-spacing: 1px 2px; font-size: 0.82rem }
+.pf-grid td { padding: 0; width: 13px; min-width: 13px; height: 16px }
+.pf-day { font-weight: 400; font-size: 0.68rem; text-align: left; white-space: nowrap; width: 13px; max-width: 13px; overflow: visible; padding: 0 0 2px }
+.pf-name { position: sticky; left: 0; z-index: 2; background: var(--paper); text-align: left; padding: 0 8px 0 0; white-space: nowrap; font-weight: 400 }
+.pf-name button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; text-align: left; max-width: 11em; overflow: hidden; text-overflow: ellipsis }
+.pf-name button:hover { text-decoration: underline }
+tr[data-open] .pf-name button { font-weight: 700 }
+.pf-cell { display: block; width: 13px; height: 16px; background: color-mix(in srgb, var(--c, transparent) calc(var(--a, 1) * 100%), transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18) }
+.pf-legend .pf-cell { display: inline-block }
+.pf-cell[data-hand] { box-shadow: inset 0 -3px 0 var(--ink) }
+.pf-cell[data-diff] { outline: 2px solid #e33; outline-offset: -2px }
+.pf-cell[data-none] { background: radial-gradient(circle, rgba(127, 127, 127, 0.75) 0 2px, transparent 2.5px) }
+.pf-cell[data-unk] { background: repeating-linear-gradient(45deg, transparent 0 2px, rgba(127, 127, 127, 0.55) 2px 4px) }
+.pf-edit-row td { width: auto; height: auto; padding: 0 }
+.pf-edit { position: sticky; left: 0; max-width: min(720px, calc(100vw - 40px)); background: var(--white); border: 2px solid var(--line); padding: 8px 12px; margin: 4px 0 10px; display: grid; gap: 6px }
+.pf-spans { margin: 0; padding-left: 1.4em; display: grid; gap: 4px }
+@media (max-width: 600px) { .pf-def--new { grid-auto-flow: row } }
