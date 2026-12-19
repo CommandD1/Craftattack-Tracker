@@ -1,0 +1,27 @@
+/* Seite /praefixe */
+.pf-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px }
+.pf-card { padding: 12px 14px; background: var(--white); color: var(--ink); box-shadow: var(--outline), var(--drop); scroll-margin-top: 120px }
+.pf-card:target { outline: 3px solid var(--gold) }
+.pf-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px }
+.pf-card__head .mc-prefix { font-size: 1.1rem; padding: 4px 10px }
+.pf-card__n { display: inline-flex; align-items: center; gap: 4px; font-weight: 700 }
+.pf-heads { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px }
+.pf-heads li[data-old] { opacity: 0.35 }
+.pf-heads img { display: block; image-rendering: pixelated }
+
+.pf-tl { display: grid; gap: 2px; font-size: 0.85rem }
+.pf-tl__axis { display: flex; justify-content: space-between; align-items: center; margin-left: 180px; opacity: 0.7 }
+.pf-tl__row { display: grid; grid-template-columns: 172px 1fr; gap: 8px; align-items: center }
+.pf-tl__who { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none }
+.pf-tl__bar { position: relative; height: 14px; background: #1d1f23 }
+.pf-tl__seg { position: absolute; top: 2px; bottom: 2px; min-width: 3px }
+@media (max-width: 640px) {
+  .pf-tl__row { grid-template-columns: 110px 1fr }
+  .pf-tl__axis { margin-left: 118px }
+}
+
+.pf-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.pf-changes li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.pf-changes a { display: inline-flex; align-items: center; gap: 6px }
+.pf-none { font-size: 0.85em; opacity: 0.6 }
+.pf-note { font-size: 0.85rem }

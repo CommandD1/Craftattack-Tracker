@@ -322,6 +322,15 @@ export const EVENT_META: Record<EventType, EventMeta> = {
     text: (e) => `ist zum ersten Mal mit ${e.meta?.withName ?? "einem anderen Spieler"} im Voicechat`,
     sub: (e) => (typeof e.meta?.totalSeconds === "number" ? `Insgesamt ${duration(e.meta.totalSeconds)} zusammen in einer Gruppe` : null),
   },
+  prefix_change: {
+    label: "Präfix-Wechsel",
+    tone: "white",
+    text: (e) =>
+      e.meta?.prefixText
+        ? `trägt im Ingame-Chat jetzt [${e.meta.prefixText}]${e.meta?.fromText ? ` statt [${e.meta.fromText}]` : ""}`
+        : `trägt im Ingame-Chat kein Präfix mehr${e.meta?.fromText ? ` (vorher [${e.meta.fromText}])` : ""}`,
+    sub: (e) => (e.meta?.dayOnly ? "an diesem Tag zuerst gelesen, aus den Stream-Aufnahmen" : "zuerst gelesen in einer Stream-Aufnahme"),
+  },
   follower_burst: {
     label: "Follower-Schub",
     tone: "twitch",
@@ -432,7 +441,7 @@ export const EVENT_GROUPS: { key: string; label: string; tone: string; types: Ev
   { key: "twitch", label: "Twitch", tone: "twitch", types: ["stream_start", "stream_end", "stream_title", "subscription", "subscription_gift", "cheer", "clip", "follower_burst", "raid", "chat", "shared_chat_start", "shared_chat_end"] },
   { key: "youtube", label: "YouTube", tone: "youtube", types: ["youtube_video", "youtube_short", "youtube_stream_start", "youtube_stream_end"] },
   { key: "voice", label: "Voicechat", tone: "amethyst", types: ["voice_session", "voice_first"] },
-  { key: "highlights", label: "Highlights", tone: "white", types: ["achievement", "first_join", "rank", "milestone", "record"] },
+  { key: "highlights", label: "Highlights", tone: "white", types: ["achievement", "first_join", "rank", "milestone", "record", "prefix_change"] },
 ];
 
 export function typesForGroup(key: string | undefined): EventType[] | null {
@@ -563,6 +572,7 @@ export const EVENT_TYPES: EventType[] = [
   "youtube_stream_end",
   "voice_session",
   "voice_first",
+  "prefix_change",
   "follower_burst",
   "raid",
   "chat",

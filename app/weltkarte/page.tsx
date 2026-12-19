@@ -19,6 +19,7 @@ import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
 import "../unterwegs/unterwegs.css";
+import { currentPrefix, getPrefixHistory } from "@/lib/players/prefixHistory";
 
 export const metadata: Metadata = {
   title: "Weltkarte",
@@ -35,7 +36,12 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   // Tode und Basen mit dem Index des Spielers in `players`
   const idx = new Map(players.map((p, i) => [p.id, i]));
   const deaths = (marks?.deaths ?? []).flatMap((d) => (idx.has(d.p) ? [{ id: d.id, pl: idx.get(d.p)!, x: d.x, y: d.y, z: d.z, dim: d.dim, t: d.t, text: d.text }] : []));
-  const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days }] : []));
+  const ph = await getPrefixHistory().catch(() => null);
+  const pfOf = (id: string) => {
+    const k = ph ? currentPrefix(ph, id) : null;
+    return k && ph!.styles[k] ? ph!.styles[k] : undefined;
+  };
+  const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days, pf: pfOf(b.p) }] : []));
   // Angesteuerte Stelle: ?tod=<Ereignis>, ?basis=<Spieler> oder ?x=&z=(&dim=)
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const di = one("tod") ? deaths.findIndex((d) => d.id === one("tod")) : -1;

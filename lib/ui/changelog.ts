@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "20.12.",
+    title: "Präfixe",
+    text: "Wer im Ingame-Chat welches Präfix trägt ([GHG], [TITAN] …): Gruppen, Zeitleiste und Wechsel, dazu farbig im Profil, im Ingame-Chat, an den Basen der Weltkarte, bei den Netz-Gruppen und im Quiz.",
+    href: "/praefixe",
+  },
+  {
     date: "17.12.",
     title: "Baum und 3D bei Verbindungen",
     text: "Zwei neue Ansichten: der Baum zeigt nur die stärksten Verbindungen (wer an wem hängt), 3D das ganze Netz mit Minecraft-Köpfen zum Drehen. Im Profil steht jetzt die stärkste Verbindung.",

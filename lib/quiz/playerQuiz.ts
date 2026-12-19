@@ -15,6 +15,7 @@ import { getWorldTravel } from "../world/worldTravel";
 import { loadWorldTiles } from "../world/worldTiles";
 import { getYoutubePage } from "../youtube/youtubePage";
 import { num } from "../ui/format";
+import { getPrefixHistory, periodDays } from "../players/prefixHistory";
 
 /**
  * Quiz über einen einzelnen Spieler (/quiz/<spieler>): Der Streamer schätzt seine eigenen Zahlen und rät, mit wem er
@@ -390,6 +391,35 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const withAt = (v: (typeof mine)[number]) => ({ ...item(v), at: v.at });
     pics("video", "Video", mine.filter((v) => v.format !== "short").map(withAt), "/youtube/videos");
     pics("short", "Short", mine.filter((v) => v.format === "short").map(withAt), "/youtube/videos");
+  }
+
+  // Präfixe im Ingame-Chat (aus den Streams gelesen)
+  {
+    const h = await getPrefixHistory().catch(() => null);
+    const mine = h?.players[id]?.filter((x) => x.prefix && h.styles[x.prefix]) ?? [];
+    if (h && mine.length) {
+      const tag = (k: string) => `[${h.styles[k].text}]`;
+      const days = new Map<string, number>();
+      for (const x of mine) days.set(x.prefix!, (days.get(x.prefix!) ?? 0) + periodDays(x));
+      const others = shuffle(Object.keys(h.styles).filter((k) => !days.has(k)));
+      const r = [...days].sort((a, b) => b[1] - a[1]);
+      if (r.length >= 2 && r[0][1] > r[1][1]) {
+        const opts = [...r.slice(0, 4).map(([k, d]) => ({ label: tag(k), value: `${num(d)} Tage` })), ...others.slice(0, Math.max(0, 4 - r.length)).map((k) => ({ label: tag(k), value: "nie" }))];
+        pick.push({ kind: "praefix-laengste", q: "Welches Präfix hattest du am längsten?", opts, more: "/praefixe" });
+      }
+      if (r.length >= 2) {
+        const first = mine[0].prefix!;
+        const rest = [...new Set(mine.map((x) => x.prefix!).filter((k) => k !== first))];
+        pick.push({ kind: "praefix-erstes", q: "Welches Präfix hattest du zuerst?", opts: [first, ...rest, ...others].slice(0, 4).map((k) => ({ label: tag(k), value: k === first ? dateLabel(dayStart(mine[0].from) + 12 * 3600_000) : undefined })), more: "/praefixe" });
+      }
+      // Wer trägt dasselbe Präfix wie du (zuletzt)?
+      const now = mine.at(-1)!.prefix!;
+      const cur = (x: string) => h.players[x]?.at(-1)?.prefix ?? null;
+      const mates = shuffle(Object.keys(h.players).filter((x) => x !== id && P(x) && cur(x) === now));
+      const not = shuffle(Object.keys(h.players).filter((x) => x !== id && P(x) && cur(x) && cur(x) !== now));
+      if (mates.length && not.length >= 3)
+        pick.push({ kind: "praefix-mit", q: `Wer trägt wie du ${tag(now)}?`, opts: [who(mates[0], tag(now)), ...not.slice(0, 3).map((x) => who(x, tag(cur(x)!)))], more: `/praefixe#${now}` });
+    }
   }
 
   // Höher oder tiefer: zwei eigene Zahlen, die sich deutlich unterscheiden

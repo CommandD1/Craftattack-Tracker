@@ -17,6 +17,18 @@ import { loadChatIndex, vodLinks } from "@/lib/chat/ingameChat";
 import { dayShortFmt, dmTimeFmt, timeFmt } from "@/lib/ui/dateFormats";
 import { num, percentText } from "@/lib/ui/format";
 import { ChatDay } from "./ChatDay";
+import { getPrefixHistory, prefixOn, type PrefixHistory } from "@/lib/players/prefixHistory";
+import type { PrefixLook } from "@/components/PrefixTag";
+
+/** Präfix je Spieler an diesem Tag (aus den Streams gelesen, lib/players/prefixHistory.ts) */
+function prefixesOn(h: PrefixHistory, day: string): Record<string, PrefixLook> {
+  const out: Record<string, PrefixLook> = {};
+  for (const id of Object.keys(h.players)) {
+    const pf = prefixOn(h, id, day);
+    if (pf && h.styles[pf]) out[id] = h.styles[pf];
+  }
+  return out;
+}
 import Link from "next/link";
 import "@/app/youtube/youtube.css";
 import "./ingameChat.css";
@@ -31,7 +43,7 @@ const dayText = (day: string) => dayShortFmt.format(new Date(`${day}T12:00:00Z`)
 const adv = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, { title: a.title, desc: a.desc, frame: a.frame }]));
 
 async function Inner(props: PageProps<"/ingame-chat">) {
-  const [index, { state }, sp] = await Promise.all([loadChatIndex(), loadTracker(), props.searchParams]);
+  const [index, { state }, sp, ph] = await Promise.all([loadChatIndex(), loadTracker(), props.searchParams, getPrefixHistory().catch(() => null)]);
   if (!index) return <Section>Noch keine Daten (scripts/chat/export-ingame-chat.mjs im Videoprojekt).</Section>;
   const { days, liege: l } = index;
   const busiest = days.reduce((a, b) => (b.n > a.n ? b : a));
@@ -229,7 +241,7 @@ async function Inner(props: PageProps<"/ingame-chat">) {
           <Fig tone="white" label="Tode">{num(day.deaths)}</Fig>
           <Fig tone="white" label="Fortschritte">{num(day.advs)}</Fig>
         </dl>
-        <ChatDay key={day.day} day={day.day} initialWho={who} endpoint="/ingame-chat/daten" hours={day.hours} people={people} adv={adv} />
+        <ChatDay key={day.day} day={day.day} initialWho={who} endpoint="/ingame-chat/daten" hours={day.hours} people={people} adv={adv} prefixes={ph ? prefixesOn(ph, day.day) : undefined} />
       </Section>
     </div>
   );
