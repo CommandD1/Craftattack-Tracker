@@ -79,7 +79,10 @@ function shuffled(n: number): number[] {
   return a;
 }
 
-export function PlayerQuiz({ player, questions }: { player: { id: string; name: string; uuid?: string }; questions: PQ[] }) {
+export function PlayerQuiz({ player, questions: initial }: { player: { id: string; name: string; uuid?: string }; questions: PQ[] }) {
+  // Fragen festhalten: AutoRefresh lädt die Seite jede Minute neu, und jeder Aufruf mischt eine neue Runde. Ohne das
+  // wechselten mitten im Spiel die Fragen, während Antwort-Reihenfolge und Stand zur alten Runde gehörten.
+  const [questions] = useState(initial);
   /** Reihenfolge der Antworten je Frage; erst beim Start gemischt (Server und Browser rendern sonst verschieden) */
   const [orders, setOrders] = useState<number[][] | null>(null);
   const [at, setAt] = useState(0);
