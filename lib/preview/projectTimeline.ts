@@ -199,4 +199,5 @@ export const PROJECT_MILESTONES: ProjectMilestone[] = [
   { at: "2026-12-14T20:00", title: "Tode und Fortschritte", text: "Eigene Seiten /tode (Ursachen aus den Todesnachrichten, Monster, Spieler gegen Spieler, je Tag und Uhrzeit) und /fortschritte (wer zuerst, wie viele Spieler, seltene und offene, Rangliste, Baum je Spieler) im Hub Server.", area: "tracker" },
   { at: "2026-12-14T22:00", title: "Prognose", text: "Monte-Carlo-Simulation der Ranglisten (/prognose, Spielerprofil): vergangene Spieltage als Vorlage, neuere öfter, Wochentrend aller; Einstellungen täglich per Rückblick-Test gewählt.", area: "tracker" },
   { at: "2026-12-14T22:30", title: "Quiz (Vorschau)", text: "Quiz aus allen Daten (Ranglisten, Tode, Twitch, YouTube, Voicechat, Welt, Fortschritte): 12 Fragen leicht bis schwer, Zeit, Serie, 50:50-Joker.", area: "tracker" },
+  { at: "2026-12-19T12:00", title: "Ingame-Präfixe (Vorschau)", text: "Präfixe vor den Namen im Ingame-Chat als feste Standards mit Minecraft-Farbe; verlesene Schreibweisen automatisch oder von Hand zugeordnet, Verlauf je Spieler über die ganze Staffel mit Zeiträumen von Hand.", area: "video" },
 ];
