@@ -183,6 +183,20 @@ async function migrate(db: Db) {
       message      text NOT NULL
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS twitch_chat_messages_at_idx ON twitch_chat_messages (at DESC, id DESC)`);
+  // Gelöschte Nachrichten im Zuschauerchat der Spieler-Kanäle (lib/twitch/chatDeletions.ts); nicht öffentlich
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_chat_deleted (
+      id         text PRIMARY KEY,
+      channel_id text NOT NULL,
+      at         timestamptz,
+      deleted_at timestamptz NOT NULL,
+      kind       text NOT NULL,
+      user_id    text,
+      login      text,
+      message    text,
+      duration_s integer
+    )`);
+  await db.query(`CREATE INDEX IF NOT EXISTS twitch_chat_deleted_channel_idx ON twitch_chat_deleted (channel_id, deleted_at DESC)`);
   // Geteilter Chat (Stream Together): weitere Spieler, in deren Chat dieselbe Nachricht ebenfalls erschien
   await db.query(`ALTER TABLE twitch_chat_messages ADD COLUMN IF NOT EXISTS shared_with text[]`);
   // Aufräumen aus der Zeit vor der Erkennung: Im geteilten Chat wurde dieselbe Nachricht (gleicher Absender, Text

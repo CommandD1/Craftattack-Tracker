@@ -390,6 +390,10 @@ export default function Datenschutz() {
                 Getrennt davon sichern wir den öffentlichen Twitch-Chat der Stream-Aufnahmen der Teilnehmer (Twitch-Name, Zeitpunkt, Nachricht), bevor
                 Twitch die Aufnahmen löscht. Dieses Archiv dient eigenen Auswertungen und wird nicht veröffentlicht; einzige Ausnahme sind Nachrichten, die ein Teilnehmer im Chat eines anderen Teilnehmers geschrieben hat (unter „Treffpunkt“, ohne Namen anderer Zuschauer)
               </li>
+              <li>
+                Ebenso nicht veröffentlicht: Nachrichten im Live-Chat der Teilnehmer, die von der Moderation gelöscht wurden (einzeln, per Timeout oder
+                Bann), mit Twitch-Name, Zeitpunkt und Text. Dafür bleiben die Nachrichten der letzten zehn Minuten kurz im Arbeitsspeicher
+              </li>
             </ul>
             <h3>Zweck und Rechtsgrundlage</h3>
             <p>
