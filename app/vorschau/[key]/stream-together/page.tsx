@@ -46,7 +46,7 @@ function splitDays(s: EstSpan): { day: string; from: number; to: number }[] {
 async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
   const root = await previewGate(props.params);
   const sp = await props.searchParams;
-  const [{ spans, sessions, clips, liveFrom }, { state }] = await Promise.all([getCostreamEstimate(), loadTracker()]);
+  const [{ spans, sessions, clips, liveFrom, offServer }, { state }] = await Promise.all([getCostreamEstimate(), loadTracker()]);
   const P = (id: string) => state.players[id];
   const name = (id: string) => P(id)?.name ?? id;
 
@@ -102,6 +102,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/stream-together">) {
           <Fig label="Nur aus Clips" tone="amethyst" hint="Paare, die die Live-Erfassung nie gesehen hat">{num(onlyClip)}</Fig>
           <Fig label="Runden aus Clips" tone="gold" hint="Stream-Together-Runden mit mindestens zwei Spielern">{num(sessions)}</Fig>
           <Fig label="Clips mit Gästen" tone="diamond">{num(clips)}</Fig>
+          <Fig label="Ohne CraftAttack" tone="redstone" hint="Clips, bei denen niemand auf dem Clip gerade auf CraftAttack online war: zählen nicht">{num(offServer)}</Fig>
         </dl>
       </Section>
 

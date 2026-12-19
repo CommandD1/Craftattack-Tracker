@@ -365,7 +365,7 @@ export async function CostreamSection({ params }: { params: Params }) {
           {duration(Math.round(total))} gemeinsam live mit {num(partners.length)} {partners.length === 1 ? "Spieler" : "Spielern"}{" "}
           <Explain label="Woher die Daten kommen">
             Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist. Der Tracker liest das seit 13.11.2026 jede Minute mit. Davor ist es aus
-            Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Gezählt
+            Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Es zählen nur Clips, bei denen jemand darauf gerade auf CraftAttack online war. Gezählt
             wird nur die Zeit, in der beide wirklich live waren, ab 10 Minuten je Paar. Paare können sich überschneiden (zu dritt live zählt für jedes Paar).
           </Explain>
         </p>

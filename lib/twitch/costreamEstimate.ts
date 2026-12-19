@@ -2,6 +2,8 @@ import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs";
+import { loadAllSessions } from "../players/sessions";
+import { onlineIndex } from "../players/onlineSpans";
 
 /**
  * „Gemeinsam gestreamt“ aus Clips geschätzt, für die Zeit vor der Live-Erfassung (13.11.). Über getCostreamSpans
@@ -9,6 +11,8 @@ import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs
  *
  * Annahme (Nutzer 15.12.): Zeitraum = beide durchgehend live auf Twitch (VODs). Darin zählen alle geprüften Clips, auf
  * denen einer der beiden ist (eigener Kanal oder als Gast); Zustand = beide in derselben Stream-Together-Runde.
+ * Nur Clips, bei denen zum Zeitpunkt der Szene mindestens eine Person auf dem Clip auf CraftAttack online war (Nutzer
+ * 19.12.); andere Clips gibt es für die Schätzung nicht. In Tracker-Lücken gilt niemand als online.
  * - kein Clip im Zeitraum → nicht zusammen
  * - ein Clip → sein Zustand gilt für den ganzen Zeitraum
  * - mehrere: der erste gilt ab Beginn, der letzte bis zum Ende; zwischen zwei unterschiedlichen Zuständen liegt die
@@ -18,7 +22,7 @@ import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs
  */
 
 export type EstSpan = { a: string; b: string; from: number; to: number; clips: number; kind: "live" | "clip" };
-export type CostreamEstimate = { spans: EstSpan[]; sessions: number; clips: number; liveFrom: number };
+export type CostreamEstimate = { spans: EstSpan[]; sessions: number; clips: number; liveFrom: number; offServer: number };
 
 const SEASON = "2026-10-10";
 const swr = createSwrCache("twitch/costreamEstimate", { maxEntries: 1 });
@@ -30,7 +34,7 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
     const live = await getLiveCostreamSpans();
     const liveFrom = live.length ? Math.min(...live.map((s) => s.from)) : Date.now();
     const db = await getDb();
-    const [clips, vods, ids] = await Promise.all([
+    const [clips, vods, ids, sessionList] = await Promise.all([
       db.query<{ player: string; session: string | null; guests: string[] | null; t: number }>(
         `SELECT c.player, c.costream_session AS session, c.costream_guests AS guests,
                 (CASE WHEN c.vod_offset IS NOT NULL AND coalesce(v.created_at, vp.created_at) IS NOT NULL
@@ -48,7 +52,9 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
           WHERE created_at >= '${SEASON}'::date - 3`,
       ),
       db.query<{ id: string; login: string }>(`SELECT id, lower(twitch_login) AS login FROM players WHERE twitch_login IS NOT NULL`),
+      loadAllSessions(),
     ]);
+    const online = onlineIndex(sessionList, liveFrom);
     const byLogin = new Map(ids.rows.map((r) => [r.login, r.id]));
     const liveOf = new Map<string, Iv[]>();
     for (const v of vods.rows) (liveOf.get(v.player) ?? liveOf.set(v.player, []).get(v.player)!).push([v.s, v.e]);
@@ -59,9 +65,15 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
     const pairs = new Set<string>();
     const sessions = new Set<string>();
     let withGuests = 0;
+    let offServer = 0;
     clips.rows.forEach((c, id) => {
       if (c.t >= liveFrom) return;
       const w = [...new Set([c.player, ...(c.guests ?? []).map((g) => byLogin.get(g.toLowerCase())).filter((x): x is string => !!x)])].sort();
+      // Clip zählt nur, wenn gerade jemand darauf CraftAttack spielte
+      if (!w.some((p) => online.at(p, c.t))) {
+        offServer++;
+        return;
+      }
       const clip = { id, t: c.t, with: w };
       for (const p of w) (ofPlayer.get(p) ?? ofPlayer.set(p, []).get(p)!).push(clip);
       if (w.length > 1) {
@@ -117,6 +129,6 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
       }
     }
     spans.sort((x, y) => x.from - y.from);
-    return { spans, sessions: sessions.size, clips: withGuests, liveFrom };
+    return { spans, sessions: sessions.size, clips: withGuests, liveFrom, offServer };
   });
 }

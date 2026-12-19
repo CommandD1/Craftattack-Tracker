@@ -104,7 +104,7 @@ export async function CostreamView({
         <li>
           <i className="legend__voice" /> gemeinsam live, Farbe = Runde
         </li>
-        <li title="Vor dem 13.11.: aus Clips geschätzt (wer in einem Clip mitstreamt; Wechsel in der Mitte zwischen zwei Clips)">
+        <li title="Vor dem 13.11.: aus Clips geschätzt (wer in einem Clip mitstreamt; Wechsel in der Mitte zwischen zwei Clips; nur Clips, bei denen jemand auf CraftAttack online war)">
           <i className="legend__voice legend__est" /> aus Clips geschätzt
         </li>
         <li>
@@ -149,7 +149,7 @@ export async function CostreamView({
         <Play size={14} aria-hidden style={{ verticalAlign: -2 }} /> Klick auf einen Balken öffnet das VOD{" "}
         <Explain label="Woher die Daten kommen">
           Twitch zeigt bei „Gemeinsam streamen“ (Stream Together), wer zusammen live ist; der Tracker liest das seit 13.11.2026 jede Minute mit. Davor ist es aus
-          Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Gezählt
+          Clips geschätzt (schraffiert): Jeder Clip verrät, wer in dem Moment mitgestreamt hat; zwischen zwei Clips wechselt der Zustand in der Mitte. Es zählen nur Clips, bei denen jemand darauf gerade auf CraftAttack online war. Gezählt
           wird nur die Zeit, in der beide wirklich live waren.
         </Explain>
       </p>
