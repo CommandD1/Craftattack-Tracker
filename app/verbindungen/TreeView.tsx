@@ -4,6 +4,7 @@ import { Seg } from "@/components/Seg";
 import { headUrl, num } from "@/lib/ui/format";
 import type { LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
+import { PanZoomSvg } from "./PanZoomSvg";
 
 /**
  * Baum: dieselben gefilterten Verbindungen wie auf /verbindungen (Zeitraum, Daten, Verteilung,
@@ -262,6 +263,8 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
     return `M${a.x},${a.y} L${b.x},${b.y}`;
   };
 
+  const baseH = h + oy * 2 + 40;
+  const baseW = Math.min(w + ox * 2, Math.max(baseH * 1.6, 1400));
   return (
     <div className="tv">
       <div className="tv-bar">
@@ -271,8 +274,9 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
           {num(tree.size)} Spieler · {num(groups.length)} {groups.length === 1 ? "Baum" : "Bäume"}
         </span>
       </div>
-      <div className="tv-stage">
-        <svg width={w + ox * 2} height={h + oy * 2 + 40} viewBox={`${-ox} ${-oy - 40} ${w + ox * 2} ${h + oy * 2 + 40}`} role="img" aria-label="Baumgraph der stärksten Verbindungen">
+      {/* Start: ganze Höhe, aber höchstens etwa 1400 Einheiten breit (Köpfe lesbar); der Rest per Ziehen/Zoomen */}
+      <div className="tv-stage radial" style={{ aspectRatio: `${baseW} / ${baseH}` }}>
+        <PanZoomSvg base={{ x: -ox, y: -oy - 40, w: baseW, h: baseH }} className="radial__svg tv-svg" label="Baumgraph der stärksten Verbindungen">
           <g fill="none" strokeLinecap="round">
             {[...tree.values()].map((n) => {
               if (!n.parent) return null;
@@ -336,7 +340,7 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
               </g>
             );
           })}
-        </svg>
+        </PanZoomSvg>
       </div>
     </div>
   );
