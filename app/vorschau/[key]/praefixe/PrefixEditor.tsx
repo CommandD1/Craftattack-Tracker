@@ -3,6 +3,7 @@
 import { notSaved, postJson } from "@/lib/ui/postJson";
 import {
   cellValue,
+  BRACKET_DEFAULT,
   colorHex,
   entryVod,
   makeResolver,
@@ -33,7 +34,7 @@ const HOW: Record<TagResolution["how"], string> = { leer: "ohne", genau: "genau"
 /** Präfix so, wie es im Minecraft-Chat aussieht */
 function McPrefix({ p, name }: { p: Pick<PrefixDef, "text" | "color" | "bracket" | "bold">; name?: string }) {
   const c = (col: string): CSSProperties => ({ color: colorHex(col), textShadow: `0.12em 0.12em 0 ${shadowHex(col)}` });
-  const b = p.bracket ?? p.color;
+  const b = p.bracket ?? BRACKET_DEFAULT;
   return (
     <span className="pf-mc">
       <span style={c(b)}>[</span>
@@ -50,8 +51,8 @@ function ColorPick({ value, onChange, allowInherit }: { value: string | undefine
   return (
     <details className="pf-pick">
       <summary>
-        <span className="pf-swatch" style={{ background: value ? colorHex(value) : "transparent" }} data-none={value ? undefined : ""} />
-        {value ? (cur ? `${cur.label} §${cur.code}` : value) : "wie Text"}
+        <span className="pf-swatch" style={{ background: colorHex(value ?? BRACKET_DEFAULT) }} />
+        {value ? (cur ? `${cur.label} §${cur.code}` : value) : "Standard (Grau)"}
       </summary>
       <div className="pf-pick__pop">
         <div className="pf-pick__grid">
@@ -76,7 +77,7 @@ function ColorPick({ value, onChange, allowInherit }: { value: string | undefine
         </label>
         {allowInherit && (
           <button type="button" className="pf-btn pf-btn--mini" onClick={() => onChange(undefined)}>
-            wie Text
+            Standard (Grau)
           </button>
         )}
       </div>
