@@ -6,6 +6,7 @@ import { getEvents, getState } from "../core/store";
 import { saveTwitchCheer, saveTwitchSub } from "./supportStore";
 import { observeSharedChatPair } from "./sharedChat";
 import { noteChatter } from "../viewers/chatMoves";
+import { recordClearChat, recordClearMsg, rememberRecent } from "./chatDeletions";
 import { noteIrcAlive, noteIrcLost, noteIrcRejoin } from "./ircCoverage";
 import { KNOWN_LOGINS } from "../tracker/tracker";
 import type { PlayerState, TrackerEvent } from "../core/types";
@@ -538,6 +539,17 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
     if (channel && message.tags["room-id"]) irc.roomIds.set(message.tags["room-id"], channel);
     return;
   }
+  // Gelöschte Nachrichten (nur gespeichert, nicht öffentlich): Einzellöschung bzw. Timeout/Bann/Chat geleert
+  if (message.command === "CLEARMSG" || message.command === "CLEARCHAT") {
+    const channel = safeChannel(message.params[0] ?? "");
+    const owner = channel ? irc.desired.get(channel) : undefined;
+    // Geteilter Chat: Löschungen nur im Ursprungskanal zählen
+    const src = message.tags["source-room-id"];
+    if (!owner || (src && message.tags["room-id"] && src !== message.tags["room-id"])) return;
+    if (message.command === "CLEARMSG") await recordClearMsg(owner.id, message.tags, message.trailing);
+    else await recordClearChat(owner.id, message.tags, message.trailing?.trim() || null);
+    return;
+  }
   if (message.command === "PRIVMSG") {
     const channel = safeChannel(message.params[0] ?? "");
     const senderLogin = safeChannel(message.prefix?.split("!", 1)[0] ?? message.tags.login ?? "");
@@ -563,6 +575,9 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
 
     // Chat-Spur (nur Summen, siehe lib/viewers/chatMoves.ts); Kopien aus dem geteilten Chat nicht doppelt
     if (!isCopy) noteChatter(owner.id, message.tags["user-id"], Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now());
+    // Kurz merken, um sie bei Timeout/Bann als gelöscht speichern zu können (lib/twitch/chatDeletions.ts)
+    if (!isCopy && message.tags.id && message.tags["user-id"])
+      rememberRecent(owner.id, { id: message.tags.id, userId: message.tags["user-id"], login: senderLogin, text: message.trailing.slice(0, 600), at: Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now() });
 
     // Cheer (Bits): nur im Ursprungskanal zählen, Kopien aus dem geteilten Chat nicht noch einmal
     const bits = Number(message.tags.bits);
