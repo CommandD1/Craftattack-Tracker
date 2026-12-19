@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Medal, RotateCcw, Sparkles, Target, Users } from "lucide-react";
+import { ArrowLeftRight, Medal, RotateCcw, Sparkles, Target, Users } from "lucide-react";
 import type { PQ } from "@/lib/quiz/playerQuiz";
+
+/** wie MAP_VIEW in lib/quiz/playerQuiz.ts (Server-Modul, hier nicht importierbar) */
+const MAP_VIEW = 256;
 import { headUrl } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 
@@ -17,6 +20,29 @@ interface Answer {
   /** Auswahl: gewählter Index in opts (0 = richtig); Schätzen: getippte Zahl */
   pick: number;
   points: number;
+  /** Zuordnen: je linkem Feld der gewählte rechte Index */
+  assign?: number[];
+}
+
+const FORM = {
+  est: { label: "Schätzen", Icon: Target, cat: "server" },
+  opts: { label: "Auswahl", Icon: Users, cat: "voice" },
+  pairs: { label: "Zuordnen", Icon: ArrowLeftRight, cat: "fortschritte" },
+} as const;
+const formOf = (q: PQ) => FORM[q.est ? "est" : q.pairs ? "pairs" : "opts"];
+
+/** Kartenausschnitt (MAP_VIEW Blöcke) um x/z aus den Weltkarten-Kacheln, Mitte markiert */
+function MapCut({ x, z, tiles }: { x: number; z: number; tiles: string[] }) {
+  const x0 = x - MAP_VIEW / 2, z0 = z - MAP_VIEW / 2;
+  return (
+    <span className="qz-map" aria-hidden>
+      {tiles.map((t) => {
+        const [tx, tz] = t.split("_").map(Number);
+        return <img key={t} src={`/weltkarte/kachel/1_${t}`} alt="" style={{ left: `${((tx * 512 - x0) / MAP_VIEW) * 100}%`, top: `${((tz * 512 - z0) / MAP_VIEW) * 100}%`, width: `${(512 / MAP_VIEW) * 100}%` }} />;
+      })}
+      <i />
+    </span>
+  );
 }
 
 const head = (id: string, uuid: string | undefined, size: number) => headUrl(uuid, size, id);
@@ -59,9 +85,14 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<(Answer | null)[]>([]);
   const [input, setInput] = useState("");
+  /** Zuordnen: gewähltes linkes Feld und bisherige Zuordnung */
+  const [sel, setSel] = useState<number | null>(0);
+  const [assign, setAssign] = useState<(number | null)[]>([]);
 
   const start = () => {
-    setOrders(questions.map((q) => shuffled(q.opts?.length ?? 0)));
+    setOrders(questions.map((q) => shuffled(q.opts?.length ?? q.pairs?.length ?? 0)));
+    setAssign(questions[0]?.pairs?.map(() => null) ?? []);
+    setSel(0);
     setAnswers(questions.map(() => null));
     setAt(0);
     setInput("");
@@ -111,9 +142,12 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
             return (
               <li key={i} className={good ? "is-right" : "is-wrong"}>
                 <span className="qz-review__mark">{good ? "✓" : "✗"}</span>
-                {q.est ? <Target size={16} aria-hidden /> : <Users size={16} aria-hidden />}
+                {(() => {
+                  const { Icon } = formOf(q);
+                  return <Icon size={16} aria-hidden />;
+                })()}
                 <span>{q.q}</span>
-                <b>{q.est ? `${withUnit(q.est.value, q.est.unit)} (du: ${fmt(a.pick)})` : q.opts![0].label}</b>
+                <b>{q.est ? `${withUnit(q.est.value, q.est.unit)} (du: ${fmt(a.pick)})` : q.pairs ? `${a.points / 25} von ${q.pairs.length} richtig` : q.opts![0].label}</b>
                 {a.points > 0 && <em>+{a.points}</em>}
               </li>
             );
@@ -135,8 +169,23 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
   const a = answers[at];
   const open = a === null;
   const guess = parseGuess(input);
+  const form = formOf(q);
+  const nextQ = () => {
+    setAt(at + 1);
+    setInput("");
+    setAssign(questions[at + 1]?.pairs?.map(() => null) ?? []);
+    setSel(0);
+  };
+  const place = (ri: number) => {
+    if (sel === null) return;
+    const l = assign.map((x) => (x === ri ? null : x));
+    l[sel] = ri;
+    setAssign(l);
+    const free = l.findIndex((x, i) => x === null && i !== sel);
+    setSel(free >= 0 ? free : null);
+  };
   return (
-    <div className="qz qz-play" data-cat={q.est ? "server" : "voice"}>
+    <div className="qz qz-play" data-cat={form.cat}>
       <div className="qz-top">
         <ol className="qz-dots" aria-label="Fortschritt">
           {questions.map((_, i) => {
@@ -152,7 +201,7 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
       <div className="qz-card">
         <div className="qz-meta">
           <span className="qz-cat">
-            {q.est ? <Target size={18} aria-hidden /> : <Users size={18} aria-hidden />} {q.est ? "Schätzen" : "Auswahl"}
+            <form.Icon size={18} aria-hidden /> {form.label}
           </span>
           <span className="qz-num">
             {at + 1}/{questions.length}
@@ -162,6 +211,7 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
           <img src={head(player.id, player.uuid, 48)} alt="" width={40} height={40} />
           {q.q}
         </h2>
+        {q.img && <img className="qz-qimg" src={q.img} alt="" width={480} height={270} />}
 
         {q.est ? (
           <form
@@ -194,8 +244,35 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
               </p>
             )}
           </form>
+        ) : q.pairs ? (
+          <div className="qz-match">
+            <ol className="qz-match__left">
+              {q.pairs.map((p, li) => {
+                const got = open ? assign[li] : a.assign![li];
+                const state = open ? (sel === li ? "is-sel" : "") : got === li ? "is-right" : "is-wrong";
+                return (
+                  <li key={li}>
+                    <button type="button" className={`qz-mleft ${state}`} disabled={!open} onClick={() => setSel(li)} aria-pressed={sel === li}>
+                      <span className="qz-mleft__label">{p.left}</span>
+                      <span className="qz-mleft__pick">{got !== null && got !== undefined ? q.pairs![got].right : "?"}</span>
+                      {!open && got !== li && <span className="qz-mleft__fix">→ {p.right}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {open && (
+              <div className="qz-match__right">
+                {orders[at].map((ri) => (
+                  <button key={ri} type="button" className={`qz-mright${assign.includes(ri) ? " is-used" : ""}`} disabled={sel === null} onClick={() => place(ri)}>
+                    {q.pairs![ri].right}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
-          <div className={`qz-opts${q.opts!.some((o) => o.img) ? " has-img" : ""}`}>
+          <div className={`qz-opts${q.opts!.some((o) => o.img) ? " has-img" : ""}${q.opts!.some((o) => o.map) ? " has-map" : ""}${q.opts!.length === 2 ? " is-duel" : ""}`}>
             {orders[at].map((i) => {
               const o = q.opts![i];
               const state = open ? "" : i === 0 ? "is-right" : i === a.pick ? "is-wrong" : "is-dim";
@@ -203,7 +280,9 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
                 <button key={i} type="button" className={`qz-opt ${state}`} disabled={!open} onClick={() => set({ pick: i, points: i === 0 ? 100 : 0 })}>
                   {o.id && <img src={head(o.id, o.uuid, 64)} alt="" width={40} height={40} />}
                   {o.img && <img className="qz-opt__thumb" src={o.img} alt="" width={320} height={180} loading="lazy" />}
-                  <span className="qz-opt__label">{o.label}</span>
+                  {o.map && <MapCut {...o.map} />}
+                  {/* Koordinaten erst nach der Antwort: sonst wäre es ein Zahlenrätsel statt der Karte */}
+                  {(!o.map || !open) && <span className="qz-opt__label">{o.label}</span>}
                   {!open && o.value && <span className="qz-opt__value">{o.value}</span>}
                 </button>
               );
@@ -212,6 +291,19 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
         )}
 
         <div className="qz-foot">
+          {open && q.pairs && (
+            <button
+              type="button"
+              className="btn qz-next"
+              disabled={assign.includes(null)}
+              onClick={() => {
+                const l = assign as number[];
+                set({ pick: 0, assign: l, points: 25 * l.filter((x, i) => x === i).length });
+              }}
+            >
+              Prüfen
+            </button>
+          )}
           {!open && <span className={`qz-result ${a.points >= 50 ? "is-right" : "is-wrong"}`}>{a.points > 0 ? `+${a.points}` : q.est ? "Weit daneben" : "Leider falsch"}</span>}
           {!open && q.more && (
             <a href={q.more} target="_blank" rel="noreferrer" className="qz-more">
@@ -223,10 +315,7 @@ export function PlayerQuiz({ player, questions }: { player: { id: string; name: 
               type="button"
               className="btn qz-next"
               autoFocus
-              onClick={() => {
-                setAt(at + 1);
-                setInput("");
-              }}
+              onClick={nextQ}
             >
               {at + 1 < questions.length ? "Weiter" : "Ergebnis"}
             </button>
