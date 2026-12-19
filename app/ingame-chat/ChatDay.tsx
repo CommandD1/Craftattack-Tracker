@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Head } from "@/components/Head";
+import { PrefixTag, type PrefixLook } from "@/components/PrefixTag";
 import { Icon } from "@/components/Icons";
 import { PlayerMulti } from "@/components/PlayerSearch";
 import { Seg } from "@/components/Seg";
@@ -25,7 +26,7 @@ const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "h
 const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
-export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [] }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string[] }) {
+export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], prefixes = {} }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string[]; prefixes?: Record<string, PrefixLook> }) {
   const [entries, setEntries] = useState<ChatEntry[] | null>(null);
   const [error, setError] = useState("");
   const [show, setShow] = useState<Show>("all");
@@ -127,7 +128,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [] }: 
                     <time dateTime={new Date(e.t).toISOString()}>{timeFmt.format(new Date(e.t))}</time>
                     <Head id={e.p} uuid={people[e.p]?.uuid} name={name(e.p)} size={18} src={32} decorative />
                     <span className="ic-msg">
-                      <Msg e={e} name={name(e.p)} known={!!people[e.p]} adv={adv} />
+                      <Msg e={e} name={name(e.p)} known={!!people[e.p]} adv={adv} prefix={prefixes[e.p]} />
                     </span>
                     <span className="ic-act">
                       {e.k === "c" &&
@@ -155,7 +156,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [] }: 
   );
 }
 
-function Msg({ e, name, known, adv }: { e: ChatEntry; name: string; known: boolean; adv: Adv }) {
+function Msg({ e, name, known, adv, prefix }: { e: ChatEntry; name: string; known: boolean; adv: Adv; prefix?: PrefixLook }) {
   const who = known ? (
     <Link href={playerHref(e.p)} prefetch={false}>
       {name}
@@ -166,6 +167,11 @@ function Msg({ e, name, known, adv }: { e: ChatEntry; name: string; known: boole
   if (e.k === "c")
     return (
       <>
+        {prefix && (
+          <>
+            <PrefixTag p={prefix} bare title="Präfix an diesem Tag (aus den Streams gelesen)" />{" "}
+          </>
+        )}
         &lt;{who}&gt; <span data-liege={e.l}>{e.x}</span>
       </>
     );

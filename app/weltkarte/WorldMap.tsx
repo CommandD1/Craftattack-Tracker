@@ -13,6 +13,7 @@ import { isoDayFmt } from "@/lib/ui/dateFormats";
 import { playerHref } from "@/lib/ui/playerHref";
 import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
 import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
+import { PrefixTag } from "@/components/PrefixTag";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
@@ -451,7 +452,15 @@ function DeathInfo({ d, p }: { d: DeathPin; p: MapPlayer }) {
 function BaseInfo({ b, p }: { b: BasePin; p: MapPlayer }) {
   return (
     <>
-      <House size={14} aria-hidden /> Basis von <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {pos(b.x, b.z)} · <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h an {num(b.days)} Tagen</span> ·{" "}
+      <House size={14} aria-hidden /> Basis von{" "}
+      {b.pf && (
+        <>
+          <Link href="/praefixe" style={{ textDecoration: "none" }}>
+            <PrefixTag p={b.pf} title="Zuletzt getragenes Präfix im Ingame-Chat" />
+          </Link>{" "}
+        </>
+      )}
+      <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {pos(b.x, b.z)} · <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h an {num(b.days)} Tagen</span> ·{" "}
       <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`}>Orte und Treffen</Link>
     </>
   );

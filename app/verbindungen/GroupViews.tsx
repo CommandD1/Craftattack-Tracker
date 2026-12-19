@@ -6,6 +6,7 @@ import { Explain } from "@/components/Explain";
 import { useMemo, useState } from "react";
 import { ConnectionGraph, type GraphEdge, type GraphNode } from "@/components/ConnectionGraph";
 import { Head } from "@/components/Head";
+import { PrefixTag, type PrefixLook } from "@/components/PrefixTag";
 import { Person } from "./Person";
 import type { CommunityCtx } from "./communityCtx";
 import { emptyLink, weigh, type LinkCounts, type Weights } from "@/lib/community/connectionWeights";
@@ -56,6 +57,7 @@ export function GroupCards({ c }: { c: CommunityCtx }) {
               </Pick>
               <Bar parts={[{ v: g.cohesion, color: g.color, label: "bleibt in der Gruppe" }]} />
               <p className="muted grp__line">{explainGroup(g, analysis, counts, weights, name).short}</p>
+              <GroupPrefixes c={c} ids={g.members.map((m) => m.id)} />
               <p className="grp__line">
                 <span className="eyebrow">Kern</span>
                 <Heads c={c} ids={byRole("kern").map((m) => m.id)} max={8} />
@@ -109,6 +111,29 @@ function groupMap(analysis: GroupAnalysis, byId: Map<string, GraphNode>, weights
   }
   const mapEdges: GraphEdge[] = [...sums.values()].map((e) => ({ ...e, ...weigh(e, weights) })).filter((e) => e.weight > 0);
   return { mapNodes, mapEdges, leaderGroup };
+}
+
+/** Welche Ingame-Präfixe in einer Netz-Gruppe stecken (zuletzt getragen); bis zu 4, häufigste zuerst */
+function GroupPrefixes({ c, ids }: { c: CommunityCtx; ids: string[] }) {
+  const counts = new Map<string, { pf: PrefixLook; n: number }>();
+  for (const id of ids) {
+    const pf = c.byId.get(id)?.pf;
+    if (!pf) continue;
+    const cur = counts.get(pf.text) ?? counts.set(pf.text, { pf, n: 0 }).get(pf.text)!;
+    cur.n++;
+  }
+  const top = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 4);
+  if (!top.length) return null;
+  return (
+    <p className="grp__line grp__pf">
+      <span className="eyebrow">Präfixe</span>
+      {top.map(({ pf, n }) => (
+        <a key={pf.text} href={`/praefixe`} title={`${n} von ${ids.length} tragen [${pf.text}]`} className="grp__pf-item">
+          <PrefixTag p={pf} /> {n}
+        </a>
+      ))}
+    </p>
+  );
 }
 
 function Heads({ c, ids, max }: { c: CommunityCtx; ids: string[]; max: number }) {

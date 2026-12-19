@@ -6,6 +6,7 @@ import { Delaunay } from "d3-delaunay";
 import { useEffect, useRef, useState } from "react";
 import { duration, headUrl, num } from "@/lib/ui/format";
 import type { LinkCounts, LinkKind } from "@/lib/community/connectionWeights";
+import type { PrefixLook } from "@/components/PrefixTag";
 
 export interface GraphNode {
   id: string;
@@ -13,6 +14,8 @@ export interface GraphNode {
   uuid: string;
   online: boolean;
   live: boolean;
+  /** Zuletzt getragenes Präfix im Ingame-Chat (lib/players/prefixHistory.ts), nur auf /verbindungen gesetzt */
+  pf?: PrefixLook;
 }
 
 /** Verbindung mit den Punkten nach der eingestellten Gewichtung */

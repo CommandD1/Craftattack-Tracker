@@ -29,6 +29,16 @@ function defaultResolution(ca: CaMode, at: string, nodes: GraphNode[], daily: Da
   return r;
 }
 import { caModeOf } from "@/lib/players/onlineSpans";
+import { currentPrefix, getPrefixHistory, type PrefixHistory } from "@/lib/players/prefixHistory";
+
+/** Präfix je Spieler an die Knoten hängen (Gruppen-Karten zeigen, welche Präfixe in einer Netz-Gruppe stecken) */
+const withPrefix = (nodes: GraphNode[], h: PrefixHistory | null) =>
+  h
+    ? nodes.map((n) => {
+        const k = currentPrefix(h, n.id);
+        return k && h.styles[k] ? { ...n, pf: h.styles[k] } : n;
+      })
+    : nodes;
 
 export const metadata: Metadata = {
   title: "Verbindungen",
@@ -50,7 +60,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
   await connection();
   const sp = await searchParams;
   const ca = caModeOf(sp);
-  const [all, cur] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca)]);
+  const [all, cur, ph] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca), getPrefixHistory().catch(() => null)]);
   // Frühere Ansichten: „naehe“ heißt jetzt Distanz, „gruppen“ ist das Netz mit eingeschalteten Gruppen
   const view: CommunityView = sp.ansicht === "distanz" || sp.ansicht === "naehe" ? "distanz" : sp.ansicht === "baum" || sp.ansicht === "3d" ? sp.ansicht : "netz";
   const groups = sp.gruppen === "1" || sp.ansicht === "gruppen" ? true : sp.gruppen === "0" ? false : null;
@@ -93,7 +103,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
         </p>
       </PageHead>
       <Section tone="paper">
-        <CommunityExplorer nodes={all.nodes} initialDaily={packDaily(cur.daily)} initialResolution={defaultResolution(ca, `${all.at}:${cur.at}`, all.nodes, cur.daily)} initialView={view} initialCa={ca} initialFocus={focus} initialGroups={groups} />
+        <CommunityExplorer nodes={withPrefix(all.nodes, ph)} initialDaily={packDaily(cur.daily)} initialResolution={defaultResolution(ca, `${all.at}:${cur.at}`, all.nodes, cur.daily)} initialView={view} initialCa={ca} initialFocus={focus} initialGroups={groups} />
       </Section>
     </>
   );

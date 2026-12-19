@@ -10,6 +10,7 @@ import { boardValue, num } from "../ui/format";
 import { loadVoicePairs } from "../voice/voiceSummary";
 import { getWorldTravel } from "../world/worldTravel";
 import { getYoutubePage } from "../youtube/youtubePage";
+import { getPrefixHistory } from "../players/prefixHistory";
 
 /**
  * Quiz (/quiz, öffentlich seit 15.12.2026): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
@@ -593,6 +594,29 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const when = new Date(m.t).toLocaleDateString("de-DE", { day: "numeric", month: "short", timeZone: "Europe/Berlin" });
       out.push({ kind: "chat-zitat", cat: "chat", level: 2, q: `Wer hat im Chat geschrieben: „${m.x}“?`, opts: [who(id, when), ...wrong.map((x) => who(x))], more: "/ingame-chat" });
     }
+  }
+
+  // Präfixe im Ingame-Chat (lib/players/prefixHistory.ts): zuletzt getragenes je Spieler
+  const ph = await getPrefixHistory().catch(() => null);
+  if (ph) {
+    const tag = (k: string) => `[${ph.styles[k].text}]`;
+    const cur = Object.entries(ph.players).flatMap(([id, l]) => {
+      const k = l.at(-1)?.prefix;
+      return k && ph.styles[k] && P(id) ? [[id, k] as [string, string]] : [];
+    });
+    matchQ("match-praefix", "chat", "Ordne zu: Wer trägt welches Präfix?", cur.map(([id, k]) => [who(id), tag(k)] as [QuizOpt, string]), 2, "/praefixe");
+    const size = new Map<string, number>();
+    for (const [, k] of cur) size.set(k, (size.get(k) ?? 0) + 1);
+    const groups = [...size].sort((a, b) => b[1] - a[1]);
+    if (groups.length >= 4 && groups[0][1] > groups[1][1])
+      out.push({ kind: "praefix-groesste", cat: "chat", level: 1, q: "Welches Präfix tragen die meisten Spieler?", opts: [groups[0], ...sample(groups.slice(1, 8), 3)].map(([k, n]) => ({ label: tag(k), value: `${num(n)} Spieler` })), more: "/praefixe" });
+    for (const [k] of sample(groups.filter(([, n]) => n >= 2), 3)) {
+      const m = cur.filter(([, x]) => x === k);
+      const wrong = sample(cur.filter(([, x]) => x !== k), 3);
+      if (wrong.length === 3) out.push({ kind: "praefix-wer", cat: "chat", level: 2, q: `Wer trägt im Chat ${tag(k)}?`, opts: [who(sample(m, 1)[0][0], tag(k)), ...wrong.map(([id, x]) => who(id, tag(x)))], more: `/praefixe#${k}` });
+    }
+    const switches = Object.entries(ph.players).filter(([id]) => P(id)).map(([id, l]) => [id, l.length - 1] as [string, number]);
+    topQ("praefix-wechsel", "chat", "Wer hat am häufigsten das Präfix gewechselt?", switches, (v) => `${num(v)}×`, "/praefixe#wechsel");
   }
 
   return out;

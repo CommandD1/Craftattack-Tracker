@@ -42,6 +42,9 @@ export async function register() {
     // Fortschritte und Tode aus dem Ingame-Chat der Stream-Aufnahmen, die im Feed fehlen (chat-*-public.json)
     const { startChatScanSync } = await import("./lib/chat/chatScanEvents");
     startChatScanSync();
+    // Präfix-Wechsel im Ingame-Chat (chat-prefixes.json + Standards von Hand) als Ereignisse
+    const { startPrefixSync } = await import("./lib/chat/prefixEvents");
+    startPrefixSync();
     // „Gemeinsam streamen“ (Stream Together): live jede Minute, rückwirkend aus allen Clips
     const { startCostreamSync } = await import("./lib/twitch/costream");
     startCostreamSync();

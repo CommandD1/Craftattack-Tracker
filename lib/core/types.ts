@@ -175,6 +175,8 @@ export type EventType =
   // erstes Mal zusammen (Paar ab 1 h insgesamt)
   | "voice_session"
   | "voice_first"
+  // Präfix im Ingame-Chat gewechselt (lib/chat/prefixEvents.ts, aus dem VOD-Scan)
+  | "prefix_change"
   | "chat"
   | "shared_chat_start"
   | "shared_chat_end"

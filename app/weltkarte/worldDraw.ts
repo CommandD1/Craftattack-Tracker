@@ -364,6 +364,8 @@ export interface BasePin {
   z: number;
   hours: number;
   days: number;
+  /** Zuletzt getragenes Präfix im Ingame-Chat (lib/players/prefixHistory.ts): färbt das Dach, steht vor dem Namen */
+  pf?: { text: string; color: string; bracket: string; bold?: boolean };
 }
 export type MarkSel = { kind: "tod"; i: number } | { kind: "basis"; i: number } | null;
 
@@ -421,20 +423,21 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       const x = X(b.x), z = Z(b.z);
       if (out(x, z)) return;
       const on = sel?.kind === "basis" && sel.i === i, S = 16;
-      // Dach und Rahmen in der Farbe des Spielers, darin der Kopf
-      g.fillStyle = on ? "#fff" : playerColor(b.pl);
+      // Rahmen in der Farbe des Spielers, darin der Kopf; das Dach in der Farbe seines Präfixes (sonst wie der Rahmen)
+      g.fillStyle = on ? "#fff" : (b.pf?.color ?? playerColor(b.pl));
       g.beginPath();
       g.moveTo(x - S / 2 - 4, z - S / 2 + 1);
       g.lineTo(x, z - S / 2 - 8);
       g.lineTo(x + S / 2 + 4, z - S / 2 + 1);
       g.closePath();
       g.fill();
+      g.fillStyle = on ? "#fff" : playerColor(b.pl);
       g.fillRect(x - S / 2 - 2, z - S / 2, S + 4, S + 4);
       g.imageSmoothingEnabled = false;
       const im = headImage(players[b.pl], redraw);
       if (im) g.drawImage(im, x - S / 2, z - S / 2 + 2, S, S);
       if (named || on) {
-        const t = players[b.pl].name;
+        const t = b.pf ? `[${b.pf.text}] ${players[b.pl].name}` : players[b.pl].name;
         g.fillStyle = "rgb(0 0 0 / 0.7)";
         g.fillRect(x + S / 2 + 5, z - 6, g.measureText(t).width + 6, 16);
         g.fillStyle = "#fff";

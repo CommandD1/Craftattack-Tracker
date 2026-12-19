@@ -35,6 +35,7 @@ const KEEP_IN_MEMORY = new Set<TrackerEvent["type"]>([
   "youtube_stream_end",
   "voice_session",
   "voice_first",
+  "prefix_change",
   "blocksPlaced",
   "damageTaken",
   "raidsWon",

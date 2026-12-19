@@ -13,12 +13,18 @@ import { playtimeOf } from "@/lib/players/playtime";
 import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { type Params, ctxFor } from "./context";
 import { guestsOf, hostsOf, loadInvitedBy } from "@/lib/guests/invitedBy";
+import { dayDm, getPrefixHistory } from "@/lib/players/prefixHistory";
+import { PrefixTag } from "@/components/PrefixTag";
 
 /** Kopf, Kacheln der Quellen und Bänder darüber */
 
 export async function HeadSection({ params }: { params: Params }) {
-  const [{ p, state }, invitedBy] = await Promise.all([ctxFor(params), loadInvitedBy()]);
+  const [{ p, state }, invitedBy, ph] = await Promise.all([ctxFor(params), loadInvitedBy(), getPrefixHistory().catch(() => null)]);
   if (!p) notFound();
+  // Präfix im Ingame-Chat (aus den Stream-Aufnahmen gelesen): das zuletzt getragene, Verlauf im Tooltip
+  const periods = ph?.players[p.id] ?? [];
+  const nowPf = periods.at(-1)?.prefix ? ph!.styles[periods.at(-1)!.prefix!] : null;
+  const pfTip = periods.map((x) => `${dayDm(x.from)}–${dayDm(x.to)}: ${x.prefix ? `[${ph!.styles[x.prefix]?.text}]` : "ohne"}`).join("\n");
   const hosts = hostsOf(invitedBy, p.id);
   const invited = guestsOf(invitedBy, p.id);
   const twitchLogin = p.live?.login ?? p.twitchLogin;
@@ -36,7 +42,14 @@ export async function HeadSection({ params }: { params: Params }) {
         <div className="player-head" style={{ marginTop: 8 }}>
           <img className="skin" src={skinUrl(p.uuid, 256, p.id)} alt={`Skin von ${p.name}`} width={180} height={200} />
           <div>
-            <h1 className="t-1">{p.name}</h1>
+            <h1 className="t-1">
+              {nowPf && (
+                <Link href={`/praefixe#${nowPf.id}`} style={{ textDecoration: "none" }}>
+                  <PrefixTag p={nowPf} title={`Präfix im Ingame-Chat (aus den Streams gelesen)\n${pfTip}`} />
+                </Link>
+              )}
+              {p.name}
+            </h1>
             <div className="player-head__tags">
               {p.online ? (
                 <span className="tag" data-tone="grass">
