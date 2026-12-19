@@ -28,6 +28,9 @@ export const MC_COLORS = [
   { id: "white", code: "f", hex: "#FFFFFF", label: "Weiß" },
 ] as const;
 
+/** Klammern um das Präfix sind auf dem Server grau (§7) */
+export const BRACKET_DEFAULT = "gray";
+
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 export const isColor = (c: unknown): c is string => typeof c === "string" && (HEX_RE.test(c) || MC_COLORS.some((m) => m.id === c));
 /** Farbname oder #rrggbb → #rrggbb */
@@ -44,7 +47,7 @@ export interface PrefixDef {
   text: string;
   /** Farbe des Präfix-Texts: Minecraft-Name (gold, aqua …) oder #rrggbb */
   color: string;
-  /** Farbe der eckigen Klammern; fehlt = wie der Text */
+  /** Farbe der eckigen Klammern; fehlt = BRACKET_DEFAULT (auf dem Server grau) */
   bracket?: string;
   bold?: boolean;
   /** Schreibweisen, die von Hand diesem Präfix gehören */
