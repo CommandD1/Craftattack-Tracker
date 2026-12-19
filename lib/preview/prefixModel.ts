@@ -71,8 +71,22 @@ export interface PrefixData {
   /** alle gelesenen Schreibweisen; "" = ohne Präfix */
   tags: string[];
   tagTotals: number[];
-  /** d[Tagesindex] = [[Schreibweisen-Index, Lesungen], …] absteigend */
-  players: { id: string; name: string; total: number; d: Record<string, [number, number][]> }[];
+  /** d[Tagesindex] = [[Schreibweisen-Index, Lesungen, VOD-Index?, Sekunde?], …] absteigend nach Lesungen */
+  players: { id: string; name: string; total: number; d: Record<string, DayEntry[]> }[];
+  /** Twitch-VOD-IDs der Beispielstellen (nur VODs, die Twitch noch liefert) */
+  vods?: string[];
+}
+
+/** Schreibweise an einem Tag: [Index in tags, Lesungen] und, falls es ein VOD gibt, [VOD-Index, Sekunde] */
+export type DayEntry = [number, number] | [number, number, number, number];
+
+/** Link ins VOD zur Beispielstelle eines Eintrags (null = kein VOD mehr) */
+export function entryVod(data: PrefixData, e: DayEntry | undefined): string | null {
+  if (!e || e.length !== 4) return null;
+  const [, , vi, s] = e as [number, number, number, number];
+  const id = data.vods?.[vi];
+  if (!id) return null;
+  return `https://www.twitch.tv/videos/${id}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
 }
 
 export const EMPTY_LABELS: PrefixLabels = { at: null, prefixes: [], ignore: [], players: {} };

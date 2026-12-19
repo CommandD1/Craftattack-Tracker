@@ -4,6 +4,7 @@ import { notSaved, postJson } from "@/lib/ui/postJson";
 import {
   cellValue,
   colorHex,
+  entryVod,
   makeResolver,
   MC_COLORS,
   newPrefixId,
@@ -12,6 +13,7 @@ import {
   spansFromAuto,
   suggestPrefixes,
   type DayCell,
+  type DayEntry,
   type PrefixData,
   type PrefixDef,
   type PrefixLabels,
@@ -164,6 +166,28 @@ export function PrefixEditor({ data, initial, endpoint }: Props) {
 
   const suggestions = useMemo(() => suggestPrefixes(data, labels), [data, labels]);
 
+  // Beispielstellen im VOD je Präfix: genau so gelesene zuerst, je Spieler eine, höchstens 6
+  const examples = useMemo(() => {
+    const all = new Map<string, { href: string; who: string; day: string; exact: boolean; n: number }[]>();
+    for (const p of data.players)
+      for (const [k, list] of Object.entries(p.d))
+        for (const e of list) {
+          const href = entryVod(data, e);
+          if (!href) continue;
+          const r = resolve(data.tags[e[0]] ?? "");
+          if (!r.target || r.target === "~") continue;
+          const arr = all.get(r.target) ?? all.set(r.target, []).get(r.target)!;
+          arr.push({ href, who: p.name, day: data.days[Number(k)], exact: r.how === "genau" || r.how === "hand", n: e[1] });
+        }
+    const out = new Map<string, { href: string; who: string; day: string }[]>();
+    for (const [id, arr] of all) {
+      arr.sort((a, b) => Number(b.exact) - Number(a.exact) || b.n - a.n);
+      const seen = new Set<string>();
+      out.set(id, arr.filter((x) => !seen.has(x.who) && seen.add(x.who)).slice(0, 6));
+    }
+    return out;
+  }, [data, resolve]);
+
   // --- Änderungen ---
   const setPrefix = (id: string, patch: Partial<PrefixDef>) =>
     update((l) => ({ ...l, prefixes: l.prefixes.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
@@ -258,6 +282,16 @@ export function PrefixEditor({ data, initial, endpoint }: Props) {
                 {total.toLocaleString("de-DE")} Lesungen, davon {total ? Math.round((100 * (st?.exact ?? 0)) / total) : 0} % genau so gelesen ·{" "}
                 {carriers.length ? `zuletzt ${carriers.length}: ${carriers.slice(0, 8).join(", ")}${carriers.length > 8 ? " …" : ""}` : "zuletzt niemand"}
               </p>
+              {(examples.get(p.id)?.length ?? 0) > 0 && (
+                <p className="pf-vods pf-small">
+                  <span className="pf-muted">Im VOD:</span>
+                  {examples.get(p.id)!.map((x) => (
+                    <a key={x.href} href={x.href} target="_blank" rel="noreferrer" title="Stelle im Twitch-VOD öffnen (3 s vor der Zeile)">
+                      ▶ {x.who} {dayShort(x.day)}
+                    </a>
+                  ))}
+                </p>
+              )}
               {st && st.tags.length > 1 && (
                 <details className="pf-small">
                   <summary>{st.tags.length - 1} weitere Schreibweisen</summary>
@@ -337,7 +371,7 @@ export function PrefixEditor({ data, initial, endpoint }: Props) {
       <TagTable data={data} labels={labels} resolve={resolve} tagPlayers={tagPlayers} nameOf={nameOf} onAssign={assignTag} onNew={addPrefix} />
 
       {/* 3. Verlauf */}
-      <Timeline data={data} rows={rows} byId={byId} labels={labels} onSpans={setSpans} />
+      <Timeline data={data} rows={rows} byId={byId} labels={labels} resolve={resolve} onSpans={setSpans} />
     </div>
   );
 }
@@ -389,6 +423,17 @@ function TagTable({
     });
     return c;
   }, [data, resolve]);
+  // je Schreibweise die Stelle mit den meisten Lesungen an einem Tag (noch vorhandenes VOD)
+  const tagVod = useMemo(() => {
+    const m = new Map<number, { href: string; n: number; who: string }>();
+    for (const p of data.players)
+      for (const list of Object.values(p.d))
+        for (const e of list) {
+          const href = entryVod(data, e);
+          if (href && e[1] > (m.get(e[0])?.n ?? 0)) m.set(e[0], { href, n: e[1], who: p.name });
+        }
+    return m;
+  }, [data]);
   const label = (r: TagResolution) => (r.target && r.target !== "~" ? labels.prefixes.find((p) => p.id === r.target) : undefined);
 
   return (
@@ -424,6 +469,7 @@ function TagTable({
                 <th className="pf-num">Lesungen</th>
                 <th>Bei</th>
                 <th>Gehört zu</th>
+                <th title="Stelle im Twitch-VOD">VOD</th>
               </tr>
             </thead>
             <tbody>
@@ -465,6 +511,17 @@ function TagTable({
                         </select>
                       </span>
                     </td>
+                    <td>
+                      {tagVod.get(i) ? (
+                        <a href={tagVod.get(i)!.href} target="_blank" rel="noreferrer" title={`Stelle im VOD (${tagVod.get(i)!.who})`}>
+                          ▶
+                        </a>
+                      ) : (
+                        <span className="pf-muted" title="VOD gelöscht">
+                          –
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -490,12 +547,14 @@ function Timeline({
   rows,
   byId,
   labels,
+  resolve,
   onSpans,
 }: {
   data: PrefixData;
   rows: Row[];
   byId: Map<string, PrefixDef>;
   labels: PrefixLabels;
+  resolve: (raw: string) => TagResolution;
   onSpans: (player: string, spans: PrefixSpan[]) => void;
 }) {
   const [q, setQ] = useState("");
@@ -586,21 +645,36 @@ function Timeline({
                     const v = cellValue(c);
                     const col = colorOf(v);
                     const hand = c.manual !== undefined;
+                    // Beispielstelle: am liebsten eine Lesung, die zum gezeigten Präfix gehört
+                    const list: DayEntry[] = r.p.d[i] ?? [];
+                    const href =
+                      entryVod(data, list.find((e) => e.length > 2 && resolve(data.tags[e[0]] ?? "").target === v)) ??
+                      entryVod(data, list.find((e) => e.length > 2));
                     const tip = [
                       `${weekday(data.days[i])} ${dayShort(data.days[i])}: ${textOf(v)}${hand ? " (von Hand)" : ""}`,
                       c.reads ? `${c.reads} Lesungen, automatisch ${textOf(c.auto)} ${Math.round(c.share * 100)} %` : "keine Lesungen",
-                      ...(r.p.d[i] ?? []).slice(0, 4).map(([ti, n]) => `  ${data.tags[ti] || "(ohne)"} ${n}×`),
+                      ...list.slice(0, 4).map(([ti, n]) => `  ${data.tags[ti] || "(ohne)"} ${n}×`),
+                      href ? "Klick: Stelle im VOD öffnen" : "kein VOD mehr",
                     ].join("\n");
+                    const cell = (
+                      <i
+                        className="pf-cell"
+                        data-hand={hand ? "" : undefined}
+                        data-none={v === "" ? "" : undefined}
+                        data-unk={v === null ? "" : undefined}
+                        data-diff={hand && c.auto !== null && c.auto !== v && c.share >= 0.6 && c.used >= 5 ? "" : undefined}
+                        style={col ? ({ "--c": col, "--a": hand ? 1 : 0.3 + 0.7 * c.share } as CSSProperties) : undefined}
+                      />
+                    );
                     return (
                       <td key={i} title={tip}>
-                        <i
-                          className="pf-cell"
-                          data-hand={hand ? "" : undefined}
-                          data-none={v === "" ? "" : undefined}
-                          data-unk={v === null ? "" : undefined}
-                          data-diff={hand && c.auto !== null && c.auto !== v && c.share >= 0.6 && c.used >= 5 ? "" : undefined}
-                          style={col ? ({ "--c": col, "--a": hand ? 1 : 0.3 + 0.7 * c.share } as CSSProperties) : undefined}
-                        />
+                        {href ? (
+                          <a href={href} target="_blank" rel="noreferrer" className="pf-cell-a">
+                            {cell}
+                          </a>
+                        ) : (
+                          cell
+                        )}
                       </td>
                     );
                   })}
