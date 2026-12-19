@@ -77,3 +77,8 @@ tr[data-open] .pf-name button { font-weight: 700 }
 .pf-edit { position: sticky; left: 0; max-width: min(720px, calc(100vw - 40px)); background: var(--white); border: 2px solid var(--line); padding: 8px 12px; margin: 4px 0 10px; display: grid; gap: 6px }
 .pf-spans { margin: 0; padding-left: 1.4em; display: grid; gap: 4px }
 @media (max-width: 600px) { .pf-def--new { grid-auto-flow: row } }
+.pf-vods { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0 }
+.pf-vods a, .pf-table a { color: var(--twitch); text-decoration: none; white-space: nowrap }
+.pf-vods a:hover, .pf-table a:hover { text-decoration: underline }
+.pf-cell-a { display: block }
+.pf-cell-a:hover .pf-cell { outline: 2px solid var(--twitch); outline-offset: -1px }
