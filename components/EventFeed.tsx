@@ -7,6 +7,8 @@ import { time } from "@/lib/ui/format";
 import { Head } from "./Head";
 import { BOARD_ICON, EVENT_ICON, Icon } from "./Icons";
 import { EXTRA_STATS } from "@/lib/players/playerStats";
+import { eventItems } from "@/lib/events/eventItems";
+import { MC_ICONS } from "@/lib/ui/mcIcons";
 
 
 function combineGiftSubscriptions(events: TrackerEvent[]): TrackerEvent[] {
@@ -174,6 +176,8 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
   const estimated = e.meta?.estimated === true;
   const sentence = [e.player ? `${e.playerName ?? e.player} ${text}` : text, sub, estimated ? "Geschätzt (Datenlücke)" : null].filter(Boolean).join(" · ");
   const badge = e.type === "stream_title" ? null : eventBadge(e);
+  // Items aus den Top-10-Listen: ersetzen den Wert, wenn sie fast alles erklären, sonst klein daneben
+  const items = eventItems(e);
   const info = detail(e);
   const moment = momentLink(e);
   const vod = moment && !moment.youtube ? moment.href : null;
@@ -290,7 +294,29 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
       >
         <IconCmp aria-hidden="true" />
       </Link>
-      {badge && <span className="tile__val num">{badge}</span>}
+      {items?.replace ? (
+        <span className="tile__items">
+          {items.items.map((it) => (
+            <span key={it.key} className="tile__item" title={`${it.min ? "mind. " : ""}${it.n.toLocaleString("de-DE")} ${it.name}`}>
+              <ItemPic k={it.key} name={it.name} />
+              <span className="num">
+                {it.min ? "≥" : ""}
+                {compact(it.n)}
+              </span>
+            </span>
+          ))}
+        </span>
+      ) : (
+        badge && <span className="tile__val num">{badge}</span>
+      )}
+      {items && !items.replace && (
+        <span className="tile__items tile__items--hint" title={items.items.map((it) => `${it.n.toLocaleString("de-DE")} ${it.name}`).join(", ") + (items.rest ? ` und weitere` : "")}>
+          {items.items.map((it) => (
+            <ItemPic key={it.key} k={it.key} name={it.name} />
+          ))}
+          {items.rest > 0 && <span aria-hidden>…</span>}
+        </span>
+      )}
       {estimated && (
         <span className="tile__est" title="Geschätzt (Datenlücke)" aria-label="geschätzt">
           ≈
@@ -326,6 +352,13 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
     </li>
   );
 }
+
+/** Bild eines Items (Textur aus /mc), sonst die Anfangsbuchstaben */
+function ItemPic({ k, name }: { k: string; name: string }) {
+  return MC_ICONS.has(k) ? <img className="tile__pic" src={`/mc/${k}.png`} alt={name} width={20} height={20} loading="lazy" /> : <span className="tile__pic tile__pic--txt">{name.slice(0, 2)}</span>;
+}
+/** 1.800 → 1,8k ab 10.000, sonst ausgeschrieben */
+const compact = (n: number) => (n >= 10_000 ? `${(n / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })}k` : n.toLocaleString("de-DE"));
 
 /** Feed: links die Minute, rechts alle Ereignisse dieser Minute als Kacheln. */
 export function EventFeed({
