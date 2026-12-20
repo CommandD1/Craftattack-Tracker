@@ -56,7 +56,7 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
       await db.query<{ at: Date; tops: Snap; anchor: boolean }>(
         `SELECT at, tops, anchor FROM player_top_history
           WHERE player = $1 AND at <= $3
-            AND at >= COALESCE((SELECT max(at) FROM player_top_history WHERE player = $1 AND anchor AND at < $2 - interval '10 minutes'), '-infinity')
+            AND at >= COALESCE((SELECT max(at) FROM player_top_history WHERE player = $1 AND anchor AND at < $2::timestamptz - interval '10 minutes'), '-infinity')
           ORDER BY at`,
         [player, from, until],
       )
