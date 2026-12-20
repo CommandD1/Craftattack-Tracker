@@ -859,6 +859,40 @@ function applyPlayerDetails(ctx: DiffContext, ext: Map<string, ExtPlayer>, extLo
   }
 }
 
+/**
+ * Plätze selbst berechnen statt die der API zu übernehmen: /api/player/<id> fragen wir nur für Online-Spieler ab, die
+ * Plätze von Offline-Spielern blieben deshalb auf dem Stand ihres letzten Abrufs stehen (nach 30 Tagen im Mittel 8
+ * Plätze daneben), obwohl andere sie längst überholt hatten. Ihre Werte sind dagegen genau (offline ändert sich nichts).
+ * Regel wie die API: Platz = 1 + Anzahl der Spieler mit höherem Wert, „von“ = Spieler mit einem Wert.
+ */
+function recomputeRanks(state: TrackerState) {
+  const players = Object.values(state.players);
+  const assign = (get: (p: PlayerState) => number | undefined, set: (p: PlayerState, r: PlayerRank) => void) => {
+    const rows = players.flatMap((p) => {
+      const v = get(p);
+      return typeof v === "number" && Number.isFinite(v) ? [{ p, v }] : [];
+    });
+    if (rows.length < 2) return;
+    rows.sort((a, b) => b.v - a.v);
+    let rank = 1;
+    rows.forEach((r, i) => {
+      if (i > 0 && r.v < rows[i - 1].v) rank = i + 1;
+      set(r.p, { rank, of: rows.length });
+    });
+  };
+  // gleiche Reihenfolge wie die eigenen Bestenlisten (lib/stats/fullBoard.ts): alle gespeicherten Werte
+  for (const k of BOARD_KEYS)
+    assign((p) => p.stats?.[k], (p, r) => {
+      p.ranks ??= {};
+      p.ranks[k] = r;
+    });
+  const extraKeys = new Set(players.flatMap((p) => Object.keys(p.detail?.stats ?? {})));
+  for (const k of extraKeys)
+    assign((p) => p.detail?.stats[k], (p, r) => {
+      if (p.detail) p.detail.ranks[k] = r;
+    });
+}
+
 /** Twitch-Follower: nur Zuwächse zwischen zwei Messungen auf dem Server zählen */
 function diffFollowers(ctx: DiffContext, followerCounts: Map<string, number>, onlineBeforePoll: Map<string, boolean>) {
   const { state, nowDate, now, first, onlineNow, push } = ctx;
@@ -1280,6 +1314,7 @@ function diffSnapshot(
   applyPlayerDetails(ctx, ext, extLoginOf);
   diffFollowers(ctx, followerCounts, onlineBeforePoll);
   diffBoards(ctx, ext);
+  recomputeRanks(state);
   diffAfk(ctx);
   diffUnknownDeaths(ctx, ext, extMissing);
   state.latestFeed = feed.feed.slice(0, 10);
