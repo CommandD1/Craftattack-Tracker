@@ -42,6 +42,9 @@ export async function register() {
     // Fortschritte und Tode aus dem Ingame-Chat der Stream-Aufnahmen, die im Feed fehlen (chat-*-public.json)
     const { startChatScanSync } = await import("./lib/chat/chatScanEvents");
     startChatScanSync();
+    // Items hinter Zähler-Ereignissen (Blöcke, Mobs, Tiere) aus den Top-10-Listen, auch rückwirkend
+    const { startEventItems } = await import("./lib/tracker/eventItems");
+    startEventItems();
     // Präfix-Wechsel im Ingame-Chat (chat-prefixes.json + Standards von Hand) als Ereignisse
     const { startPrefixSync } = await import("./lib/chat/prefixEvents");
     startPrefixSync();

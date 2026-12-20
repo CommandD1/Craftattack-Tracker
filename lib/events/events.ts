@@ -3,6 +3,7 @@ import { EVENT_LEAD_S, viaMoment } from "../media/momentHref";
 import { duration, hearts, num, distance } from "../ui/format";
 import { BOARD_TONE, GROUP_TONE, METRIC_TONE } from "../ui/statTone";
 import { EXTRA_STATS, FORMATTERS, type ExtraStatKey } from "../players/playerStats";
+import { itemSentence } from "./eventItems";
 
 /** Zusatzwerte mit eigenem Ereignistyp (lib/tracker/extraEvents.ts) */
 export const EXTRA_EVENT_TYPES = ["blocksPlaced", "damageTaken", "raidsWon", "itemsCrafted", "itemsEnchanted", "tradedWithVillagers", "animalsKilled", "animalsBred", "fishCaught", "bellsRung"] as const satisfies readonly ExtraStatKey[];
@@ -15,6 +16,8 @@ const extraOf = (e: TrackerEvent) => {
 };
 /** Satz zu einem Zuwachs eines Zusatzwerts */
 function statText(e: TrackerEvent): string {
+  const items = itemSentence(e, num);
+  if (items) return items;
   const x = extraOf(e);
   const d = e.delta ?? 0;
   if (!x) return `hat ${num(d)} erreicht`;
@@ -188,13 +191,13 @@ export const EVENT_META: Record<EventType, EventMeta> = {
   blocksBroken: {
     label: "Blöcke",
     tone: BOARD_TONE.blocksBroken,
-    text: (e) => `hat ${num(e.delta ?? 0)} Blöcke abgebaut`,
+    text: (e) => itemSentence(e, num) ?? `hat ${num(e.delta ?? 0)} Blöcke abgebaut`,
     sub: (e) => (e.value !== undefined ? `Jetzt ${num(e.value)} insgesamt` : null),
   },
   mobsKilled: {
     label: "Mobs",
     tone: BOARD_TONE.mobsKilled,
-    text: (e) => `hat ${num(e.delta ?? 0)} Mobs erledigt`,
+    text: (e) => itemSentence(e, num) ?? `hat ${num(e.delta ?? 0)} Mobs erledigt`,
     sub: (e) => (e.value !== undefined ? `Jetzt ${num(e.value)} insgesamt` : null),
   },
   distance: {
