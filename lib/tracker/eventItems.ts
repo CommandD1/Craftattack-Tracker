@@ -4,6 +4,7 @@ import { getEvents, getState } from "../core/store";
 import type { TrackerEvent } from "../core/types";
 import { updateEventMeta } from "../events/eventStore";
 import { ITEM_EVENT_TYPES, packItems, type EventItem } from "../events/eventItems";
+import { EXTRA_HISTORY_KEYS } from "../players/playerStats";
 
 /**
  * Welche Items hinter einem Zähler-Ereignis stecken (abgebaute/platzierte Blöcke, Mobs, Tiere): Vergleich der Top-10-
@@ -44,11 +45,16 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
   if (!rows.length) return null;
   const names = await itemNames();
   const inMemory = new Map((await getEvents()).filter((e) => (ITEM_EVENT_TYPES as readonly string[]).includes(e.type)).map((e) => [e.id, e]));
+  // Je Spieler in Stücken von höchstens einem Tag, damit Verlauf und Top-Listen klein bleiben
   const byPlayer = new Map<string, Row[]>();
-  for (const r of rows) (byPlayer.get(r.player) ?? byPlayer.set(r.player, []).get(r.player)!).push(r);
+  for (const r of rows) {
+    const k = `${r.player}|${Math.floor(r.at.getTime() / 86_400_000)}`;
+    (byPlayer.get(k) ?? byPlayer.set(k, []).get(k)!).push(r);
+  }
   let done = 0;
   let withItems = 0;
-  for (const [player, evs] of byPlayer) {
+  for (const evs of byPlayer.values()) {
+    const player = evs[0].player;
     const from = evs[0].at;
     const until = new Date(evs.at(-1)!.at.getTime() + SLACK_MS);
     // Ab dem letzten vollständigen Stand vor dem ersten Ereignis
@@ -61,9 +67,37 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
         [player, from, until],
       )
     ).rows;
-    // Stände nach jeder Zeile: [Zeit, Stand davor, Stand danach]
-    const states: [number, Snap | null, Snap][] = [];
+    // Zählerverlauf, um zu prüfen, ob der Vergleich der Top-Listen denselben Zeitraum abdeckt wie das Ereignis (bis
+    // Mitte November kamen die Zähler jede Minute, die Top-Listen nur alle 5–12 Minuten)
+    const hist = (
+      await db.query<{ at: Date; blocksBroken: number | null; mobsKilled: number | null; blocksPlaced: number | null; animalsKilled: number | null }>(
+        `SELECT at, blocks_broken AS "blocksBroken", mobs_killed AS "mobsKilled",
+                extra_stats[${EXTRA_HISTORY_KEYS.indexOf("blocksPlaced") + 1}] AS "blocksPlaced",
+                extra_stats[${EXTRA_HISTORY_KEYS.indexOf("animalsKilled") + 1}] AS "animalsKilled"
+           FROM player_history WHERE player = $1 AND at >= $2 AND at <= $3 ORDER BY at`,
+        [player, tops[0]?.at ?? from, until],
+      )
+    ).rows;
+    const times = hist.map((h) => h.at.getTime());
+    /** Letzter Wert bis t (binäre Suche, dann rückwärts bis zu einem gefüllten Wert) */
+    const valueAt = (type: string, t: number): number | null => {
+      let lo = 0;
+      let hi = times.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (times[mid] <= t + SLACK_MS) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo - 1; i >= 0 && i >= lo - 30; i--) {
+        const x = hist[i][type as keyof (typeof hist)[number]];
+        if (typeof x === "number") return x;
+      }
+      return null;
+    };
+    // Stände nach jeder Zeile: [Zeit, Stand davor, Stand danach, Zeit des Stands davor]
+    const states: [number, Snap | null, Snap, number | null][] = [];
     let cur: Snap | null = null;
+    let curT: number | null = null;
     for (const t of tops) {
       const prev: Snap | null = cur;
       let next: Snap;
@@ -72,8 +106,9 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
         next = { ...prev };
         for (const [list, items] of Object.entries(t.tops)) next[list] = { ...(next[list] ?? {}), ...items };
       } else continue;
-      states.push([t.at.getTime(), prev, next]);
+      states.push([t.at.getTime(), prev, next, curT]);
       cur = next;
+      curT = t.at.getTime();
     }
     for (const r of evs) {
       const at = r.at.getTime();
@@ -82,7 +117,7 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
       const hit = states.find(([t]) => Math.abs(t - at) <= SLACK_MS);
       const before = hit ? hit[1] : ([...states].reverse().find(([t]) => t < at - SLACK_MS)?.[2] ?? null);
       let patch: NonNullable<TrackerEvent["meta"]>;
-      if (!before) patch = { itemsChecked: true, itemsCover: null };
+      if (!before) patch = { itemsChecked: true, itemsCover: null, items: null };
       else {
         const a = before[r.type] ?? {};
         const b = hit ? (hit[2][r.type] ?? {}) : a;
@@ -96,8 +131,15 @@ async function run(): Promise<{ done: number; withItems: number } | null> {
         }
         items.sort((x, y) => y.n - x.n);
         const sum = items.reduce((s, x) => s + x.n, 0);
-        patch = { items: packItems(items), itemsCover: Math.round(Math.min(1, sum / delta) * 100) / 100 };
-        if (items.length) withItems++;
+        // Gleicher Zeitraum? Zuwachs des Zählers zwischen den beiden Top-Ständen muss dem Ereignis entsprechen
+        const span = hit && hit[3] !== null ? (valueAt(r.type, hit[0]) ?? NaN) - (valueAt(r.type, hit[3]) ?? NaN) : delta;
+        const same = Number.isFinite(span) && Math.abs(span - delta) <= Math.max(1, delta * 0.05);
+        // Mehr als der Zuwachs oder anderer Zeitraum: nicht verwendbar
+        if (!same || sum > delta * 1.05 + 1) patch = { itemsChecked: true, itemsCover: null, items: null };
+        else {
+          patch = { items: packItems(items), itemsCover: Math.round(Math.min(1, sum / delta) * 100) / 100 };
+          if (items.length) withItems++;
+        }
       }
       const e = inMemory.get(r.id) ?? ({ id: r.id, at: r.at.toISOString(), type: r.type, where: "server" } as TrackerEvent);
       await updateEventMeta(e, patch);

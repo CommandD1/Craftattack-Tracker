@@ -37,7 +37,8 @@ export function eventItems(e: Pick<TrackerEvent, "type" | "delta" | "meta">): { 
   if (!(ITEM_EVENT_TYPES as readonly string[]).includes(e.type)) return null;
   const all = unpackItems(e.meta?.items);
   const d = Number(e.delta ?? 0);
-  if (!all.length || d <= 0) return null;
+  // Summe über dem Zuwachs: alter Datensatz aus der ersten Fassung (Stand davor zu alt) – nicht zeigen
+  if (!all.length || d <= 0 || all.reduce((s, x) => s + x.n, 0) > d * 1.05 + 1) return null;
   const items = all.filter((x) => x.n / d >= SHOW_SHARE).slice(0, SHOW_MAX);
   if (!items.length) return null;
   const cover = Number(e.meta?.itemsCover ?? 0);
