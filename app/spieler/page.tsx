@@ -15,6 +15,7 @@ import { getTwitchSubscriptionBoard } from "@/lib/twitch/supportStore";
 import { ChatFeed } from "@/components/ChatFeed";
 import { Head } from "@/components/Head";
 import { chatVodLinks } from "@/lib/events/events";
+import { SegLinks } from "@/components/Seg";
 
 
 export const metadata: Metadata = {
@@ -35,6 +36,15 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
   await connection();
   const sp = await searchParams;
   const filter = typeof sp.filter === "string" ? sp.filter : "alle";
+  // Karten (Standard) oder kompakte Liste: eine Zeile je Spieler, auf dem Handy etwa ein Fünftel so lang
+  const asList = sp.ansicht === "liste";
+  const query = (f: string, list: boolean) => {
+    const q = new URLSearchParams();
+    if (f !== "alle") q.set("filter", f);
+    if (list) q.set("ansicht", "liste");
+    const s = q.toString();
+    return s ? `/spieler?${s}` : "/spieler";
+  };
   const [{ state, events, now }, subscriptionBoard, chatMessages] = await Promise.all([
     loadTracker(),
     getTwitchSubscriptionBoard(),
@@ -76,7 +86,7 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
           <ul className="filters" aria-label="Filter">
             {(["alle", "online", "live", "nurserver"] as const).map((f) => (
               <li key={f}>
-                <Link className="tag" aria-current={filter === f ? "true" : undefined} href={f === "alle" ? "/spieler" : `/spieler?filter=${f}`}>
+                <Link className="tag" aria-current={filter === f ? "true" : undefined} href={query(f, asList)}>
                   {f === "alle" ? "Alle" : f === "online" ? "Online" : f === "live" ? "Live" : "Online, nicht live"} <span className="num">({counts[f]})</span>
                 </Link>
               </li>
@@ -84,10 +94,60 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
           </ul>
           <p className="muted num">{num(players.length)} Spieler</p>
         </div>
+        <div className="plist-bar">
+          <SegLinks
+            label="Ansicht"
+            caption="Ansicht"
+            items={[
+              { key: "karten", label: "Karten" },
+              { key: "liste", label: "Liste" },
+            ]}
+            value={asList ? "liste" : "karten"}
+            href={(k) => query(filter, k === "liste")}
+            scroll={false}
+          />
+        </div>
         <ListSearch targetId="spieler-liste" label="Spieler suchen" placeholder="Spieler suchen …" />
 
         {players.length === 0 ? (
           <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
+        ) : asList ? (
+          <div className="plist">
+            <p className="plist__head" aria-hidden="true">
+              <span>Spieler</span>
+              <span>Spielzeit</span>
+              <span>Tode</span>
+            </p>
+            <ul id="spieler-liste" className="plist__rows">
+              {players.map((p) => {
+                const pt = playtimeOf(p, now);
+                const afk = p.online && p.afkSince;
+                return (
+                  <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
+                    <Link className="plist__row" href={playerHref(p.id)}>
+                      <span className={afk ? "head-afk" : undefined}>
+                        <Head id={p.id} uuid={p.uuid} name={p.name} size={28} decorative />
+                      </span>
+                      <span className="plist__name">
+                        <span className="plist__n">{p.name}</span>
+                        {p.online && <span className="dot" title={afk ? "Online, AFK" : "Online"} aria-label={afk ? "Online, AFK" : "Online"} data-afk={afk || undefined} />}
+                        {p.live && (
+                          <span className="tag" data-tone="twitch" title="Live auf Twitch, Zuschauer">
+                            <span className="dot dot--live" /> {num(p.live.viewers)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="num" title={pt.source === "api" ? undefined : "Nicht in der Top 10 der API – vom Tracker gemessen"}>
+                        {duration(pt.seconds)}
+                        {pt.source === "api" ? "" : "*"}
+                      </span>
+                      <span className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : (
           <ul id="spieler-liste" className="grid" style={{ "--min": "240px", "--gap": "16px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties}>
             {players.map((p) => (
