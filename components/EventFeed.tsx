@@ -58,9 +58,15 @@ const RUN_SLACK_MS = 90_000;
  * Bis Anfang Dezember kamen die Zähler jede Minute: Eine Elytra-Strecke über 5 Minuten waren dann 5 Ereignisse. Im Feed
  * werden direkt aufeinanderfolgende Ereignisse desselben Spielers und derselben Art (Zeitraum `meta.span` schließt an)
  * zu einer Kachel zusammengezählt; sie verlinkt das letzte, die Detailseite zeigt jedes einzeln.
- * Erwartet die Ereignisse absteigend nach Zeit.
+ * Feeds sind meist absteigend sortiert, manche aufsteigend (Detailseite): dann umgedreht rechnen.
  */
 function combineRuns(events: TrackerEvent[]): TrackerEvent[] {
+  if (events.length > 1 && Date.parse(events[0].at) < Date.parse(events[events.length - 1].at)) return combineRunsDesc([...events].reverse()).reverse();
+  return combineRunsDesc(events);
+}
+
+/** combineRuns für absteigend sortierte Ereignisse */
+function combineRunsDesc(events: TrackerEvent[]): TrackerEvent[] {
   const out: TrackerEvent[] = [];
   const open = new Map<string, { i: number; start: number; items: Map<string, EventItem>; covered: number }>();
   const startOf = (e: TrackerEvent) => Date.parse(e.at) - (typeof e.meta?.span === "number" && e.meta.span > 0 ? e.meta.span : FEED_SPAN_S) * 1000;
