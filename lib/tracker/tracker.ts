@@ -178,6 +178,31 @@ function eventId(at: string) {
   return `${Date.parse(at).toString(36)}-${seq.toString(36)}`;
 }
 
+/**
+ * Spieler-IDs der API immer kleingeschrieben: Am 19.12.2026 kam DaedalCraft zuerst als „DaedalCraft“ und Minuten später
+ * als „daedalcraft“ – der Tracker hatte daraus zwei Spieler gemacht. Alle übrigen IDs sind ohnehin kleingeschrieben.
+ */
+const canonId = <T extends { id?: unknown } | null | undefined>(x: T): T => {
+  if (x && typeof x.id === "string") (x as { id: string }).id = x.id.toLowerCase();
+  return x;
+};
+
+function canonStats(stats: ApiStats): ApiStats {
+  for (const list of Object.values(stats.boards ?? {})) for (const e of list ?? []) canonId(e);
+  for (const p of stats.online ?? []) canonId(p);
+  for (const l of stats.live ?? []) canonId(l);
+  if (Array.isArray(stats.played)) stats.played = stats.played.map((id) => (typeof id === "string" ? id.toLowerCase() : id));
+  return stats;
+}
+
+function canonFeed(items: unknown): void {
+  if (!Array.isArray(items)) return;
+  for (const item of items as { player?: { id?: unknown }; victim?: { id?: unknown } }[]) {
+    canonId(item?.player);
+    canonId(item?.victim);
+  }
+}
+
 async function fetchStats(): Promise<ApiStats> {
   const res = await fetchCraftAttack(STATS_URL, {
     headers: { accept: "application/json", "user-agent": USER_AGENT },
@@ -185,7 +210,7 @@ async function fetchStats(): Promise<ApiStats> {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as ApiStats;
+  return canonStats((await res.json()) as ApiStats);
 }
 
 async function fetchFeed(): Promise<ApiFeed> {
@@ -195,7 +220,9 @@ async function fetchFeed(): Promise<ApiFeed> {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as ApiFeed;
+  const feed = (await res.json()) as ApiFeed;
+  canonFeed(feed.feed);
+  return feed;
 }
 
 function feedItemKey(item: FeedItem): string {
@@ -307,6 +334,8 @@ const BOARD_KEY_SET = new Set<string>(BOARD_KEYS);
 /** Teilt die API-Antwort in Board-Werte (für Ereignisse und Verlauf) und Zusatzwerte (nur Profil). */
 function toExtPlayer(data: ApiPlayerDetail, fetchedAt: string): ExtPlayer | null {
   if (!data.participant || !data.player) return null;
+  canonId(data.participant);
+  canonFeed(data.events);
   const stats: Partial<Record<BoardKey, number>> = {};
   const ranks: Partial<Record<BoardKey, PlayerRank>> = {};
   const extraStats: Record<string, number> = {};
