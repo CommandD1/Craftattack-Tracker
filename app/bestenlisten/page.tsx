@@ -21,6 +21,9 @@ import type { Icon } from "@/components/Icons";
 import { HowLink } from "@/components/HowLink";
 import { ItemPicker } from "@/components/ItemPicker";
 import { graphHref } from "@/lib/stats/graphQuery";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
+import { SegLinks } from "@/components/Seg";
+import { compareHref } from "@/lib/ui/compareHref";
 import {
   LEADERBOARDS,
   LEADERBOARD_GROUPS,
@@ -51,6 +54,7 @@ const SPANS = {
   "7d": { hours: 168, label: "7 Tagen" },
 } as const;
 type Span = keyof typeof SPANS;
+const SPAN_SHORT: Record<Span, string> = { "1h": "1 Std", "6h": "6 Std", "12h": "12 Std", "24h": "24 Std", "7d": "7 Tage" };
 
 /** Gewählte Liste mit Zeilen, früheren Plätzen und Links */
 async function loadBoard(props: PageProps<"/bestenlisten">) {
@@ -66,6 +70,11 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
   const quelle = BOARD_SOURCES.find((q) => q === sp.quelle) ?? null;
   const [{ state, now }, ranksBefore] = await Promise.all([loadTracker(), listRanksBefore(key, item, hours)]);
   const players = Object.values(state.players);
+  // Spielerauswahl wie auf /ereignisse und /graph: Zeilen hervorheben, Auswahl bleibt beim Listenwechsel
+  const sels = [...new Set((typeof sp.spieler === "string" ? sp.spieler : "").split(",").filter((id) => state.players[id]))].slice(0, 12);
+  const keep = (h: string) => (sels.length ? `${h}${h.includes("?") ? "&" : "?"}spieler=${sels.map(encodeURIComponent).join(",")}` : h);
+  const pick = players.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const pickQuery = { liste: key === "playtimeSeconds" ? undefined : key, item: typeof sp.item === "string" && key === "top" ? sp.item : undefined, seit: span === "24h" ? undefined : span, quelle: quelle ?? undefined };
   const options = itemOptions(players);
   const itemName = item ? (options[item.category]?.find((o) => o.key === item.key)?.name ?? item.key) : "";
   const b: LeaderboardMeta = key === "top" ? itemBoardMeta(item!.category, itemName) : LEADERBOARDS[key];
@@ -84,7 +93,7 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
   const graphMetric = listMetric(key, item);
   // Zeitraum wechseln, ohne die gewählte Liste (bei Einzel-Items samt Item) zu verlieren
   const spanHref = (s: Span) =>
-    key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s, quelle);
+    keep(key === "top" ? `${itemHref(item!.category, item!.key)}${s !== "24h" ? `&seit=${s}` : ""}` : boardHref(key, s, quelle));
   const meta = (e: ListRow) => {
     // Listen mit Prognose: nur die nächste Bewegung
     if (day0) return <ForecastMark f={forecastOf(e.id)} day0={day0} people={people} />;
@@ -94,7 +103,7 @@ async function loadBoard(props: PageProps<"/bestenlisten">) {
     return "";
   };
 
-  return { quelle, key, spanHref, span, options, item, hasMovement, b, rows, ranksBefore, meta, graphMetric, fmt };
+  return { quelle, key, spanHref, span, options, item, hasMovement, b, rows, ranksBefore, meta, graphMetric, fmt, sels, keep, pick, pickQuery };
 }
 type BoardView = Awaited<ReturnType<typeof loadBoard>>;
 const isForecastKey = (k: string): k is ForecastKey => (FORECAST_KEYS as readonly string[]).includes(k);
@@ -123,15 +132,35 @@ async function Boards(props: PageProps<"/bestenlisten">) {
 
 /** Quelle, Liste, einzelnes Item und Vergleichszeitraum */
 function Auswahl({ v }: { v: BoardView }) {
-  const { quelle, key, spanHref, span, options, item, hasMovement } = v;
+  const { quelle, key, spanHref, span, options, item, hasMovement, sels, keep, pick, pickQuery, graphMetric } = v;
+  const sp = sels.map(encodeURIComponent).join(",");
   return (
     <aside className="bl-side" id="listen" aria-label="Liste wählen">
     <div className="ev-filters">
       <div className="ev-filters__row">
+        <p className="eyebrow">Spieler</p>
+        <div className="pick-row">
+          <PlayerMultiNav players={pick} selected={sels} path="/bestenlisten" query={pickQuery} />
+          {sels.length > 0 && (
+            <p className="pick-row__links">
+              {graphMetric && <Link href={graphHref(graphMetric, sels, span)}>Im Graph</Link>}
+              {graphMetric && " · "}
+              {sels.length === 2 && (
+                <>
+                  <Link href={compareHref(sels[0], sels[1])}>⇄ Vergleichen</Link>
+                  {" · "}
+                </>
+              )}
+              <Link href={`/ereignisse?spieler=${sp}`}>Als Ereignisse</Link>
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="ev-filters__row">
         <p className="eyebrow">Quelle</p>
         <ul className="filters" aria-label="Quelle">
           <li>
-            <Link className="tag" data-tone="white" aria-current={!quelle ? "true" : undefined} href={key === "top" ? spanHref(span) : boardHref(key, span)}>
+            <Link className="tag" data-tone="white" aria-current={!quelle ? "true" : undefined} href={key === "top" ? spanHref(span) : keep(boardHref(key, span))}>
               Alle
             </Link>
           </li>
@@ -141,7 +170,7 @@ function Auswahl({ v }: { v: BoardView }) {
             const first = LEADERBOARD_KEYS.find((k) => groupSource(LEADERBOARDS[k].group) === q)!;
             return (
               <li key={q}>
-                <Link className="tag bl-src" data-tone="white" data-src={q} aria-current={quelle === q ? "true" : undefined} href={boardHref(own ? (key as ListKey) : first, span, q)}>
+                <Link className="tag bl-src" data-tone="white" data-src={q} aria-current={quelle === q ? "true" : undefined} href={keep(boardHref(own ? (key as ListKey) : first, span, q))}>
                   {SOURCES[q].label}
                 </Link>
               </li>
@@ -158,7 +187,7 @@ function Auswahl({ v }: { v: BoardView }) {
             <ul className="filters" aria-label={`Listen: ${g.label}`}>
               {keys.map((k) => (
                 <li key={k}>
-                  <Link className="tag" data-tone="white" aria-current={k === key ? "true" : undefined} href={boardHref(k, span, quelle)} title={LEADERBOARDS[k].sub}>
+                  <Link className="tag" data-tone="white" aria-current={k === key ? "true" : undefined} href={keep(boardHref(k, span, quelle))} title={LEADERBOARDS[k].sub}>
                     <span className="swatch" data-tone={LEADERBOARDS[k].tone} aria-hidden="true" />
                     {LEADERBOARDS[k].title}
                   </Link>
@@ -171,20 +200,15 @@ function Auswahl({ v }: { v: BoardView }) {
       {(!quelle || quelle === "server") && (
       <div className="ev-filters__row">
         <p className="eyebrow">Einzeln</p>
-        <ItemPicker options={options} selected={item ? [`${item.category}|${item.key}`] : []} hrefPrefix="/bestenlisten?liste=top&item=" initialCategory={item?.category} />
+        <ItemPicker options={options} selected={item ? [`${item.category}|${item.key}`] : []} hrefPrefix={sels.length ? `/bestenlisten?spieler=${sp}&liste=top&item=` : "/bestenlisten?liste=top&item="} initialCategory={item?.category} />
       </div>
       )}
     </div>
     {hasMovement && (
-      <ul className="filters" aria-label="Vergleichszeitraum" style={{ marginTop: 8 }}>
-        {(Object.keys(SPANS) as Span[]).map((sKey) => (
-          <li key={sKey}>
-            <Link className="tag" data-tone={sKey === span ? undefined : "white"} aria-current={sKey === span ? "true" : undefined} href={spanHref(sKey)}>
-              ▲▼ vs. {SPANS[sKey].label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="ca-filter bl-span">
+        <span className="ca-filter__label" title="▲▼: Platz verglichen mit vor …">▲▼ seit</span>
+        <SegLinks label="Vergleichszeitraum" items={(Object.keys(SPANS) as Span[]).map((k) => ({ key: k, label: SPAN_SHORT[k], hint: `Platz verglichen mit vor ${SPANS[k].label}` }))} value={span} href={spanHref} scroll={false} />
+      </div>
     )}
     </aside>
   );
@@ -192,7 +216,8 @@ function Auswahl({ v }: { v: BoardView }) {
 
 /** Alle Plätze der gewählten Liste */
 function Liste({ v }: { v: BoardView }) {
-  const { b, rows, key, ranksBefore, span, meta, graphMetric, fmt, hasMovement } = v;
+  const { b, rows, key, ranksBefore, span, meta, graphMetric, fmt, hasMovement, sels } = v;
+  const S = new Set(sels);
   const empty = `Noch keiner. ${key === "followers" ? "Die Liste füllt sich, sobald Follower-Zuwächse während Server-Sessions erfasst werden." : "Die Liste füllt sich, sobald Spieler in der API auftauchen."}`;
   const title = (
     <>
@@ -209,6 +234,7 @@ function Liste({ v }: { v: BoardView }) {
             full
             gap
             rank={i + 1}
+            sel={S.has(e.id)}
             player={e}
             meta={meta(e)}
             value={key === "damageDealt" ? <BoardValue k={key} v={e.value} /> : fmt(e.value)}

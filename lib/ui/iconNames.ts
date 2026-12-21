@@ -65,6 +65,8 @@ export const ICON_NAMES = [
   "bits",
   "coin",
   "clapper",
+  "thumbsUp",
+  "comment",
   "userPlus",
   "raid",
   "chat",

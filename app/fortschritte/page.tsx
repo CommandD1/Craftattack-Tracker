@@ -11,7 +11,7 @@ import { Head } from "@/components/Head";
 import { Bar, DayChart, type Segment } from "@/components/HubCharts";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
 import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -20,10 +20,11 @@ import { loadTracker } from "@/lib/core/data";
 import { dayKey, shiftDay } from "@/lib/core/days";
 import { SEASON_START_MS } from "@/lib/core/season";
 import { ADVANCEMENTS, ADV_BY_ID, ADV_CATEGORIES, advHref, type AdvCategory } from "@/lib/players/advancements";
-import { advSure, getAdvancementBoard, getAdvancementOverview } from "@/lib/players/playerAdvancements";
+import { advSure, getAdvancementBoard, getAdvancementGroup, getAdvancementOverview } from "@/lib/players/playerAdvancements";
 import { dMonTimeFmt, utcDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
+import { compareHref } from "@/lib/ui/compareHref";
 import "../youtube/youtube.css";
 import "./fortschritte.css";
 
@@ -50,11 +51,23 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
   );
   const rows = ov.players.filter((p) => state.players[p.id]);
   const pick = [...rows].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id) }));
-  const sel = typeof sp.spieler === "string" && rows.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  // Auswahl: ein Spieler wie bisher, mehrere → Gruppe (Baum und Zahlen nur über die Gewählten)
+  const sels = [...new Set((typeof sp.spieler === "string" ? sp.spieler : "").split(",").filter((id) => rows.some((p) => p.id === id)))].slice(0, 8);
+  const S = new Set(sels);
+  const sel = sels.length === 1 ? sels[0] : null;
+  const multi = sels.length > 1;
   const cat = isCat(sp.kategorie) ? sp.kategorie : "story";
   // ohne Spieler: Baum als Übersicht (wie viele haben ihn)
-  const board = await getAdvancementBoard(sel ?? "", state.players);
+  const [board, group] = await Promise.all([getAdvancementBoard(sel ?? "", state.players), multi ? getAdvancementGroup(sels, state.players) : null]);
   const me = sel ? rows.find((r) => r.id === sel)! : null;
+  const groupFigs = group
+    ? (() => {
+        const ids = ADVANCEMENTS.filter((a) => a.parent).map((a) => a.id);
+        const sure = (aid: string) => sels.filter((id) => advSure(group.status[id][aid])).length;
+        const best = [...sels].sort((a, b) => (rows.find((r) => r.id === b)?.got ?? 0) - (rows.find((r) => r.id === a)?.got ?? 0))[0];
+        return { all: ids.filter((aid) => sure(aid) === sels.length).length, any: ids.filter((aid) => sure(aid) > 0).length, one: ids.filter((aid) => sure(aid) === 1).length, best };
+      })()
+    : null;
   const rank = me ? rows.filter((r) => r.got > me.got).length + 1 : 0;
   const total = ADVANCEMENTS.length;
   const players = rows.length;
@@ -67,7 +80,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
     .sort((a, b) => gotOf(a.id) - gotOf(b.id) || (ov.advs[a.id].first[0]?.at ?? 0) - (ov.advs[b.id].first[0]?.at ?? 0))
     .slice(0, 12);
   const top = rows[0];
-  const base = sel ? `/fortschritte?spieler=${encodeURIComponent(sel)}` : "/fortschritte";
+  const base = sels.length ? `/fortschritte?spieler=${sels.map(encodeURIComponent).join(",")}` : "/fortschritte";
   const catHref = (k: AdvCategory) => `${base}${base.includes("?") ? "&" : "?"}kategorie=${k}#rennen`;
 
   // Verlauf: gemeldete oder gelesene Fortschritte je Tag
@@ -99,16 +112,39 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
       </PageHead>
 
       <Section tone="ink" tight>
-        <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
+        <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
         <div className="pick-row">
-          <PlayerPickNav players={pick} value={sel} base="/fortschritte" label="Spieler" />
-          {sel && (
+          <PlayerMultiNav players={pick} selected={sels} path="/fortschritte" query={{ kategorie: isCat(sp.kategorie) ? sp.kategorie : undefined }} />
+          {sels.length > 0 && (
             <p className="pick-row__links">
-              <Link href={playerHref(sel)}>Spielerseite</Link>
+              {[
+                sel && (
+                  <Link key="p" href={playerHref(sel)}>
+                    Spielerseite
+                  </Link>
+                ),
+                sels.length === 2 && (
+                  <Link key="cmp" href={compareHref(sels[0], sels[1])}>
+                    ⇄ Vergleichen
+                  </Link>
+                ),
+                <Link key="ev" href={`/ereignisse?t=achievement&spieler=${sels.map(encodeURIComponent).join(",")}`}>
+                  Als Ereignisse
+                </Link>,
+              ]
+                .filter(Boolean)
+                .flatMap((x, i) => (i ? [" · ", x] : [x]))}
             </p>
           )}
         </div>
-        {me ? (
+        {group && groupFigs ? (
+          <dl className="grid st-figs">
+            <Fig tone="white" label="Alle Gewählten" href="#baum" unit={`von ${num(total)}`} hint="Von jedem der Gewählten erreicht (gemeldet oder gelesen)">{num(groupFigs.all)}</Fig>
+            <Fig tone="white" label="Zusammen" href="#baum" unit={`von ${num(total)}`} hint="Von mindestens einem der Gewählten erreicht">{num(groupFigs.any)}</Fig>
+            <Fig tone="white" label="Nur einer" href="#rennen" hint="Von genau einem der Gewählten erreicht">{num(groupFigs.one)}</Fig>
+            <Fig tone="white" label="Die meisten" href={`/fortschritte?spieler=${encodeURIComponent(groupFigs.best)}`} unit={`${num(rows.find((r) => r.id === groupFigs.best)?.got ?? 0)} von ${num(total)}`}>{name(groupFigs.best)}</Fig>
+          </dl>
+        ) : me ? (
           <dl className="grid st-figs">
             <Fig tone="white" label="Erreicht" href={`/ereignisse?t=achievement&spieler=${encodeURIComponent(me.id)}`} unit={`von ${num(total)}`} hint={me.chat ? `${num(me.chat)} davon nur im Ingame-Chat gelesen` : "Gemeldet oder im Ingame-Chat gelesen"}>{num(me.got)}</Fig>
             <Fig tone="white" label="Vermutet" href="#baum" hint="Aus dem Baum (Vorgänger) und aus Statistiken; nur bis 18.10., als der Feed Lücken hatte">{num(me.guess)}</Fig>
@@ -125,8 +161,8 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         )}
       </Section>
 
-      <Section title={sel ? `Fortschritte von ${name(sel)}` : "Alle Fortschritte"} id="baum" tone="paper">
-        <AdvancementBoard mine={board.mine} others={board.others} players={board.players} player={sel ?? undefined} overview={!sel} />
+      <Section title={sel ? `Fortschritte von ${name(sel)}` : multi ? `Fortschritte von ${sels.length} Spielern` : "Alle Fortschritte"} id="baum" tone="paper">
+        <AdvancementBoard mine={board.mine} others={group?.others ?? board.others} players={group?.count ?? board.players} player={sel ?? sels[0]} overview={!sel} />
       </Section>
 
       <Section title="Wer war zuerst?" id="rennen" tone="white">
@@ -144,7 +180,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
           head={[
             "",
             "Fortschritt",
-            sel ? "" : false,
+            sel ? "" : multi ? "Gewählte" : false,
             "Zuerst",
             { label: "Spieler", num: true, hint: "Gemeldet oder gelesen; dahinter vermutet" },
             "",
@@ -166,6 +202,17 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
                   {a.frame !== "task" && <span className={`fs-frame fs-frame--${a.frame}`}>{FRAME_LABEL[a.frame]}</span>}
                 </td>
                 {sel && <td className="fs-mine">{mine ? (advSure(mine) ? "✓" : "?") : ""}</td>}
+                {group && (
+                  <td className="fs-mine fs-mine--heads">
+                    {sels
+                      .filter((id) => group.status[id][a.id])
+                      .map((id) => (
+                        <span key={id} title={`${name(id)}${advSure(group.status[id][a.id]) ? "" : " (vermutet)"}`} className={advSure(group.status[id][a.id]) ? undefined : "fs-mine--guess"}>
+                          <Head id={id} uuid={uuid(id)} name={name(id)} size={18} decorative />
+                        </span>
+                      ))}
+                  </td>
+                )}
                 <td className="fs-first">
                   {r.first.length ? (
                     r.first.map((f, i) => (
@@ -260,7 +307,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
             {rows.map((r, i) => {
               const last = r.lastId ? ADV_BY_ID.get(r.lastId) : null;
               return (
-                <tr key={r.id} className={r.id === sel ? "is-sel" : undefined}>
+                <tr key={r.id} className={S.has(r.id) ? "is-sel" : undefined}>
                   <td className="yt-num">{num(i + 1)}</td>
                   <td>{who(r.id)}</td>
                   <td className="yt-num">{num(r.got)}</td>

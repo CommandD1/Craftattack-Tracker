@@ -56,7 +56,7 @@ function GraphMark() {
  * Ein Platz: Zeile führt zum Profil, der Wert mit `graph` in den Graphen. Wert und Pfeil (`move`) liegen als eigene
  * Links über der Zeile, darin stehen nur Platzhalter.
  */
-export function BoardPlace({ rank, player, value, valueLink, graph, meta, full, gap = !!graph, move }: {
+export function BoardPlace({ rank, player, value, valueLink, graph, meta, full, gap = !!graph, move, sel }: {
   rank: number;
   player: { id: string; uuid?: string; name: string; online?: boolean };
   value: ReactNode;
@@ -68,9 +68,11 @@ export function BoardPlace({ rank, player, value, valueLink, graph, meta, full, 
   /** Platz für den Pfeil freihalten */
   gap?: boolean;
   move?: ReactNode;
+  /** Gewählter Spieler (Auswahl auf /bestenlisten): Zeile hervorheben */
+  sel?: boolean;
 }) {
   return (
-    <li>
+    <li className={sel ? "is-sel" : undefined}>
       <Link className={full ? "st-board__row st-board__row--full" : "st-board__row"} href={playerHref(player.id)}>
         <span className="st-board__rank num">{rank}</span>
         <Head id={player.id} uuid={player.uuid} name={player.name} decorative />

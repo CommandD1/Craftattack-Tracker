@@ -61,8 +61,7 @@ import {
   VideoOff,
   WandSparkles,
   Zap,
-  type LucideProps,
-} from "lucide-react";
+  type LucideProps, ThumbsUp, MessageCircle } from "lucide-react";
 import type { IconName } from "@/lib/ui/iconNames";
 
 export { BOARD_ICON, EVENT_ICON, SPECIAL_ICON, type IconName } from "@/lib/ui/iconNames";
@@ -128,6 +127,8 @@ export const Icon: Record<IconName, (p: P) => ReactNode> = {
   userPlus: lucide(UserPlus),
   raid: lucide(Send),
   chat: lucide(MessageSquare),
+  thumbsUp: lucide(ThumbsUp),
+  comment: lucide(MessageCircle),
   chats: lucide(MessagesSquare),
   chatOff: lucide(MessageSquareOff),
   eye: lucide(Eye),

@@ -3,7 +3,7 @@ import { getAfkBoard, getAfkRanksBefore } from "../players/afk";
 import { getBoardRanksBefore, getExtraRanksBefore, getFollowerRanksBefore, getTopRanksBefore, getTrackedRanksBefore } from "./ranksBefore";
 import { getBoardRows, type BoardRow } from "./boardRows";
 import { getEarningsTotals } from "../twitch/earnings";
-import { boardValue, duration, eur, num } from "../ui/format";
+import { boardValue, dec, duration, eur, num } from "../ui/format";
 import { itemMetric, type Metric } from "./graphQuery";
 import { NO_HISTORY_KEYS, itemRanking, restRanking, type LeaderboardKey, type SpecialKey, type TopCategory } from "./leaderboards";
 import { EXTRA_STATS, FORMATTERS, type ExtraStatKey } from "../players/playerStats";
@@ -13,6 +13,7 @@ import { getTwitchCheerBoard, getTwitchSubscriptionBoard } from "../twitch/suppo
 import { getTwitchPage } from "../twitch/twitchPage";
 import { BOARD_KEYS, type AfkKind, type BoardKey, type PlayerState, type TrackerState } from "../core/types";
 import { getYoutubePage } from "../youtube/youtubePage";
+import { reactionsOf } from "../youtube/youtubeReactions";
 
 /** Zeilen, frühere Plätze und Graph-Werte der Seite /bestenlisten, je Liste aus ihrer Quelle */
 export type ListKey = Exclude<LeaderboardKey, "top">;
@@ -31,7 +32,7 @@ export const isBoardKey = (k: string): k is BoardKey => (BOARD_KEYS as readonly 
 const isExtraKey = (k: string): k is ExtraStatKey => k in EXTRA_STATS;
 const isRestKey = (k: string): k is `rest-${TopCategory}` => k.startsWith("rest-");
 const restCategory = (k: `rest-${TopCategory}`) => k.slice("rest-".length) as TopCategory;
-const YOUTUBE_KEYS = ["youtubeViews", "youtubeUploads"];
+const YOUTUBE_KEYS = ["youtubeViews", "youtubeUploads", "youtubeLikes", "youtubeComments", "youtubeLikeRate", "youtubeCommentRate"];
 const TWITCH_KEYS = ["twitchSubs", "twitchBits", "twitchEarnings", "followers", "streamHours", "viewerHours"];
 
 /** Platz je Spieler vor `hours` Stunden (leer, wo der Tracker keinen früheren Stand kennt) */
@@ -77,8 +78,16 @@ async function twitchList(key: string, state: TrackerState): Promise<ListData> {
 }
 
 async function youtubeList(key: string, state: TrackerState): Promise<ListData> {
+  const videos = (await getYoutubePage()).videos;
+  // Raten wie auf /youtube/reaktionen: nur Uploads mit Likes und Kommentaren, ab MIN_UPLOADS_CREATOR Uploads
+  if (key === "youtubeLikeRate" || key === "youtubeCommentRate") {
+    const k = key === "youtubeLikeRate" ? "likesPm" : "commentsPm";
+    const rows = reactionsOf(videos).creators.map((c) => [c.player, Math.round((c[k] ?? 0) * 10) / 10] as [string, number]);
+    return { rows: rowsFrom(state, rows), fmt: (v) => `${dec(v)} ‰` };
+  }
   const sums = new Map<string, number>();
-  for (const v of (await getYoutubePage()).videos) sums.set(v.player, (sums.get(v.player) ?? 0) + (key === "youtubeViews" ? v.views : 1));
+  const valueOf = (v: (typeof videos)[number]) => (key === "youtubeViews" ? v.views : key === "youtubeLikes" ? (v.likes ?? 0) : key === "youtubeComments" ? (v.comments ?? 0) : 1);
+  for (const v of videos) sums.set(v.player, (sums.get(v.player) ?? 0) + valueOf(v));
   return { rows: rowsFrom(state, sums), fmt: num };
 }
 

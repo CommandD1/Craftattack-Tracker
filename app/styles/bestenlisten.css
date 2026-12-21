@@ -398,3 +398,4 @@ a.st-board__mvlink:focus-visible {
 .st-board__vallink:focus-visible .st-board__gmark {
   opacity: 1;
 }
+.st-board li.is-sel > .st-board__row { background: color-mix(in srgb, var(--gold) 30%, transparent) }

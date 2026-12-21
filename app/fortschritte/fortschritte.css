@@ -63,3 +63,6 @@
 .adv-src--chat svg { color: var(--twitch) }
 .adv-src--implied svg { color: var(--diamond) }
 .adv-src--guess svg { opacity: 0.6 }
+.fs-mine--heads { white-space: nowrap }
+.fs-mine--heads > span { display: inline-block; margin-right: 2px }
+.fs-mine--guess { opacity: .45 }
