@@ -53,6 +53,8 @@ export function listMetric(key: ListKey | "top", item: ListItem | null): Metric 
   if (isAfkKey(key)) return key === "afk" ? "afkSeconds" : key === "afkmobs" ? "afkMobsSeconds" : "afkBlocksSeconds";
   if (key === "tracked") return "trackedSeconds";
   if (key === "streamHours") return "streamSeconds";
+  // Graph-Quellen aus lib/stats/levelSeries.ts (YouTube, Zuschauerstunden): gleicher Name wie die Liste
+  if (key === "viewerHours" || key.startsWith("youtube")) return key as Metric;
   return isRestKey(key) || NO_HISTORY_KEYS.includes(key as SpecialKey) ? null : (key as Metric);
 }
 

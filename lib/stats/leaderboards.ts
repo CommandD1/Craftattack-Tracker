@@ -37,7 +37,7 @@ export type SpecialKey =
   | "afk"
   | "afkmobs"
   | "afkblocks";
-/** Listen ohne früheren Stand (kein ▲▼) und ohne eigenen Verlauf im Graphen */
+/** Listen ohne früheren Platz (kein ▲▼); Graph-Verlauf kommt für sie aus lib/stats/levelSeries.ts (außer Dauersender: streamSeconds) */
 export const NO_HISTORY_KEYS: readonly SpecialKey[] = ["streamHours", "viewerHours", "youtubeViews", "youtubeUploads", "youtubeLikes", "youtubeComments", "youtubeLikeRate", "youtubeCommentRate"];
 export type RestKey = `rest-${TopCategory}`;
 export type ItemKey = "top";

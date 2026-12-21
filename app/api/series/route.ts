@@ -2,7 +2,8 @@ import { NextResponse, connection } from "next/server";
 import { getItemSeries, getSeries, SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
 import { getAnySeries } from "@/lib/stats/spanSeries";
 import { getRankSeries } from "@/lib/stats/rankHistory";
-import { parseItemMetric, rankKeyOf } from "@/lib/stats/graphQuery";
+import { METRICS, parseItemMetric, rankKeyOf } from "@/lib/stats/graphQuery";
+import { getLevelSeries, isLevelMetric } from "@/lib/stats/levelSeries";
 
 const BUCKETS = new Set([1, 5, 15, 30, 60, 180, 360, 720, 1440]);
 
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
   if (rank) return NextResponse.json(await getRankSeries({ key: rank, players, from: base.from, to: base.to }), { headers });
   const item = parseItemMetric(raw);
   if (item) return NextResponse.json(await getItemSeries({ ...base, category: item.category, key: item.key }), { headers });
+  // Graph-Quellen der Bestenlisten ohne eigene Zeitreihe (YouTube, Zuschauerstunden)
+  if (isLevelMetric(raw)) return NextResponse.json(await getLevelSeries(raw, base, METRICS[raw].counter), { headers });
   const metric = raw as SeriesMetric;
   if (!SERIES_METRICS.includes(metric)) return NextResponse.json({ error: "unbekannte Kennzahl" }, { status: 400 });
   // AFK-, Online- und Stream-Zeit kommen nicht aus einer Spalte, sondern aus aufsummierten Abschnitten
