@@ -5,7 +5,7 @@ import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
@@ -32,7 +32,10 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   const days: number[] = [];
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) days.push(dayStart(d) / 1000);
   const players = (index?.players ?? []).map((p) => ({ ...p, name: state.players[p.id]?.name ?? p.id, uuid: state.players[p.id]?.uuid ?? null }));
-  const initial = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler && p.n > 0) ? sp.spieler : undefined;
+  // Mehrere Spieler: `spieler=a,b`
+  const chosen = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))] : [];
+  const sel = chosen.filter((id) => players.some((p) => p.id === id && p.n > 0));
+  const initial = sel.length === 1 ? sel[0] : undefined;
   // Tode und Basen mit dem Index des Spielers in `players`
   const idx = new Map(players.map((p, i) => [p.id, i]));
   const deaths = (marks?.deaths ?? []).flatMap((d) => (idx.has(d.p) ? [{ id: d.id, pl: idx.get(d.p)!, x: d.x, y: d.y, z: d.z, dim: d.dim, t: d.t, text: d.text }] : []));
@@ -75,14 +78,16 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
           {index?.n ? <>Stand {dMonthFmt.format(index.until * 1000)}. </> : null}<Link href="/so-funktionierts#weltkarte">So funktioniert’s</Link>
         </p>
       </PageHead>
-      <Section tight>
-        {!index?.n ? (
+      {!index?.n ? (
+        <Section tight>
           <p>Noch keine Positionen.</p>
-        ) : (
-          <>
-            <PlayerMemory value={initial ?? null} known={pick.map((p) => p.id)} />
+        </Section>
+      ) : (
+        <>
+          <Section tone="ink" tight>
+            <PlayerMemory value={sel[0] ?? null} known={pick.map((p) => p.id)} />
             <div className="uw-pick">
-              <PlayerPickNav players={pick} value={initial ?? null} base="/weltkarte" label="Spieler" />
+              <PlayerMultiNav players={pick} selected={sel} path="/weltkarte" />
               {initial && (
                 <p className="uw-pick__links">
                   {bases.some((b) => players[b.pl].id === initial) && (
@@ -95,17 +100,17 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               )}
             </div>
             <dl className="grid st-figs">
-              <Fig label="Positionen">{num(index.n)}</Fig>
-              <Fig label="Spieler">{num(players.filter((p) => p.n > 0).length)}</Fig>
-              <Fig label="davon im Nether">{num(index.perDim[1])}</Fig>
-              <Fig label="davon im End">{num(index.perDim[2])}</Fig>
-              <Fig label="Basen">{num(bases.length)}</Fig>
-              <Fig label="Tode mit Ort" hint="Tode, kurz vor denen die Position im Stream zu sehen war">{num(deaths.length)}</Fig>
+              <Fig tone="white" label="Positionen">{num(index.n)}</Fig>
+              <Fig tone="white" label="Spieler">{num(players.filter((p) => p.n > 0).length)}</Fig>
+              <Fig tone="white" label="Nether / End" hint="Positionen im Nether bzw. im End">{`${num(index.perDim[1])} / ${num(index.perDim[2])}`}</Fig>
+              <Fig tone="white" label="Basen · Tode mit Ort" hint="Tode mit Ort: kurz vor dem Tod war die Position im Stream zu sehen">{`${num(bases.length)} · ${num(deaths.length)}`}</Fig>
             </dl>
-            <WorldMap key={`${initial}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={initial} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} />
-          </>
-        )}
-      </Section>
+          </Section>
+          <Section tight>
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} />
+          </Section>
+        </>
+      )}
     </>
   );
 }

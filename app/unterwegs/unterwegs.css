@@ -1,6 +1,6 @@
 /* /unterwegs */
 .uw-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
-.uw-pick > :first-child { flex: 0 1 360px; min-width: 0 }
+.uw-pick > :first-child { flex: 0 1 auto; min-width: 0 }
 .uw-pick__links { margin: 0 0 6px }
 .uw-pick__links a { color: inherit }
 .uw-note { max-width: 70ch; margin: 0 0 12px; font-size: 0.9rem; color: color-mix(in srgb, currentColor 75%, transparent) }
@@ -25,6 +25,4 @@
 .uw-places { display: grid; gap: 4px; margin: 12px 0 0; padding-left: 1.6em; font-variant-numeric: tabular-nums }
 
 /* Inhalt als Symbolreihe unter dem Lead */
-.uw-icons { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
-.uw-icons span { display: inline-flex; align-items: center; gap: 4px; }
 .uw-note svg { vertical-align: -3px; }

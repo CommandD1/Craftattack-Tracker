@@ -577,7 +577,7 @@ i.mig__mk-own { fill: var(--mig-mk-own); background: var(--mig-mk-own); }
   padding-left: 6px;
   text-decoration: none;
 }
-/* Graph: Spieler-Chip mit Profil-Link (Name) und Entfernen (×) */
+/* Spieler-Chip mit Profil-Link (Name) und Entfernen (×), überall in der Spielerauswahl (components/PlayerSearch.tsx) */
 .gb__chip--split {
   padding: 0;
   gap: 0;
@@ -596,6 +596,9 @@ i.mig__mk-own { fill: var(--mig-mk-own); background: var(--mig-mk-own); }
 }
 .gb__chip-x {
   align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   padding: 0 10px;
   border: 0;
   border-left: 2px solid color-mix(in srgb, var(--fg, var(--paper)) 30%, transparent);

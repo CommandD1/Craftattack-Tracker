@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Head } from "./Head";
+import { playerHref } from "@/lib/ui/playerHref";
 import { fuzzyFilter } from "@/lib/ui/fuzzy";
 
 export interface PickPlayer {
@@ -194,11 +195,10 @@ export function PlayerSearch({
     <div className="pick" ref={box}>
       {name && <input type="hidden" name={name} value={current} />}
       {selected ? (
-        <span className="gb__chip gb__chip--head" data-tone="ink">
-          <Head id={selected.id} uuid={selected.uuid} name={selected.name} size={20} src={32} decorative />
-          {selected.name}
+        <span className="gb__chip gb__chip--head gb__chip--split" data-tone="ink">
+          <ProfileChip id={selected.id} uuid={selected.uuid} name={selected.name} />
           {empty && (
-            <button type="button" className="pick__x" onClick={() => pick(emptyValue)} aria-label={`${selected.name} abwählen`}>
+            <button type="button" className="gb__chip-x" onClick={() => pick(emptyValue)} aria-label={`${selected.name} abwählen`} title="Abwählen">
               ×
             </button>
           )}
@@ -259,42 +259,28 @@ export function PlayerMulti({
   allHint?: string;
   rank?: (a: PickPlayer, b: PickPlayer) => number;
   onOpenChange?: (open: boolean) => void;
-  /** Gewählte Spieler zusätzlich mit Link zum Profil (Pfeil im Chip) */
+  /** Ziel beim Klick auf einen gewählten Spieler (Standard: sein Profil) */
   profileHref?: (id: string) => string;
 }) {
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const full = max !== undefined && selected.length >= max;
+  // Klick auf den Chip öffnet das Profil, × entfernt
   const chip = (id: string) => {
     const p = byId.get(id);
-    if (profileHref && !hrefRemove)
-      return (
-        <span className="gb__chip gb__chip--head gb__chip--split" data-tone="ink">
-          <Link href={profileHref(id)} className="gb__chip-main" title={`Profil von ${p?.name ?? id} öffnen`}>
-            <Head id={id} uuid={p?.uuid} name={p?.name ?? id} size={20} src={32} decorative />
-            {p?.name ?? id}
-            <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" strokeWidth="3" />
-            </svg>
+    const name = p?.name ?? id;
+    return (
+      <span className="gb__chip gb__chip--head gb__chip--split" data-tone="ink">
+        <ProfileChip id={id} uuid={p?.uuid} name={name} href={profileHref?.(id)} />
+        {hrefRemove ? (
+          <Link className="gb__chip-x" href={hrefRemove(id)} scroll={false} aria-label={`${name} entfernen`} title="Entfernen">
+            ×
           </Link>
-          <button type="button" className="gb__chip-x" onClick={() => onRemove?.(id)} aria-label={`${p?.name ?? id} entfernen`} title="Entfernen">
+        ) : (
+          <button type="button" className="gb__chip-x" onClick={() => onRemove?.(id)} aria-label={`${name} entfernen`} title="Entfernen">
             ×
           </button>
-        </span>
-      );
-    const inner = (
-      <>
-        <Head id={id} uuid={p?.uuid} name={p?.name ?? id} size={20} src={32} decorative />
-        {p?.name ?? id} <span aria-hidden="true">×</span>
-      </>
-    );
-    return hrefRemove ? (
-      <Link className="gb__chip gb__chip--head" data-tone="ink" href={hrefRemove(id)} scroll={false} aria-label={`${p?.name ?? id} entfernen`}>
-        {inner}
-      </Link>
-    ) : (
-      <button type="button" className="gb__chip gb__chip--head" data-tone="ink" onClick={() => onRemove?.(id)} aria-label={`${p?.name ?? id} entfernen`}>
-        {inner}
-      </button>
+        )}
+      </span>
     );
   };
   const clear = (text: string, active: boolean) =>
@@ -330,5 +316,18 @@ export function PlayerMulti({
         onOpenChange={onOpenChange}
       />
     </div>
+  );
+}
+
+/** Gewählter Spieler als Link zum Profil (linker Teil eines geteilten Chips, rechts das ×) */
+function ProfileChip({ id, uuid, name, href }: { id: string; uuid?: string; name: string; href?: string }) {
+  return (
+    <Link href={href ?? playerHref(id)} className="gb__chip-main" title={`Profil von ${name} öffnen`}>
+      <Head id={id} uuid={uuid} name={name} size={20} src={32} decorative />
+      {name}
+      <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M5 2h9v9M14 2L3 13" fill="none" stroke="currentColor" strokeWidth="3" />
+      </svg>
+    </Link>
   );
 }
