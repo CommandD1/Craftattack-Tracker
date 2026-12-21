@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "21.12.",
+    title: "Mehrere Spieler bei Fortschritten und Bestenlisten",
+    text: "Bei Fortschritten lassen sich jetzt mehrere Spieler wählen: was alle haben, was nur einer hat, und wer was zuerst hatte. In den Bestenlisten werden gewählte Spieler markiert. Neu sind Listen zu YouTube-Likes und -Kommentaren, gesamt und je 1.000 Aufrufe.",
+    href: "/bestenlisten?liste=youtubeLikes",
+  },
+  {
+    date: "21.12.",
     title: "Likes und Kommentare",
     text: "Neue YouTube-Seite Reaktionen: wessen Publikum am meisten liked und kommentiert, ob große Uploads anders ankommen, wann nach dem Upload reagiert wird und wie Fan-Uploads im Vergleich abschneiden.",
     href: "/youtube/reaktionen",

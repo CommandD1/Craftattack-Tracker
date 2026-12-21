@@ -1099,6 +1099,9 @@ function KennzahlAuswahl({ v }: { v: GraphView }) {
   );
 }
 
+/** Bestenliste zur Kennzahl, falls es eine gibt (Kennzahlen heißen wie ihre Liste, Online-Zeit → Dauergäste) */
+const boardOf = (m: string | undefined): string | null => (!m ? null : m === "trackedSeconds" ? "tracked" : m === "streamSeconds" ? "streamHours" : m in LEADERBOARDS ? m : null);
+
 /** Spieler-Auswahl */
 function SpielerZeile({ v }: { v: GraphView }) {
   const { anyPerPlayer, players, q, togglePlayer, set, metas, currentScores, setPlayersOpen } = v;
@@ -1119,10 +1122,29 @@ function SpielerZeile({ v }: { v: GraphView }) {
           rank={currentScores ? (a, b) => (currentScores[b.id] ?? 0) - (currentScores[a.id] ?? 0) || a.name.localeCompare(b.name, "de") : undefined}
           onOpenChange={setPlayersOpen}
         />
-        {q.spieler.length === 2 && (
-          <Link className="btn btn--small" data-tone="white" href={compareHref(q.spieler[0], q.spieler[1])} title="Die zwei gewählten Spieler im Spielervergleich öffnen">
-            ⇄ Diese zwei vergleichen
-          </Link>
+        {/* Gleiche Links wie neben der Auswahl auf /bestenlisten und /ereignisse */}
+        {(q.spieler.length > 0 || boardOf(q.metrics[0])) && (
+          <p className="pick-row__links">
+            {[
+              q.spieler.length === 2 && (
+                <Link key="cmp" href={compareHref(q.spieler[0], q.spieler[1])} title="Die zwei gewählten Spieler im Spielervergleich öffnen">
+                  ⇄ Vergleichen
+                </Link>
+              ),
+              q.spieler.length > 0 && (
+                <Link key="ev" href={`/ereignisse?spieler=${q.spieler.map(encodeURIComponent).join(",")}`}>
+                  Als Ereignisse
+                </Link>
+              ),
+              boardOf(q.metrics[0]) && (
+                <Link key="bl" href={`/bestenlisten?liste=${boardOf(q.metrics[0])}${q.spieler.length ? `&spieler=${q.spieler.map(encodeURIComponent).join(",")}` : ""}`}>
+                  Bestenliste
+                </Link>
+              ),
+            ]
+              .filter(Boolean)
+              .flatMap((x, i) => (i ? [" · ", x] : [x]))}
+          </p>
         )}
       </div>
     )

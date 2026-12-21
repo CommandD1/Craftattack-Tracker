@@ -7,7 +7,10 @@ import type { Metadata } from "next";
 import { craftFilter, loadTracker } from "@/lib/core/data";
 import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events/events";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
-import type { EventType } from "@/lib/core/types";
+import { BOARD_KEYS, type BoardKey, type EventType } from "@/lib/core/types";
+import { graphHref } from "@/lib/stats/graphQuery";
+import { boardHref } from "@/lib/stats/leaderboards";
+import { compareHref } from "@/lib/ui/compareHref";
 import { num } from "@/lib/ui/format";
 import { EventFeed } from "@/components/EventFeed";
 import { EVENT_ICON, Icon } from "@/components/Icons";
@@ -101,6 +104,8 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   const groupTypes = g ? typesForGroup(g) ?? [] : [];
   const typeCounts = groupTypes.map((ty) => ({ type: ty, n: base.filter((e) => e.type === ty).length }));
 
+  // Bestenliste/Graph zur gewählten Art (Tode, Diamanten …), sonst keine
+  const boardKey: BoardKey | null = t && (BOARD_KEYS as string[]).includes(t) ? (t as BoardKey) : g === "death" ? "deaths" : null;
   const playerOptions = Object.values(state.players)
     .map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online }))
     .sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -174,6 +179,30 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
           </div>
           <div className="pick-row">
             <PlayerMultiNav players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
+            {/* Gleiche Links wie neben der Auswahl auf /bestenlisten und /graph */}
+            {(players.length > 0 || boardKey) && (
+              <p className="pick-row__links">
+                {[
+                  players.length > 0 && (
+                    <Link key="gr" href={graphHref(boardKey ?? "playtimeSeconds", players)}>
+                      Im Graph
+                    </Link>
+                  ),
+                  players.length === 2 && (
+                    <Link key="cmp" href={compareHref(players[0], players[1])}>
+                      ⇄ Vergleichen
+                    </Link>
+                  ),
+                  boardKey && (
+                    <Link key="bl" href={`${boardHref(boardKey)}${players.length ? `${boardKey === "playtimeSeconds" ? "?" : "&"}spieler=${players.map(encodeURIComponent).join(",")}` : ""}`}>
+                      Bestenliste
+                    </Link>
+                  ),
+                ]
+                  .filter(Boolean)
+                  .flatMap((x, i) => (i ? [" · ", x] : [x]))}
+              </p>
+            )}
           </div>
         </div>
 

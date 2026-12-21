@@ -29,11 +29,15 @@ export type SpecialKey =
   | "twitchEarnings"
   | "youtubeViews"
   | "youtubeUploads"
+  | "youtubeLikes"
+  | "youtubeComments"
+  | "youtubeLikeRate"
+  | "youtubeCommentRate"
   | "afk"
   | "afkmobs"
   | "afkblocks";
 /** Listen ohne früheren Stand (kein ▲▼) und ohne eigenen Verlauf im Graphen */
-export const NO_HISTORY_KEYS: readonly SpecialKey[] = ["streamHours", "viewerHours", "youtubeViews", "youtubeUploads"];
+export const NO_HISTORY_KEYS: readonly SpecialKey[] = ["streamHours", "viewerHours", "youtubeViews", "youtubeUploads", "youtubeLikes", "youtubeComments", "youtubeLikeRate", "youtubeCommentRate"];
 export type RestKey = `rest-${TopCategory}`;
 export type ItemKey = "top";
 export type LeaderboardKey = BoardKey | SpecialKey | ExtraStatKey | RestKey | ItemKey;
@@ -132,6 +136,10 @@ export const LEADERBOARDS: Record<Exclude<LeaderboardKey, ItemKey>, LeaderboardM
   viewerHours: { title: "Publikumsmagnet", sub: "Zuschauerstunden (Zuschauer × Stunden), während der Streamer auf dem Server war; in Tracker-Lücken aus seinem Schnitt geschätzt", tone: "twitch", icon: "eye", group: "twitch" },
   youtubeViews: { title: "Klickkönig", sub: "Aufrufe aller CraftAttack-14-Uploads auf den eigenen YouTube-Kanälen", tone: "youtube", icon: "youtube", group: "youtube" },
   youtubeUploads: { title: "Fließband", sub: "Uploads zu CraftAttack 14 auf YouTube: Videos, Shorts und Livestreams", tone: "youtube", icon: "clapper", group: "youtube" },
+  youtubeLikes: { title: "Daumen hoch", sub: "Likes aller CraftAttack-14-Uploads auf den eigenen YouTube-Kanälen", tone: "youtube", icon: "thumbsUp", group: "youtube" },
+  youtubeComments: { title: "Gesprächsstoff", sub: "Kommentare unter allen CraftAttack-14-Uploads auf den eigenen YouTube-Kanälen", tone: "youtube", icon: "comment", group: "youtube" },
+  youtubeLikeRate: { title: "Publikumsliebling", sub: "Likes je 1.000 Aufrufe über alle CraftAttack-14-Uploads (ab 3 Uploads)", tone: "youtube", icon: "thumbsUp", group: "youtube" },
+  youtubeCommentRate: { title: "Diskussionsrunde", sub: "Kommentare je 1.000 Aufrufe über alle CraftAttack-14-Uploads (ab 3 Uploads)", tone: "youtube", icon: "comment", group: "youtube" },
   afk: { title: "Standbilder", sub: "AFK-Zeit seit Tracker-Start laut Server: ab 5 Min ohne Bewegung", tone: METRIC_TONE.afkSeconds, icon: SPECIAL_ICON.afk, group: "afk" },
   afkmobs: { title: "Mob-Farmer", sub: "AFK-Zeit, in der trotzdem ≥ 10 Mobs pro Minute gestorben sind (AFK-Mobfarm)", tone: METRIC_TONE.afkMobsSeconds, icon: SPECIAL_ICON.afkmobs, group: "afk" },
   afkblocks: { title: "Block-Farmer", sub: "AFK-Zeit, in der trotzdem ≥ 10 Blöcke pro Minute abgebaut wurden (AFK-Blockfarm)", tone: METRIC_TONE.afkBlocksSeconds, icon: SPECIAL_ICON.afkblocks, group: "afk" },

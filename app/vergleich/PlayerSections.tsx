@@ -211,14 +211,14 @@ export function AdvSection({ d }: { d: CompareData }) {
         <Icon.star width={22} height={22} aria-hidden="true" /> Fortschritte
       </h2>
       <dl className="grid st-figs">
-        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
+        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)},${encodeURIComponent(d.b.id)}#rennen`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Gemeinsam</dt>
           <dd className="num">{num(ad.shared)}</dd>
           <p className="muted cmp-fig__note">
             {d.a.name} {num(ad.countA)} · {d.b.name} {num(ad.countB)}
           </p>
         </Link>
-        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
+        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)},${encodeURIComponent(d.b.id)}#rennen`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Wer war zuerst?</dt>
           <dd className="num cmp-score--small">
             <span data-side="a">{num(ad.firstA)}</span> : <span data-side="b">{num(ad.firstB)}</span>

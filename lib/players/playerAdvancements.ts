@@ -285,6 +285,22 @@ function countOthers(
   return { others, count };
 }
 
+/**
+ * Mehrere Spieler (Auswahl auf /fortschritte): Status je Spieler und die Zählung wie bei der Übersicht, nur über die
+ * Gewählten (Baum im Übersichtsmodus zeigt dann „x von N Gewählten“)
+ */
+export async function getAdvancementGroup(ids: string[], players: Record<string, PlayerState>): Promise<{ status: Record<string, Record<string, AdvStatus>>; others: Record<string, [number, number]>; count: number }> {
+  const [reported, chat, early, mobDeaths] = await Promise.all([loadReported(), loadChatReads(), loadEarly(), loadMobDeaths()]);
+  const others: Record<string, [number, number]> = Object.fromEntries(ADVANCEMENTS.map((a) => [a.id, [0, 0]]));
+  const status: Record<string, Record<string, AdvStatus>> = {};
+  for (const id of ids) {
+    const st = statusOf(players[id], reported.get(id), chat.get(id), players, early.get(id), mobDeaths.has(id));
+    status[id] = st;
+    for (const [aid, x] of Object.entries(st)) if (others[aid]) others[aid][advSure(x) ? 0 : 1]++;
+  }
+  return { status, others, count: ids.length };
+}
+
 export interface AdvDetailRow {
   id: string;
   s: AdvStatus;
