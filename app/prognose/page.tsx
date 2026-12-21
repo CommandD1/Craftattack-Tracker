@@ -11,6 +11,7 @@ import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { Section } from "@/components/Section";
+import { LinkSelect } from "@/components/LinkSelect";
 import { SegLinks } from "@/components/Seg";
 import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -110,7 +111,8 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
 
       <Section title={FORECAST_LABEL[key]} id="rangliste" tone="white">
         <SegLinks label="Rangliste" caption="Rangliste" items={FORECAST_MAIN.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
-        <SegLinks label="Weitere Werte" caption="Weitere" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
+        {/* über 20 weitere Werte: Auswahlliste statt mehrerer Zeilen Knöpfe */}
+        <LinkSelect label="Weitere Werte" caption="Weitere" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k], href: `${base(k)}#rangliste` }))} value={key} placeholder="Wert wählen …" />
 
         <div className="pg-race">
           <h3 className="t-3">
