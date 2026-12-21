@@ -94,7 +94,7 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
           </ul>
           <p className="muted num">{num(players.length)} Spieler</p>
         </div>
-        <div className="plist-bar">
+        <div className="slist-bar">
           <SegLinks
             label="Ansicht"
             caption="Ansicht"
@@ -112,24 +112,24 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
         {players.length === 0 ? (
           <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
         ) : asList ? (
-          <div className="plist">
-            <p className="plist__head" aria-hidden="true">
+          <div className="slist">
+            <p className="slist__head" aria-hidden="true">
               <span>Spieler</span>
               <span>Spielzeit</span>
               <span>Tode</span>
             </p>
-            <ul id="spieler-liste" className="plist__rows">
+            <ul id="spieler-liste" className="slist__rows">
               {players.map((p) => {
                 const pt = playtimeOf(p, now);
                 const afk = p.online && p.afkSince;
                 return (
                   <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
-                    <Link className="plist__row" href={playerHref(p.id)}>
+                    <Link className="slist__row" href={playerHref(p.id)}>
                       <span className={afk ? "head-afk" : undefined}>
                         <Head id={p.id} uuid={p.uuid} name={p.name} size={28} decorative />
                       </span>
-                      <span className="plist__name">
-                        <span className="plist__n">{p.name}</span>
+                      <span className="slist__name">
+                        <span className="slist__n">{p.name}</span>
                         {p.online && <span className="dot" title={afk ? "Online, AFK" : "Online"} aria-label={afk ? "Online, AFK" : "Online"} data-afk={afk || undefined} />}
                         {p.live && (
                           <span className="tag" data-tone="twitch" title="Live auf Twitch, Zuschauer">
