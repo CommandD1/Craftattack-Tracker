@@ -1,3 +1,4 @@
+import { Head } from "@/components/Head";
 import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
 import { Mic, VolumeX } from "lucide-react";
 import { Explain } from "@/components/Explain";
@@ -78,10 +79,10 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
 
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
-        <div className="vc-pick">
+        <div className="pick-row">
           <PlayerPickNav players={pick} value={sel} base="/voicechat" label="Spieler" />
           {sel && (
-            <p className="vc-pick__links">
+            <p className="pick-row__links">
               <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=voice&spieler=${encodeURIComponent(sel)}`}>Alle Sitzungen</Link> ·{" "}
               <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(sel)}`}>Zeitstrahl</Link>
             </p>
@@ -133,7 +134,14 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
           {sel && myGroups.length === 0 && <p className="vc-note">Keine wiederkehrende Gruppe mit {name(sel)}.</p>}
           {!sel && v.largest && (
             <p className="vc-note">
-              Größte Gruppe ({dmTimeFmt.format(new Date(v.largest.at))} Uhr): {v.largest.ids.map(name).join(", ")}
+              Größte Gruppe, {dmTimeFmt.format(new Date(v.largest.at))} Uhr{" "}
+              <span className="head-row">
+                {v.largest.ids.map((id) => (
+                  <Link key={id} href={playerHref(id)} title={name(id)}>
+                    <Head id={id} uuid={state.players[id]?.uuid} name={name(id)} size={24} />
+                  </Link>
+                ))}
+              </span>
             </p>
           )}
         </div>

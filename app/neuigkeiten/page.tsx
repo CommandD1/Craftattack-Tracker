@@ -29,7 +29,7 @@ function byMonth(list: ChangelogEntry[]) {
 export default function News() {
   return (
     <>
-      <PageHead eyebrow="Was ist neu?" title="Neuigkeiten" tone="diamond">
+      <PageHead eyebrow="Was ist neu?" title="Neuigkeiten">
         <p>Neueste zuerst · Klick öffnet die Stelle</p>
       </PageHead>
       <Section tone="paper" tight>

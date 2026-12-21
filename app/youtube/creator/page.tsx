@@ -1,3 +1,4 @@
+import { Euro, Eye, Scale, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -13,7 +14,7 @@ async function Creator({ searchParams }: PageProps<"/youtube/creator">) {
   const v = await loadYoutube(searchParams, "/youtube/creator");
   return (
     <>
-      <Kopf v={v} title="Creator" lead="Die Teilnehmer als YouTuber: Aufrufe je Creator, Abozuwachs, geschätzte Werbeeinnahmen und ob CraftAttack mehr Aufrufe bringt als ihre übrigen Uploads." />
+      <Kopf v={v} title="Creator" lead="Die Teilnehmer als YouTuber." kinds={[{ icon: Eye, label: "Aufrufe" }, { icon: UserPlus, label: "Abos" }, { icon: Euro, label: "Einnahmen", hint: "Geschätzte Werbeeinnahmen" }, { icon: Scale, label: "Lohnt sich CraftAttack?", hint: "Mehr Aufrufe als die übrigen Uploads?" }]} />
       <CreatorTabelle v={v} />
       <SubsSection subs={v.subsHist} channels={v.data.channels} players={v.creators} player={v.player} who={(id) => v.who(id)} name={v.name} />
       <Einnahmen v={v} />

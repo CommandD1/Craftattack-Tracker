@@ -1319,3 +1319,21 @@ table[data-sortable] th[aria-sort="ascending"]::after { border-top-width: 0; bor
   gap: 5px;
   cursor: help;
 }
+
+/* Spielerauswahl einer Seite: immer als Erstes unter dem Seitenkopf, daneben Links zum gewählten Spieler */
+.pick-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px; }
+.pick-row > :first-child { flex: 0 1 auto; min-width: 0; }
+.pick-row__links { margin: 0; }
+.pick-row__links a { color: inherit; }
+.pick-row:last-child { margin-bottom: 0; }
+.pick-band + .block[data-tone="ink"] { padding-top: 0; }
+
+/* Spieler als Reihe kleiner Köpfe statt Namensliste (Name im Tooltip) */
+.head-row { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.head-row > * { display: inline-flex; }
+
+/* Legende eines Diagramms mit Symbolen statt Satz (Ereignis-Seite) */
+.chart-key { margin: 0 0 8px; font-size: 0.8125rem; color: color-mix(in srgb, currentColor 70%, transparent); }
+.chart-key__dash { display: inline-block; width: 0; height: 14px; border-left: 2px dashed currentColor; }
+.chart-key__diamond { display: inline-block; width: 8px; height: 8px; background: currentColor; transform: rotate(45deg); }
+.chart-key__rival { display: inline-block; width: 14px; height: 0; border-top: 2px dashed var(--mig-c2, #eb6834); }

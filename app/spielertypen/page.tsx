@@ -62,7 +62,7 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
 
   return (
     <>
-      <PageHead eyebrow="Spieler" title="Spielertypen" tone="grass">
+      <PageHead eyebrow="Spieler" title="Spielertypen">
         <p>
           Wann, wie lange und wie regelmäßig gespielt wird, und wer dabei heraussticht.{" "}
           <Explain label="Wie eingeordnet wird">

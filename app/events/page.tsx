@@ -1,5 +1,6 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { PageHead } from "@/components/PageHead";
+import { PickBand } from "@/components/PickBand";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -158,11 +159,11 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
             Teilnehmerliste dabei{older.length > 0 ? ` und bei ${older.length} aus früheren Staffeln` : ""}.
           </p>
         )}
-        <div className="page-pick">
-          <PlayerPickNav players={pick} value={mark} base="/events" label="Teilnehmer" />
-        </div>
-        <PlayerMemory value={mark} known={known} />
       </PageHead>
+      <PickBand>
+        <PlayerPickNav players={pick} value={mark} base="/events" label="Teilnehmer" />
+        <PlayerMemory value={mark} known={known} />
+      </PickBand>
 
       <section className="block" data-tone="ender-2">
         <div className="wrap stack" style={{ "--stack": "32px" } as React.CSSProperties}>

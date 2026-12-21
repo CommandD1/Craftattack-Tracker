@@ -427,3 +427,6 @@
 .tile__pic--txt { display: inline-grid; place-items: center; font-size: 0.6rem; background: var(--paper); box-shadow: var(--outline) }
 .tile__items--hint { gap: 2px; opacity: 0.85 }
 .tile__items--hint .tile__pic { width: 16px; height: 16px }
+
+/* Zeitraum und Daten als Schalter nebeneinander (wie CaFilter auf Zuschauer/Raids) */
+.ev-segs { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin-top: 16px; }

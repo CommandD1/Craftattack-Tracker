@@ -13,6 +13,7 @@ import { getBiggestEvents, getBoardTotalsOverTime, getHistoryAll } from "@/lib/s
 import { getSeries, type SeriesMetric } from "@/lib/stats/series";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
+import { PickBand } from "@/components/PickBand";
 import type { PlayerState } from "@/lib/core/types";
 import { boardValue, dateTime, duration, num } from "@/lib/ui/format";
 import { type SparkPoint } from "@/lib/players/sparkSeries";
@@ -48,12 +49,10 @@ async function Stats(props: PageProps<"/statistik">) {
   const pick = known.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, alias: p.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const chosen = typeof sp.spieler === "string" ? state.players[sp.spieler] : undefined;
   const picker = (
-    <>
-      <div className="page-pick">
-        <PlayerPickNav players={pick} value={chosen?.id ?? null} base="/statistik" label="Spieler" />
-      </div>
+    <PickBand>
+      <PlayerPickNav players={pick} value={chosen?.id ?? null} base="/statistik" label="Spieler" />
       <PlayerMemory value={chosen?.id ?? null} known={known.map((p) => p.id)} />
-    </>
+    </PickBand>
   );
   if (chosen) return <PlayerStats p={chosen} now={now} picker={picker} />;
   const [extras, hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
@@ -103,8 +102,8 @@ async function Stats(props: PageProps<"/statistik">) {
             und Rekorde.
           </Explain>
         </p>
-        {picker}
       </PageHead>
+      {picker}
 
       <Section labelledBy="season-h" tone="paper">
         <Fold
@@ -244,8 +243,8 @@ async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; pi
           Verläufe und Rekorde · <Link href={`/spieler/${q}#quelle-server`}>Profil</Link> · <Link href="/bestenlisten">Bestenlisten</Link> ·{" "}
           <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>
         </p>
-        {picker}
       </PageHead>
+      {picker}
 
       <Section labelledBy="prec-h" tone="ink" tight>
         <h2 className="t-2" id="prec-h" style={{ marginBottom: 16 }}>

@@ -1,7 +1,4 @@
 /* /prognose und Abschnitt „Prognose“ im Spielerprofil (Karten: components/ForecastCards.tsx) */
-.pg-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
-.pg-pick > :first-child { flex: 0 1 360px; min-width: 0 }
-.pg-pick a { color: inherit }
 .pg-hint { margin: 0; opacity: 0.85 }
 .pg-more { margin: 12px 0 0 }
 

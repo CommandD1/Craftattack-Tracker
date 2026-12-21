@@ -9,7 +9,7 @@ import { Head } from "@/components/Head";
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
 import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -101,17 +101,22 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
     .filter((p) => (p.stats.deaths ?? 0) > 0 || deaths.some((d) => d.player === p.id))
     .sort((a, b) => a.name.localeCompare(b.name, "de"))
     .map((p) => ({ id: p.id, name: p.name, uuid: p.uuid }));
-  const sel = typeof sp.spieler === "string" && pick.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  // Mehrere Spieler: `spieler=a,b`; `sel` = genau einer (für Angaben, die nur für einen Sinn ergeben)
+  const sels = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))].filter((id) => pick.some((p) => p.id === id)) : [];
+  const S = new Set(sels);
+  const sel = sels.length === 1 ? sels[0] : null;
+  const any = sels.length > 0;
+  const selName = sels.map(name).join(", ");
 
-  const mine = sel ? deaths.filter((d) => d.player === sel) : deaths;
-  const kills = sel ? deaths.filter((d) => d.killer === sel) : [];
+  const mine = any ? deaths.filter((d) => S.has(d.player)) : deaths;
+  const kills = any ? deaths.filter((d) => d.killer && S.has(d.killer)) : [];
   const withMsg = mine.filter((d) => d.message);
-  const official = sel ? (state.players[sel]?.stats.deaths ?? 0) : players.reduce((s, p) => s + (p.stats.deaths ?? 0), 0);
+  const official = (any ? sels.map((id) => state.players[id]).filter((p) => p !== undefined) : players).reduce((s, p) => s + (p.stats.deaths ?? 0), 0);
   const counted = mine.reduce((s, d) => s + d.n, 0);
   const total = Math.max(official, counted);
   const pvp = mine.filter((d) => d.cause === "pvp").length;
   const topCause = topOf(withMsg.map((d) => d.cause), 1)[0];
-  const playH = sel ? (state.players[sel]?.stats.playtimeSeconds ?? 0) / 3600 : 0;
+  const playH = sels.reduce((s, id) => s + (state.players[id]?.stats.playtimeSeconds ?? 0), 0) / 3600;
 
   // Tode je Tag (Berlin), gestapelt nach Ursache; ohne Nachricht grau
   const now = nowMs();
@@ -146,11 +151,11 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
     p.n++;
     if (d.weapon) p.weapons.add(d.weapon);
   }
-  const pvpPairs = [...pairs.values()].filter((p) => !sel || p.killer === sel || p.victim === sel).sort((a, b) => b.n - a.n);
+  const pvpPairs = [...pairs.values()].filter((p) => !any || S.has(p.killer) || S.has(p.victim)).sort((a, b) => b.n - a.n);
   const killers = topOf(deaths.filter((d) => d.killer && known(d.killer)).map((d) => d.killer!), 10);
   const mobs = topOf(withMsg.filter((d) => d.cause === "mob").map((d) => d.mob), 12);
   const named = topOf(withMsg.filter((d) => d.cause === "named").map((d) => d.mob), 12);
-  const weapons = topOf(deaths.filter((d) => d.weapon && (!sel || d.killer === sel)).map((d) => d.weapon), 12);
+  const weapons = topOf(deaths.filter((d) => d.weapon && (!any || (d.killer !== undefined && d.killer !== null && S.has(d.killer)))).map((d) => d.weapon), 12);
 
   // Je Spieler
   const rows = players
@@ -189,25 +194,25 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
       </PageHead>
 
       <Section tone="ink" tight>
-        <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
-        <div className="td-pick">
-          <PlayerPickNav players={pick} value={sel} base="/tode" label="Spieler" />
-          {sel && (
-            <p className="td-pick__links">
-              <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=death&spieler=${encodeURIComponent(sel)}`}>Seine Tode als Ereignisse</Link> ·{" "}
-              <Link href={`/weltkarte?spieler=${encodeURIComponent(sel)}&tode=1`}>Auf der Weltkarte</Link>
+        <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
+        <div className="pick-row">
+          <PlayerMultiNav players={pick} selected={sels} path="/tode" />
+          {any && (
+            <p className="pick-row__links">
+              <Link href={`/ereignisse?g=death&spieler=${encodeURIComponent(sels.join(","))}`}>Als Ereignisse</Link> ·{" "}
+              <Link href={`/weltkarte?spieler=${encodeURIComponent(sels.join(","))}&tode=1`}>Auf der Weltkarte</Link>
             </p>
           )}
         </div>
         <dl className="grid st-figs">
           <Fig tone="white" label="Tode" hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
-          {sel ? (
+          {any ? (
             <Fig tone="white" label="je 10 Std Spielzeit" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
           ) : (
             <Fig tone="white" label="Tödlichster Tag" hint={worst ? `${num(worst.n)} Tode` : undefined} unit={worst ? `${num(worst.n)} Tode` : undefined}>{worst ? utcDmFmt.format(new Date(`${worst.day}T12:00:00Z`)) : "–"}</Fig>
           )}
           <Fig tone="white" label="Häufigste Ursache" hint={topCause ? `${num(topCause[1])} von ${num(withMsg.length)} Tode mit Nachricht` : undefined}>{topCause ? LABEL[topCause[0]] : "–"}</Fig>
-          {sel ? (
+          {any ? (
             <Fig tone="white" label="Getötet / gestorben durch Spieler" hint="Andere Spieler getötet · selbst von Spielern getötet">{`${num(kills.length)} / ${num(pvp)}`}</Fig>
           ) : (
             <Fig tone="white" label="Durch Spieler" hint="Tode, bei denen ein anderer Spieler der Täter war">{num(pvp)}</Fig>
@@ -252,7 +257,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </div>
       </Section>
 
-      <Section title={sel ? `Tode von ${name(sel)} je Tag` : "Tode je Tag"} id="verlauf" tone="white">
+      <Section title={any ? `Tode von ${selName} je Tag` : "Tode je Tag"} id="verlauf" tone="white">
         <DayChart days={dayBars} lines={[]} label="Tode je Tag nach Ursache" barUnit={(m) => `${num(m)} Tode`}>
           {CAUSES.map((c) => (
             <span key={c.key}>
@@ -273,7 +278,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         />
       </Section>
 
-      <Section title={sel ? `${name(sel)} gegen andere Spieler` : "Spieler gegen Spieler"} id="pvp" tone="paper">
+      <Section title={any ? `${selName} gegen andere Spieler` : "Spieler gegen Spieler"} id="pvp" tone="paper">
         <div className="td-cols">
         <div className="box" data-tone="white">
           <h3 className="t-3">Wer wen</h3>
@@ -300,7 +305,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           )}
         </div>
         <div className="box" data-tone="white">
-          {!sel && (
+          {!any && (
             <>
               <h3 className="t-3">Die meisten Opfer</h3>
               <ol className="td-list">
@@ -328,7 +333,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </div>
       </Section>
 
-      {!sel && (
+      {!any && (
         <Section title="Alle Spieler" id="spieler" tone="white">
           <ShowMore height={900} label="Spieler">
             <DataTable
@@ -362,10 +367,10 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </Section>
       )}
 
-      <Section title={sel ? `Alle Tode von ${name(sel)}` : "Die letzten Tode"} id="liste" tone={sel ? "white" : "paper"}>
+      <Section title={any ? `Alle Tode von ${selName}` : "Die letzten Tode"} id="liste" tone={any ? "white" : "paper"}>
         <ShowMore height={720} label="Tode">
           <ol className="td-feed">
-            {recent.slice(0, sel ? 500 : 150).map((d) => (
+            {recent.slice(0, any ? 500 : 150).map((d) => (
               <li key={d.id}>
                 <time className="muted">{dMonTimeFmt.format(d.at)}</time>
                 <i className={`td-dot td-c-${d.cause}`} aria-hidden="true" title={d.cause ? LABEL[d.cause] : undefined} />

@@ -10,14 +10,13 @@ import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { ShowMore } from "@/components/ShowMore";
 import { loadTracker } from "@/lib/core/data";
 import { compareHref } from "@/lib/ui/compareHref";
 import { dec, hoursText, num } from "@/lib/ui/format";
-import { playerHref } from "@/lib/ui/playerHref";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { getWorldTravel, HEIGHT_BANDS, MEET_BLOCKS, type Meet, type TravelPlayer } from "@/lib/world/worldTravel";
 import { TravelMap, type MapHead } from "./TravelMap";
@@ -74,10 +73,15 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const name = (id: string) => state.players[id]?.name ?? id;
   const uuid = (id: string) => state.players[id]?.uuid ?? undefined;
   const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id) }));
-  const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  // Mehrere Spieler: `spieler=a,b`; Orte und Basis nur bei genau einem (`me`), sonst Summen der Gewählten
+  const sels = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))].filter((id) => players.some((p) => p.id === id)) : [];
+  const S = new Set(sels);
+  const any = sels.length > 0;
+  const sel = sels.length === 1 ? sels[0] : null;
   const me = sel ? players.find((p) => p.id === sel)! : null;
+  const selName = sels.map(name).join(", ");
   const meets = (tr?.meets ?? []).filter((m) => known(m.a) && known(m.b) && m.hours >= MEET_MIN_H);
-  const myMeets = sel ? meets.filter((m) => m.a === sel || m.b === sel) : meets;
+  const myMeets = any ? meets.filter((m) => S.has(m.a) || S.has(m.b)) : meets;
   const other = (m: Meet) => (m.a === sel ? m.b : m.a);
 
   // Nächste Nachbarn nach Basis
@@ -93,16 +97,17 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
     return best;
   };
 
-  const total = players.reduce((s, p) => s + p.hours, 0);
-  const dimTotal = [0, 1, 2].map((d) => players.reduce((s, p) => s + p.dims[d], 0));
-  const blocks = players.reduce((s, p) => s + p.blocks[0] + p.blocks[1] + p.blocks[2], 0);
+  const scope = any ? players.filter((p) => S.has(p.id)) : players;
+  const total = scope.reduce((s, p) => s + p.hours, 0);
+  const dimTotal = [0, 1, 2].map((d) => scope.reduce((s, p) => s + p.dims[d], 0));
+  const blocks = scope.reduce((s, p) => s + p.blocks[0] + p.blocks[1] + p.blocks[2], 0);
   const heads: MapHead[] = withBase.map((p) => ({
     id: p.id,
     name: name(p.id),
     uuid: uuid(p.id),
     x: p.base!.x,
     z: p.base!.z,
-    me: p.id === sel,
+    me: S.has(p.id),
     title: `${name(p.id)}: Basis bei ${pos(p.base!)} (${num(p.base!.days)} Tage)`,
     href: `/unterwegs?spieler=${encodeURIComponent(p.id)}`,
   }));
@@ -133,12 +138,12 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
       ) : (
         <>
           <Section tone="ink" tight>
-            <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
-            <div className="uw-pick">
-              <PlayerPickNav players={pick} value={sel} base="/unterwegs" label="Spieler" />
-              {sel && (
-                <p className="uw-pick__links">
-                  <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/weltkarte?spieler=${encodeURIComponent(sel)}`}>Wege auf der Weltkarte</Link>
+            <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
+            <div className="pick-row">
+              <PlayerMultiNav players={pick} selected={sels} path="/unterwegs" />
+              {any && (
+                <p className="pick-row__links">
+                  <Link href={`/weltkarte?spieler=${encodeURIComponent(sels.join(","))}`}>Wege auf der Weltkarte</Link>
                 </p>
               )}
             </div>
@@ -151,10 +156,10 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
               </dl>
             ) : (
               <dl className="grid st-figs">
-                <Fig tone="white" label="Gesehen" hint={`${num(players.length)} Spieler mit Koordinaten im Bild`}>{`${num(total)} h`}</Fig>
-                <Fig tone="white" label="Strecke" hint="Luftlinie zwischen den Messpunkten, alle Spieler">{km(blocks)}</Fig>
+                <Fig tone="white" label="Gesehen" hint={`${num(scope.length)} Spieler mit Koordinaten im Bild`}>{`${num(total)} h`}</Fig>
+                <Fig tone="white" label="Strecke" hint={`Luftlinie zwischen den Messpunkten, ${any ? selName : "alle Spieler"}`}>{km(blocks)}</Fig>
                 <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((dimTotal[1] / total) * 100)} / ${Math.round((dimTotal[2] / total) * 100)} %`}</Fig>
-                <Fig tone="white" label="Treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(meets.length)}</Fig>
+                <Fig tone="white" label="Treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(myMeets.length)}</Fig>
               </dl>
             )}
           </Section>
@@ -176,7 +181,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             )}
           </Section>
 
-          <Section title={me ? `Wen ${name(me.id)} getroffen hat` : "Wer sich trifft"} id="treffen" tone="white">
+          <Section title={me ? `Wen ${name(me.id)} getroffen hat` : any ? `Wen ${selName} getroffen haben` : "Wer sich trifft"} id="treffen" tone="white">
             <p className="uw-note">
               <Users size={16} aria-hidden /> ≤ {MEET_BLOCKS} Blöcke · ≥ 15 Min{" "}
               <Explain label="Was als Treffen zählt">
@@ -246,7 +251,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                 {players.map((p) => {
                   const nb = neighbour(p);
                   return (
-                    <tr key={p.id} className={p.id === sel ? "is-sel" : undefined}>
+                    <tr key={p.id} className={S.has(p.id) ? "is-sel" : undefined}>
                       <td>
                         <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} className="uw-who">
                           <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={22} decorative /> {name(p.id)}

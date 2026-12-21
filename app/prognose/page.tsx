@@ -97,7 +97,7 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
 
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
-        <div className="pg-pick">
+        <div className="pick-row">
           <PlayerPickNav players={pick} value={sel} base={`/prognose?wert=${key}`} label="Spieler" />
           {sel && <Link href={playerHref(sel)}>Spielerseite</Link>}
         </div>

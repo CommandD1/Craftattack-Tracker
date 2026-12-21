@@ -14,6 +14,7 @@ import { EVENT_ICON, Icon } from "@/components/Icons";
 import { getAllSessions } from "@/lib/players/sessions";
 import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
+import { SegLinks } from "@/components/Seg";
 import { ScrollToHighlight } from "@/app/ereignisse/ScrollToHighlight";
 import { PresenceLegend } from "@/components/HowLink";
 import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/players/craftScope";
@@ -160,38 +161,18 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
             </div>
           )}
 
-          <div className="ev-filters__row">
-            <p className="eyebrow">Zeitraum</p>
-            <ul className="filters" aria-label="Zeitraum">
-              {TIME_RANGES.map((r) => (
-                <li key={r.key}>
-                  <Link
-                    className="tag"
-                    aria-current={(zeit ?? "alle") === r.key ? "true" : undefined}
-                    href={`/ereignisse${qs({ ...q, zeit: r.key === "alle" ? undefined : r.key })}`}
-                  >
-                    {r.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {/* Gleiche Bausteine wie auf den übrigen Seiten: Schalter (SegLinks) und Spielerauswahl */}
+          <div className="ev-segs">
+            <div className="ca-filter">
+              <span className="ca-filter__label">Zeitraum</span>
+              <SegLinks label="Zeitraum" items={TIME_RANGES.map((r) => ({ key: r.key, label: r.label }))} value={zeit ?? "alle"} href={(k) => `/ereignisse${qs({ ...q, zeit: k === "alle" ? undefined : k })}`} scroll={false} />
+            </div>
+            <div className="ca-filter">
+              <span className="ca-filter__label">Daten</span>
+              <SegLinks label="Daten" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={(k) => `/ereignisse${qs({ ...q, wo: k === "alles" ? "alles" : undefined })}`} scroll={false} />
+            </div>
           </div>
-
-          <div className="ev-filters__row">
-            <p className="eyebrow">Daten</p>
-            <ul className="filters" aria-label="Daten">
-              {(["ca", "alles"] as const).map((sc) => (
-                <li key={sc}>
-                  <Link className="tag" aria-current={scope === sc ? "true" : undefined} title={SCOPE_HINT[sc]} href={`/ereignisse${qs({ ...q, wo: sc === "alles" ? "alles" : undefined })}`}>
-                    {SCOPE_LABEL[sc]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="ev-filters__row">
-            <p className="eyebrow">Spieler</p>
+          <div className="pick-row">
             <PlayerMultiNav players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
           </div>
         </div>

@@ -423,10 +423,22 @@ function Verlaeufe({ v }: { v: DetailView }) {
               {d.stat.label}
               {e.player ? ` von ${name}` : ""}
             </h3>
-            <p className="muted" style={{ marginBottom: 8 }}>
-              3 Stunden davor bis 3 Stunden danach, gestrichelt: das Ereignis{marks.length ? "; Rauten: Meilensteine und Ränge derselben Art" : ""}
-              {d.rivals.length > 0 ? `; orange: überholt – ${d.rivals.map((r) => pname(r.id)).join(", ")}` : ""}.
-            </p>
+            <ul className="lead-kinds chart-key" aria-label="Legende">
+              <li title="3 Stunden davor bis 3 Stunden danach">±3 Std</li>
+              <li title="Zeitpunkt des Ereignisses">
+                <i className="chart-key__dash" aria-hidden /> Ereignis
+              </li>
+              {marks.length > 0 && (
+                <li title="Meilensteine und Ränge derselben Art">
+                  <i className="chart-key__diamond" aria-hidden /> Meilensteine
+                </li>
+              )}
+              {d.rivals.length > 0 && (
+                <li title={`Überholt: ${d.rivals.map((r) => pname(r.id)).join(", ")}`}>
+                  <i className="chart-key__rival" aria-hidden /> überholt
+                </li>
+              )}
+            </ul>
             <EventWindowChart
               points={d.stat.points}
               from={d.window.from}
@@ -471,17 +483,19 @@ function Stufen({ v }: { v: DetailView }) {
   return (
     d.stat && d.stat.hasSteps && d.stat.steps.length > 0 && (
       <div className="box" data-tone="white" id="rohdaten">
-        <h3 className="t-3">Rohdaten: {d.stat.label} je Messung</h3>
-        <p className="muted" style={{ marginBottom: 8 }}>
+        <h3 className="t-3">
+          Rohdaten: {d.stat.label} je Messung{" "}
+          <Explain label="Was die Säulen zeigen">
           {d.stat.key === "followers"
             ? "Jede Säule: neue Follower je Minute zwischen zwei Messungen, während der Streamer auf dem Server war – auch, wenn es kein Ereignis wurde."
             : d.stat.key === "twitchSubs"
               ? "Jede Säule: Abos in dieser Minute im Kanal, während der Streamer auf dem Server war – auch die kleinen Minuten, die es nicht in den Feed geschafft haben."
               : d.stat.key === "twitchBits"
                 ? "Jede Säule ist ein Cheer im Kanal – auch die kleinen, die kein Ereignis wurden."
-                : `Jede Säule ist der Zuwachs zwischen zwei Messungen (${(BOARD_KEYS as string[]).includes(d.stat.key) ? "etwa jede Minute" : "etwa alle 5 Minuten"}) – auch der, der kein Ereignis wurde.`}
+                : `Jede Säule ist der Zuwachs zwischen zwei Messungen (${(BOARD_KEYS as string[]).includes(d.stat.key) ? "je nach Zeitraum jede Minute bis alle 5 Minuten" : "etwa alle 5 Minuten"}) – auch der, der kein Ereignis wurde.`}
           {d.stat.eventMin !== null ? " Über der gestrichelten Linie legt der Tracker ein Ereignis an." : " Für diesen Wert gibt es nur Meilensteine, keine Zuwachs-Ereignisse."}
-        </p>
+          </Explain>
+        </h3>
         {d.stat.streak && (
           <p className="vs-now">
             Teil einer Serie: {num(d.stat.streak.count)} Messungen in Folge über der Schwelle, {dateTime(new Date(d.stat.streak.from).toISOString())}–

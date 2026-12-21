@@ -68,7 +68,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
 
   return (
     <>
-      <PageHead eyebrow="Community" title="Verbindungen" tone="amethyst">
+      <PageHead eyebrow="Community" title="Verbindungen">
         <p className="lead">Wer mit wem verbunden ist – als Netz, nach Distanz, als Baum oder in 3D.</p>
         <ul className="lead-kinds" aria-label="Was als Verbindung zählt">
           <li title="Raids von einem Stream in den anderen">
