@@ -291,8 +291,8 @@ export function WorldMap({
   return (
     <div className="wm">
       <div className="wm-bar">
-        <Seg label="Ansicht" items={MODES} value={mode} onPick={(m) => { setMode(m); reset(); if (m !== "lapse") setPlaying(false); }} />
-        <Seg label="Dimension" items={DIMS} value={String(dim) as "0" | "1" | "2"} onPick={(k) => { setDim(Number(k)); reset(); }} />
+        <Seg label="Ansicht" caption="Ansicht" items={MODES} value={mode} onPick={(m) => { setMode(m); reset(); if (m !== "lapse") setPlaying(false); }} />
+        <Seg label="Dimension" caption="Dimension" items={DIMS} value={String(dim) as "0" | "1" | "2"} onPick={(k) => { setDim(Number(k)); reset(); }} />
         <div className="gb__seg" role="group" aria-label="Zoom">
           <button type="button" aria-label="Kleiner" onClick={() => zoom(1 / 1.6)}>−</button>
           <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
@@ -346,7 +346,7 @@ export function WorldMap({
               {playing ? "Pause" : "Start"}
             </button>
           </div>
-          <Seg label="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
+          <Seg label="Tempo" caption="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
           <label className="wm-lapse__time">
             <b>{dayTimeFmt.format(time * 1000)}</b>
             <input type="range" min={from} max={until - 1} step={60} value={time} onChange={(e) => setNow(Number(e.target.value))} />

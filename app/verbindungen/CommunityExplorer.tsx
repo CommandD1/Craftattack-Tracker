@@ -338,7 +338,7 @@ function Leiste({ v }: { v: ExplorerView }) {
               Gruppen
             </Toggle>
           )}
-          <Seg label="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
+          <Seg label="Daten" caption="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
         </div>
         <GruppenZeile v={v} />
         <Zeitraum v={v} />
@@ -425,7 +425,7 @@ function DistanzAbschnitt({ v }: { v: ExplorerView }) {
       focus ? "Distanz" : "Zentralität",
       focus ? `${s.scale === "naehe" ? "nach Nähe" : "nach Schritten"} · ${DIRECTIONS.find((d) => d.key === s.dir)!.label}` : DIRECTIONS.find((d) => d.key === s.dir)!.label,
       <>
-        <Seg label="Richtung" items={DIRECTIONS} value={s.dir} onPick={(dir) => set({ dir })} />
+        <Seg label="Richtung" caption="Richtung" items={DIRECTIONS} value={s.dir} onPick={(dir) => set({ dir })} />
         {focus && (
           <>
             <Seg
@@ -532,7 +532,7 @@ function Filter({ v }: { v: ExplorerView }) {
           );
         })}
         <div className="cs__toggles">
-          <Seg label="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
+          <Seg label="Spieler" caption="Spieler" items={SHOW} value={s.show} onPick={(show) => set({ show })} />
           <Toggle on={s.mutual} onClick={() => set({ mutual: !s.mutual })} title="Nur, wenn beide etwas für den anderen tun: raiden sich, schreiben beieinander, nennen sich im Titel oder teilen einen Chat">
             Nur gegenseitige
           </Toggle>

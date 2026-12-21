@@ -109,8 +109,8 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
       </Section>
 
       <Section title={FORECAST_LABEL[key]} id="rangliste" tone="white">
-        <SegLinks label="Rangliste" items={FORECAST_MAIN.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
-        <SegLinks label="Weitere Werte" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
+        <SegLinks label="Rangliste" caption="Rangliste" items={FORECAST_MAIN.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
+        <SegLinks label="Weitere Werte" caption="Weitere" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
 
         <div className="pg-race">
           <h3 className="t-3">

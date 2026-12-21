@@ -14,6 +14,6 @@ export function ScopeToggle({ path, scope, hash, keep }: { path: string; scope: 
     return `${path}${s ? `?${s}` : ""}${hash ? `#${hash}` : ""}`;
   };
   return (
-    <SegLinks label="Daten" className="scope-toggle" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={href} scroll={false} replace />
+    <SegLinks label="Daten" caption="Daten" className="scope-toggle" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={href} scroll={false} replace />
   );
 }

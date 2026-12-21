@@ -1,6 +1,6 @@
 "use client";
 
-import { Seg } from "@/components/Seg";
+import { Seg, SegCaption } from "@/components/Seg";
 import { playerHref } from "@/lib/ui/playerHref";
 import { timeFmt, dayShortFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { niceStep } from "@/lib/ui/chartScale";
@@ -39,6 +39,7 @@ import {
 import { LEADERBOARDS, type TopCategory } from "@/lib/stats/leaderboards";
 import { TOPICS, type TopicMeta } from "@/lib/ui/topics";
 import { TopicLabel } from "@/components/TopicLabel";
+import { McIcon } from "@/components/McIcon";
 import { PlayerMulti } from "@/components/PlayerSearch";
 import { GraphExplain, type ExplainTarget } from "./GraphExplain";
 import { ItemPicker } from "@/components/ItemPicker";
@@ -1044,7 +1045,11 @@ function GewaehlteKennzahlen({ v }: { v: GraphView }) {
         const mm = metas[i];
         return (
           <button key={m} type="button" className="gb__chip gb__chip--metric" data-tone="white" onClick={() => toggleMetric(m)} disabled={q.metrics.length === 1} title={mm.hint ?? "Entfernen"}>
-            <span className="swatch" data-tone={mm.tone} aria-hidden="true" />
+            {(() => {
+              // Einzelner Block/Mob: Ingame-Bild wie in Ereignissen und Item-Auswahl, sonst die Farbe der Kennzahl
+              const it = parseItemMetric(m);
+              return it ? <McIcon k={it.key} name={mm.label} /> : <span className="swatch" data-tone={mm.tone} aria-hidden="true" />;
+            })()}
             {mm.label}
             {q.metrics.length > 1 && <span aria-hidden="true"> ×</span>}
           </button>
@@ -1163,7 +1168,7 @@ function Darstellung({ v }: { v: GraphView }) {
   const { q, set, currentRange, anyCounter, multi, rankable, asRank, switchRank, mixedUnits } = v;
   return (
     <div className="gb__line gb__controls">
-      <div className="gb__seg" role="group" aria-label="Ansicht" title="Tagesverlauf: alle Tage des Zeitraums auf eine Achse von 0 bis 24 Uhr legen">
+      <SegCaption caption="Ansicht"><div className="gb__seg" role="group" aria-label="Ansicht" title="Tagesverlauf: alle Tage des Zeitraums auf eine Achse von 0 bis 24 Uhr legen">
         <button type="button" aria-pressed={q.ansicht === "zeit"} onClick={() => set({ ansicht: "zeit" })}>
           Zeitachse
         </button>
@@ -1174,8 +1179,8 @@ function Darstellung({ v }: { v: GraphView }) {
         >
           Tagesverlauf
         </button>
-      </div>
-      <div className="gb__seg" role="group" aria-label="Zeitraum">
+      </div></SegCaption>
+      <SegCaption caption="Zeitraum"><div className="gb__seg" role="group" aria-label="Zeitraum">
         {RANGES.map((r) => (
           <button
             key={r.key}
@@ -1192,42 +1197,42 @@ function Darstellung({ v }: { v: GraphView }) {
             {r.label}
           </button>
         ))}
-      </div>
+      </div></SegCaption>
       {q.zeit === "eigen" && (
         <span className="gb__custom">
           <input type="datetime-local" value={q.von} onChange={(e) => set({ von: e.target.value })} aria-label="Von" />
           <input type="datetime-local" value={q.bis} onChange={(e) => set({ bis: e.target.value })} aria-label="Bis" />
         </span>
       )}
-      <Seg label="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst" items={RASTER} value={q.raster} onPick={(raster) => set({ raster })} />
+      <Seg label="Raster" caption="Raster" title="Raster: wie viel Zeit ein Punkt zusammenfasst" items={RASTER} value={q.raster} onPick={(raster) => set({ raster })} />
       {anyCounter && q.ansicht === "zeit" && (
-        <div className="gb__seg" role="group" aria-label="Anzeige" title={q.modus === "zuwachs" && multi ? "Zuwachs gilt nur für Zähler, andere Kennzahlen zeigen den Stand" : undefined}>
+        <SegCaption caption="Anzeige"><div className="gb__seg" role="group" aria-label="Anzeige" title={q.modus === "zuwachs" && multi ? "Zuwachs gilt nur für Zähler, andere Kennzahlen zeigen den Stand" : undefined}>
           <button type="button" aria-pressed={q.modus === "wert"} onClick={() => set({ modus: "wert" })}>
             Stand
           </button>
           <button type="button" aria-pressed={q.modus === "zuwachs"} onClick={() => set({ modus: "zuwachs" })}>
             Zuwachs
           </button>
-        </div>
+        </div></SegCaption>
       )}
       {rankable && (
-        <div className="gb__seg" role="group" aria-label="Wert oder Platz" title="Alle Kennzahlen als Platz in ihrer Bestenliste zeigen">
+        <SegCaption caption="Wert"><div className="gb__seg" role="group" aria-label="Wert oder Platz" title="Alle Kennzahlen als Platz in ihrer Bestenliste zeigen">
           <button type="button" aria-pressed={!asRank} onClick={() => switchRank(false)}>
             Wert
           </button>
           <button type="button" aria-pressed={asRank} onClick={() => switchRank(true)}>
             Platz
           </button>
-        </div>
+        </div></SegCaption>
       )}
-      <div className="gb__seg" role="group" aria-label="Y-Achse" title={mixedUnits ? "Verschiedene Einheiten werden immer in Prozent gezeigt" : undefined}>
+      <SegCaption caption="Achse"><div className="gb__seg" role="group" aria-label="Y-Achse" title={mixedUnits ? "Verschiedene Einheiten werden immer in Prozent gezeigt" : undefined}>
         <button type="button" aria-pressed={q.achse === "einheit" && !mixedUnits} disabled={mixedUnits} onClick={() => set({ achse: "einheit" })}>
           Einheit
         </button>
         <button type="button" aria-pressed={q.achse === "prozent" || mixedUnits} onClick={() => set({ achse: "prozent" })}>
           %
         </button>
-      </div>
+      </div></SegCaption>
     </div>
   );
 }

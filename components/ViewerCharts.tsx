@@ -7,6 +7,7 @@ import { timeFmt, hourFmt } from "@/lib/ui/dateFormats";
 import { niceTicks } from "@/lib/ui/chartScale";
 import { useRef, useState } from "react";
 import { headUrl, numberFmt, dec0Fmt } from "@/lib/ui/format";
+import { SegCaption } from "./Seg";
 
 /**
  * Interaktive Diagramme der Zuschauer-Seite: Tagesverteilung als gestapelte Fläche und der
@@ -312,13 +313,13 @@ export function StreamerDayChart({
   return (
     <div className="mig__chart">
       <div className="vf__controls">
-        <div className="gb__seg vf__layers" role="group" aria-label="Anzeigen">
+        <SegCaption caption="Anzeigen"><div className="gb__seg vf__layers" role="group" aria-label="Anzeigen">
           {LAYERS.map((l) => (
             <button key={l.key} type="button" aria-pressed={on[l.key]} title={l.hint} onClick={() => setOn((o) => ({ ...o, [l.key]: !o[l.key] }))}>
               {l.label}
             </button>
           ))}
-        </div>
+        </div></SegCaption>
         {ranked.length > 0 && (
           <label className="vf__evslider" title="Ereignisse nach Bedeutung für den Verlauf: eigener Start und Ende, große Raids und Wanderungen zuerst, Titelwechsel zuletzt. Klick auf einen Kopf öffnet dessen Tag">
             <span className="vf__evlabel">

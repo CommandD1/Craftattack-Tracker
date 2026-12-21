@@ -93,7 +93,7 @@ async function Viewers({ searchParams }: { searchParams: PageProps<"/zuschauer">
       </PageHead>
 
       <Section tone="paper" className="mig" wrap="stack">
-        <SegLinks label="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "tag" ? undefined : k })} />
+        <SegLinks label="Ansicht" caption="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "tag" ? undefined : k })} />
         {view === "tag" && <DayView flows={flows} names={names} day={str(sp.tag)} all={sp.alle === "1"} />}
         {view === "staffel" && <SeasonView flows={flows} names={names} streamerHref={streamerHref} />}
         {view === "streamer" && <StreamerView flows={flows} names={names} id={str(sp.spieler)} day={str(sp.tag)} streamerHref={streamerHref} />}

@@ -268,8 +268,8 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
   return (
     <div className="tv">
       <div className="tv-bar">
-        <Seg label="Baum" items={KINDS} value={kind} onPick={setKind} />
-        <Seg label="Form" items={FORMS} value={form} onPick={setForm} />
+        <Seg label="Baum" caption="Baum" items={KINDS} value={kind} onPick={setKind} />
+        <Seg label="Form" caption="Form" items={FORMS} value={form} onPick={setForm} />
         <span className="muted num">
           {num(tree.size)} Spieler · {num(groups.length)} {groups.length === 1 ? "Baum" : "Bäume"}
         </span>

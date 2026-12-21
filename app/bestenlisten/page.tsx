@@ -209,8 +209,7 @@ function Auswahl({ v }: { v: BoardView }) {
     </div>
     {hasMovement && (
       <div className="ca-filter bl-span">
-        <span className="ca-filter__label" title="▲▼: Platz verglichen mit vor …">▲▼ seit</span>
-        <SegLinks label="Vergleichszeitraum" items={(Object.keys(SPANS) as Span[]).map((k) => ({ key: k, label: SPAN_SHORT[k], hint: `Platz verglichen mit vor ${SPANS[k].label}` }))} value={span} href={spanHref} scroll={false} />
+        <SegLinks caption="▲▼ seit" label="Vergleichszeitraum" items={(Object.keys(SPANS) as Span[]).map((k) => ({ key: k, label: SPAN_SHORT[k], hint: `Platz verglichen mit vor ${SPANS[k].label}` }))} value={span} href={spanHref} scroll={false} />
       </div>
     )}
     </aside>

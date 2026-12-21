@@ -172,12 +172,10 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
           {/* Gleiche Bausteine wie auf den übrigen Seiten: Schalter (SegLinks) und Spielerauswahl */}
           <div className="ev-segs">
             <div className="ca-filter">
-              <span className="ca-filter__label">Zeitraum</span>
-              <SegLinks label="Zeitraum" items={TIME_RANGES.map((r) => ({ key: r.key, label: r.label }))} value={zeit ?? "alle"} href={(k) => `/ereignisse${qs({ ...q, zeit: k === "alle" ? undefined : k })}`} scroll={false} />
+              <SegLinks caption="Zeitraum" label="Zeitraum" items={TIME_RANGES.map((r) => ({ key: r.key, label: r.label }))} value={zeit ?? "alle"} href={(k) => `/ereignisse${qs({ ...q, zeit: k === "alle" ? undefined : k })}`} scroll={false} />
             </div>
             <div className="ca-filter">
-              <span className="ca-filter__label">Daten</span>
-              <SegLinks label="Daten" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={(k) => `/ereignisse${qs({ ...q, wo: k === "alles" ? "alles" : undefined })}`} scroll={false} />
+              <SegLinks caption="Daten" label="Daten" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={(k) => `/ereignisse${qs({ ...q, wo: k === "alles" ? "alles" : undefined })}`} scroll={false} />
             </div>
           </div>
           <div className="pick-row">

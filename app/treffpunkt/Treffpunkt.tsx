@@ -1056,7 +1056,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
   return (
     <div className="wb">
       <div className="wb__bar">
-        <Seg label="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
+        <Seg label="Tempo" caption="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
         <div className="wb__focus">
           <PlayerSearch
             players={day.players.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid ?? undefined }))}

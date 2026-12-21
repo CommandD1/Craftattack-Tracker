@@ -171,6 +171,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         </p>
         <SegLinks
           label="Kategorie"
+          caption="Kategorie"
           items={ADV_CATEGORIES.map((c) => ({ key: c.key, label: c.label }))}
           value={cat}
           href={catHref}
