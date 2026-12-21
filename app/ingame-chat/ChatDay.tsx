@@ -91,7 +91,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
   return (
     <div className="ic-day">
       <div className="ic-tools">
-        <Seg label="Anzeigen" items={SHOW} value={show} onPick={setShow} />
+        <Seg label="Anzeigen" caption="Anzeigen" items={SHOW} value={show} onPick={setShow} />
         <div className="ic-who">
           <PlayerMulti
             players={writers.map((id) => ({ id, name: name(id), uuid: people[id]?.uuid ?? undefined }))}

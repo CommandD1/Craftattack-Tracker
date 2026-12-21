@@ -16,6 +16,8 @@ import { EXTRA_HISTORY_KEYS, EXTRA_STATS, STAT_GROUPS } from "@/lib/players/play
 import { LEADERBOARDS, boardHref } from "@/lib/stats/leaderboards";
 import { graphHref, rankMetric } from "@/lib/stats/graphQuery";
 import { GROUP_TONE } from "@/lib/ui/statTone";
+import { TOPIC } from "@/lib/ui/topics";
+import { TopicLabel } from "@/components/TopicLabel";
 import { classifiable, type Rhythm } from "@/lib/players/rhythmCore";
 import { TraitBadges, clock } from "@/components/Rhythm";
 
@@ -201,7 +203,9 @@ export function PlayerActivity({
               <div className="rankmore__body">
                 {extraGroups.map((g) => (
                   <div key={g.key} className="rankmore__group">
-                    <p className="rankmore__label">{g.label}</p>
+                    <p className="rankmore__label">
+                      <TopicLabel t={TOPIC[g.key]} />
+                    </p>
                     <ul className="rankmore__rows">
                       {g.charts.map((ch) => (
                         <li key={ch.k}>

@@ -8,6 +8,7 @@ import type { Timelapse as TimelapseData, TimelapseMessage } from "@/lib/stats/d
 import { num } from "@/lib/ui/format";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "./Head";
+import { SegCaption } from "./Seg";
 
 const SPEEDS = [
   { label: "1×", ms: 500 },
@@ -95,13 +96,13 @@ export function Timelapse({ data }: { data: TimelapseData }) {
           <button type="button" className="btn btn--small" data-tone="ink" onClick={togglePlay} aria-pressed={playing}>
             {playing ? "❚❚ Pause" : i >= frames.length - 1 ? "↻ Nochmal" : "▶ Abspielen"}
           </button>
-          <span className="gb__seg" role="group" aria-label="Geschwindigkeit">
+          <SegCaption caption="Tempo"><span className="gb__seg" role="group" aria-label="Geschwindigkeit">
             {SPEEDS.map((sp, k) => (
               <button key={sp.label} type="button" aria-pressed={speed === k} onClick={() => setSpeed(k)}>
                 {sp.label}
               </button>
             ))}
-          </span>
+          </span></SegCaption>
         </span>
       </div>
       <input

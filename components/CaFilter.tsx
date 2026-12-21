@@ -15,8 +15,7 @@ export function CaFilter({ path, sp, mode }: { path: string; sp: Record<string, 
   };
   return (
     <div className="ca-filter">
-      <span className="ca-filter__label">Daten</span>
-      <SegLinks label="Daten" items={CA_MODES.map((m) => ({ key: m, label: CA_LABEL[m], hint: CA_HINT[m] }))} value={mode} href={href} scroll={false} replace />
+      <SegLinks caption="Daten" label="Daten" items={CA_MODES.map((m) => ({ key: m, label: CA_LABEL[m], hint: CA_HINT[m] }))} value={mode} href={href} scroll={false} replace />
     </div>
   );
 }

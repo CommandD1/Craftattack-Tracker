@@ -493,6 +493,9 @@ const EVENT_TOPIC: Record<EventType, Topic> = {
   prefix_change: "highlights",
 };
 
+/** Rubrik einer Ereignisart */
+export const eventTopic = (t: EventType): Topic => EVENT_TOPIC[t];
+
 export const EVENT_GROUPS: (TopicMeta & { types: EventType[] })[] = TOPICS.map((t) => ({ ...t, types: (Object.keys(EVENT_TOPIC) as EventType[]).filter((ty) => EVENT_TOPIC[ty] === t.key) })).filter((g) => g.types.length > 0);
 
 /** Frühere Gruppen-Schlüssel in Links (?g=…) → Rubrik oder einzelne Art */

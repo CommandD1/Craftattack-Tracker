@@ -7,17 +7,10 @@ import { ago, dateTime, num } from "@/lib/ui/format";
 import { EXTRA_STATS, EXTRA_STAT_KEYS, FORMATTERS, STAT_GROUPS, TOP_LABELS } from "@/lib/players/playerStats";
 import { Icon } from "@/components/Icons";
 import { GROUP_TONE } from "@/lib/ui/statTone";
+import { TOPIC } from "@/lib/ui/topics";
 import { LEADERBOARDS, boardHref, isTopCategory, itemHref, type TopCategory } from "@/lib/stats/leaderboards";
 import { graphHref, itemMetric, type Metric } from "@/lib/stats/graphQuery";
 
-const GROUP_ICON: Record<string, keyof typeof Icon> = {
-  abbau: "pickaxe",
-  kampf: "sword",
-  bewegung: "boots",
-  items: "chest",
-  tiere: "paw",
-  afk: "moon",
-};
 
 export interface ListPlace {
   rank: number;
@@ -123,7 +116,7 @@ export function PlayerDetails({
       {groups.length > 0 && (
         <div className="pdetail__grid">
           {groups.map((g) => {
-            const IconCmp = Icon[GROUP_ICON[g.key] ?? "bolt"];
+            const IconCmp = Icon[TOPIC[g.key].icon];
             return (
               <div key={g.key} className="box pdetail__card" data-tone="white">
                 <p className="pdetail__head" data-tone={GROUP_TONE[g.key] ?? "paper"}>

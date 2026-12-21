@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { fuzzyFilter } from "@/lib/ui/fuzzy";
+import { McIcon } from "./McIcon";
 import { useState } from "react";
 import { TOP_CATEGORIES, topCategoryLabel, type ItemOptions, type TopCategory } from "@/lib/stats/leaderboards";
 
@@ -50,6 +51,7 @@ export function ItemPicker({
           const on = selected.includes(`${category}|${o.key}`);
           const content = (
             <>
+              <McIcon k={o.key} name={o.name} />
               {o.name} <span className="muted num">{o.players}</span>
             </>
           );

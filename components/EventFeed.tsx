@@ -8,7 +8,7 @@ import { Head } from "./Head";
 import { BOARD_ICON, EVENT_ICON, Icon } from "./Icons";
 import { EXTRA_STATS } from "@/lib/players/playerStats";
 import { eventItems, packItems, unpackItems, type EventItem } from "@/lib/events/eventItems";
-import { MC_ICONS } from "@/lib/ui/mcIcons";
+import { McIcon } from "./McIcon";
 
 
 function combineGiftSubscriptions(events: TrackerEvent[]): TrackerEvent[] {
@@ -422,7 +422,7 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
 
 /** Bild eines Items (Textur aus /mc), sonst die Anfangsbuchstaben */
 function ItemPic({ k, name }: { k: string; name: string }) {
-  return MC_ICONS.has(k) ? <img className="tile__pic" src={`/mc/${k}.png`} alt={name} width={20} height={20} loading="lazy" /> : <span className="tile__pic tile__pic--txt">{name.slice(0, 2)}</span>;
+  return <McIcon k={k} name={name} className="tile__pic" />;
 }
 /** 1.800 → 1,8k ab 10.000, sonst ausgeschrieben */
 const compact = (n: number) => (n >= 10_000 ? `${(n / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })}k` : n.toLocaleString("de-DE"));

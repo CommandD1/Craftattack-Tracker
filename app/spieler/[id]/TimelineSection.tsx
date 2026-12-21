@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fold } from "@/components/Fold";
 import { ShowMore } from "@/components/ShowMore";
 import { craftFilter } from "@/lib/core/data";
-import { eventsOfPlayer } from "@/lib/events/events";
+import { EVENT_GROUPS, eventTopic, eventsOfPlayer } from "@/lib/events/events";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { thinHistory } from "@/lib/players/thinHistory";
 import { type TrackerEvent } from "@/lib/core/types";
@@ -24,6 +24,7 @@ import { METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
 import { PresenceLegend } from "@/components/HowLink";
 import { ScopeToggle } from "@/app/spieler/[id]/ScopeToggle";
+import { TopicLabel } from "@/components/TopicLabel";
 import { type Params, type Session, getCtx, getMine, graphHrefFor, scopeFrom, sessions } from "./context";
 
 /** Ein Eintrag der gemeinsamen Liste: Server-Session, Twitch-Stream oder Stream nur auf YouTube */
@@ -162,6 +163,20 @@ function VerlaufSpalte({ v }: { v: TimelineView }) {
           </>
         }
       >
+        {/* Rubriken wie auf /ereignisse und der Startseite: Klick zeigt dort nur diese Rubrik für den Spieler */}
+        <ul className="filters" aria-label="Nach Rubrik in den Ereignissen" style={{ marginBottom: 12 }}>
+          {EVENT_GROUPS.map((g) => ({ g, n: shown.filter((e) => eventTopic(e.type) === g.key).length }))
+            .filter((x) => x.n > 0)
+            .map(({ g, n }) => (
+              <li key={g.key}>
+                <Link className="tag" data-tone="white" href={`/ereignisse?g=${g.key}&spieler=${encodeURIComponent(id)}${scope === "alles" ? "&wo=alles" : ""}`}>
+                  <TopicLabel t={g}>
+                    <span className="num">({num(n)})</span>
+                  </TopicLabel>
+                </Link>
+              </li>
+            ))}
+        </ul>
         <ShowMore height={1400} label="Ereignisse">
           <EventFeed events={recent} focus={id} empty={`Für ${p.name} wurde noch nichts aufgezeichnet.`} getTimeState={getTimeState} isShown={isShown} />
         </ShowMore>

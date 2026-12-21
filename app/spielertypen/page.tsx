@@ -15,6 +15,7 @@ import { loadTracker } from "@/lib/core/data";
 import { getRhythms, type Rhythm } from "@/lib/players/rhythm";
 import { MIN_DAYS, MIN_MINUTES, TRAITS, type TraitKey } from "@/lib/players/rhythmCore";
 import { duration, num, percent } from "@/lib/ui/format";
+import { SegCaption } from "@/components/Seg";
 
 export const metadata: Metadata = {
   title: "Spielertypen",
@@ -122,7 +123,7 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
           <h2 className="t-2" id="liste-h">
             {typ === "ausgeglichen" ? "Ausgeglichen" : typ ? TRAITS[typ as TraitKey].label : "Alle Spieler"}
           </h2>
-          <div className="gb__seg rh-filter" role="group" aria-label="Typ">
+          <SegCaption caption="Typ"><div className="gb__seg rh-filter" role="group" aria-label="Typ">
             <Link href={typHref()} aria-current={!typ ? "true" : undefined}>
               Alle
             </Link>
@@ -134,7 +135,7 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
             <Link href={typHref("ausgeglichen")} aria-current={typ === "ausgeglichen" ? "true" : undefined}>
               Ausgeglichen
             </Link>
-          </div>
+          </div></SegCaption>
         </div>
         <div className="box" data-tone="white">
           <ShowMore height={900} label="Spieler">

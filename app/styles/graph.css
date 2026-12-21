@@ -359,13 +359,20 @@ i.mig__mk-own { fill: var(--mig-mk-own); background: var(--mig-mk-own); }
   align-items: flex-end;
   gap: 10px 20px;
 }
+/* Beschriftung vor dem Umschalter wie überall (components/Seg.tsx SegCaption) */
 .gb__group {
   display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
 }
 .gb__group > .eyebrow {
-  font-size: 0.6875rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.875rem;
+  color: inherit;
 }
 .gb__quick {
   display: inline-flex;

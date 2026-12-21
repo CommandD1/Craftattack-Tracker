@@ -186,7 +186,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         </div>
 
         <div className="zs-bar">
-          <SegLinks label="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "online" ? null : k })} scroll={false} />
+          <SegLinks label="Ansicht" caption="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "online" ? null : k })} scroll={false} />
         </div>
 
         {view === "gemeinsam" ? (
@@ -213,17 +213,10 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
         <div className="box" data-tone="white" id="balken">
           <div className="stat-card__head">
             <h3 className="t-3">Wer war wann da</h3>
-            <p className="muted">Sortiert nach {SORTS.find((s) => s.key === sort)!.label.toLowerCase()}, die Summenspalte zeigt den Wert.</p>
+            </div>
+          <div style={{ marginBottom: 12 }}>
+            <SegLinks label="Sortieren nach" caption="Sortieren" items={SORTS.map((s) => ({ key: s.key, label: s.label, hint: s.hint }))} value={sort} href={sortHref} scroll={false} />
           </div>
-          <ul className="filters" aria-label="Sortieren nach" style={{ marginBottom: 12 }}>
-            {SORTS.map((s) => (
-              <li key={s.key}>
-                <Link className="tag" aria-current={sort === s.key ? "true" : undefined} href={sortHref(s.key)} title={s.hint}>
-                  {s.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
           <ul className="legend" style={{ marginBottom: 12 }}>
             <li>
               <i style={{ background: "var(--presence)" }} /> auf dem Server

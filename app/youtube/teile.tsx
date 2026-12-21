@@ -451,6 +451,7 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
     <div className="yt-filter">
       <SegLinks
         label="Seite"
+        caption="Seite"
         value={String(cur)}
         href={(k) => sp(art ?? "alle", Number(k))}
         scroll={false}
@@ -462,7 +463,7 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
     <Section id="yt-top" title={full || player ? "Alle Uploads" : "Meistgesehen"} tone="paper">
       {full ? (
         <div className="yt-filter">
-          <SegLinks label="Art" value={art} href={sp} scroll={false} items={[{ key: "alle", label: "Alle" }, ...FORMATS.map((f) => ({ key: f.key, label: f.plural }))]} />
+          <SegLinks label="Art" caption="Art" value={art} href={sp} scroll={false} items={[{ key: "alle", label: "Alle" }, ...FORMATS.map((f) => ({ key: f.key, label: f.plural }))]} />
         </div>
       ) : (
         !player && (
