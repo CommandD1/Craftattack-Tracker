@@ -86,10 +86,10 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
         <>
           <Section tone="ink" tight>
             <PlayerMemory value={sel[0] ?? null} known={pick.map((p) => p.id)} />
-            <div className="uw-pick">
+            <div className="pick-row">
               <PlayerMultiNav players={pick} selected={sel} path="/weltkarte" />
               {initial && (
-                <p className="uw-pick__links">
+                <p className="pick-row__links">
                   {bases.some((b) => players[b.pl].id === initial) && (
                     <>
                       <Link href={`/weltkarte?spieler=${encodeURIComponent(initial)}&basis=${encodeURIComponent(initial)}`}>Basis zeigen</Link> ·{" "}

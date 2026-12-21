@@ -1,9 +1,11 @@
+import type { LucideIcon } from "lucide-react";
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
 import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
+import { PickBand } from "@/components/PickBand";
 import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/core/dayRange";
 import { isoDayFmt, utcDayFmt, dmTimeFmt } from "@/lib/ui/dateFormats";
@@ -284,16 +286,18 @@ export async function loadYoutube(searchParams: Promise<Record<string, string | 
   const maxLive = Math.max(1, ...liveRows.map((r) => r.twitchS + r.youtubeOnlyS));
 
 
-  return { player, name, pick, base, sp, creators, mine, views, likes, comments, liveS, subs, earn, me, per, rank, data, all, perDay, peak, chartDays, span, twitchKnown, insightDay, viewDays, top, who, maxCreatorViews, formats, maxFmtViews, named, maxNamed, namedBy, maxNamedBy, medianBonus, bonusUp, bonus, bonusSkipped, liveRows, maxLive, subsHist };
+  const uuidOf = (id: string) => state.players[id]?.uuid;
+  return { player, name, uuidOf, pick, base, sp, creators, mine, views, likes, comments, liveS, subs, earn, me, per, rank, data, all, perDay, peak, chartDays, span, twitchKnown, insightDay, viewDays, top, who, maxCreatorViews, formats, maxFmtViews, named, maxNamed, namedBy, maxNamedBy, medianBonus, bonusUp, bonus, bonusSkipped, liveRows, maxLive, subsHist };
 }
 export type YoutubeView = Awaited<ReturnType<typeof loadYoutube>>;
 
 /** Titel und Kanal-Auswahl */
-export function Kopf({ v, title, lead }: { v: YoutubeView; title?: string; lead?: React.ReactNode }) {
+export function Kopf({ v, title, lead, kinds }: { v: YoutubeView; title?: string; lead?: React.ReactNode; kinds?: { icon: LucideIcon; label: string; hint?: string }[] }) {
   const { player, name, pick, base, creators } = v;
   const head = title ?? "YouTube";
   return (
-    <PageHead eyebrow="YouTube" title={player ? `${name(player)}: ${head}` : head}>
+    <>
+      <PageHead eyebrow="YouTube" title={player ? `${name(player)}: ${head}` : head}>
       {lead ? <p className="lead">{lead}</p> : <p className="lead">
         CraftAttack 14 auf YouTube: Videos, Stream-VODs, Shorts und Livestreams.{" "}
         <Explain label="Woher die Zahlen kommen">
@@ -301,11 +305,21 @@ export function Kopf({ v, title, lead }: { v: YoutubeView; title?: string; lead?
           „Craft Attack“ im Titel oder Staffel 14 in der Beschreibung nennt.
         </Explain>
       </p>}
-      <div className="yt-pick">
+        {kinds && (
+          <ul className="lead-kinds" aria-label="Inhalt">
+            {kinds.map((k) => (
+              <li key={k.label} title={k.hint}>
+                <k.icon size={16} aria-hidden /> {k.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </PageHead>
+      <PickBand>
         <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
-      </div>
-      <PlayerMemory value={player} known={creators} />
-    </PageHead>
+        <PlayerMemory value={player} known={creators} />
+      </PickBand>
+    </>
   );
 }
 
@@ -433,7 +447,7 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
   // Reiter „Videos“: je Seite PAGE_SIZE Uploads, ohne Kürzen; Überblick: die 50 meistgesehenen
   const shown = full ? top.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE) : player ? top : top.slice(0, 50);
   const pager = full && pages > 1 && (
-    <div className="yt-pick">
+    <div className="yt-filter">
       <SegLinks
         label="Seite"
         value={String(cur)}
@@ -446,7 +460,7 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
   return (
     <Section id="yt-top" title={full || player ? "Alle Uploads" : "Meistgesehen"} tone="paper">
       {full ? (
-        <div className="yt-pick">
+        <div className="yt-filter">
           <SegLinks label="Art" value={art} href={sp} scroll={false} items={[{ key: "alle", label: "Alle" }, ...FORMATS.map((f) => ({ key: f.key, label: f.plural }))]} />
         </div>
       ) : (
@@ -832,7 +846,7 @@ export function Namen({ v }: { v: YoutubeView }) {
 
 /** CraftAttack gegen andere Videos desselben Kanals */
 export function Bonus({ v }: { v: YoutubeView }) {
-  const { medianBonus, bonusUp, data, bonus, who, bonusSkipped, name } = v;
+  const { medianBonus, bonusUp, data, bonus, who, bonusSkipped, uuidOf } = v;
   return (
     <Section id="yt-bonus" title="Hat sich CraftAttack auf YouTube gelohnt?" tone="paper">
       <p className="yt-lead">
@@ -897,15 +911,14 @@ export function Bonus({ v }: { v: YoutubeView }) {
           <Explain label="Warum">
             Auf dem Kanal liegen zu wenige Videos der einen oder anderen Art (Zahlen: CraftAttack / andere). Kanäle mit fast nur CraftAttack (VOD- und Uncut-Kanäle)
             lassen sich so nicht bewerten.
-          </Explain>
-          :{" "}
-          {bonusSkipped.map((r, i) => (
-            <span key={r.channelTitle + r.player}>
-              {i ? ", " : ""}
-              {r.channelTitle}
-              {r.channelTitle.toLowerCase().includes(name(r.player).toLowerCase()) ? "" : ` (${name(r.player)})`} {r.ca}/{r.other}
-            </span>
-          ))}
+          </Explain>{" "}
+          <span className="head-row">
+            {bonusSkipped.map((r) => (
+              <span key={r.channelTitle + r.player} title={`${r.channelTitle}: ${r.ca} CraftAttack / ${r.other} andere Videos`}>
+                <Head id={r.player} uuid={uuidOf(r.player)} name={`${r.channelTitle}: ${r.ca} CraftAttack / ${r.other} andere`} size={24} />
+              </span>
+            ))}
+          </span>
         </p>
       )}
     </Section>

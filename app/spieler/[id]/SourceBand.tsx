@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Icon } from "@/components/Icons";
 import { SOURCES, type SourceKey } from "@/lib/ui/sources";
@@ -6,7 +7,7 @@ import { SOURCES, type SourceKey } from "@/lib/ui/sources";
  * Kopfzeile eines Quellen-Abschnitts auf der Spielerseite: farbiger Streifen, Symbol, Titel, ein Satz, was darunter
  * steht, und Links auf die Seiten mit allen Daten dieser Quelle. Anker: `#quelle-<key>`.
  */
-export function SourceBand({ src, title, text, links }: { src: SourceKey | "chronik"; title?: string; text: string; links: { href: string; label: string }[] }) {
+export function SourceBand({ src, title, kinds, links }: { src: SourceKey | "chronik"; title?: string; kinds: { icon: LucideIcon; label: string; hint?: string }[]; links: { href: string; label: string }[] }) {
   const s = src === "chronik" ? { label: "Chronik", icon: "clock" as const } : SOURCES[src];
   const IconCmp = Icon[s.icon];
   return (
@@ -19,7 +20,13 @@ export function SourceBand({ src, title, text, links }: { src: SourceKey | "chro
           <h2 className="t-2" id={`quelle-${src}-h`}>
             {title ?? s.label}
           </h2>
-          <p>{text}</p>
+          <ul className="lead-kinds" aria-label="Inhalt">
+            {kinds.map((k) => (
+              <li key={k.label} title={k.hint}>
+                <k.icon size={16} aria-hidden /> {k.label}
+              </li>
+            ))}
+          </ul>
         </div>
         {links.length > 0 && (
           <nav className="src-band__links" aria-label={`Mehr zu ${title ?? s.label}`}>

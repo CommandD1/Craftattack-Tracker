@@ -3,6 +3,7 @@ import { Fig } from "@/components/Fig";
 import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
+import { PickBand } from "@/components/PickBand";
 import { Section } from "@/components/Section";
 import { dayDmTimeFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
@@ -122,11 +123,11 @@ async function Clips(props: PageProps<"/twitch/clips">) {
             <em>verschiedene</em> Leute ihn geclippt haben. Bots wie Fossabot zählen nicht als Clipper.
           </Explain>
         </p>
-        <div className="yt-pick">
-          <PlayerPickNav players={pick} value={player} base="/twitch/clips" label="Streamer" />
-        </div>
-        <PlayerMemory value={player} known={streamers} />
       </PageHead>
+      <PickBand>
+        <PlayerPickNav players={pick} value={player} base="/twitch/clips" label="Streamer" />
+        <PlayerMemory value={player} known={streamers} />
+      </PickBand>
 
       <Section tone="ink" tight>
         <dl className="grid st-figs">

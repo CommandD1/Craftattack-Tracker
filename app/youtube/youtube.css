@@ -43,7 +43,6 @@
 .yt-key--vod { background: var(--gold) }
 .yt-key--livestream { background: color-mix(in srgb, var(--src, var(--youtube)) 60%, var(--ink)) }
 .yt-key--video, .yt-key--vod, .yt-key--short, .yt-key--livestream { margin-left: 0 }
-.yt-pick { max-width: 420px; margin-top: 16px }
 .yt-title { min-width: 260px; max-width: 520px }
 .yt-title a { color: inherit }
 .yt-barcell { width: 22%; min-width: 90px }
@@ -102,3 +101,4 @@
 .yt-div--short i { background: color-mix(in srgb, var(--src, var(--youtube)) 55%, var(--white)) }
 .yt-talk { margin: 0; padding-left: 1.6em; display: grid; gap: 8px }
 .yt-talk li > span { display: block; font-size: 0.8125rem }
+.yt-filter { margin-top: 16px }

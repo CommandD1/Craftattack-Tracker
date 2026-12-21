@@ -100,10 +100,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
 
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
-        <div className="fs-pick">
+        <div className="pick-row">
           <PlayerPickNav players={pick} value={sel} base="/fortschritte" label="Spieler" />
           {sel && (
-            <p className="fs-pick__links">
+            <p className="pick-row__links">
               <Link href={playerHref(sel)}>Spielerseite</Link>
             </p>
           )}

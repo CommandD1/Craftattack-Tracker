@@ -1,3 +1,4 @@
+import { Award, Clapperboard, Clock, Euro, Eye, Gem, ListOrdered, LogIn, MessageSquare, MessagesSquare, Mic, MonitorPlay, Pickaxe, Radio, Rocket, Star, TrendingUp, Trophy, UserPlus, Video } from "lucide-react";
 import { playerHref } from "@/lib/ui/playerHref";
 import { compareHref } from "@/lib/ui/compareHref";
 import Link from "next/link";
@@ -177,7 +178,13 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
     return (
       <SourceBand
         src="server"
-        text={`Was ${p.name} auf dem Server macht: Spielzeit, Bestenlisten-Werte, Ränge, Fortschritte und Lieblings-Items.`}
+        kinds={[
+          { icon: Clock, label: "Spielzeit" },
+          { icon: Trophy, label: "Bestenlisten" },
+          { icon: TrendingUp, label: "Ränge" },
+          { icon: Award, label: "Fortschritte" },
+          { icon: Pickaxe, label: "Lieblings-Items" },
+        ]}
         links={[
           { href: `/statistik?spieler=${q}`, label: "Statistik" },
           { href: `/events?spieler=${q}`, label: "Events" },
@@ -190,7 +197,13 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
     return (
       <SourceBand
         src="twitch"
-        text={`Die Streams von ${p.name}, gezählt während der Zeit auf dem Server: Follower, Subs, Bits, Einnahmen und die beliebtesten Clips.`}
+        kinds={[
+          { icon: UserPlus, label: "Follower", hint: "Gezählt während der Zeit auf dem Server" },
+          { icon: Star, label: "Subs", hint: "Gezählt während der Zeit auf dem Server" },
+          { icon: Gem, label: "Bits" },
+          { icon: Euro, label: "Einnahmen" },
+          { icon: Clapperboard, label: "Clips" },
+        ]}
         links={[
           { href: `/twitch?spieler=${q}`, label: "Alles zu Twitch" },
           { href: `/zuschauer?ansicht=streamer&spieler=${q}`, label: "Zuschauer" },
@@ -199,7 +212,11 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
       />
     );
   if (src === "youtube")
-    return <SourceBand src="youtube" text={`Was ${p.name} zu CraftAttack 14 auf YouTube hochlädt.`} links={[
+    return <SourceBand src="youtube" kinds={[
+          { icon: Video, label: "Uploads", hint: "Zu CraftAttack 14, auf selbst verlinkten Kanälen" },
+          { icon: Eye, label: "Aufrufe" },
+          { icon: MonitorPlay, label: "Livestreams" },
+        ]} links={[
           { href: `/youtube?spieler=${q}`, label: "Alles zu YouTube" },
           { href: "/bestenlisten?liste=youtubeViews&quelle=youtube", label: "Bestenlisten" },
         ]} />;
@@ -207,7 +224,12 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
     return (
       <SourceBand
         src="community"
-        text={`Mit wem ${p.name} zu tun hat: Raids, geteilte Chats, Voicechat und Nachrichten zwischen den Teilnehmern.`}
+        kinds={[
+          { icon: Rocket, label: "Raids" },
+          { icon: MessagesSquare, label: "Geteilte Chats" },
+          { icon: Mic, label: "Voicechat" },
+          { icon: MessageSquare, label: "Nachrichten", hint: "Zwischen den Teilnehmern" },
+        ]}
         links={[
           { href: `/verbindungen?spieler=${q}`, label: "Verbindungen" },
           { href: "/voicechat", label: "Voicechat" },
@@ -219,7 +241,11 @@ export async function BandFor({ src, params }: { src: "server" | "twitch" | "you
   return (
     <SourceBand
       src="chronik"
-      text={`Alles der Reihe nach: Sessions auf dem Server, Streams und YouTube-Livestreams, dazu alle Ereignisse mit ${p.name}.`}
+      kinds={[
+        { icon: LogIn, label: "Sessions" },
+        { icon: Radio, label: "Streams", hint: "Twitch und YouTube-Livestreams" },
+        { icon: ListOrdered, label: "Ereignisse" },
+      ]}
       links={[{ href: `/ereignisse?spieler=${q}`, label: "Alle Ereignisse" }]}
     />
   );

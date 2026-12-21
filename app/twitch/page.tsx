@@ -4,6 +4,7 @@ import { Fig } from "@/components/Fig";
 import { Explain } from "@/components/Explain";
 import { DataTable } from "@/components/DataTable";
 import { PageHead } from "@/components/PageHead";
+import { PickBand } from "@/components/PickBand";
 import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/core/dayRange";
 import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/ui/dateFormats";
@@ -480,7 +481,8 @@ function StreamTabelle({ list, withPlayer, v }: { list: TwitchView["shownStreams
 function Kopf({ v }: { v: TwitchView }) {
   const { player, pname, pick, streamers } = v;
   return (
-    <PageHead eyebrow="Streams" title={player ? `${pname} auf Twitch` : "Twitch"}>
+    <>
+      <PageHead eyebrow="Streams" title={player ? `${pname} auf Twitch` : "Twitch"}>
       <p className="lead">
         {player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}.{" "}
         <Explain label="Was gezählt wird">
@@ -488,11 +490,12 @@ function Kopf({ v }: { v: TwitchView }) {
           gleichzeitig auf dem Server ist; Streams daneben stehen getrennt.
         </Explain>
       </p>
-      <div className="yt-pick">
+      </PageHead>
+      <PickBand>
         <PlayerPickNav players={pick} value={player} base="/twitch" label="Streamer" />
-      </div>
-      <PlayerMemory value={player} known={streamers} />
-    </PageHead>
+        <PlayerMemory value={player} known={streamers} />
+      </PickBand>
+    </>
   );
 }
 

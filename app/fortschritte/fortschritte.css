@@ -1,8 +1,4 @@
 /* /fortschritte (Baum und Symbole: app/styles/fortschritte.css) */
-.fs-pick { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px }
-.fs-pick > :first-child { flex: 0 1 360px; min-width: 0 }
-.fs-pick__links { margin: 0 }
-.fs-pick__links a { color: inherit }
 .fs-note { max-width: 75ch; margin: 0 0 12px; font-size: 0.9rem; color: color-mix(in srgb, currentColor 72%, transparent) }
 .fs-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; white-space: nowrap }
 .fs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px; align-items: start }

@@ -1,3 +1,4 @@
+import { MonitorPlay, Scissors, Timer } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -13,7 +14,7 @@ async function Streams({ searchParams }: PageProps<"/youtube/streams">) {
   const v = await loadYoutube(searchParams, "/youtube/streams");
   return (
     <>
-      <Kopf v={v} title="Streams" lead="Was von den Twitch-Streams auf YouTube landet: hochgeladene Streams zum Nachschauen, aus welchem Stream ein geschnittenes Video stammt und wie schnell es erscheint." />
+      <Kopf v={v} title="Streams" lead="Was von den Twitch-Streams auf YouTube landet." kinds={[{ icon: MonitorPlay, label: "Stream-VODs", hint: "Hochgeladene Streams zum Nachschauen" }, { icon: Scissors, label: "Geschnittene Videos", hint: "Aus welchem Stream ein Video stammt" }, { icon: Timer, label: "Wie schnell", hint: "Zeit vom Stream bis zum Upload" }]} />
       <StreamVods v={v} />
       <StreamZuVideo v={v} />
       <VideoStreams v={v} />

@@ -170,7 +170,7 @@ export async function PlayerAdvancements({
         Fortschritte aus dem Chat direkt dem Spieler zugeordnet und mit dem Feed zusammengeführt, dargestellt wie auf der Spielerseite. Spieler wählen oder unten
         anklicken.
       </p>
-      <div className="yt-pick">
+      <div className="pick-row">
         <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
       </div>
       {body}

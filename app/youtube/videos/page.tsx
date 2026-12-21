@@ -1,3 +1,4 @@
+import { CalendarClock, Flame, List, ThumbsUp } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -20,7 +21,7 @@ async function Videos({ searchParams }: PageProps<"/youtube/videos">) {
   const art: YtFormat | "alle" = FORMATS.find((f) => f.key === sp.art)?.key ?? "alle";
   return (
     <>
-      <Kopf v={v} title="Videos" lead="Alle CraftAttack-Uploads einzeln: was gerade noch geschaut wird, wann Uploads besser laufen, Likes und Kommentare, und die vollständige Liste." />
+      <Kopf v={v} title="Videos" lead="Alle CraftAttack-Uploads einzeln." kinds={[{ icon: Flame, label: "Gerade geschaut" }, { icon: CalendarClock, label: "Beste Zeit", hint: "Wann Uploads besser laufen" }, { icon: ThumbsUp, label: "Likes und Kommentare" }, { icon: List, label: "Vollständige Liste" }]} />
       <GeradeGeschaut v={v} week={week} />
       <UploadZeit v={v} />
       <Interaktion v={v} />

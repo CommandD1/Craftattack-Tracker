@@ -23,7 +23,8 @@ import type { LiveVod } from "@/components/GanttLiveSegment";
 import { Head } from "@/components/Head";
 import { HowLink } from "@/components/HowLink";
 import { PlayerMemory } from "@/components/PlayerMemory";
-import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
+import { PickBand } from "@/components/PickBand";
 import { VoiceView } from "./VoiceView";
 import { CostreamView } from "./CostreamView";
 
@@ -64,11 +65,14 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
   const sort: SortKey = SORTS.find((s) => s.key === sp.sortieren)?.key ?? "spielzeit";
   const view: ViewKey = VIEWS.find((v) => v.key === sp.ansicht)?.key ?? "online";
   // gewählter Spieler (seitenübergreifend gemerkt, components/PlayerMemory.tsx); leer = bewusst alle
-  const player = typeof sp.spieler === "string" && state.players[sp.spieler] ? sp.spieler : null;
+  // Mehrere Spieler: `spieler=a,b` werden hervorgehoben; Voicechat und Gemeinsam live zeigen die Gruppen des ersten
+  const sels = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))].filter((id) => state.players[id]) : [];
+  const S = new Set(sels);
+  const player = sels[0] ?? null;
   const [{ nav, rows: unsorted, now }, lapse] = await Promise.all([getDayTimeline(tag), view === "online" ? getTimelapse(tag) : null]);
   // Nach gewähltem Wert sortieren, Gleichstand nach Spielzeit, dann Name; der gewählte Spieler oben
   const rows = [...unsorted].sort(
-    (a, b) => Number(b.id === player) - Number(a.id === player) || sortValue(b, sort) - sortValue(a, sort) || b.seconds - a.seconds || a.name.localeCompare(b.name, "de"),
+    (a, b) => Number(S.has(b.id)) - Number(S.has(a.id)) || sortValue(b, sort) - sortValue(a, sort) || b.seconds - a.seconds || a.name.localeCompare(b.name, "de"),
   );
   const lives = await getYoutubeLives();
   /** YouTube-Livestream des Spielers, der sich mit [a, b] überschneidet, mit Position am Zeitpunkt a */
@@ -130,7 +134,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
     put("sortieren", sort !== "spielzeit" ? sort : null);
     put("ansicht", view !== "online" ? view : null);
     // ohne Spieler ein leeres „spieler=“, damit der gemerkte nicht wieder eingesetzt wird
-    put("spieler", player ?? (typeof sp.spieler === "string" ? "" : null));
+    put("spieler", sels.length ? sels.join(",") : typeof sp.spieler === "string" ? "" : null);
     put("alle", null);
     const s = q.toString();
     return `/zeitstrahl${s ? `?${s}` : ""}`;
@@ -161,13 +165,17 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
           {nav.dataFrom && <> · Daten ab {time(new Date(nav.dataFrom).toISOString())} Uhr</>}
         </p>
       </PageHead>
+      <PickBand>
+        <PlayerMultiNav players={pick} selected={sels} path="/zeitstrahl" query={{ tag: tag ?? undefined, sortieren: sort !== "spielzeit" ? sort : undefined, ansicht: view !== "online" ? view : undefined }} />
+        <PlayerMemory value={player} known={pick.map((p) => p.id)} />
+      </PickBand>
 
       <Section tone="paper" tight>
         <div className="section-head">
           <div>
             <h2 className="t-2">{dayLong.format(nav.from + 12 * 3600_000)}</h2>
             <p style={{ marginTop: 6 }}>
-              <DayLinks day={nav.day} players={player ? [player] : []} kinds={await dayLinkKinds(nav.day, ["weltkarte", "chat", "treffpunkt"])} />
+              <DayLinks day={nav.day} players={sels} kinds={await dayLinkKinds(nav.day, ["weltkarte", "chat", "treffpunkt"])} />
             </p>
             <p className="muted num" style={{ marginTop: 8 }}>
               {num(rows.length)} Spieler · {duration(total)} Spielzeit zusammen{afkTotal > 0 ? ` (davon ${duration(afkTotal)} AFK${farmTotal > 0 ? `, ${duration(farmTotal)} AFK-Farm` : ""})` : ""} · {num(liveCount)} mit Stream
@@ -179,11 +187,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
 
         <div className="zs-bar">
           <SegLinks label="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "online" ? null : k })} scroll={false} />
-          <div className="zs-bar__pick">
-            <PlayerPickNav players={pick} value={player} base={href({ spieler: null })} label={view === "voicechat" ? "Spieler (mit seinen Gruppen)" : "Spieler hervorheben"} />
-          </div>
         </div>
-        <PlayerMemory value={player} known={pick.map((p) => p.id)} />
 
         {view === "gemeinsam" ? (
           <CostreamView
@@ -254,7 +258,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             <div className="gantt" role="table" aria-label="Online-Zeiten pro Spieler">
               <GanttHead hours={HOURS} sum={sort === "spielzeit" ? "Summe" : SORTS.find((s) => s.key === sort)!.label} />
               {rows.map((r, rowIndex) => (
-                <div className="gantt__row" role="row" key={r.id} data-me={r.id === player || undefined}>
+                <div className="gantt__row" role="row" key={r.id} data-me={S.has(r.id) || undefined}>
                   <Link className="gantt__name" href={playerHref(r.id)} role="rowheader">
                     <Head id={r.id} uuid={r.uuid} name={r.name} size={24} decorative />
                     <span>{r.name}</span>
