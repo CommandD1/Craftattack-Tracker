@@ -518,11 +518,17 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
     gap: 0;
   }
   .nav a { padding: 8px 5px; font-size: clamp(0.625rem, 2.9vw, 0.8125rem); letter-spacing: 0; text-align: center; }
-  /* Reiter umbrechen statt seitlich zu laufen, der Datenstand rutscht dann in eine eigene Zeile */
-  .subbar__in { flex-wrap: wrap; gap: 0 12px; }
-  .subbar .subnav__in { flex-wrap: wrap; overflow: visible; }
-  .subnav a { padding: 8px 10px 6px; }
-  .subbar__in > .data-age { padding: 2px 0 6px; }
+  /* Reiter in einer Zeile zum Wischen (vorher zwei Zeilen plus Datenstand: ein Fünftel des Bildschirms); der Rand
+     blendet aus, wenn es weitergeht, der aktive Reiter wird ins Bild gerückt (HubTabs in NavLinks.tsx) */
+  .subbar__in { gap: 0 8px; }
+  .subbar .subnav { flex: 1; }
+  .subbar .subnav__in { overflow-x: auto; overscroll-behavior-x: contain; }
+  .subbar .subnav[data-more~="r"] .subnav__in { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .subbar .subnav[data-more~="l"] .subnav__in { mask-image: linear-gradient(to right, transparent, #000 28px); }
+  .subbar .subnav[data-more="l r"] .subnav__in { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  .subnav a { padding: 10px 10px 7px; }
+  .subbar__in > .data-age { padding: 0; font-size: 0.6875rem; }
+  .subbar__in > .data-age .data-age__pre { display: none; }
 }
 @media (width <= 380px) {
   .head-tools__ext { display: none; }
@@ -568,3 +574,24 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
   }
   input[type="range"] { min-height: 32px; }
 }
+
+/* Knopf „nach oben“ (components/layout/ToTop.tsx) */
+.totop {
+  position: fixed;
+  z-index: 30;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: var(--outline), var(--drop);
+}
+.totop:hover { background: color-mix(in srgb, var(--ink) 80%, var(--gold)); }
+.totop:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media print { .totop { display: none; } }

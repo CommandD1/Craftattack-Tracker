@@ -430,3 +430,10 @@
 
 /* Zeitraum und Daten als Schalter nebeneinander (wie CaFilter auf Zuschauer/Raids) */
 .ev-segs { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin-top: 16px; }
+/* Handy: Rubrik-Kacheln dreispaltig und flacher, sonst standen sechs Zeilen vor dem Feed */
+@media (width <= 760px) {
+  .ev-summary { --min: 96px; --gap: 6px; margin-bottom: 14px; }
+  .ev-summary a { padding: 6px 8px; }
+  .ev-summary .num { font-size: 1.0625rem; }
+  .ev-summary .eyebrow { font-size: 0.5625rem; }
+}

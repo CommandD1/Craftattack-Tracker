@@ -708,3 +708,29 @@ i.mig__mk-own { fill: var(--mig-mk-own); background: var(--mig-mk-own); }
   gap: 4px;
   text-decoration: none;
 }
+
+/* Einstellungen (GraphBuilder Einstellungen): am Desktop offen ohne Knopf, auf dem Handy eingeklappt */
+.gb__opts { display: contents; }
+.gb__optsbtn { display: none; }
+@media (width <= 760px) {
+  .gb__optsbtn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
+    color: inherit;
+    background: var(--paper);
+    border: 0;
+    box-shadow: var(--outline);
+    cursor: pointer;
+  }
+  .gb__optslabel { font-family: var(--font-display); text-transform: uppercase; font-size: 0.875rem; }
+  .gb__optssum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75; }
+  .gb__opts { display: grid; gap: 10px; }
+  .gb__opts:not([data-open]) > :not(.gb__optsbtn) { display: none; }
+}
