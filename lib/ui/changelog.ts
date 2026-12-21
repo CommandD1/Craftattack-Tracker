@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "21.12.",
+    title: "Likes und Kommentare",
+    text: "Neue YouTube-Seite Reaktionen: wessen Publikum am meisten liked und kommentiert, ob große Uploads anders ankommen, wann nach dem Upload reagiert wird und wie Fan-Uploads im Vergleich abschneiden.",
+    href: "/youtube/reaktionen",
+  },
+  {
     date: "20.12.",
     title: "Präfixe",
     text: "Wer im Ingame-Chat welches Präfix trägt ([GHG], [TITAN] …): Gruppen, Zeitleiste und Wechsel, dazu farbig im Profil, im Ingame-Chat, an den Basen der Weltkarte, bei den Netz-Gruppen und im Quiz.",
