@@ -105,10 +105,10 @@ async function Raids(props: PageProps<"/raids">) {
 
       <Section tone="ink" tight>
         <dl className="grid st-figs">
-          <Fig tone="white" label="Raids" hint={`An ${num(a.days)} Tagen`}>{num(a.total)}</Fig>
-          <Fig tone="white" label="Spieler beteiligt" hint="Spieler, die mindestens einmal geraidet haben oder geraidet wurden">{num(active.length)}</Fig>
-          <Fig tone="white" label="Zuschauer weitergegeben" hint="Summe der Raid-Zuschauer">{num(a.viewers)}</Fig>
-          <Fig tone="white" label="In die eigene Gruppe" hint={`Zufällig unter den Live-Spielern wären es ${percent(inGexp)}`} unit={`statt ${percent(inGexp)}`}>{percent(inG)}</Fig>
+          <Fig href="/ereignisse?t=raid" tone="white" label="Raids" hint={`An ${num(a.days)} Tagen`}>{num(a.total)}</Fig>
+          <Fig href="#tabelle" tone="white" label="Spieler beteiligt" hint="Spieler, die mindestens einmal geraidet haben oder geraidet wurden">{num(active.length)}</Fig>
+          <Fig href={`/raids?sort=zgegeben${caParam(ca) ? `&ca=${caParam(ca)}` : ""}#tabelle`} tone="white" label="Zuschauer weitergegeben" hint="Summe der Raid-Zuschauer">{num(a.viewers)}</Fig>
+          <Fig href={`/raids?sort=gruppe${caParam(ca) ? `&ca=${caParam(ca)}` : ""}#tabelle`} tone="white" label="In die eigene Gruppe" hint={`Zufällig unter den Live-Spielern wären es ${percent(inGexp)}`} unit={`statt ${percent(inGexp)}`}>{percent(inG)}</Fig>
         </dl>
       </Section>
 

@@ -145,12 +145,12 @@ export async function ThirdSection({ d, names }: { d: CompareData; names: Names 
         <>
           <h3 className="cmp-sub">Publikum</h3>
           <dl className="grid st-figs">
-            <div className="box st-fig" data-tone="paper">
+            <Link href="#publikum" prefetch={false} className="box st-fig" data-tone="paper">
               <dt>Publikum deckt sich</dt>
               <dd className="num">{au.similarity === null ? "–" : pctFine(au.similarity)}</dd>
               <p className="muted cmp-fig__note">Gemeinsame Abonnenten im Verhältnis zur Größe beider (Wurzel aus dem Produkt)</p>
-            </div>
-            <div className="box st-fig" data-tone="paper">
+            </Link>
+            <Link href="#publikum" prefetch={false} className="box st-fig" data-tone="paper">
               <dt>Platz unter den Ähnlichsten</dt>
               <dd className="num cmp-score--small">
                 <span data-side="a">{au.placeA ?? "–"}</span> : <span data-side="b">{au.placeB ?? "–"}</span>
@@ -158,9 +158,9 @@ export async function ThirdSection({ d, names }: { d: CompareData; names: Names 
               <p className="muted cmp-fig__note">
                 {b.name} ist Nr. {au.placeA ?? "–"} bei {a.name}, {a.name} Nr. {au.placeB ?? "–"} bei {b.name} (von {num(au.of)} Kanälen)
               </p>
-            </div>
+            </Link>
           </dl>
-          <div className="cmp-two">
+          <div className="cmp-two" id="publikum">
             <div className="box" data-tone="paper">
               <table className="cmp-table">
                 <thead>

@@ -261,11 +261,12 @@ export async function VoiceSection({ params }: { params: Params }) {
   const v = await getVoiceProfile(id);
   if (!v) return null;
   const nameOf = (x: string) => state.players[x]?.name ?? x;
-  const tiles: { label: string; value: string; sub: string | null }[] = [
-    { label: "Zeit im Voicechat", value: duration(Math.round(v.hours * 3600)), sub: `in einer Gruppe mit mindestens einem weiteren Spieler${v.days ? ` · an ${num(v.days)} Tagen` : ""}` },
-    { label: "Sitzungen", value: num(v.sessions), sub: v.longest ? `längste ${duration(v.longest.seconds)} am ${shortDate(v.longest.at)}` : "ab 10 Minuten" },
-    { label: "Mitspieler", value: num(v.partners.filter(([, s]) => s >= 600).length), sub: "ab 10 Minuten zusammen" },
-    { label: "Spricht", value: v.talk == null ? "–" : `${v.talk} %`, sub: v.deaf ? `der Zeit in Gruppen · hört ${v.deaf} % nicht zu` : "der Zeit in Gruppen" },
+  const q = encodeURIComponent(id);
+  const tiles: { label: string; value: string; sub: string | null; href: string }[] = [
+    { label: "Zeit im Voicechat", value: duration(Math.round(v.hours * 3600)), sub: `in einer Gruppe mit mindestens einem weiteren Spieler${v.days ? ` · an ${num(v.days)} Tagen` : ""}`, href: `/voicechat?spieler=${q}` },
+    { label: "Sitzungen", value: num(v.sessions), sub: v.longest ? `längste ${duration(v.longest.seconds)} am ${shortDate(v.longest.at)}` : "ab 10 Minuten", href: `/ereignisse?g=voice&spieler=${q}` },
+    { label: "Mitspieler", value: num(v.partners.filter(([, s]) => s >= 600).length), sub: "ab 10 Minuten zusammen", href: `/verbindungen?spieler=${q}` },
+    { label: "Spricht", value: v.talk == null ? "–" : `${v.talk} %`, sub: v.deaf ? `der Zeit in Gruppen · hört ${v.deaf} % nicht zu` : "der Zeit in Gruppen", href: `/voicechat?spieler=${q}` },
   ];
   return (
     <Section labelledBy="voice-h" tone="paper" tight>
@@ -296,7 +297,7 @@ export async function VoiceSection({ params }: { params: Params }) {
         </p>
         <dl className="grid st-figs st-figs--auto">
           {tiles.map((t) => (
-            <div key={t.label} className="box st-fig" data-tone={t.label === "Zeit im Voicechat" ? "amethyst" : "white"}>
+            <Link key={t.label} href={t.href} prefetch={false} className="box st-fig" data-tone={t.label === "Zeit im Voicechat" ? "amethyst" : "white"}>
               <dt>
                 {t.label}
                 {t.sub && (
@@ -306,7 +307,7 @@ export async function VoiceSection({ params }: { params: Params }) {
                 )}
               </dt>
               <FigValue>{t.value}</FigValue>
-            </div>
+            </Link>
           ))}
         </dl>
         {v.partners.length > 0 && (

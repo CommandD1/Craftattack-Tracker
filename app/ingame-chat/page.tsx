@@ -241,9 +241,9 @@ async function Inner(props: PageProps<"/ingame-chat">) {
         </div>
         <dl className="grid st-figs">
           <Fig tone="white" label="Nachrichten">{num(day.n)}</Fig>
-          <Fig tone="white" label="Spieler im Chat">{num(day.players)}</Fig>
-          <Fig tone="white" label="Tode">{num(day.deaths)}</Fig>
-          <Fig tone="white" label="Fortschritte">{num(day.advs)}</Fig>
+          <Fig tone="white" label="Spieler im Chat" href={`/zeitstrahl?tag=${day.day}${who.length ? `&spieler=${who.map(encodeURIComponent).join(",")}` : ""}`}>{num(day.players)}</Fig>
+          <Fig tone="white" label="Tode" href={`/weltkarte?tag=${day.day}&tode=1${who.length ? `&spieler=${who.map(encodeURIComponent).join(",")}` : ""}`}>{num(day.deaths)}</Fig>
+          <Fig tone="white" label="Fortschritte" href="/fortschritte#verlauf">{num(day.advs)}</Fig>
         </dl>
         <ChatDay key={day.day} day={day.day} initialWho={who} endpoint="/ingame-chat/daten" hours={day.hours} people={people} adv={adv} prefixes={ph ? prefixesOn(ph, day.day) : undefined} />
       </Section>

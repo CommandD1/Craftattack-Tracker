@@ -69,16 +69,17 @@ function Zahlen({ v, mine, channels }: { v: YoutubeView; mine: FanUpload[]; chan
   const { player, views } = v;
   const fanViews = mine.reduce((s, u) => s + u.views, 0);
   const shorts = mine.filter((u) => u.format === "short").length;
+  const detail = player ? "#yt-fans-tage" : "#yt-fans-spieler";
   return (
     <Section tone="ink" tight>
       <dl className="grid st-figs">
-        <Fig tone="youtube" label="Fan-Uploads">{num(mine.length)}</Fig>
-        <Fig tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller gefundenen Fan-Uploads" unit={bigParts(fanViews)[1]}>
+        <Fig href={detail} tone="youtube" label="Fan-Uploads">{num(mine.length)}</Fig>
+        <Fig href={detail} tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller gefundenen Fan-Uploads" unit={bigParts(fanViews)[1]}>
           {bigParts(fanViews)[0]}
         </Fig>
-        <Fig tone="white" label="davon Shorts" unit="%">{num(mine.length ? Math.round((shorts / mine.length) * 100) : 0)}</Fig>
+        <Fig href={detail} tone="white" label="davon Shorts" unit="%">{num(mine.length ? Math.round((shorts / mine.length) * 100) : 0)}</Fig>
         {!player && <Fig tone="white" label="Fan-Kanäle">{num(channels)}</Fig>}
-        <Fig href="/youtube" tone="white" label={player ? "Eigene Aufrufe" : "Aufrufe der Teilnehmer"} hint="Aufrufe der eigenen CraftAttack-Uploads zum Vergleich" unit={bigParts(views)[1]}>
+        <Fig href={player ? `/youtube?spieler=${encodeURIComponent(player)}` : "/youtube"} tone="white" label={player ? "Eigene Aufrufe" : "Aufrufe der Teilnehmer"} hint="Aufrufe der eigenen CraftAttack-Uploads zum Vergleich" unit={bigParts(views)[1]}>
           {bigParts(views)[0]}
         </Fig>
       </dl>

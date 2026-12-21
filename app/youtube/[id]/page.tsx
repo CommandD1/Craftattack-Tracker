@@ -133,12 +133,12 @@ async function Video(props: PageProps<"/youtube/[id]">) {
 
       <Section tone="ink" tight>
         <dl className="grid st-figs">
-          <Fig tone="youtube" label="Aufrufe">{num(v.views)}</Fig>
-          <Fig tone="white" label="Aufrufe je Tag" hint="Aufrufe geteilt durch die Tage seit der Veröffentlichung">{num(Math.round(v.views / age))}</Fig>
-          <Fig tone="white" label="Likes">{v.likes === null ? "–" : num(v.likes)}</Fig>
-          <Fig tone="white" label="Likes je 1.000 Aufrufe">{v.likes === null || !v.views ? "–" : dec((v.likes / v.views) * 1000)}</Fig>
-          <Fig tone="white" label="Kommentare">{v.comments === null ? "–" : num(v.comments)}</Fig>
-          <Fig tone="white" label="Einnahmen (geschätzt)" hint={`Werbeeinnahmen, geschätzt: ${eurRange(earn)}`}>{eurRough(earn.mid)}</Fig>
+          <Fig href={`/youtube/videos?spieler=${encodeURIComponent(v.player)}`} tone="youtube" label="Aufrufe">{num(v.views)}</Fig>
+          <Fig href={d.days.length >= 2 ? "#ytv-verlauf" : undefined} tone="white" label="Aufrufe je Tag" hint="Aufrufe geteilt durch die Tage seit der Veröffentlichung">{num(Math.round(v.views / age))}</Fig>
+          <Fig href={`/youtube/reaktionen?spieler=${encodeURIComponent(v.player)}`} tone="white" label="Likes">{v.likes === null ? "–" : num(v.likes)}</Fig>
+          <Fig href={`/youtube/reaktionen?spieler=${encodeURIComponent(v.player)}#yt-interaktion`} tone="white" label="Likes je 1.000 Aufrufe">{v.likes === null || !v.views ? "–" : dec((v.likes / v.views) * 1000)}</Fig>
+          <Fig href={`/youtube/reaktionen?spieler=${encodeURIComponent(v.player)}`} tone="white" label="Kommentare">{v.comments === null ? "–" : num(v.comments)}</Fig>
+          <Fig href={`/youtube/creator?spieler=${encodeURIComponent(v.player)}#yt-einnahmen`} tone="white" label="Einnahmen (geschätzt)" hint={`Werbeeinnahmen, geschätzt: ${eurRange(earn)}`}>{eurRough(earn.mid)}</Fig>
         </dl>
       </Section>
 

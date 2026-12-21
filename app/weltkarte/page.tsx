@@ -100,13 +100,13 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
               )}
             </div>
             <dl className="grid st-figs">
-              <Fig tone="white" label="Positionen">{num(index.n)}</Fig>
-              <Fig tone="white" label="Spieler">{num(players.filter((p) => p.n > 0).length)}</Fig>
-              <Fig tone="white" label="Nether / End" hint="Positionen im Nether bzw. im End">{`${num(index.perDim[1])} / ${num(index.perDim[2])}`}</Fig>
-              <Fig tone="white" label="Basen · Tode mit Ort" hint="Tode mit Ort: kurz vor dem Tod war die Position im Stream zu sehen">{`${num(bases.length)} · ${num(deaths.length)}`}</Fig>
+              <Fig tone="white" label="Positionen" href="#karte">{num(index.n)}</Fig>
+              <Fig tone="white" label="Spieler" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#spieler`}>{num(players.filter((p) => p.n > 0).length)}</Fig>
+              <Fig tone="white" label="Nether / End" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#spieler`} hint="Positionen im Nether bzw. im End">{`${num(index.perDim[1])} / ${num(index.perDim[2])}`}</Fig>
+              <Fig tone="white" label="Basen · Tode mit Ort" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#karte`} hint="Tode mit Ort: kurz vor dem Tod war die Position im Stream zu sehen">{`${num(bases.length)} · ${num(deaths.length)}`}</Fig>
             </dl>
           </Section>
-          <Section tight>
+          <Section tight anchor="karte">
             <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} />
           </Section>
         </>

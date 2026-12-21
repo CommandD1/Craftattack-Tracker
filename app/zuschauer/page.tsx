@@ -135,18 +135,19 @@ async function DayView({ flows, names, day: wanted, all }: { flows: FlowAnalysis
     <>
       <DayNav days={days} current={d} mk={mk} />
       <dl className="grid st-figs st-figs--6">
-        <Fig tone="white" label="Frei geworden" hint="Zuschauer, die durch Stream-Enden und Einbrüche frei wurden (ohne Raids)">{num(pool)}</Fig>
-        <Fig tone="white" label="Wiedergefunden" hint="Davon bei anderen erfassten CraftAttack-Streams wieder aufgetaucht">{pool ? pct(found / pool) : "–"}</Fig>
-        <Fig tone="white" label="Raids">{num(raids.length)}</Fig>
-        <Fig tone="white" label="Per Raid angekommen" hint="Laut Zuschauerzahl beim Ziel angekommen">{num(raidArrived)}</Fig>
-        <Fig tone="white" label="Starts">{num(starts.length)}</Fig>
-        <Fig tone="white" label="Start-Zuschauer von CA" hint="Anteil des Anlaufs (Zuschauer nach 30 Min), der laufenden CraftAttack-Streams über das Übliche hinaus fehlte">{startIn ? pct(startFrom / startIn) : "–"}</Fig>
+        <Fig href="#vf-tag" tone="white" label="Frei geworden" hint="Zuschauer, die durch Stream-Enden und Einbrüche frei wurden (ohne Raids)">{num(pool)}</Fig>
+        <Fig href="#vf-tag" tone="white" label="Wiedergefunden" hint="Davon bei anderen erfassten CraftAttack-Streams wieder aufgetaucht">{pool ? pct(found / pool) : "–"}</Fig>
+        <Fig href="#vf-tag" tone="white" label="Raids">{num(raids.length)}</Fig>
+        <Fig href="#vf-tag" tone="white" label="Per Raid angekommen" hint="Laut Zuschauerzahl beim Ziel angekommen">{num(raidArrived)}</Fig>
+        <Fig href="#vf-tag" tone="white" label="Starts">{num(starts.length)}</Fig>
+        <Fig href={`${href({ ansicht: "staffel" })}#vf-starts`} tone="white" label="Start-Zuschauer von CA" hint="Anteil des Anlaufs (Zuschauer nach 30 Min), der laufenden CraftAttack-Streams über das Übliche hinaus fehlte">{startIn ? pct(startFrom / startIn) : "–"}</Fig>
       </dl>
       <div className="box" data-tone="white">
         <DayStackChart times={stack.times} covered={stack.covered} series={series} />
       </div>
       <Fold
         id="zuschauer.tag"
+        titleId="vf-tag"
         title="Was passiert ist"
         aside={
           events.length > shown.length || all ? (
@@ -185,12 +186,12 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
   return (
     <>
       <dl className="grid st-figs st-figs--6">
-        <Fig tone="white" label="Stream-Enden">{num(flows.events.filter((e) => e.kind === "ende").length)}</Fig>
-        <Fig tone="white" label="Einbrüche" hint="Deutlich mehr verloren als üblich, ohne gleich wieder zurückzukommen">{num(flows.events.filter((e) => e.kind === "einbruch").length)}</Fig>
-        <Fig tone="white" label="Raids">{num(flows.events.filter((e) => e.kind === "raid").length)}</Fig>
-        <Fig tone="white" label="Wiedergefunden" hint="Anteil der frei gewordenen Zuschauer (ohne Raids), der bei anderen erfassten Streams auftaucht">{pool ? pct(found / pool) : "–"}</Fig>
-        <Fig tone="white" label="Raid bleibt 30 Min" hint="Median der Raids: nach 30 Min noch beim Ziel">{pct(at(30))}</Fig>
-        <Fig tone="white" label="Start von CA" hint="Anteil des Anlaufs neuer Streams, der laufenden CraftAttack-Streams fehlte">{pct(startShare)}</Fig>
+        <Fig href="#vf-quellen" tone="white" label="Stream-Enden">{num(flows.events.filter((e) => e.kind === "ende").length)}</Fig>
+        <Fig href="#vf-quellen" tone="white" label="Einbrüche" hint="Deutlich mehr verloren als üblich, ohne gleich wieder zurückzukommen">{num(flows.events.filter((e) => e.kind === "einbruch").length)}</Fig>
+        <Fig href="#vf-raids" tone="white" label="Raids">{num(flows.events.filter((e) => e.kind === "raid").length)}</Fig>
+        <Fig href="#vf-quellen" tone="white" label="Wiedergefunden" hint="Anteil der frei gewordenen Zuschauer (ohne Raids), der bei anderen erfassten Streams auftaucht">{pool ? pct(found / pool) : "–"}</Fig>
+        <Fig href="#vf-raids" tone="white" label="Raid bleibt 30 Min" hint="Median der Raids: nach 30 Min noch beim Ziel">{pct(at(30))}</Fig>
+        <Fig href="#vf-starts" tone="white" label="Start von CA" hint="Anteil des Anlaufs neuer Streams, der laufenden CraftAttack-Streams fehlte">{pct(startShare)}</Fig>
         <Fig tone="white" label="Chat-Wechsel" hint="Wechsel von Chat-Schreibern zwischen erfassten Kanälen (live seit 3. Nov., davor aus den VOD-Chats nachgetragen, soweit VODs vorhanden)">{num(flows.chatMovesTotal)}</Fig>
       </dl>
 
@@ -218,7 +219,7 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
         </div>
       </div>
 
-      <Fold id="zuschauer.quellen" title="Wer Zuschauer abgibt und wohin">
+      <Fold id="zuschauer.quellen" titleId="vf-quellen" title="Wer Zuschauer abgibt und wohin">
         <div className="box" data-tone="white">
           <ShowMore height={900}>
             <SourceTable rows={flows.sources.filter((s) => s.pool >= 1000)} names={names} streamerHref={streamerHref} />
@@ -226,7 +227,7 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
         </div>
       </Fold>
 
-      <Fold id="zuschauer.starts" title="Wer beim Start anderen Zuschauer abzieht">
+      <Fold id="zuschauer.starts" titleId="vf-starts" title="Wer beim Start anderen Zuschauer abzieht">
         <div className="vf__two">
           <div className="box" data-tone="white">
             <h3 className="t-3">
@@ -246,10 +247,10 @@ function SeasonView({ flows, names, streamerHref }: { flows: FlowAnalysis; names
         </div>
       </Fold>
 
-      <Fold id="zuschauer.raids" title="Wie viele Raid-Zuschauer bleiben">
+      <Fold id="zuschauer.raids" titleId="vf-raids" title="Wie viele Raid-Zuschauer bleiben">
         <div className="box" data-tone="white">
           <dl className="grid st-figs">
-            <Fig tone="white" label="Raids" hint="Raids ab 50 Zuschauern">{num(rr.raids.length)}</Fig>
+            <Fig href="/raids" tone="white" label="Raids" hint="Raids ab 50 Zuschauern">{num(rr.raids.length)}</Fig>
             <Fig tone="white" label="kommen an" hint="Anteil der Raid-Zuschauer, die beim Ziel ankommen (Median)">{pct(rr.arrived)}</Fig>
             <Fig tone="white" label="nach 10 Min" hint="Noch beim Ziel nach 10 Minuten">{pct(at(10))}</Fig>
             <Fig tone="white" label="nach 60 Min" hint="Noch beim Ziel nach 60 Minuten">{pct(at(60))}</Fig>
@@ -428,15 +429,15 @@ async function StreamerView({
 
       {src && (
         <dl className="grid st-figs st-figs--6">
-          <Fig tone="white" label="Enden · Einbrüche · Raids">{`${src.ends} · ${src.drops} · ${src.raids}`}</Fig>
-          <Fig tone="white" label="Frei geworden">{num(src.pool)}</Fig>
-          <Fig tone="white" label="Wiedergefunden" hint="Bei anderen erfassten Streams wieder aufgetaucht">{pct(src.found / Math.max(1, src.pool))}</Fig>
-          <Fig tone="white" label="Bleiben dort" hint="Anteil des Zuwachses beim Ziel, der nach 60 Min noch da ist">{src.stay === null ? "–" : pct(src.stay)}</Fig>
+          <Fig href="#vf-wohin" tone="white" label="Enden · Einbrüche · Raids">{`${src.ends} · ${src.drops} · ${src.raids}`}</Fig>
+          <Fig href="#vf-wohin" tone="white" label="Frei geworden">{num(src.pool)}</Fig>
+          <Fig href="#vf-wohin" tone="white" label="Wiedergefunden" hint="Bei anderen erfassten Streams wieder aufgetaucht">{pct(src.found / Math.max(1, src.pool))}</Fig>
+          <Fig href="#vf-wohin" tone="white" label="Bleiben dort" hint="Anteil des Zuwachses beim Ziel, der nach 60 Min noch da ist">{src.stay === null ? "–" : pct(src.stay)}</Fig>
           {st && (
-            <Fig tone="white" label="Ø nach Start" hint="Zuschauer 30 Min nach dem Start, Durchschnitt">{num(st.avg)}</Fig>
+            <Fig href={usual ? "#vf-normal" : undefined} tone="white" label="Ø nach Start" hint="Zuschauer 30 Min nach dem Start, Durchschnitt">{num(st.avg)}</Fig>
           )}
           {st && (
-            <Fig tone="white" label="Start von CA" hint="Anteil des Anlaufs, der laufenden CraftAttack-Streams fehlte">{pct(st.pulled / Math.max(1, st.inflow))}</Fig>
+            <Fig href={`${href({ ansicht: "staffel" })}#vf-starts`} tone="white" label="Start von CA" hint="Anteil des Anlaufs, der laufenden CraftAttack-Streams fehlte">{pct(st.pulled / Math.max(1, st.inflow))}</Fig>
           )}
         </dl>
       )}
@@ -486,7 +487,7 @@ async function StreamerView({
 
       <div className="vf__two">
         <div className="box" data-tone="white">
-          <h2 className="t-3">Wohin Zuschauer von {name} gehen</h2>
+          <h2 className="t-3" id="vf-wohin">Wohin Zuschauer von {name} gehen</h2>
           <PairTable rows={out} names={names} dir="von" streamerHref={streamerHref} />
         </div>
         <div className="box" data-tone="white">
@@ -496,7 +497,7 @@ async function StreamerView({
       </div>
 
       {usual && (
-        <Fold id="zuschauer.normal" title={`Normaler Verlauf bei ${name}`}>
+        <Fold id="zuschauer.normal" titleId="vf-normal" title={`Normaler Verlauf bei ${name}`}>
           <div className="box" data-tone="white">
             <RampChart all={flows.rampUp} own={usual.ramp} ownLabel={name} />
           </div>

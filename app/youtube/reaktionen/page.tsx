@@ -43,10 +43,10 @@ async function Reaktionen({ searchParams }: PageProps<"/youtube/reaktionen">) {
       />
       <Section tone="ink" tight>
         <dl className="grid st-figs">
-          <Fig tone="youtube" label="Likes" unit={bigParts(x.all.likes)[1]}>{bigParts(x.all.likes)[0]}</Fig>
-          <Fig tone="white" label="Kommentare" unit={bigParts(x.all.comments)[1]}>{bigParts(x.all.comments)[0]}</Fig>
-          <Fig tone="white" label="Likes je 1.000 Aufrufe" hint="Nur Uploads, die Likes und Kommentare zeigen">{pm(x.all.likesPm)}</Fig>
-          <Fig tone="white" label="Kommentare je 100 Likes" hint="Wie viele, die reagieren, auch schreiben">{x.all.commentsPerLike === null ? "–" : dec(x.all.commentsPerLike)}</Fig>
+          <Fig href={v.player ? "#yt-re-spitzen" : "#yt-re-creator"} tone="youtube" label="Likes" unit={bigParts(x.all.likes)[1]}>{bigParts(x.all.likes)[0]}</Fig>
+          <Fig href={v.player ? "#yt-re-spitzen" : "#yt-re-creator"} tone="white" label="Kommentare" unit={bigParts(x.all.comments)[1]}>{bigParts(x.all.comments)[0]}</Fig>
+          <Fig href="#yt-interaktion" tone="white" label="Likes je 1.000 Aufrufe" hint="Nur Uploads, die Likes und Kommentare zeigen">{pm(x.all.likesPm)}</Fig>
+          <Fig href={v.player ? "#yt-interaktion" : "#yt-re-creator"} tone="white" label="Kommentare je 100 Likes" hint="Wie viele, die reagieren, auch schreiben">{x.all.commentsPerLike === null ? "–" : dec(x.all.commentsPerLike)}</Fig>
         </dl>
       </Section>
       <Interaktion v={v} />
