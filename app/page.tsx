@@ -23,6 +23,7 @@ import { TrendChart } from "@/app/_start/TrendChart";
 import { getBoardRanksBefore } from "@/lib/stats/ranksBefore";
 import { getHistoryRange } from "@/lib/stats/statsExtras";
 import { EVENT_GROUPS } from "@/lib/events/events";
+import { TopicLabel } from "@/components/TopicLabel";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { getTopClips } from "@/lib/twitch/clips";
 import { getBoardRows, passedPlayers, type BoardRow } from "@/lib/stats/boardRows";
@@ -165,7 +166,7 @@ function Kennzahlen({ v }: { v: DashboardView }) {
         <Fig href="/twitch" tone={METRIC_TONE.liveCount} label="Live auf Twitch">{s ? num(liveList.length) : "–"}</Fig>
         <Fig href="/twitch" tone={METRIC_TONE.viewers} label="Zuschauer">{s ? num(viewers) : "–"}</Fig>
         <Fig href={boardHref("playtimeSeconds")} tone={BOARD_TONE.playtimeSeconds} label="Stunden gespielt">{s ? num(s.totals.playtimeSeconds / 3600) : "–"}</Fig>
-        <Fig href="/ereignisse?g=death" tone={BOARD_TONE.deaths} label="Tode">{s ? num(s.totals.deaths) : "–"}</Fig>
+        <Fig href="/ereignisse?t=death" tone={BOARD_TONE.deaths} label="Tode">{s ? num(s.totals.deaths) : "–"}</Fig>
       </dl>
     </Section>
   );
@@ -251,8 +252,7 @@ function ZuletztPassiert({ v }: { v: DashboardView }) {
             {EVENT_GROUPS.map((grp) => (
               <li key={grp.key}>
                 <Link className="tag" data-tone="white" href={`/ereignisse?g=${grp.key}`}>
-                  <span className="swatch" data-tone={grp.tone} aria-hidden="true" />
-                  {grp.label}
+                  <TopicLabel t={grp} />
                 </Link>
               </li>
             ))}

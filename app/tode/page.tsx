@@ -189,7 +189,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           </Explain>
         </p>
         <p className="muted">
-          <Link href="/ereignisse?g=death">Alle Tode als Ereignisse</Link> · <Link href="/bestenlisten">Bestenlisten</Link>
+          <Link href="/ereignisse?t=death">Alle Tode als Ereignisse</Link> · <Link href="/bestenlisten">Bestenlisten</Link>
         </p>
       </PageHead>
 
@@ -199,13 +199,13 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           <PlayerMultiNav players={pick} selected={sels} path="/tode" />
           {any && (
             <p className="pick-row__links">
-              <Link href={`/ereignisse?g=death&spieler=${encodeURIComponent(sels.join(","))}`}>Als Ereignisse</Link> ·{" "}
+              <Link href={`/ereignisse?t=death&spieler=${encodeURIComponent(sels.join(","))}`}>Als Ereignisse</Link> ·{" "}
               <Link href={`/weltkarte?spieler=${encodeURIComponent(sels.join(","))}&tode=1`}>Auf der Weltkarte</Link>
             </p>
           )}
         </div>
         <dl className="grid st-figs">
-          <Fig tone="white" label="Tode" href={`/ereignisse?g=death${any ? `&spieler=${encodeURIComponent(sels.join(","))}` : ""}`} hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
+          <Fig tone="white" label="Tode" href={`/ereignisse?t=death${any ? `&spieler=${encodeURIComponent(sels.join(","))}` : ""}`} hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
           {any ? (
             <Fig tone="white" label="je 10 Std Spielzeit" href="#spieler" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
           ) : (

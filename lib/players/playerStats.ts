@@ -1,22 +1,17 @@
 import { distance, duration, hearts, num } from "../ui/format";
 import type { IconName } from "../ui/iconNames";
+import { TOPICS, type Topic } from "../ui/topics";
 
 /**
  * Zusatzwerte aus /api/player/<id>, die über die Board-Keys hinausgehen. Eine Quelle für Tracker (Verlauf),
  * Graph-Baukasten und Spielerprofil. Der Key ist der API-Name; `metric` ist der Name im Graphen, falls er
  * sich mit einer bestehenden Kennzahl überschneiden würde (die Tracker-AFK-Zeit heißt dort schon `afkSeconds`).
  */
-export type StatGroup = "allgemein" | "abbau" | "kampf" | "bewegung" | "items" | "tiere" | "afk";
+/** Rubrik eines Zusatzwerts: eine der Server-Rubriken aus lib/ui/topics.ts */
+export type StatGroup = Extract<Topic, "abbau" | "kampf" | "bewegung" | "items" | "tiere" | "afk">;
+const STAT_GROUP_KEYS: readonly Topic[] = ["abbau", "kampf", "bewegung", "items", "tiere", "afk"];
 
-export const STAT_GROUPS: { key: StatGroup; label: string }[] = [
-  { key: "allgemein", label: "Allgemein" },
-  { key: "abbau", label: "Abbau & Bau" },
-  { key: "kampf", label: "Kampf" },
-  { key: "bewegung", label: "Bewegung" },
-  { key: "items", label: "Items & Handel" },
-  { key: "tiere", label: "Tiere & Natur" },
-  { key: "afk", label: "AFK" },
-];
+export const STAT_GROUPS: { key: StatGroup; label: string }[] = TOPICS.filter((t) => STAT_GROUP_KEYS.includes(t.key)).map((t) => ({ key: t.key as StatGroup, label: t.label }));
 
 type StatFormat = "num" | "distance" | "duration" | "hearts";
 export const FORMATTERS: Record<StatFormat, (v: number) => string> = { num, distance, duration, hearts: (v) => `${hearts(v)} Herzen` };
