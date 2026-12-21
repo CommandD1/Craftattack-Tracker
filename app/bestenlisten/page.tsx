@@ -22,6 +22,7 @@ import { HowLink } from "@/components/HowLink";
 import { ItemPicker } from "@/components/ItemPicker";
 import { graphHref } from "@/lib/stats/graphQuery";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
+import { TopicLabel } from "@/components/TopicLabel";
 import { SegLinks } from "@/components/Seg";
 import { compareHref } from "@/lib/ui/compareHref";
 import {
@@ -183,7 +184,9 @@ function Auswahl({ v }: { v: BoardView }) {
         if (keys.length === 0) return null;
         return (
           <div key={g.key} className="ev-filters__row">
-            <p className="eyebrow">{g.label}</p>
+            <p className="eyebrow">
+              <TopicLabel t={g} />
+            </p>
             <ul className="filters" aria-label={`Listen: ${g.label}`}>
               {keys.map((k) => (
                 <li key={k}>

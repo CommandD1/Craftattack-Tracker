@@ -1,6 +1,7 @@
 import { boardValue, eur, num } from "../ui/format";
 import { GROUP_TONE, METRIC_TONE } from "../ui/statTone";
-import { EXTRA_STATS, EXTRA_STAT_KEYS, FORMATTERS, type ExtraMetric, type ExtraStatKey, type StatGroup } from "../players/playerStats";
+import { EXTRA_STATS, EXTRA_STAT_KEYS, FORMATTERS, type ExtraMetric, type ExtraStatKey } from "../players/playerStats";
+import type { Topic } from "../ui/topics";
 import { BOARD_KEYS, type BoardKey } from "../core/types";
 import { LEADERBOARDS, isTopCategory, topCategoryLabel, type TopCategory } from "./leaderboards";
 
@@ -23,7 +24,8 @@ export type Unit =
   | "spieler" | "streams" | "zuschauer" | "follower" | "subs" | "bits" | "euro" | "online" | "zeit" | "bloecke" | "kills" | "herzen" | "strecke"
   | "items" | "diamanten" | "tode" | "totems" | "raids" | "spruenge" | "truhen" | "handel" | "zucht" | "fische" | "glocken" | "platz";
 
-export type MetricGroup = StatGroup | "server" | "rang" | "einzeln";
+/** Rubrik (lib/ui/topics.ts) oder die Sonder-Reiter „Ränge“ und „Einzeln“ */
+export type MetricGroup = Topic | "rang" | "einzeln";
 
 export interface MetricMeta {
   label: string;
@@ -50,18 +52,18 @@ const EXTRA_HINT = "Verlauf beginnt mit der Erfassung über die Einzelstatistik 
 const hours = (v: number) => boardValue("playtimeSeconds", v);
 
 const BASE_METRICS: Record<BaseMetric, MetricMeta> = {
-  onlineCount: { label: "Spieler online", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.onlineCount, icon: "users", group: "server", unit: "spieler" },
-  liveCount: { label: "Streams live", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.liveCount, icon: "twitch", group: "server", unit: "streams" },
-  playtimeSeconds: { label: "Spielzeit", perPlayer: true, counter: true, format: hours, tone: METRIC_TONE.playtimeSeconds, icon: "clock", group: "allgemein", unit: "zeit" },
-  trackedSeconds: { label: "Online-Zeit (Tracker)", perPlayer: true, counter: true, format: hours, hint: "Vom Tracker gemessene Online-Zeit aus Join und Leave (Dauergäste), auch ohne API-Spielzeit", tone: METRIC_TONE.tracked, icon: "users", group: "allgemein", unit: "zeit" },
-  streamSeconds: { label: "Stream-Zeit auf dem Server", perPlayer: true, counter: true, format: hours, hint: "Zeit live auf Twitch, während der Streamer auf dem Server war (Dauersender); Tracker-Lücken aus VODs ergänzt, stundenweise", tone: LEADERBOARDS.streamHours.tone, icon: "video", group: "allgemein", unit: "zeit" },
-  online: { label: "Online (ja/nein)", perPlayer: true, counter: false, format: (v) => (v >= 1 ? "online" : "offline"), hint: "Ohne Spieler: Anzahl online", tone: METRIC_TONE.online, icon: "login", group: "allgemein", unit: "online" },
-  viewers: { label: "Zuschauer", perPlayer: true, counter: false, format: num, hint: "Ohne Spieler: Summe aller Streams", tone: METRIC_TONE.viewers, icon: "eye", group: "allgemein", unit: "zuschauer" },
-  followers: { label: "Follower", perPlayer: true, counter: true, format: num, hint: "Kumulierte neue Twitch-Follower während aufeinanderfolgender Messungen auf dem Server", tone: METRIC_TONE.followers, icon: "userPlus", group: "allgemein", unit: "follower" },
-  twitchSubs: { label: "Twitch Subs", perPlayer: true, counter: true, format: num, hint: "Abos, die eingegangen sind, während der Streamer auf dem Server online war", tone: METRIC_TONE.twitchSubs, icon: "star", group: "allgemein", unit: "subs" },
-  twitchBits: { label: "Twitch Bits", perPlayer: true, counter: true, format: num, hint: "Bits aus Cheers im Kanal, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchBits, icon: "bits", group: "allgemein", unit: "bits" },
-  twitchEarnings: { label: "Twitch-Einnahmen", perPlayer: true, counter: true, format: eur, hint: "Geschätzt aus Abos (Stufe, Prime, Anteil je Kanal) und Bits, während der Streamer auf dem Server war; ohne Werbung", tone: METRIC_TONE.twitchEarnings, icon: "coin", group: "allgemein", unit: "euro" },
-  diamonds: { label: "Diabank", perPlayer: true, counter: true, format: num, hint: "Kontostand: Diamanten, die der Spieler auf der Diabank eingelagert hat", tone: METRIC_TONE.diamonds, icon: "diamond", group: "allgemein", unit: "diamanten" },
+  onlineCount: { label: "Spieler online", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.onlineCount, icon: "users", group: "zeit", unit: "spieler" },
+  liveCount: { label: "Streams live", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.liveCount, icon: "twitch", group: "twitch", unit: "streams" },
+  playtimeSeconds: { label: "Spielzeit", perPlayer: true, counter: true, format: hours, tone: METRIC_TONE.playtimeSeconds, icon: "clock", group: "zeit", unit: "zeit" },
+  trackedSeconds: { label: "Online-Zeit (Tracker)", perPlayer: true, counter: true, format: hours, hint: "Vom Tracker gemessene Online-Zeit aus Join und Leave (Dauergäste), auch ohne API-Spielzeit", tone: METRIC_TONE.tracked, icon: "users", group: "zeit", unit: "zeit" },
+  streamSeconds: { label: "Stream-Zeit auf dem Server", perPlayer: true, counter: true, format: hours, hint: "Zeit live auf Twitch, während der Streamer auf dem Server war (Dauersender); Tracker-Lücken aus VODs ergänzt, stundenweise", tone: LEADERBOARDS.streamHours.tone, icon: "video", group: "twitch", unit: "zeit" },
+  online: { label: "Online (ja/nein)", perPlayer: true, counter: false, format: (v) => (v >= 1 ? "online" : "offline"), hint: "Ohne Spieler: Anzahl online", tone: METRIC_TONE.online, icon: "login", group: "zeit", unit: "online" },
+  viewers: { label: "Zuschauer", perPlayer: true, counter: false, format: num, hint: "Ohne Spieler: Summe aller Streams", tone: METRIC_TONE.viewers, icon: "eye", group: "twitch", unit: "zuschauer" },
+  followers: { label: "Follower", perPlayer: true, counter: true, format: num, hint: "Kumulierte neue Twitch-Follower während aufeinanderfolgender Messungen auf dem Server", tone: METRIC_TONE.followers, icon: "userPlus", group: "twitch", unit: "follower" },
+  twitchSubs: { label: "Twitch Subs", perPlayer: true, counter: true, format: num, hint: "Abos, die eingegangen sind, während der Streamer auf dem Server online war", tone: METRIC_TONE.twitchSubs, icon: "star", group: "twitch", unit: "subs" },
+  twitchBits: { label: "Twitch Bits", perPlayer: true, counter: true, format: num, hint: "Bits aus Cheers im Kanal, während der Streamer auf dem Server war", tone: METRIC_TONE.twitchBits, icon: "bits", group: "twitch", unit: "bits" },
+  twitchEarnings: { label: "Twitch-Einnahmen", perPlayer: true, counter: true, format: eur, hint: "Geschätzt aus Abos (Stufe, Prime, Anteil je Kanal) und Bits, während der Streamer auf dem Server war; ohne Werbung", tone: METRIC_TONE.twitchEarnings, icon: "coin", group: "twitch", unit: "euro" },
+  diamonds: { label: "Diabank", perPlayer: true, counter: true, format: num, hint: "Kontostand: Diamanten, die der Spieler auf der Diabank eingelagert hat", tone: METRIC_TONE.diamonds, icon: "diamond", group: "abbau", unit: "diamanten" },
   blocksBroken: { label: "Blöcke abgebaut", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.blocksBroken, icon: "pickaxe", group: "abbau", unit: "bloecke" },
   deaths: { label: "Tode", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.deaths, icon: "skull", group: "kampf", unit: "tode" },
   mobsKilled: { label: "Mobs", perPlayer: true, counter: true, format: num, tone: METRIC_TONE.mobsKilled, icon: "sword", group: "kampf", unit: "kills" },

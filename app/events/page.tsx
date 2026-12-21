@@ -224,7 +224,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/events">["se
             <h2 className="t-2">Server-Chronik</h2>
             <p className="lead">Was der Tracker selbst gesehen hat: Server an, Server aus, Start der Aufzeichnung.</p>
           </div>
-          <Link className="btn btn--small" data-tone="white" href="/ereignisse?g=server">
+          <Link className="btn btn--small" data-tone="white" href="/ereignisse?g=zeit">
             Alle Server-Ereignisse
           </Link>
         </div>

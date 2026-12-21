@@ -3,6 +3,7 @@ import { EVENT_LEAD_S, viaMoment } from "../media/momentHref";
 import { duration, hearts, num, distance } from "../ui/format";
 import { BOARD_TONE, GROUP_TONE, METRIC_TONE } from "../ui/statTone";
 import { EXTRA_STATS, FORMATTERS, type ExtraStatKey } from "../players/playerStats";
+import { TOPICS, type Topic, type TopicMeta } from "../ui/topics";
 import { itemSentence } from "./eventItems";
 
 /** Zusatzwerte mit eigenem Ereignistyp (lib/tracker/extraEvents.ts) */
@@ -435,17 +436,73 @@ export const EVENT_META: Record<EventType, EventMeta> = {
   },
 };
 
-export const EVENT_GROUPS: { key: string; label: string; tone: string; types: EventType[] }[] = [
-  { key: "server", label: "Server", tone: "white", types: ["join", "leave", "afk_start", "afk_mobs_start", "afk_mobs_end", "afk_blocks_start", "afk_blocks_end", "afk_end", "server_online", "server_offline", "tracker_start"] },
-  { key: "death", label: "Tode", tone: BOARD_TONE.deaths, types: ["death"] },
-  { key: "loot", label: "Loot & Kampf", tone: "white", types: ["diamonds", "blocksBroken", "mobsKilled", "distance", "damageDealt", "totemsUsed", "foodEaten", "damageTaken", "raidsWon"] },
-  { key: "bau", label: "Bauen & Handel", tone: GROUP_TONE.items, types: ["blocksPlaced", "itemsCrafted", "itemsEnchanted", "tradedWithVillagers"] },
-  { key: "natur", label: "Tiere & Natur", tone: GROUP_TONE.tiere, types: ["animalsKilled", "animalsBred", "fishCaught", "bellsRung"] },
-  { key: "twitch", label: "Twitch", tone: "twitch", types: ["stream_start", "stream_end", "stream_title", "subscription", "subscription_gift", "cheer", "clip", "follower_burst", "raid", "chat", "shared_chat_start", "shared_chat_end"] },
-  { key: "youtube", label: "YouTube", tone: "youtube", types: ["youtube_video", "youtube_short", "youtube_stream_start", "youtube_stream_end"] },
-  { key: "voice", label: "Voicechat", tone: "amethyst", types: ["voice_session", "voice_first"] },
-  { key: "highlights", label: "Highlights", tone: "white", types: ["achievement", "first_join", "rank", "milestone", "record", "prefix_change"] },
-];
+/** Rubrik je Ereignisart: dieselbe Einteilung wie Graph und Bestenlisten (lib/ui/topics.ts) */
+const EVENT_TOPIC: Record<EventType, Topic> = {
+  join: "zeit",
+  leave: "zeit",
+  server_online: "zeit",
+  server_offline: "zeit",
+  tracker_start: "zeit",
+  diamonds: "abbau",
+  blocksBroken: "abbau",
+  blocksPlaced: "abbau",
+  death: "kampf",
+  mobsKilled: "kampf",
+  damageDealt: "kampf",
+  totemsUsed: "kampf",
+  damageTaken: "kampf",
+  raidsWon: "kampf",
+  distance: "bewegung",
+  foodEaten: "items",
+  itemsCrafted: "items",
+  itemsEnchanted: "items",
+  tradedWithVillagers: "items",
+  animalsKilled: "tiere",
+  animalsBred: "tiere",
+  fishCaught: "tiere",
+  bellsRung: "tiere",
+  afk_start: "afk",
+  afk_end: "afk",
+  afk_mobs_start: "afk",
+  afk_mobs_end: "afk",
+  afk_blocks_start: "afk",
+  afk_blocks_end: "afk",
+  stream_start: "twitch",
+  stream_end: "twitch",
+  stream_title: "twitch",
+  subscription: "twitch",
+  subscription_gift: "twitch",
+  cheer: "twitch",
+  clip: "twitch",
+  follower_burst: "twitch",
+  raid: "twitch",
+  chat: "twitch",
+  shared_chat_start: "twitch",
+  shared_chat_end: "twitch",
+  youtube_video: "youtube",
+  youtube_short: "youtube",
+  youtube_stream_start: "youtube",
+  youtube_stream_end: "youtube",
+  voice_session: "voice",
+  voice_first: "voice",
+  achievement: "highlights",
+  first_join: "highlights",
+  rank: "highlights",
+  milestone: "highlights",
+  record: "highlights",
+  prefix_change: "highlights",
+};
+
+export const EVENT_GROUPS: (TopicMeta & { types: EventType[] })[] = TOPICS.map((t) => ({ ...t, types: (Object.keys(EVENT_TOPIC) as EventType[]).filter((ty) => EVENT_TOPIC[ty] === t.key) })).filter((g) => g.types.length > 0);
+
+/** Frühere Gruppen-Schlüssel in Links (?g=…) → Rubrik oder einzelne Art */
+export const LEGACY_EVENT_GROUP: Record<string, { g?: Topic; t?: EventType }> = {
+  server: { g: "zeit" },
+  death: { t: "death" },
+  loot: { g: "kampf" },
+  bau: { g: "items" },
+  natur: { g: "tiere" },
+};
 
 export function typesForGroup(key: string | undefined): EventType[] | null {
   if (!key) return null;

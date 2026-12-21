@@ -33,10 +33,12 @@ import {
   type ItemOptions,
   type Metric,
   type MetricMeta,
+  type MetricGroup,
   type PlayerOption,
 } from "@/lib/stats/graphQuery";
 import { LEADERBOARDS, type TopCategory } from "@/lib/stats/leaderboards";
-import { STAT_GROUPS } from "@/lib/players/playerStats";
+import { TOPICS, type TopicMeta } from "@/lib/ui/topics";
+import { TopicLabel } from "@/components/TopicLabel";
 import { PlayerMulti } from "@/components/PlayerSearch";
 import { GraphExplain, type ExplainTarget } from "./GraphExplain";
 import { ItemPicker } from "@/components/ItemPicker";
@@ -44,8 +46,13 @@ import { openTab, vodUrl, type ViewVod } from "@/components/ViewerCharts";
 import { Explain } from "@/components/Explain";
 
 /** Reiter der Kennzahl-Auswahl: Server, die Spieler-Rubriken, Ränge und einzelne Blöcke/Mobs */
-const PICKER_TABS = [{ key: "server", label: "Server" }, ...STAT_GROUPS, { key: "rang", label: "Ränge" }, { key: "einzeln", label: "Einzeln" }] as const;
-type PickerTab = (typeof PICKER_TABS)[number]["key"];
+/** Reiter: dieselben Rubriken wie /ereignisse und /bestenlisten (nur die mit Kennzahlen), dazu Ränge und Einzeln */
+type PickerTab = MetricGroup;
+const PICKER_TABS: { key: PickerTab; label: string; topic?: TopicMeta }[] = [
+  ...TOPICS.filter((t) => METRIC_KEYS.some((k) => METRICS[k].group === t.key)).map((t) => ({ key: t.key, label: t.label, topic: t })),
+  { key: "rang", label: "Ränge" },
+  { key: "einzeln", label: "Einzeln" },
+];
 
 /** `datetime-local`-Wert (lokale Zeit des Browsers) → Millisekunden */
 const localMs = (s: string) => (s ? Date.parse(s) : NaN);
@@ -1044,7 +1051,7 @@ function GewaehlteKennzahlen({ v }: { v: GraphView }) {
         );
       })}
       {q.metrics.length < MAX_METRICS && (
-        <button type="button" className="gb__chip" data-tone={picker ? "ink" : "white"} aria-expanded={picker !== null} onClick={() => setPicker(picker ? null : "server")}>
+        <button type="button" className="gb__chip" data-tone={picker ? "ink" : "white"} aria-expanded={picker !== null} onClick={() => setPicker(picker ? null : "zeit")}>
           + Kennzahl
         </button>
       )}
@@ -1065,7 +1072,7 @@ function KennzahlAuswahl({ v }: { v: GraphView }) {
           <div className="gb__tabs" role="tablist" aria-label="Rubrik">
             {PICKER_TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={!needle && picker === t.key} onClick={() => (setPicker(t.key), setMetricSearch(""))}>
-                {t.label}
+                {t.topic ? <TopicLabel t={t.topic} /> : t.label}
               </button>
             ))}
           </div>

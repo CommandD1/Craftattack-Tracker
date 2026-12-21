@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { craftFilter, loadTracker } from "@/lib/core/data";
-import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events/events";
+import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, LEGACY_EVENT_GROUP, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events/events";
+import { TopicLabel } from "@/components/TopicLabel";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { BOARD_KEYS, type BoardKey, type EventType } from "@/lib/core/types";
 import { graphHref } from "@/lib/stats/graphQuery";
@@ -52,10 +53,12 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">["searchParams"] }) {
   const sp = await searchParams;
-  const t = EVENT_TYPES.includes(str(sp.t) as EventType) ? (str(sp.t) as EventType) : undefined;
+  // Alte Gruppen-Links (?g=death, ?g=server …) auf die gemeinsamen Rubriken abbilden
+  const legacy = LEGACY_EVENT_GROUP[str(sp.g) ?? ""];
+  const t = EVENT_TYPES.includes(str(sp.t) as EventType) ? (str(sp.t) as EventType) : legacy?.t;
   // Einzeltyp gewinnt über die Gruppe; Gruppe des Typs wird mit angezeigt
   // Früher `wo=twitch` (nur Twitch) – heute die Kategorie Twitch
-  const g = t ? EVENT_GROUPS.find((grp) => grp.types.includes(t))?.key : str(sp.g) ?? (str(sp.wo) === "twitch" ? "twitch" : undefined);
+  const g = t ? EVENT_GROUPS.find((grp) => grp.types.includes(t))?.key : (legacy?.g ?? str(sp.g) ?? (str(sp.wo) === "twitch" ? "twitch" : undefined));
   // Standard CraftAttack: Twitch-Ereignisse nur aus Streams auf dem Server (lib/players/craftScope.ts)
   const scope: Scope = scopeOf(str(sp.wo));
   const where = scope === "alles" ? "alles" : undefined;
@@ -105,7 +108,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   const typeCounts = groupTypes.map((ty) => ({ type: ty, n: base.filter((e) => e.type === ty).length }));
 
   // Bestenliste/Graph zur gewählten Art (Tode, Diamanten …), sonst keine
-  const boardKey: BoardKey | null = t && (BOARD_KEYS as string[]).includes(t) ? (t as BoardKey) : g === "death" ? "deaths" : null;
+  const boardKey: BoardKey | null = t && (BOARD_KEYS as string[]).includes(t) ? (t as BoardKey) : null;
   const playerOptions = Object.values(state.players)
     .map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online }))
     .sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -135,7 +138,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
               >
                 <span className="num">{num(grp.n)}</span>
                 <span className="eyebrow">
-                  <span className="swatch" data-tone={grp.tone} aria-hidden="true" /> {grp.label}
+                  <TopicLabel t={grp} />
                 </span>
               </Link>
             </li>

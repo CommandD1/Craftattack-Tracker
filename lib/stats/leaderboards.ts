@@ -1,6 +1,7 @@
 import { BOARD_STYLE } from "./boards";
 import { BOARD_ICON, EVENT_ICON, SPECIAL_ICON, type IconName } from "../ui/iconNames";
-import { EXTRA_STATS, EXTRA_STAT_KEYS, TOP_LABELS, type ExtraStatKey, type StatGroup } from "../players/playerStats";
+import { EXTRA_STATS, EXTRA_STAT_KEYS, TOP_LABELS, type ExtraStatKey } from "../players/playerStats";
+import { TOPIC, TOPICS, type Topic, type TopicMeta } from "../ui/topics";
 import { BOARD_TONE, GROUP_TONE, METRIC_TONE, type Tone } from "../ui/statTone";
 import type { BoardKey, PlayerState } from "../core/types";
 import type { SourceKey } from "../ui/sources";
@@ -51,20 +52,11 @@ export interface LeaderboardMeta {
   group: LeaderboardGroup;
 }
 
-export type LeaderboardGroup = "zeit" | StatGroup | "twitch" | "youtube";
+/** Rubrik: dieselbe Einteilung wie Ereignisse und Graph (lib/ui/topics.ts) */
+export type LeaderboardGroup = Topic;
 
-/** Rubriken in der Reihenfolge der Auswahl */
-export const LEADERBOARD_GROUPS: { key: LeaderboardGroup; label: string }[] = [
-  { key: "zeit", label: "Spielzeit" },
-  { key: "abbau", label: "Abbau & Bau" },
-  { key: "kampf", label: "Kampf" },
-  { key: "bewegung", label: "Bewegung" },
-  { key: "items", label: "Items & Handel" },
-  { key: "tiere", label: "Tiere & Natur" },
-  { key: "twitch", label: "Twitch" },
-  { key: "youtube", label: "YouTube" },
-  { key: "afk", label: "AFK" },
-];
+/** Rubriken in der Reihenfolge der Auswahl (leere blendet die Seite aus) */
+export const LEADERBOARD_GROUPS: TopicMeta[] = TOPICS;
 
 const BOARD_GROUP: Record<BoardKey, LeaderboardGroup> = {
   playtimeSeconds: "zeit",
@@ -257,5 +249,5 @@ export function itemOptions(players: PlayerState[]): ItemOptions {
 }
 
 /** Datenquelle einer Rubrik (Auswahl „Quelle“ auf /bestenlisten): Twitch, YouTube, sonst Server */
-export const groupSource = (g: LeaderboardGroup): SourceKey => (g === "twitch" ? "twitch" : g === "youtube" ? "youtube" : "server");
+export const groupSource = (g: LeaderboardGroup): SourceKey => TOPIC[g].source ?? "server";
 export const BOARD_SOURCES: SourceKey[] = ["server", "twitch", "youtube"];

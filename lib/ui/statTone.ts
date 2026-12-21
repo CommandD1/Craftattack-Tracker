@@ -1,5 +1,6 @@
 import type { BoardKey } from "../core/types";
 import type { StatGroup } from "../players/playerStats";
+import { TOPIC } from "./topics";
 
 /**
  * Eine Farbe je Kennzahl – überall dieselbe: Kacheln, Bestenlisten, Graph-Auswahl, Ereignisse, Profil.
@@ -23,14 +24,14 @@ export const BOARD_TONE: Record<BoardKey, Tone> = {
   foodEaten: "ender",
 };
 
+/** Ton einer Rubrik (lib/ui/topics.ts) */
 export const GROUP_TONE: Record<StatGroup, Tone> = {
-  allgemein: "white",
-  abbau: BOARD_TONE.blocksBroken,
-  kampf: BOARD_TONE.damageDealt,
-  bewegung: BOARD_TONE.distance,
-  items: BOARD_TONE.foodEaten,
-  tiere: BOARD_TONE.mobsKilled,
-  afk: "idle",
+  abbau: TOPIC.abbau.tone,
+  kampf: TOPIC.kampf.tone,
+  bewegung: TOPIC.bewegung.tone,
+  items: TOPIC.items.tone,
+  tiere: TOPIC.tiere.tone,
+  afk: TOPIC.afk.tone,
 };
 
 /** Kennzahlen außerhalb der Hauptlisten */
