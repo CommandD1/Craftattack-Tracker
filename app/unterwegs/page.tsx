@@ -149,17 +149,17 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             </div>
             {me ? (
               <dl className="grid st-figs">
-                <Fig tone="white" label="Gesehen" hint={`Zeit mit Koordinaten im Bild, an ${num(me.days)} Tagen`}>{hoursText(me.hours)}</Fig>
-                <Fig tone="white" label="Strecke" hint="Luftlinie zwischen den Messpunkten, alle Dimensionen; echte Wege sind länger">{km(me.blocks[0] + me.blocks[1] + me.blocks[2])}</Fig>
-                <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((me.dims[1] / me.hours) * 100)} / ${Math.round((me.dims[2] / me.hours) * 100)} %`}</Fig>
+                <Fig tone="white" label="Gesehen" href={`/weltkarte?spieler=${encodeURIComponent(me.id)}`} hint={`Zeit mit Koordinaten im Bild, an ${num(me.days)} Tagen`}>{hoursText(me.hours)}</Fig>
+                <Fig tone="white" label="Strecke" href="#spieler" hint="Luftlinie zwischen den Messpunkten, alle Dimensionen; echte Wege sind länger">{km(me.blocks[0] + me.blocks[1] + me.blocks[2])}</Fig>
+                <Fig tone="white" label="Nether / End" href="#spieler" hint="Anteil der gesehenen Zeit">{`${Math.round((me.dims[1] / me.hours) * 100)} / ${Math.round((me.dims[2] / me.hours) * 100)} %`}</Fig>
                 <Fig tone="white" label="Basis" hint={me.base ? `Ort an den meisten Tagen (${num(me.base.days)} Tage, ${hoursText(me.base.hours)})` : "Kein Ort an mindestens 3 Tagen"}href={me.base ? baseHref(me.id) : undefined}>{me.base ? pos(me.base) : "–"}</Fig>
               </dl>
             ) : (
               <dl className="grid st-figs">
-                <Fig tone="white" label="Gesehen" hint={`${num(scope.length)} Spieler mit Koordinaten im Bild`}>{`${num(total)} h`}</Fig>
-                <Fig tone="white" label="Strecke" hint={`Luftlinie zwischen den Messpunkten, ${any ? selName : "alle Spieler"}`}>{km(blocks)}</Fig>
-                <Fig tone="white" label="Nether / End" hint="Anteil der gesehenen Zeit">{`${Math.round((dimTotal[1] / total) * 100)} / ${Math.round((dimTotal[2] / total) * 100)} %`}</Fig>
-                <Fig tone="white" label="Treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(myMeets.length)}</Fig>
+                <Fig tone="white" label="Gesehen" href={any ? `/weltkarte?spieler=${encodeURIComponent(sels.join(","))}` : "#spieler"} hint={`${num(scope.length)} Spieler mit Koordinaten im Bild`}>{`${num(total)} h`}</Fig>
+                <Fig tone="white" label="Strecke" href="#spieler" hint={`Luftlinie zwischen den Messpunkten, ${any ? selName : "alle Spieler"}`}>{km(blocks)}</Fig>
+                <Fig tone="white" label="Nether / End" href="#spieler" hint="Anteil der gesehenen Zeit">{`${Math.round((dimTotal[1] / total) * 100)} / ${Math.round((dimTotal[2] / total) * 100)} %`}</Fig>
+                <Fig tone="white" label="Treffen" href="#treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(myMeets.length)}</Fig>
               </dl>
             )}
           </Section>

@@ -211,20 +211,20 @@ export function AdvSection({ d }: { d: CompareData }) {
         <Icon.star width={22} height={22} aria-hidden="true" /> Fortschritte
       </h2>
       <dl className="grid st-figs">
-        <div className="box st-fig" data-tone="white">
+        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Gemeinsam</dt>
           <dd className="num">{num(ad.shared)}</dd>
           <p className="muted cmp-fig__note">
             {d.a.name} {num(ad.countA)} · {d.b.name} {num(ad.countB)}
           </p>
-        </div>
-        <div className="box st-fig" data-tone="white">
+        </Link>
+        <Link href={`/fortschritte?spieler=${encodeURIComponent(d.a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Wer war zuerst?</dt>
           <dd className="num cmp-score--small">
             <span data-side="a">{num(ad.firstA)}</span> : <span data-side="b">{num(ad.firstB)}</span>
           </dd>
           <p className="muted cmp-fig__note">Bei gemeinsamen Fortschritten mit bekanntem Zeitpunkt</p>
-        </div>
+        </Link>
       </dl>
       <div className="cmp-two">
         <div className="box" data-tone="white">
@@ -257,15 +257,15 @@ export function TogetherSection({ d }: { d: CompareData }) {
         <Icon.server width={22} height={22} aria-hidden="true" /> Miteinander auf dem Server
       </h2>
       <dl className="grid st-figs">
-        <div className="box st-fig" data-tone="paper">
+        <Link href={`/zeitstrahl?spieler=${encodeURIComponent(a.id)},${encodeURIComponent(b.id)}`} prefetch={false} className="box st-fig" data-tone="paper">
           <dt>Gemeinsam online</dt>
           <dd className="num">{t.seconds > 0 ? duration(t.seconds) : "–"}</dd>
           <p className="muted cmp-fig__note">
             {t.sessions > 0 ? `in ${num(t.sessions)} Sessions von ${a.name}` : "Nie gleichzeitig gesehen"}
             {t.now ? " · gerade beide online" : ""}
           </p>
-        </div>
-        <div className="box st-fig" data-tone="paper">
+        </Link>
+        <Link href={`/zeitstrahl?spieler=${encodeURIComponent(a.id)},${encodeURIComponent(b.id)}`} prefetch={false} className="box st-fig" data-tone="paper">
           <dt>Anteil der Online-Zeit</dt>
           <dd className="num">
             {percent(t.shareA)} <span className="muted">/</span> {percent(t.shareB)}
@@ -273,8 +273,8 @@ export function TogetherSection({ d }: { d: CompareData }) {
           <p className="muted cmp-fig__note">
             So viel seiner Zeit war der andere dabei ({a.name} / {b.name})
           </p>
-        </div>
-        <div className="box st-fig" data-tone="paper">
+        </Link>
+        <Link href={`${playerHref(a.id)}#b-with`} prefetch={false} className="box st-fig" data-tone="paper">
           <dt>Platz als Mitspieler</dt>
           <dd className="num">
             {t.placeInA ? `#${t.placeInA}` : "–"} <span className="muted">/</span> {t.placeInB ? `#${t.placeInB}` : "–"}
@@ -282,7 +282,7 @@ export function TogetherSection({ d }: { d: CompareData }) {
           <p className="muted cmp-fig__note">
             {b.name} bei {a.name} / {a.name} bei {b.name}, nach gemeinsamer Zeit
           </p>
-        </div>
+        </Link>
       </dl>
       <div className="cmp-two">
         {types.length > 0 ? (

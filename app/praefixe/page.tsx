@@ -57,9 +57,9 @@ async function Inner() {
       </PageHead>
       <Section tone="ink" tight>
         <dl className="grid st-figs">
-          <Fig tone="white" label="Präfixe">{num(groups.length)}</Fig>
-          <Fig tone="white" label="Spieler mit Präfix">{num(rows.length)}</Fig>
-          <Fig tone="white" label="Wechsel" hint="Ein Wechsel zählt erst, wenn das neue Präfix an zwei Spieltagen in Folge gelesen wurde">{num(changes.length)}</Fig>
+          <Fig tone="white" label="Präfixe" href="#gruppen">{num(groups.length)}</Fig>
+          <Fig tone="white" label="Spieler mit Präfix" href="#zeitleiste">{num(rows.length)}</Fig>
+          <Fig tone="white" label="Wechsel" href="#wechsel" hint="Ein Wechsel zählt erst, wenn das neue Präfix an zwei Spieltagen in Folge gelesen wurde">{num(changes.length)}</Fig>
         </dl>
       </Section>
 

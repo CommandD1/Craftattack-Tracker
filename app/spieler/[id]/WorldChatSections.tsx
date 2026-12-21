@@ -13,15 +13,15 @@ import { Explain } from "@/components/Explain";
 
 /** Weltkarte (Server) und Ingame-Chat (Community) eines Spielers, beide aus dem VOD-Scan */
 
-function Tile({ label, sub, value, tone = "white" }: { label: string; sub?: string; value: string; tone?: string }) {
+function Tile({ label, sub, value, tone = "white", href }: { label: string; sub?: string; value: string; tone?: string; href: string }) {
   return (
-    <div className="box st-fig" data-tone={tone}>
+    <Link href={href} prefetch={false} className="box st-fig" data-tone={tone}>
       <dt>
         {label}
         {sub && <span className="st-fig__sub muted">{sub}</span>}
       </dt>
       <FigValue>{value}</FigValue>
-    </div>
+    </Link>
   );
 }
 
@@ -94,9 +94,9 @@ export async function IngameChatSection({ params }: { params: Params }) {
           Aus Streams gelesen <Explain>Nachrichten von {p.name} im Minecraft-Chat, aus Stream-Aufnahmen gelesen. Nur, was sauber lesbar war – die echte Zahl ist höher.</Explain>
         </p>
         <dl className="grid st-figs st-figs--auto">
-          <Tile label="Nachrichten" sub={`an ${num(c.days)} Tagen`} value={num(c.n)} tone="amethyst" />
-          <Tile label="„liege wie“" sub={c.n ? `${Math.round((100 * c.liege) / c.n)} % der Nachrichten` : undefined} value={num(c.liege)} />
-          <Tile label="Meiste an einem Tag" sub={utcDayLongFmt.format(new Date(`${bestDay}T12:00:00Z`))} value={num(bestN)} />
+          <Tile label="Nachrichten" sub={`an ${num(c.days)} Tagen`} value={num(c.n)} tone="amethyst" href={`/ingame-chat?spieler=${encodeURIComponent(id)}`} />
+          <Tile label="„liege wie“" sub={c.n ? `${Math.round((100 * c.liege) / c.n)} % der Nachrichten` : undefined} value={num(c.liege)} href={`/ingame-chat?spieler=${encodeURIComponent(id)}#liege`} />
+          <Tile label="Meiste an einem Tag" sub={utcDayLongFmt.format(new Date(`${bestDay}T12:00:00Z`))} value={num(bestN)} href={href} />
         </dl>
         {c.some.length > 0 && (
           <div className="ic-mc ic-mc--profile" aria-label={`Nachrichten von ${p.name}`}>

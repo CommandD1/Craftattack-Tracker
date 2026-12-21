@@ -326,14 +326,15 @@ export function Kopf({ v, title, lead, kinds }: { v: YoutubeView; title?: string
 /** Kacheln mit den Summen */
 export function Kennzahlen({ v }: { v: YoutubeView }) {
   const { mine, views, likes, comments, liveS, subs, earn, player, me, per, rank, creators } = v;
+  const reHref = player ? `/youtube/reaktionen?spieler=${encodeURIComponent(player)}` : "/youtube/reaktionen";
   return (
     <Section tone="ink" tight>
       <dl className="grid st-figs">
         <Fig href={boardHref("youtubeUploads")} tone="youtube" label="Uploads">{num(mine.length)}</Fig>
         <Fig href={boardHref("youtubeViews")} tone="white" label="Aufrufe" hint="Summe der aktuellen Aufrufe aller CraftAttack-Uploads" unit={bigParts(views)[1]}>{bigParts(views)[0]}</Fig>
         <Fig href="/youtube/creator#yt-einnahmen" tone="white" label="Einnahmen (geschätzt)" hint={`Werbeeinnahmen, geschätzt: ${eurRange(earn)}`}>{eurRough(earn.mid)}</Fig>
-        <Fig tone="white" label="Likes" unit={bigParts(likes)[1]}>{bigParts(likes)[0]}</Fig>
-        <Fig tone="white" label="Kommentare" unit={bigParts(comments)[1]}>{bigParts(comments)[0]}</Fig>
+        <Fig href={reHref} tone="white" label="Likes" unit={bigParts(likes)[1]}>{bigParts(likes)[0]}</Fig>
+        <Fig href={reHref} tone="white" label="Kommentare" unit={bigParts(comments)[1]}>{bigParts(comments)[0]}</Fig>
         <Fig href="/youtube/streams#yt-live" tone="white" label="Live auf YouTube" hint="Live-Zeit der CraftAttack-Livestreams auf YouTube" unit="h">{dec(liveS / 3600, 0)}</Fig>
         <Fig href="/youtube/creator#yt-abos" tone="white" label="Abos" hint="Abonnenten der Kanäle mit CraftAttack-Uploads (doppelte Zuschauer zählen mehrfach)" unit={bigParts(subs)[1]}>{bigParts(subs)[0]}</Fig>
         {player && me ? (

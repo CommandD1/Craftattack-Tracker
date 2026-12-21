@@ -164,7 +164,7 @@ function Kennzahlen({ v }: { v: DashboardView }) {
         <Fig href="/spieler?filter=online" tone={METRIC_TONE.onlineCount} label="Online">{s ? num(s.onlineCount) : "–"}</Fig>
         <Fig href="/twitch" tone={METRIC_TONE.liveCount} label="Live auf Twitch">{s ? num(liveList.length) : "–"}</Fig>
         <Fig href="/twitch" tone={METRIC_TONE.viewers} label="Zuschauer">{s ? num(viewers) : "–"}</Fig>
-        <Fig tone={BOARD_TONE.playtimeSeconds} label="Stunden gespielt">{s ? num(s.totals.playtimeSeconds / 3600) : "–"}</Fig>
+        <Fig href={boardHref("playtimeSeconds")} tone={BOARD_TONE.playtimeSeconds} label="Stunden gespielt">{s ? num(s.totals.playtimeSeconds / 3600) : "–"}</Fig>
         <Fig href="/ereignisse?g=death" tone={BOARD_TONE.deaths} label="Tode">{s ? num(s.totals.deaths) : "–"}</Fig>
       </dl>
     </Section>

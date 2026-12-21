@@ -85,21 +85,21 @@ async function Inner(props: PageProps<"/fortschritte/[cat]/[name]">) {
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={[...rows.map((r) => r.id), ...open]} />
         <dl className="grid st-figs">
-          <Fig tone="white" label="Sicher" unit={`von ${num(total)}`} hint="Feed, Event-Rangliste, Ingame-Chat oder abgeleitet">
+          <Fig tone="white" label="Sicher" href="#wer" unit={`von ${num(total)}`} hint="Feed, Event-Rangliste, Ingame-Chat oder abgeleitet">
             {num(sure)}
           </Fig>
-          <Fig tone="white" label="Vermutet" hint={ADV_SOURCE_HINT.guess}>
+          <Fig tone="white" label="Vermutet" href="#wer" hint={ADV_SOURCE_HINT.guess}>
             {num(by.get("guess")!.length)}
           </Fig>
-          <Fig tone="white" label="Als Erster" unit={first ? dMonTimeFmt.format(advTime(first.s)!) : undefined}>
+          <Fig tone="white" label="Als Erster" href={first ? (first.s.ev && EVENT_DETAIL_BASE ? `${EVENT_DETAIL_BASE}/${encodeURIComponent(first.s.ev)}` : playerHref(first.id)) : undefined} unit={first ? dMonTimeFmt.format(advTime(first.s)!) : undefined}>
             {first ? (P(first.id)?.name ?? first.id) : "–"}
           </Fig>
           {mine || sel ? (
-            <Fig tone="white" label={P(sel!)?.name ?? sel!} hint={mine ? ADV_SOURCE_HINT[mine.src] : "Noch nicht gesehen"}>
+            <Fig tone="white" label={P(sel!)?.name ?? sel!} href={`/fortschritte?kategorie=${a.cat}&spieler=${encodeURIComponent(sel!)}#baum`} hint={mine ? ADV_SOURCE_HINT[mine.src] : "Noch nicht gesehen"}>
               {mine ? ADV_SOURCE_LABEL[mine.src] : "–"}
             </Fig>
           ) : (
-            <Fig tone="white" label="Event-Rangliste" hint="Laut offizieller Rangliste des Nether-/End-Events mindestens so viele">
+            <Fig tone="white" label="Event-Rangliste" href="#wer" hint="Laut offizieller Rangliste des Nether-/End-Events mindestens so viele">
               {eventTotal ? num(eventTotal) : "–"}
             </Fig>
           )}

@@ -706,9 +706,9 @@ async function Regal({ v }: { v: TwitchView }) {
         </Explain>
       </p>
       <dl className="grid st-figs st-figs--3">
-        <Fig label="Mit Regal" tone="twitch">{num(shelf.withShelf.size)}</Fig>
-        <Fig label="Empfehlungen" tone="amethyst">{num([...shelf.recommends.values()].reduce((n, l) => n + l.length, 0))}</Fig>
-        <Fig label="Gegenseitig" tone="gold">{num(pairs)}</Fig>
+        <Fig href="/verbindungen" label="Mit Regal" tone="twitch">{num(shelf.withShelf.size)}</Fig>
+        <Fig href="/verbindungen" label="Empfehlungen" tone="amethyst">{num([...shelf.recommends.values()].reduce((n, l) => n + l.length, 0))}</Fig>
+        <Fig href="/verbindungen" label="Gegenseitig" tone="gold">{num(pairs)}</Fig>
       </dl>
       <ShowMore height={520} label="Empfohlene">
         <DataTable

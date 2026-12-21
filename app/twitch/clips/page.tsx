@@ -131,9 +131,9 @@ async function Clips(props: PageProps<"/twitch/clips">) {
 
       <Section tone="ink" tight>
         <dl className="grid st-figs">
-          <Fig tone="twitch" label="Clips">{num(data.clips)}</Fig>
+          <Fig href={player ? "#cl-clipper" : "#cl-streamer"} tone="twitch" label="Clips">{num(data.clips)}</Fig>
           <Fig href="#cl-clipper" tone="twitch" label="Clipper">{num(data.clippers)}</Fig>
-          <Fig tone="twitch" label="Aufrufe der Clips" unit={bigParts(data.views)[1]}>{bigParts(data.views)[0]}</Fig>
+          <Fig href={player ? "#cl-clipper" : "#cl-streamer"} tone="twitch" label="Aufrufe der Clips" unit={bigParts(data.views)[1]}>{bigParts(data.views)[0]}</Fig>
           <Fig href="#cl-momente" tone="twitch" label="Große Momente" hint="Momente, die mindestens 5 verschiedene Leute geclippt haben" unit={`von ${num(data.moments)}`}>{num(data.bigMoments)}</Fig>
           {!player && (
             <Fig href="#cl-gemeinsam" tone="twitch" label="Gemeinsame Momente" hint="Momente, die auf mindestens 3 Streams gleichzeitig geclippt wurden">{num(data.shared.length)}</Fig>

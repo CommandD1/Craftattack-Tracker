@@ -205,17 +205,17 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           )}
         </div>
         <dl className="grid st-figs">
-          <Fig tone="white" label="Tode" hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
+          <Fig tone="white" label="Tode" href={`/ereignisse?g=death${any ? `&spieler=${encodeURIComponent(sels.join(","))}` : ""}`} hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
           {any ? (
-            <Fig tone="white" label="je 10 Std Spielzeit" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
+            <Fig tone="white" label="je 10 Std Spielzeit" href="#spieler" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
           ) : (
-            <Fig tone="white" label="Tödlichster Tag" hint={worst ? `${num(worst.n)} Tode` : undefined} unit={worst ? `${num(worst.n)} Tode` : undefined}>{worst ? utcDmFmt.format(new Date(`${worst.day}T12:00:00Z`)) : "–"}</Fig>
+            <Fig tone="white" label="Tödlichster Tag" href="#verlauf" hint={worst ? `${num(worst.n)} Tode` : undefined} unit={worst ? `${num(worst.n)} Tode` : undefined}>{worst ? utcDmFmt.format(new Date(`${worst.day}T12:00:00Z`)) : "–"}</Fig>
           )}
-          <Fig tone="white" label="Häufigste Ursache" hint={topCause ? `${num(topCause[1])} von ${num(withMsg.length)} Tode mit Nachricht` : undefined}>{topCause ? LABEL[topCause[0]] : "–"}</Fig>
+          <Fig tone="white" label="Häufigste Ursache" href="#ursachen" hint={topCause ? `${num(topCause[1])} von ${num(withMsg.length)} Tode mit Nachricht` : undefined}>{topCause ? LABEL[topCause[0]] : "–"}</Fig>
           {any ? (
-            <Fig tone="white" label="Getötet / gestorben durch Spieler" hint="Andere Spieler getötet · selbst von Spielern getötet">{`${num(kills.length)} / ${num(pvp)}`}</Fig>
+            <Fig tone="white" label="Getötet / gestorben durch Spieler" href="#pvp" hint="Andere Spieler getötet · selbst von Spielern getötet">{`${num(kills.length)} / ${num(pvp)}`}</Fig>
           ) : (
-            <Fig tone="white" label="Durch Spieler" hint="Tode, bei denen ein anderer Spieler der Täter war">{num(pvp)}</Fig>
+            <Fig tone="white" label="Durch Spieler" href="#pvp" hint="Tode, bei denen ein anderer Spieler der Täter war">{num(pvp)}</Fig>
           )}
         </dl>
       </Section>

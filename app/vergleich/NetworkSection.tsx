@@ -80,30 +80,30 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
         </Explain>
       </p>
       <dl className="grid st-figs">
-        <div className="box st-fig" data-tone="white">
+        <Link href={`/verbindungen?spieler=${encodeURIComponent(a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Direkte Verbindung</dt>
           <dd className="num">{n.direct ? `${dec(n.direct)} Punkte` : "keine"}</dd>
           <p className="muted cmp-fig__note">
             {n.a.otherPlace || n.b.otherPlace ? `${b.name} ist Nr. ${n.a.otherPlace ?? "–"} bei ${a.name}, ${a.name} Nr. ${n.b.otherPlace ?? "–"} bei ${b.name}` : "Kein direkter Kontakt erfasst"}
           </p>
-        </div>
-        <div className="box st-fig" data-tone="white">
+        </Link>
+        <Link href={`/verbindungen?spieler=${encodeURIComponent(a.id)}`} prefetch={false} className="box st-fig" data-tone="white">
           <dt>Abstand</dt>
           <dd className="num">{n.hops === null ? "getrennt" : n.hops === 1 ? "direkt" : `${n.hops} Schritte`}</dd>
           <p className="muted cmp-fig__note">Kürzester Weg im Netz (starke Verbindungen zählen als kürzer)</p>
-        </div>
-        <div className="box st-fig" data-tone="white">
+        </Link>
+        <Link href="#bekannte" prefetch={false} className="box st-fig" data-tone="white">
           <dt>Gemeinsame Bekannte</dt>
           <dd className="num">{num(n.commonCount)}</dd>
           <p className="muted cmp-fig__note">
             von {num(n.a.degree)} bzw. {num(n.b.degree)} Verbindungen
           </p>
-        </div>
-        <div className="box st-fig" data-tone="white">
+        </Link>
+        <Link href="#bekannte" prefetch={false} className="box st-fig" data-tone="white">
           <dt>Freundeskreis deckt sich</dt>
           <dd className="num">{percent(n.overlap)}</dd>
           <p className="muted cmp-fig__note">Wie ähnlich sich die Verbindungsstärke auf dieselben Leute verteilt</p>
-        </div>
+        </Link>
       </dl>
 
       {n.hops !== null && n.hops > 1 && (
@@ -138,7 +138,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
         />
       </div>
 
-      <div className="cmp-three">
+      <div className="cmp-three" id="bekannte">
         <FriendList list={n.a.friends} max={maxA} names={names} mark={commonSet} other={a.id} title={<>Stärkste Verbindungen von {a.name}</>} />
         <div className="box cmp-friends" data-tone="white">
           <h3 className="eyebrow">Gemeinsame Bekannte</h3>

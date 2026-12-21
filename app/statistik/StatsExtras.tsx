@@ -8,12 +8,13 @@ import { METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
 import { graphHref } from "@/lib/stats/graphQuery";
 import { ShowMore } from "@/components/ShowMore";
+import { boardHref } from "@/lib/stats/leaderboards";
 
 const dayLabel = (day: string) => dayDmFmt.format(new Date(`${day}T12:00:00Z`));
 
-function Card({ title, sub, children, wide = false, tone = "white" }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean; tone?: string }) {
+function Card({ title, sub, children, wide = false, tone = "white", id }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean; tone?: string; id?: string }) {
   return (
-    <section className="box stat-card" data-tone={tone} style={wide ? { gridColumn: "1 / -1" } : undefined}>
+    <section id={id} className="box stat-card" data-tone={tone} style={wide ? { gridColumn: "1 / -1" } : undefined}>
       <header className="stat-card__head">
         <h3 className="t-3">{title}</h3>
         {sub && <p className="muted">{sub}</p>}
@@ -102,33 +103,33 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
   return (
     <>
       <dl className="grid st-figs st-figs--6" style={{ marginBottom: 32 }}>
-        <div className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+        <Link href="#verfuegbarkeit" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
           <dt>Server erreichbar</dt>
           <dd className="num">{d.availability.ratio === null ? "–" : `${(Math.round(d.availability.ratio * 1000) / 10).toLocaleString("de-DE")} %`}</dd>
-        </div>
-        <div className="box st-fig" data-tone={METRIC_TONE.tracked}>
+        </Link>
+        <Link href={boardHref("tracked")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.tracked}>
           <dt>Spielerstunden</dt>
           <dd className="num">{num(d.totals.playerHours)}</dd>
-        </div>
-        <div className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+        </Link>
+        <Link href="/spieler" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
           <dt>Spieler bisher</dt>
           <dd className="num">{num(d.totals.players)}</dd>
-        </div>
-        <div className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+        </Link>
+        <Link href="#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
           <dt>Aktiv in 24 h</dt>
           <dd className="num">{num(d.loyalty.groups.h24)}</dd>
-        </div>
-        <div className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+        </Link>
+        <Link href="#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
           <dt>Länger als 1 Tag weg</dt>
           <dd className="num">{num(d.loyalty.groups.d3 + d.loyalty.groups.d7 + d.loyalty.groups.gone)}</dd>
-        </div>
-        <div className="box st-fig" data-tone={METRIC_TONE.afkSeconds}>
+        </Link>
+        <Link href={boardHref("afk")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.afkSeconds}>
           <dt title="Laut Server: online, aber mindestens 5 Minuten keine Bewegung">AFK-Stunden</dt>
           <dd className="num">
             {num(d.afk.totalHours)}
             {d.totals.playerHours > 0 && <small className="muted"> {Math.round((d.afk.totalHours / d.totals.playerHours) * 100)} %</small>}
           </dd>
-        </div>
+        </Link>
       </dl>
 
       <div className="grid stat-grid" style={{ "--min": "340px" } as React.CSSProperties}>
@@ -253,7 +254,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ol>
         </Card>
 
-        <Card title="Treue" sub="Wie viele Spieler pro Tag da waren und wann jeder zuletzt gesehen wurde">
+        <Card id="treue" title="Treue" sub="Wie viele Spieler pro Tag da waren und wann jeder zuletzt gesehen wurde">
           {d.loyalty.perDay.length > 1 && (
             <ChartLink href={graphHref("onlineCount", [], "alle", { raster: "1440" })} title="Spieler online im Graphen öffnen">
               <Sparkline points={d.loyalty.perDay.map((p) => ({ at: `${p.day}T12:00:00Z`, v: p.players }))} width={320} height={80} step label="Spieler pro Tag" />
@@ -314,7 +315,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           })()}
         </Card>
 
-        <Card title="Server-Verfügbarkeit" sub="Ausfälle laut Stats-API und Lücken in der Aufzeichnung">
+        <Card id="verfuegbarkeit" title="Server-Verfügbarkeit" sub="Ausfälle laut Stats-API und Lücken in der Aufzeichnung">
           <ol className="plist">
             {d.availability.outages.map((o) => (
               <li className="plist__row" key={o.from}>

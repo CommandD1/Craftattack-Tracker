@@ -21,6 +21,7 @@ import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { duration } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
+import { berlinDay } from "@/lib/core/berlin";
 import "./voicechat.css";
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" });
@@ -90,22 +91,22 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
         </div>
         {sel && prof ? (
           <dl className="grid st-figs">
-            <Fig tone="white" label="Zeit im Voicechat" hint={`In einer Gruppe mit mindestens einem weiteren Spieler${prof.days ? `, an ${num(prof.days)} Tagen` : ""}`}>{duration(Math.round(prof.hours * 3600))}</Fig>
-            <Fig tone="white" label="Sitzungen" hint={prof.longest ? `Längste: ${duration(prof.longest.seconds)} am ${shortDate(prof.longest.at)}` : "ab 10 Minuten"}>{num(prof.sessions)}</Fig>
-            <Fig tone="white" label="Mitspieler" hint="Ab 10 Minuten zusammen">{num(prof.partners.filter(([, x]) => x >= 600).length)}</Fig>
-            <Fig tone="white" label="Spricht" hint={prof.deaf ? `Anteil der Zeit in Gruppen · hört ${prof.deaf} % nicht zu` : "Anteil der Zeit in Gruppen"}>{prof.talk == null ? "–" : `${prof.talk} %`}</Fig>
+            <Fig tone="white" label="Zeit im Voicechat" href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(sel)}`} hint={`In einer Gruppe mit mindestens einem weiteren Spieler${prof.days ? `, an ${num(prof.days)} Tagen` : ""}`}>{duration(Math.round(prof.hours * 3600))}</Fig>
+            <Fig tone="white" label="Sitzungen" href={`/ereignisse?g=voice&spieler=${encodeURIComponent(sel)}`} hint={prof.longest ? `Längste: ${duration(prof.longest.seconds)} am ${shortDate(prof.longest.at)}` : "ab 10 Minuten"}>{num(prof.sessions)}</Fig>
+            <Fig tone="white" label="Mitspieler" href="#paare" hint="Ab 10 Minuten zusammen">{num(prof.partners.filter(([, x]) => x >= 600).length)}</Fig>
+            <Fig tone="white" label="Spricht" href={`${playerHref(sel)}#voice-h`} hint={prof.deaf ? `Anteil der Zeit in Gruppen · hört ${prof.deaf} % nicht zu` : "Anteil der Zeit in Gruppen"}>{prof.talk == null ? "–" : `${prof.talk} %`}</Fig>
           </dl>
         ) : (
         <dl className="grid st-figs">
-          <Fig tone="white" label="Gruppenzeit" hint="Summe der Zeit aller Gruppen mit mindestens 2 erkannten Spielern; jede Gruppe zählt einmal, auch wenn sie mehrere Streamer zeigen">{hoursText(v.totals.groupHours)}</Fig>
-          <Fig tone="white" label="Spieler in Gruppen">{num(players.length)}</Fig>
-          <Fig tone="white" label="Größte Gruppe" hint={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr: ${v.largest.ids.map(name).join(", ")}` : undefined} unit="Spieler">{num(v.largest?.ids.length ?? 0)}</Fig>
-          <Fig tone="white" label="Am meisten im Voicechat" hint={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined} unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</Fig>
+          <Fig tone="white" label="Gruppenzeit" href="/zeitstrahl?ansicht=voicechat" hint="Summe der Zeit aller Gruppen mit mindestens 2 erkannten Spielern; jede Gruppe zählt einmal, auch wenn sie mehrere Streamer zeigen">{hoursText(v.totals.groupHours)}</Fig>
+          <Fig tone="white" label="Spieler in Gruppen" href="#spieler">{num(players.length)}</Fig>
+          <Fig tone="white" label="Größte Gruppe" href={v.largest ? `/zeitstrahl?ansicht=voicechat&tag=${berlinDay(Date.parse(v.largest.at))}&spieler=${v.largest.ids.map(encodeURIComponent).join(",")}` : undefined} hint={v.largest ? `${dmTimeFmt.format(new Date(v.largest.at))} Uhr: ${v.largest.ids.map(name).join(", ")}` : undefined} unit="Spieler">{num(v.largest?.ids.length ?? 0)}</Fig>
+          <Fig tone="white" label="Am meisten im Voicechat" href={top ? `/voicechat?spieler=${encodeURIComponent(top.id)}` : undefined} hint={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined} unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</Fig>
         </dl>
         )}
       </Section>
 
-      <Section tone="paper" wrap="vc-cols">
+      <Section tone="paper" wrap="vc-cols" anchor="paare">
         <div className="box" data-tone="white">
           <h2 className="t-3">{sel ? `Am längsten mit ${name(sel)}` : "Am längsten zusammen"}</h2>
           <p className="vc-note">Zeit in derselben Gruppe · ⇄ vergleicht beide</p>
@@ -148,7 +149,7 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
       </Section>
 
       {!sel && (
-      <Section title="Spieler" tone="white" wrap="stack">
+      <Section title="Spieler" id="spieler" tone="white" wrap="stack">
         <p className="vc-note">
           <span title="Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv)">
             <Mic size={16} aria-hidden /> spricht

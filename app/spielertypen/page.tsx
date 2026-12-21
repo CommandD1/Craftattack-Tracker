@@ -76,9 +76,9 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
 
       <Section tone="paper" wrap="stack">
         <dl className="grid st-figs">
-          <Fig tone="white" label="Eingeordnet">{num(ranked.length)}</Fig>
-          <Fig tone="white" label="Häufigster Haupttyp">{commonest ? TRAITS[commonest[0]].label : "–"}</Fig>
-          <Fig tone="white" label="Ausgeglichen">{num(plain.length)}</Fig>
+          <Fig tone="white" label="Eingeordnet" href={typHref()}>{num(ranked.length)}</Fig>
+          <Fig tone="white" label="Häufigster Haupttyp" href={commonest ? typHref(commonest[0]) : undefined}>{commonest ? TRAITS[commonest[0]].label : "–"}</Fig>
+          <Fig tone="white" label="Ausgeglichen" href={typHref("ausgeglichen")}>{num(plain.length)}</Fig>
         </dl>
 
         {GROUPS.map((g) => (
