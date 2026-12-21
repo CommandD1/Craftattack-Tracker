@@ -71,13 +71,17 @@ async function Inner(props: PageProps<"/ingame-chat">) {
     <div className="ic">
       <PageHead eyebrow="Community" title="Ingame-Chat">
         <p className="lead">Was die Spieler sich auf CraftAttack in den Minecraft-Chat geschrieben haben.</p>
-        <p className="ic-note">
-          <ScanText size={16} aria-hidden /> aus Streams gelesen · <Flag size={16} aria-hidden /> = Fehler melden{" "}
-          <Explain label="Wie zuverlässig ist das?">
-            Automatisch aus Streams gelesen: unvollständig, Fehler möglich. Falsch gelesen? Die Fahne neben einer Nachricht meldet sie.
-          </Explain>{" "}
-          <Link href="/so-funktionierts#ingame-chat">So funktioniert’s</Link>
-        </p>
+        <ul className="lead-kinds" aria-label="Woher die Nachrichten kommen">
+          <li title="Automatisch aus den Stream-Aufnahmen gelesen: unvollständig, Fehler möglich">
+            <ScanText size={16} aria-hidden /> aus Streams gelesen
+          </li>
+          <li title="Falsch gelesen? Die Fahne neben einer Nachricht meldet sie">
+            <Flag size={16} aria-hidden /> Fehler melden
+          </li>
+          <li>
+            <Link href="/so-funktionierts#ingame-chat">So funktioniert’s</Link>
+          </li>
+        </ul>
       </PageHead>
 
       <Section tone="paper" id="liege" title="„liege wie“">

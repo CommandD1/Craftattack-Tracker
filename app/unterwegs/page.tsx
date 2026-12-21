@@ -117,13 +117,13 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             einblenden, und nur, während sie live waren.
           </Explain>
         </p>
-        <p className="uw-icons" aria-label="Inhalt">
-          <span title="Oberwelt, Nether und End"><Layers size={18} aria-hidden /> Dimension</span>
-          <span title="Wie tief oder hoch"><ArrowUpDown size={18} aria-hidden /> Höhe</span>
-          <span title="Wie weit sie laufen"><Footprints size={18} aria-hidden /> Strecke</span>
-          <span title="Wo die Basis liegt"><House size={18} aria-hidden /> Basis</span>
-          <span title="Wer sich wo getroffen hat"><Users size={18} aria-hidden /> Treffen</span>
-        </p>
+        <ul className="lead-kinds" aria-label="Inhalt">
+          <li title="Oberwelt, Nether und End"><Layers size={18} aria-hidden /> Dimension</li>
+          <li title="Wie tief oder hoch"><ArrowUpDown size={18} aria-hidden /> Höhe</li>
+          <li title="Wie weit sie laufen"><Footprints size={18} aria-hidden /> Strecke</li>
+          <li title="Wo die Basis liegt"><House size={18} aria-hidden /> Basis</li>
+          <li title="Wer sich wo getroffen hat"><Users size={18} aria-hidden /> Treffen</li>
+        </ul>
       </PageHead>
 
       {!tr || !players.length ? (

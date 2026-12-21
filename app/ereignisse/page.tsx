@@ -13,7 +13,7 @@ import { EventFeed } from "@/components/EventFeed";
 import { EVENT_ICON, Icon } from "@/components/Icons";
 import { getAllSessions } from "@/lib/players/sessions";
 import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
-import { PlayerFilter } from "@/app/ereignisse/PlayerFilter";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { ScrollToHighlight } from "@/app/ereignisse/ScrollToHighlight";
 import { PresenceLegend } from "@/components/HowLink";
 import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/players/craftScope";
@@ -192,7 +192,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
 
           <div className="ev-filters__row">
             <p className="eyebrow">Spieler</p>
-            <PlayerFilter players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
+            <PlayerMultiNav players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
           </div>
         </div>
 

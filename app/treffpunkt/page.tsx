@@ -40,7 +40,7 @@ async function Inner(props: PageProps<"/treffpunkt">) {
     <>
       <PageHead eyebrow="Community" title="Treffpunkt">
         <p className="lead">Ein Tag auf CraftAttack zum Zuschauen.</p>
-        <ul className="tp-legend" aria-label="So liest du die Animation">
+        <ul className="lead-kinds" aria-label="So liest du die Animation">
           <li title="Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon">
             <LogIn size={18} aria-hidden /> online / offline
           </li>

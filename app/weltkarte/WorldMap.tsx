@@ -60,7 +60,7 @@ export function WorldMap({
   vods: [string, number][];
   players: MapPlayer[];
   /** Spieler-ID, vorgewählt (?spieler=) */
-  initial?: string;
+  initial?: string[];
   /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */
   world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null;
   /** Tode (Ort kurz davor) und Basen */
@@ -85,8 +85,8 @@ export function WorldMap({
   const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
   const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
   const [showBases, setShowBases] = useState(true);
-  const [picked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (p.id === initial ? [i] : []))));
-  const [mode, setMode] = useState<Mode>(initial ? "ways" : "heat");
+  const [picked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (initial?.includes(p.id) ? [i] : []))));
+  const [mode, setMode] = useState<Mode>(initial?.length ? "ways" : "heat");
   const [d0, setD0] = useState(initialDay ?? 0);
   const [d1, setD1] = useState(initialDay ?? days.length - 1);
   const [now, setNow] = useState(days[0] ?? 0);
