@@ -165,6 +165,16 @@
     padding: 14px;
   }
 }
+/* Handy: Kennzahl-Kacheln flacher (acht Kacheln standen sonst über einen ganzen Bildschirm) */
+@media (width <= 760px) {
+  .st-fig {
+    gap: 6px;
+    padding: 12px;
+  }
+  .st-fig dt {
+    font-size: 0.75rem;
+  }
+}
 
 /* ---------- Filter-Leiste ---------- */
 .filters {

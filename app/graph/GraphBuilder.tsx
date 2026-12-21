@@ -1030,6 +1030,33 @@ function Formular({ v }: { v: GraphView }) {
 
       <SpielerZeile v={v} />
 
+      <Einstellungen v={v} />
+    </div>
+  );
+}
+
+/**
+ * Darstellung und Tagesverlauf. Auf dem Handy eingeklappt hinter einer Zeile mit der aktuellen Wahl, damit der Graph
+ * ohne Scrollen sichtbar ist; am Desktop immer offen (CSS in graph.css, .gb__opts).
+ */
+function Einstellungen({ v }: { v: GraphView }) {
+  const [open, setOpen] = useState(false);
+  const { q, asRank, mixedUnits } = v;
+  const summary = [
+    q.ansicht === "tag" ? "Tagesverlauf" : null,
+    RANGES.find((r) => r.key === q.zeit)?.label,
+    q.raster === "auto" ? null : RASTER.find((r) => r.key === q.raster)?.label,
+    q.modus === "zuwachs" ? "Zuwachs" : null,
+    asRank ? "Platz" : null,
+    q.achse === "prozent" || mixedUnits ? "%" : null,
+  ].filter(Boolean);
+  return (
+    <div className="gb__opts" data-open={open || undefined}>
+      <button type="button" className="gb__optsbtn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="gb__optslabel">Einstellungen</span>
+        <span className="gb__optssum">{summary.join(" · ")}</span>
+        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
       <Darstellung v={v} />
       <Tagesverlauf v={v} />
     </div>

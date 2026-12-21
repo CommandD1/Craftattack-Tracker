@@ -27,7 +27,8 @@ export function DataAge({ at, prefix = "Stand", hint }: { at: number; prefix?: s
   const text = now === null ? timeFmt.format(at) : rel(Math.max(0, now - at));
   return (
     <span className="data-age" title={`${prefix}: ${timeFmt.format(at)} Uhr${hint ? ` · ${hint}` : ""}`}>
-      {prefix}: <time dateTime={new Date(at).toISOString()}>{text}</time>
+      <span className="data-age__pre">{prefix}: </span>
+      <time dateTime={new Date(at).toISOString()}>{text}</time>
     </span>
   );
 }
