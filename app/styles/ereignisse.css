@@ -411,6 +411,13 @@
   color: var(--lava);
   margin-inline-start: 4px;
 }
+/* Mehrere Abrufe in Folge zu einer Kachel zusammengezählt (combineRuns in components/EventFeed.tsx) */
+.tile__run {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.7;
+  margin-inline-start: 4px;
+}
 .event-card__heads li[data-mark] { outline: 3px solid var(--gold); outline-offset: 1px; }
 
 /* Items hinter einem Zähler-Ereignis (lib/events/eventItems.ts) */

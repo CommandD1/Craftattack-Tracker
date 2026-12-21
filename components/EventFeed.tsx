@@ -2,12 +2,12 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/core/types";
-import { EVENT_META, eventBadge, eventDetailHref, eventHref, isShownEvent, momentLink, sharedChatPlayers } from "@/lib/events/events";
+import { EVENT_META, FEED_SPAN_S, eventBadge, eventDetailHref, eventHref, isShownEvent, momentLink, sharedChatPlayers } from "@/lib/events/events";
 import { time } from "@/lib/ui/format";
 import { Head } from "./Head";
 import { BOARD_ICON, EVENT_ICON, Icon } from "./Icons";
 import { EXTRA_STATS } from "@/lib/players/playerStats";
-import { eventItems } from "@/lib/events/eventItems";
+import { eventItems, packItems, unpackItems, type EventItem } from "@/lib/events/eventItems";
 import { MC_ICONS } from "@/lib/ui/mcIcons";
 
 
@@ -47,6 +47,60 @@ function combineGiftSubscriptions(events: TrackerEvent[]): TrackerEvent[] {
   }
 
   return combined;
+}
+
+/** Zähler, deren direkt aufeinanderfolgende Feed-Ereignisse eine Kachel werden */
+const RUN_TYPES = new Set<EventType>(["distance", "blocksBroken", "mobsKilled", "damageDealt", "foodEaten"]);
+/** Spielraum zwischen Ende des älteren und Beginn des neueren Zeitraums */
+const RUN_SLACK_MS = 90_000;
+
+/**
+ * Bis Anfang Dezember kamen die Zähler jede Minute: Eine Elytra-Strecke über 5 Minuten waren dann 5 Ereignisse. Im Feed
+ * werden direkt aufeinanderfolgende Ereignisse desselben Spielers und derselben Art (Zeitraum `meta.span` schließt an)
+ * zu einer Kachel zusammengezählt; sie verlinkt das letzte, die Detailseite zeigt jedes einzeln.
+ * Erwartet die Ereignisse absteigend nach Zeit.
+ */
+function combineRuns(events: TrackerEvent[]): TrackerEvent[] {
+  const out: TrackerEvent[] = [];
+  const open = new Map<string, { i: number; start: number; items: Map<string, EventItem>; covered: number }>();
+  const startOf = (e: TrackerEvent) => Date.parse(e.at) - (typeof e.meta?.span === "number" && e.meta.span > 0 ? e.meta.span : FEED_SPAN_S) * 1000;
+  for (const e of events) {
+    if (!RUN_TYPES.has(e.type) || !e.player) {
+      out.push(e);
+      continue;
+    }
+    const key = `${e.player}|${e.type}`;
+    const run = open.get(key);
+    const d = e.delta ?? 0;
+    const own = unpackItems(e.meta?.items);
+    const cover = typeof e.meta?.itemsCover === "number" ? e.meta.itemsCover * d : 0;
+    if (run && run.start - Date.parse(e.at) <= RUN_SLACK_MS) {
+      const r = out[run.i];
+      const delta = (r.delta ?? 0) + d;
+      for (const it of own) {
+        const x = run.items.get(it.key);
+        run.items.set(it.key, x ? { ...x, n: x.n + it.n, min: x.min || it.min } : it);
+      }
+      run.covered += cover;
+      run.start = startOf(e);
+      const items = [...run.items.values()].sort((a, b) => b.n - a.n);
+      out[run.i] = {
+        ...r,
+        delta,
+        meta: {
+          ...r.meta,
+          runCount: Number(r.meta?.runCount ?? 1) + 1,
+          runFrom: new Date(run.start).toISOString(),
+          items: items.length ? packItems(items) : null,
+          itemsCover: delta > 0 ? Math.round((run.covered / delta) * 100) / 100 : null,
+        },
+      };
+      continue;
+    }
+    open.set(key, { i: out.length, start: startOf(e), items: new Map(own.map((x) => [x.key, x])), covered: cover });
+    out.push(e);
+  }
+  return out;
 }
 
 /** Ereignisse ohne Spieler: das Typ-Icon ersetzt den Kopf */
@@ -209,9 +263,11 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
   const BoardIcon = board ? Icon[BOARD_ICON[board]] : null;
   const killer = killerId(e);
   const killerName = typeof e.meta?.killerName === "string" ? e.meta.killerName : killer;
+  const runCount = Number(e.meta?.runCount ?? 1);
+  const run = runCount > 1 && typeof e.meta?.runFrom === "string" ? `${runCount} Abrufe in Folge, ${time(e.meta.runFrom)}–${time(e.at)} Uhr` : null;
 
   return (
-    <li className="tile" id={`ev-${e.id}`} data-tone={meta.tone} data-type={e.type} data-highlight={highlight || undefined} data-full={tooltip(e, meta.label, text, sub, info, estimated)}>
+    <li className="tile" id={`ev-${e.id}`} data-tone={meta.tone} data-type={e.type} data-highlight={highlight || undefined} data-full={tooltip(e, meta.label, text, sub, info, estimated) + (run ? `\n${run}` : "")}>
       <Link className="tile__hit" href={hrefFor ? hrefFor(e) : eventDetailHref(e.id)} aria-label={`„${meta.label}“${e.player ? ` von ${e.playerName ?? e.player}` : ""} im Detail`} />
       {withHead && showPlayer ? (
         <Link className="tile__head" href={playerHref(e.player!)} aria-label={e.playerName ?? e.player}>
@@ -317,6 +373,11 @@ function EventTile({ e, focus, highlight, hrefFor }: { e: TrackerEvent; focus?: 
           {items.rest > 0 && <span aria-hidden>…</span>}
         </span>
       )}
+      {run && (
+        <span className="tile__run num" title={run} aria-label={run}>
+          {runCount}×
+        </span>
+      )}
       {estimated && (
         <span className="tile__est" title="Geschätzt (Datenlücke)" aria-label="geschätzt">
           ≈
@@ -384,7 +445,9 @@ export function EventFeed({
 }) {
   const shown = events.filter(isShown);
   if (shown.length === 0) return <p className="st-online__empty">{empty}</p>;
-  const visibleEvents = combineGiftSubscriptions(shown);
+  // Strecke: kurze Elytra-/Bootsfahrten schaffen die Minuten-Schwelle leicht, deshalb muss der ganze Lauf die volle
+  // Schwelle (5-Minuten-Wert) erreichen
+  const visibleEvents = combineRuns(combineGiftSubscriptions(shown)).filter((e) => e.type !== "distance" || isShown({ ...e, meta: { ...e.meta, span: FEED_SPAN_S } }));
   const out: React.ReactNode[] = [];
   let lastDay = "";
   let lastMin = "";

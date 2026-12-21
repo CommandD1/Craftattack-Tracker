@@ -629,13 +629,27 @@ export const FEED_MIN_DELTA: Partial<Record<TrackerEvent["type"], number>> = {
   subscription: 20,
 };
 
+/** Abstand der Zählerstände, für den FEED_MIN_DELTA gilt (heutiger Abruf je Spieler) */
+export const FEED_SPAN_S = 300;
+
+/**
+ * Zuwachs auf 5 Minuten umgerechnet: Bis Anfang Dezember kamen die Zähler etwa jede Minute, seitdem alle 5 Minuten.
+ * `meta.span` = Sekunden seit dem vorigen Zählerstand (lib/tracker/eventQuality.ts). Schneller als 1 Minute oder ohne
+ * Angabe zählt wie 5 Minuten bzw. 1 Minute; länger als 5 Minuten wird nicht strenger als heute.
+ */
+export function feedDelta(e: Pick<TrackerEvent, "type" | "delta"> & { value?: number; meta?: TrackerEvent["meta"] }): number {
+  if (e.type === "subscription") return e.value ?? e.delta ?? 0;
+  const span = typeof e.meta?.span === "number" ? e.meta.span : FEED_SPAN_S;
+  return (e.delta ?? 0) / Math.min(1, Math.max(0.2, span / FEED_SPAN_S));
+}
+
 /** Kleine Zähler-Ereignisse ausblenden (auch ältere, die vor der Schwelle gespeichert wurden) */
 export function isShownEvent(e: Pick<TrackerEvent, "type" | "delta"> & { value?: number; meta?: TrackerEvent["meta"] }): boolean {
   // Zuwachs, der sich über eine Tracker-Lücke oder Zeit ohne frische Werte angesammelt hat (lib/tracker/eventQuality.ts)
   if (e.meta?.catchUp === true) return false;
   const min = FEED_MIN_DELTA[e.type];
   if (min === undefined) return true;
-  return (e.type === "subscription" ? (e.value ?? e.delta ?? 0) : (e.delta ?? 0)) >= min;
+  return feedDelta(e) >= min;
 }
 
 /** Beteiligte eines geteilten Chats als Text, z. B. „Papaplatte, Trymacs und 1 weiterer Kanal" */

@@ -33,6 +33,7 @@ import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = { title: "Ereignis" };
 
+const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Berlin" });
 
 const localParts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -248,6 +249,11 @@ function Fakten({ v }: { v: DetailView }) {
       <li className="tag" data-tone="white">
         {dayLong.format(at)} Uhr
       </li>
+      {typeof e.meta?.span === "number" && e.meta.span > 0 && (
+        <li className="tag" data-tone="white" title="Zeit seit dem vorigen Zählerstand: In diesem Zeitraum kam der Zuwachs zusammen">
+          {clock.format(at - e.meta.span * 1000)}–{clock.format(at)} Uhr · {duration(Math.max(60, Math.round(e.meta.span / 60) * 60))}
+        </li>
+      )}
       <li className="tag" data-tone={e.where === "twitch" ? "twitch" : "white"}>
         {e.where === "twitch" ? "Auf Twitch" : e.where === "youtube" ? "Auf YouTube" : e.type.startsWith("voice_") ? "Im Voicechat (aus Stream-Aufnahmen)" : "Auf dem Server"}
       </li>

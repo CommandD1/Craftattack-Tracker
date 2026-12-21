@@ -70,7 +70,51 @@ export async function checkEventQuality(): Promise<number> {
     );
     flagged += r.rows.filter((x) => x.reason).length;
   }
+  await fillSpans();
   return flagged;
+}
+
+/** Zähler, deren Feed-Schwelle auf den Abstand der Zählerstände umgerechnet wird (feedDelta in lib/events/events.ts) */
+const SPAN_TYPES = ["distance", "blocksBroken", "mobsKilled", "damageDealt", "foodEaten"];
+const SPAN_BATCH = 20_000;
+
+/**
+ * `meta.span` = Sekunden zwischen dem vorigen Zählerstand und diesem: ab der ersten Zeile mit dem Wert vor dem
+ * Ereignis (value − delta). Bis Anfang Dezember kamen die Zähler etwa jede Minute, seitdem alle 5 Minuten; ein Stand,
+ * der lange gleich blieb (keine Aktivität, Ausfall auf craftattack.one), ergibt einen langen Abstand und damit die
+ * volle Schwelle. Ohne passenden Verlauf `span: null` (volle Schwelle). Nachrechnen: `meta - 'span'` setzen.
+ */
+async function fillSpans(): Promise<number> {
+  const db = await getDb();
+  let n = 0;
+  for (const type of SPAN_TYPES) {
+    const col = COUNTER_COLUMN[type];
+    const r = await db.query(
+      `WITH cand AS (
+         SELECT id, at, player, value - delta AS pv FROM events
+          WHERE type = $1 AND player IS NOT NULL AND NOT (COALESCE(meta, '{}'::jsonb) ? 'span')
+            AND at < now() - interval '1 minute'
+          ORDER BY at DESC LIMIT $2
+       ), lo AS (
+         SELECT c.*, (SELECT max(h.at) FROM player_history h
+                       WHERE h.player = c.player AND h.at < c.at - interval '5 seconds' AND h.at > c.at - interval '1 day'
+                         AND h.${col} < c.pv) AS tl
+           FROM cand c
+       ), st AS (
+         SELECT lo.id, lo.at, (SELECT min(h.at) FROM player_history h
+                                WHERE h.player = lo.player AND h.at > lo.tl AND h.at < lo.at - interval '5 seconds'
+                                  AND h.${col} = lo.pv) AS ts
+           FROM lo
+       )
+       UPDATE events e SET meta = COALESCE(e.meta, '{}'::jsonb)
+                                 || jsonb_build_object('span', CASE WHEN st.ts IS NULL THEN NULL ELSE round(extract(epoch FROM st.at - st.ts))::int END)
+         FROM st WHERE e.id = st.id
+       RETURNING e.id`,
+      [type, SPAN_BATCH],
+    );
+    n += r.rows.length;
+  }
+  return n;
 }
 
 export function startEventQuality() {
