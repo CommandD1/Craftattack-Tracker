@@ -102,3 +102,5 @@
 .yt-talk { margin: 0; padding-left: 1.6em; display: grid; gap: 8px }
 .yt-talk li > span { display: block; font-size: 0.8125rem }
 .yt-filter { margin-top: 16px }
+.yt-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; align-items: start }
+.yt-three .t-3 svg { display: inline; vertical-align: -2px }
