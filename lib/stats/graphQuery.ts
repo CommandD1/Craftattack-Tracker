@@ -7,7 +7,7 @@ import { LEADERBOARDS, isTopCategory, topCategoryLabel, type TopCategory } from 
 
 /* ---------- Konfiguration ---------- */
 
-type BaseMetric = "onlineCount" | "liveCount" | "viewers" | "playtimeSeconds" | "afkSeconds" | "afkMobsSeconds" | "afkBlocksSeconds" | "deaths" | "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "damageDealt" | "totemsUsed" | "foodEaten" | "followers" | "twitchSubs" | "twitchBits" | "twitchEarnings" | "online" | "trackedSeconds" | "streamSeconds";
+type BaseMetric = "onlineCount" | "liveCount" | "viewers" | "playtimeSeconds" | "afkSeconds" | "afkMobsSeconds" | "afkBlocksSeconds" | "deaths" | "diamonds" | "blocksBroken" | "mobsKilled" | "distance" | "damageDealt" | "totemsUsed" | "foodEaten" | "followers" | "twitchSubs" | "twitchBits" | "twitchEarnings" | "online" | "trackedSeconds" | "streamSeconds" | "viewerHours" | "youtubeUploads" | "youtubeViews" | "youtubeLikes" | "youtubeComments" | "youtubeLikeRate" | "youtubeCommentRate";
 /** Liste, deren Rang-Verlauf es gibt (Hauptlisten und Zusatzwerte) */
 export type RankKey = BoardKey | ExtraStatKey;
 /** Platz eines Spielers in einer Bestenliste über die Zeit */
@@ -22,7 +22,8 @@ export type Metric = BaseMetric | ExtraMetric | RankMetric | ItemMetric;
  */
 export type Unit =
   | "spieler" | "streams" | "zuschauer" | "follower" | "subs" | "bits" | "euro" | "online" | "zeit" | "bloecke" | "kills" | "herzen" | "strecke"
-  | "items" | "diamanten" | "tode" | "totems" | "raids" | "spruenge" | "truhen" | "handel" | "zucht" | "fische" | "glocken" | "platz";
+  | "items" | "diamanten" | "tode" | "totems" | "raids" | "spruenge" | "truhen" | "handel" | "zucht" | "fische" | "glocken" | "platz"
+  | "zuschauerstunden" | "uploads" | "aufrufe" | "likes" | "kommentare" | "promille";
 
 /** Rubrik (lib/ui/topics.ts) oder die Sonder-Reiter „Ränge“ und „Einzeln“ */
 export type MetricGroup = Topic | "rang" | "einzeln";
@@ -51,7 +52,16 @@ export interface MetricMeta {
 const EXTRA_HINT = "Verlauf beginnt mit der Erfassung über die Einzelstatistik der API";
 const hours = (v: number) => boardValue("playtimeSeconds", v);
 
+const YT_DAILY_HINT = "Tagesstände seit 6. Dezember, davor gibt es keinen Verlauf";
 const BASE_METRICS: Record<BaseMetric, MetricMeta> = {
+  // Graph-Quellen der Bestenlisten ohne Verlauf in player_history (lib/stats/levelSeries.ts)
+  viewerHours: { label: "Zuschauerstunden", perPlayer: true, counter: true, format: (v) => `${num(Math.round(v))} h`, hint: "Zuschauer × Stunden, während der Streamer auf dem Server war (Publikumsmagnet), stundenweise", tone: "twitch", icon: "eye", group: "twitch", unit: "zuschauerstunden" },
+  youtubeUploads: { label: "YouTube-Uploads", perPlayer: true, counter: true, format: num, hint: "CraftAttack-14-Uploads nach Veröffentlichung (Fließband)", tone: "youtube", icon: "clapper", group: "youtube", unit: "uploads" },
+  youtubeViews: { label: "YouTube-Aufrufe", perPlayer: true, counter: true, format: num, hint: `Aufrufe aller CraftAttack-14-Uploads (Klickkönig). ${YT_DAILY_HINT}`, tone: "youtube", icon: "youtube", group: "youtube", unit: "aufrufe" },
+  youtubeLikes: { label: "YouTube-Likes", perPlayer: true, counter: true, format: num, hint: `Likes aller CraftAttack-14-Uploads (Daumen hoch). ${YT_DAILY_HINT}`, tone: "youtube", icon: "thumbsUp", group: "youtube", unit: "likes" },
+  youtubeComments: { label: "YouTube-Kommentare", perPlayer: true, counter: true, format: num, hint: `Kommentare unter allen CraftAttack-14-Uploads (Gesprächsstoff). ${YT_DAILY_HINT}`, tone: "youtube", icon: "comment", group: "youtube", unit: "kommentare" },
+  youtubeLikeRate: { label: "Likes je 1.000 Aufrufe", perPlayer: true, counter: false, format: (v) => `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ‰`, hint: `Publikumsliebling, ab 3 Uploads. ${YT_DAILY_HINT}`, tone: "youtube", icon: "thumbsUp", group: "youtube", unit: "promille" },
+  youtubeCommentRate: { label: "Kommentare je 1.000 Aufrufe", perPlayer: true, counter: false, format: (v) => `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ‰`, hint: `Diskussionsrunde, ab 3 Uploads. ${YT_DAILY_HINT}`, tone: "youtube", icon: "comment", group: "youtube", unit: "promille" },
   onlineCount: { label: "Spieler online", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.onlineCount, icon: "users", group: "zeit", unit: "spieler" },
   liveCount: { label: "Streams live", perPlayer: false, counter: false, format: num, tone: METRIC_TONE.liveCount, icon: "twitch", group: "twitch", unit: "streams" },
   playtimeSeconds: { label: "Spielzeit", perPlayer: true, counter: true, format: hours, tone: METRIC_TONE.playtimeSeconds, icon: "clock", group: "zeit", unit: "zeit" },

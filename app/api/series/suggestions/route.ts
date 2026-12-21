@@ -3,6 +3,7 @@ import { getAnySeries } from "@/lib/stats/spanSeries";
 import { METRICS } from "@/lib/stats/graphQuery";
 import { SERIES_METRICS, type SeriesMetric } from "@/lib/stats/series";
 import { getState } from "@/lib/core/store";
+import { getLevelSeries, isLevelMetric, type LevelMetric } from "@/lib/stats/levelSeries";
 
 const BUCKETS = new Set([1, 5, 15, 30, 60, 180, 360, 720, 1440]);
 
@@ -11,7 +12,8 @@ export async function GET(req: Request) {
   await connection();
   const sp = new URL(req.url).searchParams;
   const metric = sp.get("metric") as SeriesMetric;
-  if (!SERIES_METRICS.includes(metric) || !(metric in METRICS) || !METRICS[metric as keyof typeof METRICS].perPlayer) {
+  const level = isLevelMetric(metric);
+  if ((!SERIES_METRICS.includes(metric) && !level) || !(metric in METRICS) || !METRICS[metric as keyof typeof METRICS].perPlayer) {
     return NextResponse.json({ error: "unbekannte Spieler-Kennzahl" }, { status: 400 });
   }
 
@@ -27,7 +29,9 @@ export async function GET(req: Request) {
   const players = Object.keys((await getState()).players);
   if (!players.length) return NextResponse.json({ scores: {} });
 
-  const series = await getAnySeries(metric, { players, from, to, bucketMinutes, mode });
+  const series = level
+    ? await getLevelSeries(metric as unknown as LevelMetric, { players, from, to, bucketMinutes, mode }, METRICS[metric as unknown as LevelMetric].counter)
+    : await getAnySeries(metric, { players, from, to, bucketMinutes, mode });
 
   const scores = Object.fromEntries(
     series.series.map(({ id, points }) => [
