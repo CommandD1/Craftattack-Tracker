@@ -221,7 +221,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/teilnahme">) {
           </table>
         </div>
         <p className="muted tn-note">
-          Grenzen: Tracker-Lücken fehlen in Online-Zeit und Sitzungen · AFK erst seit 20.10. · Voicechat nur aus Streams mit Aufnahme · Verbindungen nur über Twitch und Voicechat, nicht Treffen im Spiel · Stand {new Date(data.at).toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}
+          Grenzen: Tracker-Lücken fehlen in Online-Zeit und Sitzungen · AFK erst seit 20.10. · Voicechat nur aus Streams mit Aufnahme · Verbindungen nur über Twitch und Voicechat, nicht Treffen im Spiel · Staffeln laut Fan-Seite craft-attack.info · Stand {new Date(data.at).toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}
         </p>
       </Section>
     </>

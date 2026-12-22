@@ -8,6 +8,9 @@ import { getAllSessions } from "../players/sessions";
 import { playtimeOf } from "../players/playtime";
 import { getNetwork } from "../community/connections";
 import { getYoutubePage } from "../youtube/youtubePage";
+import { REVIEW_DIR } from "../core/reviewDir";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 /**
  * Teilnahme-Analyse für /vorschau/<key>/teilnahme (versteckt): Wer hat sich in CraftAttack 14 – gemessen an Daten –
@@ -17,15 +20,16 @@ import { getYoutubePage } from "../youtube/youtubePage";
  * Werte je Woche bzw. Anteil der Tage seit Einstieg verglichen.
  */
 
-export type Area = "aktivitaet" | "verhalten" | "content" | "gemeinschaft";
+export type Area = "aktivitaet" | "verhalten" | "content" | "gemeinschaft" | "erfahrung";
 export const AREAS: { key: Area; label: string }[] = [
   { key: "aktivitaet", label: "Aktivität" },
   { key: "verhalten", label: "Verhalten" },
   { key: "content", label: "Content" },
   { key: "gemeinschaft", label: "Gemeinschaft" },
+  { key: "erfahrung", label: "Erfahrung" },
 ];
 
-export type CriterionKey = "stundenWoche" | "aktiveTage" | "zuletzt" | "afk" | "streamAnteil" | "uploads" | "partner" | "voice";
+export type CriterionKey = "stundenWoche" | "aktiveTage" | "zuletzt" | "afk" | "streamAnteil" | "uploads" | "partner" | "voice" | "staffeln";
 
 export interface Criterion {
   key: CriterionKey;
@@ -47,6 +51,7 @@ export const CRITERIA: Criterion[] = [
   { key: "uploads", area: "content", label: "CraftAttack-Uploads", hint: "YouTube-Videos zu CraftAttack 14 (nur wer einen erfassten YouTube-Kanal hat)", unit: "anzahl" },
   { key: "partner", area: "gemeinschaft", label: "Verbindungen", hint: "Anzahl verschiedener Spieler mit Raid, geteiltem Chat, Chat-Nachricht, Voicechat, Titel-Nennung oder Twitch-Regal", unit: "anzahl" },
   { key: "voice", area: "gemeinschaft", label: "Voicechat", hint: "Stunden in Voicechat-Gruppen laut VOD-Scan; nur für Streams mit Aufnahme erfasst", unit: "std" },
+  { key: "staffeln", area: "erfahrung", label: "Staffeln dabei", hint: "Frühere Staffeln (CA 1–13) laut craft-attack.info; unsichere Teilnahmen zählen nicht, Gäste ohne Eintrag ohne Wert", unit: "anzahl" },
 ];
 
 export interface ParticipationRow {
@@ -76,7 +81,7 @@ export function getParticipation(): Promise<ParticipationData> {
 }
 
 async function compute(): Promise<ParticipationData> {
-  const [state, sessions, network, yt, voice] = await Promise.all([getState(), getAllSessions(), getNetwork(null), getYoutubePage(), voiceHours()]);
+  const [state, sessions, network, yt, voice, seasons] = await Promise.all([getState(), getAllSessions(), getNetwork(null), getYoutubePage(), voiceHours(), pastSeasons()]);
   const now = Date.now();
 
   // Sitzungen: aktive Tage (eine eigene Zeile „letzte 4 Wochen“ trennte niemanden: seit November spielen nur
@@ -119,6 +124,8 @@ async function compute(): Promise<ParticipationData> {
     if (streamed >= 3600) values.streamAnteil = (p.streamOnServerSeconds / streamed) * 100;
     if (hasChannel.has(p.id)) values.uploads = uploads.get(p.id) ?? 0;
     if (p.twitchLogin) values.voice = voice.get(p.id) ?? 0;
+    const past = seasons.get(p.id);
+    if (past !== undefined) values.staffeln = past;
     return { id: p.id, name: p.name, uuid: p.uuid, since, late: since - SEASON_START_MS > LATE_MS, values, pct: {} };
   });
 
@@ -144,6 +151,19 @@ async function voiceHours(): Promise<Map<string, number>> {
        FROM events WHERE type = 'voice_session' AND player IS NOT NULL GROUP BY player`,
   );
   return new Map(rows.map((r) => [r.player, Number(r.s) / 3600]));
+}
+
+/**
+ * Frühere Staffeln je Spieler aus REVIEW_DIR/staffeln.json (craft-attack.info, Fan-Seite – nur intern; erzeugt von
+ * ~/craftattack-stats/data/craft-attack-info/<Abzug>/export-staffeln.py). Fehlt die Datei: leer.
+ */
+async function pastSeasons(): Promise<Map<string, number>> {
+  try {
+    const d = JSON.parse(await readFile(join(REVIEW_DIR, "staffeln.json"), "utf8")) as { players: Record<string, { seasons: number[] }> };
+    return new Map(Object.entries(d.players).map(([id, v]) => [id, v.seasons.filter((s) => s < 14).length]));
+  } catch {
+    return new Map();
+  }
 }
 
 /** Gesamtwert eines Spielers: Mittel der Perzentile der gewählten Kriterien (nur vorhandene) */
