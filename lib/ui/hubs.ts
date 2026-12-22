@@ -97,7 +97,7 @@ export const HUBS: Hub[] = [
 ];
 
 /** Seiten mit dem Filter „Nur CraftAttack“ (?ca=): der Filter bleibt beim Wechsel zwischen ihnen erhalten */
-export const CA_FILTER_PAGES = ["/verbindungen", "/zuschauer", "/raids"];
+export const CA_FILTER_PAGES = ["/verbindungen", "/zuschauer", "/raids", "/twitch"];
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 

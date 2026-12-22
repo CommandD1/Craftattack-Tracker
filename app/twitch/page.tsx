@@ -32,6 +32,8 @@ import { getTwitchPage, type TwHour } from "@/lib/twitch/twitchPage";
 import { eur, eurRange, num, bigNum, bigParts, dec, dateTime } from "@/lib/ui/format";
 import { METRIC_TONE } from "@/lib/ui/statTone";
 import { graphHref } from "@/lib/stats/graphQuery";
+import { CaFilter } from "@/components/CaFilter";
+import { caModeOf } from "@/lib/players/onlineSpans";
 import "../youtube/youtube.css";
 import "./twitch.css";
 
@@ -59,6 +61,8 @@ const agg = (rows: TwHour[]): Agg =>
   rows.reduce((a, r) => ({ s: a.s + r.s, so: a.so + r.so, vh: a.vh + r.vh, vhOn: a.vhOn + r.vhOn, mxOn: Math.max(a.mxOn, r.mxOn) }), { s: 0, so: 0, vh: 0, vhOn: 0, mxOn: 0 });
 /** Ø Zuschauer bei Streamern auf dem Server je Stream-Stunde */
 const avgOn = (a: Agg) => (a.so > 0 ? a.vhOn / (a.so / 3600) : 0);
+/** Ø Zuschauer über die ganze Stream-Zeit (Auswahl „Alles“) */
+const avgAll = (a: Agg) => (a.s > 0 ? a.vh / (a.s / 3600) : 0);
 
 /* ---------- Diagramme ---------- */
 
@@ -197,14 +201,19 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   // Zuerst: getTwitchPage liest Date.now(), das meldet Next.js sonst als Fehler
   await connection();
   const sp = await props.searchParams;
+  // „CraftAttack“ (Standard) = nur Zeit auf dem Server; „Alles“ = die ganze Stream-Zeit (?ca=alle)
+  const all = caModeOf(sp) === "alle";
+  const caQ = all ? "ca=alle" : "";
   const [{ state, events, now }, data, subsTotals, eurTotals] = await Promise.all([loadTracker(), getTwitchPage(), getSubsTotals(), getEarningsTotals()]);
   const name = (id: string) => state.players[id]?.name ?? id;
 
   // Stunden je Spieler (sortiert nach Zeit, aus lib/twitch/twitchPage.ts)
   const byPlayer = new Map<string, TwHour[]>();
   for (const r of data.hours) if (state.players[r.player]) (byPlayer.get(r.player) ?? byPlayer.set(r.player, []).get(r.player)!).push(r);
-  const streamers = [...byPlayer].filter(([, rows]) => rows.some((r) => r.so > 0)).map(([id]) => id);
+  const streamers = [...byPlayer].filter(([, rows]) => rows.some((r) => (all ? r.s : r.so) > 0)).map(([id]) => id);
   const player = typeof sp.spieler === "string" && streamers.includes(sp.spieler) ? sp.spieler : null;
+  // Gewählt, aber nur neben dem Server gestreamt: Hinweis mit Link auf „Alles“
+  const offOnly = !player && !all && typeof sp.spieler === "string" && (byPlayer.get(sp.spieler) ?? []).some((r) => r.s > 0) ? sp.spieler : null;
   const pick = streamers.map((id) => ({ id, name: name(id), uuid: state.players[id]?.uuid, alias: state.players[id]?.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const hours = player ? (byPlayer.get(player) ?? []) : data.hours.filter((r) => state.players[r.player]);
   const streams = data.streams.filter((s) => state.players[s.player] && (!player || s.player === player));
@@ -240,7 +249,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
       // Subs und Einnahmen wie auf Spielerseite und Graph: alles auf dem Server, nicht nur Streams ab 10 Minuten
       const f = fillOf.get(id) ?? { s: 0, so: 0, vh: 0 };
       // Stunden mit Ergänzung aus VODs; Zuschauerstunden in Lücken geschätzt (est), Ø und Höchstwert nur gemessen
-      return { id, ...a, avg: avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: a.vhOn + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, unknown: st.filter((x) => x.unknown).length, followers: followers(id), total: state.players[id]?.followers ?? null };
+      return { id, ...a, avg: all ? avgAll(a) : avgOn(a), sAll: a.s + f.s, soAll: a.so + f.so, est: f.vh, vhAll: (all ? a.vh : a.vhOn) + f.vh, streams: st.length, subs: subsTotals.get(id)?.value ?? 0, eur: eurTotals.get(id) ?? 0, unknown: st.filter((x) => x.unknown).length, followers: followers(id), total: state.players[id]?.followers ?? null };
     })
     .sort((a, b) => b.vhAll - a.vhAll);
   const me = player ? per.find((r) => r.id === player) : undefined;
@@ -276,7 +285,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   });
   // Gewählter Tag (?tag=, Klick im Diagramm)
   const tag = typeof sp.tag === "string" && chartDays.some((d) => d.day === sp.tag && d.on + d.off + d.fillOn + d.fillOff > 0) ? sp.tag : null;
-  const dayHref = (d: string) => `/twitch?${player ? `spieler=${P}&` : ""}tag=${d}#tw-tag`;
+  const dayHref = (d: string) => `/twitch?${player ? `spieler=${P}&` : ""}${caQ ? `${caQ}&` : ""}tag=${d}#tw-tag`;
   const inDay = (ms: number) => isoDayFmt.format(new Date(ms)) === tag;
   // Stunden des gewählten Tages (Berlin): erst den Tag herausfiltern, dann je Stunde bündeln
   const hourOf = (ms: number) => Number(weekdayHourFmt.formatToParts(new Date(ms)).find((x) => x.type === "hour")!.value);
@@ -315,7 +324,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   const inCa = await craftFilter(events, state, now);
   const chronik = [...events]
     .reverse()
-    .filter((e) => e.where === "twitch" && (!player || e.player === player) && inCa(e))
+    .filter((e) => e.where === "twitch" && (!player || e.player === player) && (all || inCa(e)))
     .slice(0, 30);
 
   const shownStreams = streams.map(streamStats);
@@ -335,7 +344,7 @@ async function loadTwitch(props: PageProps<"/twitch">) {
   // Streams des gewählten Tages (Beginn oder Ende an diesem Tag), alle Streamer bzw. der gewählte
   const dayStreams = tag ? shownStreams.filter((s) => inDay(s.start) || inDay(s.end)).sort((a, b) => a.start - b.start) : [];
 
-  return { player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
+  return { all, caQ, sp, offOnly, player, pname, pick, streamers, streams, total, fillTotal, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank, live, names, busiest, chartDays, dayHref, tag, P, dayHours, dayGaps, dayStreams, inDay, maxVh, shownStreams, topStreams, chronik, hours, fills, now };
 }
 type TwitchView = Awaited<ReturnType<typeof loadTwitch>>;
 
@@ -355,13 +364,13 @@ async function Twitch(props: PageProps<"/twitch">) {
       <GewaehlterTag v={v} />
 
       <Section id="tw-rhythmus" title="Wann gestreamt wird" tone="paper">
-        <p className="yt-lead">Stream-Stunden auf dem Server nach Wochentag und Uhrzeit. Je dunkler, desto mehr.</p>
+        <p className="yt-lead">Stream-Stunden{v.all ? "" : " auf dem Server"} nach Wochentag und Uhrzeit. Je dunkler, desto mehr.</p>
         <WeekHeatmap
-          points={[...hours, ...fills].map((r) => [r.h, r.so / 3600])}
-          label="Stream-Stunden auf dem Server nach Wochentag und Uhrzeit"
+          points={[...hours, ...fills].map((r) => [r.h, (v.all ? r.s : r.so) / 3600])}
+          label={`Stream-Stunden${v.all ? "" : " auf dem Server"} nach Wochentag und Uhrzeit`}
           unit={(v) => `${dec(v)} Stream-Stunden`}
           min={0.01}
-          note={(when, value) => `Am meisten: ${when} (${value} auf dem Server). Deutsche Zeit, alle Wochen zusammen.`}
+          note={(when, value) => `Am meisten: ${when} (${value}${v.all ? "" : " auf dem Server"}). Deutsche Zeit, alle Wochen zusammen.`}
         />
       </Section>
 
@@ -394,7 +403,7 @@ const unknownHint = (n: number) => `Mindestens: ${n} ${n === 1 ? "Stream" : "Str
 function Wer({ id, v }: { id: string; v: TwitchView }) {
   const p = v.state.players[id];
   return (
-    <Link className="yt-who" href={`/twitch?spieler=${encodeURIComponent(id)}`} scroll={false}>
+    <Link className="yt-who" href={`/twitch?spieler=${encodeURIComponent(id)}${v.caQ ? `&${v.caQ}` : ""}`} scroll={false}>
       <Head id={id} uuid={p?.uuid} name={p?.name ?? id} size={24} decorative /> <span>{p?.name ?? id}</span>
     </Link>
   );
@@ -479,20 +488,30 @@ function StreamTabelle({ list, withPlayer, v }: { list: TwitchView["shownStreams
 
 /** Titel und Streamer-Auswahl */
 function Kopf({ v }: { v: TwitchView }) {
-  const { player, pname, pick, streamers } = v;
+  const { player, pname, pick, streamers, all, caQ, sp, offOnly } = v;
   return (
     <>
       <PageHead eyebrow="Streams" title={player ? `${pname} auf Twitch` : "Twitch"}>
       <p className="lead">
-        {player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}.{" "}
+        {all ? (player ? `Alle Streams von ${pname} seit Staffelbeginn` : "Alle Streams der Teilnehmer seit Staffelbeginn") : player ? `Wie ${pname} CraftAttack 14 streamt` : "Wie die Teilnehmer CraftAttack 14 streamen"}.{" "}
         <Explain label="Was gezählt wird">
           Wer gerade live ist, wann und wie lange gestreamt wird, wie viele zuschauen und was Subs und Bits einbringen. Gezählt wird, solange ein Streamer
-          gleichzeitig auf dem Server ist; Streams daneben stehen getrennt.
+          gleichzeitig auf dem Server ist; Streams daneben stehen getrennt. Mit „Alles“ zählen Stunden und Zuschauer die ganze Stream-Zeit; Subs, Einnahmen,
+          Follower und die Stream-Liste gibt es nur für die Zeit auf dem Server.
         </Explain>
       </p>
+      <CaFilter path="/twitch" sp={sp} mode={all ? "alle" : "einer"} modes={["einer", "alle"]} />
+      {offOnly && (
+        <p className="muted">
+          {v.state.players[offOnly]?.name ?? offOnly} hat nur neben dem Server gestreamt –{" "}
+          <Link href={`/twitch?spieler=${encodeURIComponent(offOnly)}&ca=alle`} scroll={false}>
+            unter „Alles“ ansehen
+          </Link>
+        </p>
+      )}
       </PageHead>
       <PickBand>
-        <PlayerPickNav players={pick} value={player} base="/twitch" label="Streamer" />
+        <PlayerPickNav players={pick} value={player} base={caQ ? `/twitch?${caQ}` : "/twitch"} label="Streamer" />
         <PlayerMemory value={player} known={streamers} />
       </PickBand>
     </>
@@ -501,19 +520,21 @@ function Kopf({ v }: { v: TwitchView }) {
 
 /** Kacheln mit den Summen */
 function Kennzahlen({ v }: { v: TwitchView }) {
-  const { streams, total, fillTotal, player, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank } = v;
+  const { streams, total, fillTotal, player, state, sumSubs, sumEur, sumUnknown, adLo, adHi, me, per, rank, all } = v;
+  const hrs = all ? total.s + fillTotal.s : total.so + fillTotal.so;
+  const vhs = (all ? total.vh : total.vhOn) + fillTotal.vh;
   return (
     <Section tone="ink" tight>
       <dl className="grid st-figs">
         <Fig href={"#tw-streams"} tone="twitch" label="CraftAttack-Streams" hint="Streams mit mindestens 10 Minuten auf dem Server">{num(streams.length)}</Fig>
-        <Fig href={boardHref("streamHours")} tone={METRIC_TONE.liveCount} label="Live auf dem Server" hint="Stream-Zeit, während der Streamer auf dem Server war" unit="h">{dec((total.so + fillTotal.so) / 3600, 0)}</Fig>
-        <Fig href={boardHref("viewerHours")} tone={METRIC_TONE.viewers} label="Zuschauerstunden" hint="Zuschauer × Stunden, solange der Streamer auf dem Server war" unit={bigParts(total.vhOn + fillTotal.vh)[1]}>{`${fillTotal.vh >= 0.05 * (total.vhOn + fillTotal.vh) ? "≈" : ""}${bigParts(total.vhOn + fillTotal.vh)[0]}`}</Fig>
-        <Fig href={"#tw-streamer"} tone={METRIC_TONE.viewers} label="Ø Zuschauer" hint="Zuschauerstunden geteilt durch Stream-Stunden auf dem Server">{num(Math.round(avgOn(total)))}</Fig>
+        <Fig href={boardHref("streamHours")} tone={METRIC_TONE.liveCount} label={all ? "Live" : "Live auf dem Server"} hint={all ? "Ganze Stream-Zeit, auch neben dem Server" : "Stream-Zeit, während der Streamer auf dem Server war"} unit="h">{dec(hrs / 3600, 0)}</Fig>
+        <Fig href={boardHref("viewerHours")} tone={METRIC_TONE.viewers} label="Zuschauerstunden" hint={all ? "Zuschauer × Stunden über die ganze Stream-Zeit" : "Zuschauer × Stunden, solange der Streamer auf dem Server war"} unit={bigParts(vhs)[1]}>{`${fillTotal.vh >= 0.05 * vhs ? "≈" : ""}${bigParts(vhs)[0]}`}</Fig>
+        <Fig href={"#tw-streamer"} tone={METRIC_TONE.viewers} label="Ø Zuschauer" hint={all ? "Zuschauerstunden geteilt durch Stream-Stunden" : "Zuschauerstunden geteilt durch Stream-Stunden auf dem Server"}>{num(Math.round(all ? avgAll(total) : avgOn(total)))}</Fig>
         <Fig href={player ? "#tw-streams" : "#tw-rekorde"} tone={METRIC_TONE.viewers} label={player ? "Höchstwert" : "Höchstwert gleichzeitig"} hint={player ? "Höchste Zuschauerzahl, während er auf dem Server war" : "Zuschauer aller Streamer auf dem Server zusammen, Höchstwert"}>{num(player ? total.mxOn : (state.records.peakViewers?.value ?? 0))}</Fig>
         <Fig href={boardHref("twitchSubs")} tone={METRIC_TONE.twitchSubs} label="Subs" hint={`Abos, während der Streamer auf dem Server war${sumUnknown ? `. ${unknownHint(sumUnknown)}` : ""}`}>{`${sumUnknown ? "≥ " : ""}${num(sumSubs)}`}</Fig>
         <Fig href={boardHref("twitchEarnings")} tone={METRIC_TONE.twitchEarnings} label="Einnahmen (geschätzt)" hint="Geschätzt aus Abos und Bits auf dem Server, ohne Werbung" note={`+ Werbung ≈ ${eurRange(adLo, adHi)}`} noteHint="Werbung grob geschätzt aus den Zuschauerstunden: 3 Min. je Stunde, 50–75 % sehen sie, 1,50–4 € je 1.000 Spots (So funktioniert's → Werbung)">{`${sumUnknown ? "≥ " : ""}${eur(sumEur)}`}</Fig>
         {player && me ? (
-          <Fig href={boardHref("viewerHours")} tone="white" label="Platz" hint="Platz nach Zuschauerstunden auf dem Server" unit={`von ${per.length}`}>{num(rank)}</Fig>
+          <Fig href={boardHref("viewerHours")} tone="white" label="Platz" hint={all ? "Platz nach Zuschauerstunden" : "Platz nach Zuschauerstunden auf dem Server"} unit={`von ${per.length}`}>{num(rank)}</Fig>
         ) : (
           <Fig href={boardHref("followers")} tone={METRIC_TONE.followers} label="Follower auf dem Server" hint="Follower-Zuwachs, während die Streamer auf dem Server waren">{num(per.reduce((x, r) => x + r.followers, 0))}</Fig>
         )}
@@ -580,7 +601,7 @@ function GewaehlterTag({ v }: { v: TwitchView }) {
             <Link className="btn btn--small" data-tone="white" href={`/zeitstrahl?tag=${tag}${player ? `&spieler=${P}` : ""}`}>
               Zeitstrahl des Tages
             </Link>
-            <Link className="btn btn--small" data-tone="white" href={`/twitch${player ? `?spieler=${P}` : ""}#tw-tage`} scroll={false}>
+            <Link className="btn btn--small" data-tone="white" href={`/twitch${[player && `spieler=${P}`, v.caQ].filter(Boolean).join("&").replace(/^(?=.)/, "?")}#tw-tage`} scroll={false}>
               Schließen
             </Link>
           </div>
@@ -606,14 +627,15 @@ function GewaehlterTag({ v }: { v: TwitchView }) {
 
 /** Alle Streamer nach Zuschauerstunden */
 function StreamerTabelle({ v }: { v: TwitchView }) {
-  const { player, per, maxVh } = v;
+  const { player, per, maxVh, all } = v;
   return (
     !player && (
       <Section id="tw-streamer" title="Streamer" tone="paper">
         <p className="yt-lead">
           Nach Zuschauerstunden{" "}
           <Explain label="Spalten">
-            Alle Teilnehmer, die auf dem Server gestreamt haben. „Server“ = Anteil ihrer Stream-Zeit auf dem Server. Name anklicken für die Einzelansicht.
+            {all ? "Alle Teilnehmer, die seit Staffelbeginn gestreamt haben; Stunden und Zuschauer über die ganze Stream-Zeit." : "Alle Teilnehmer, die auf dem Server gestreamt haben."} „Server“ = Anteil ihrer
+            Stream-Zeit auf dem Server. Name anklicken für die Einzelansicht.
           </Explain>
         </p>
         <ShowMore height={720} label="Streamer">
@@ -622,12 +644,12 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
               { label: "#", num: true },
               "Streamer",
               { label: "Streams", num: true },
-              { label: "Stunden", num: true, hint: "Stunden live auf dem Server" },
+              { label: "Stunden", num: true, hint: all ? "Stunden live" : "Stunden live auf dem Server" },
               { label: "Server", num: true, hint: "Anteil der Stream-Zeit auf dem Server" },
               { label: "Zuschauerstd.", num: true },
               "",
               { label: "Ø Zuschauer", num: true },
-              { label: "Höchstwert", num: true },
+              { label: "Höchstwert", num: true, hint: "Höchste Zuschauerzahl auf dem Server" },
               { label: "Subs", num: true },
               { label: "Einnahmen", num: true, hint: "Geschätzt aus Abos und Bits auf dem Server" },
               { label: "Follower", num: true, hint: "Follower-Zuwachs auf dem Server" },
@@ -640,10 +662,10 @@ function StreamerTabelle({ v }: { v: TwitchView }) {
                 <td className="yt-num">{i + 1}</td>
                 <td><Wer id={r.id} v={v} /></td>
                 <td className="yt-num">{num(r.streams)}</td>
-                <td className="yt-num">{dec(r.soAll / 3600, 0)}</td>
+                <td className="yt-num">{dec((all ? r.sAll : r.soAll) / 3600, 0)}</td>
                 <td className="yt-num">{r.sAll > 0 ? `${Math.round((r.soAll / r.sAll) * 100)} %` : "–"}</td>
                 <td className="yt-num">
-                  <strong><ZuschauerStd measured={r.vhOn} est={r.est} /></strong>
+                  <strong><ZuschauerStd measured={all ? r.vh : r.vhOn} est={r.est} /></strong>
                 </td>
                 <td className="yt-barcell">
                   <Bar v={r.vhAll} max={maxVh} />
