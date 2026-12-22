@@ -201,6 +201,10 @@ export async function syncYoutube(): Promise<{ channels: number; fetched: number
   const listed = YOUTUBE_CHANNELS.map((c) => c.id);
   await db.query(`DELETE FROM youtube_videos WHERE NOT (channel_id = ANY($1))`, [listed]);
   await db.query(`DELETE FROM youtube_channels WHERE NOT (id = ANY($1))`, [listed]);
+  // Kanäle, die vorher als Fan-Kanal gezählt wurden und jetzt eigene sind: dort entfernen, Tagesstände umschreiben
+  await db.query(`DELETE FROM youtube_fan_videos WHERE channel_id = ANY($1)`, [listed]);
+  await db.query(`DELETE FROM youtube_fan_channels WHERE id = ANY($1)`, [listed]);
+  await db.query(`UPDATE youtube_video_daily SET kind = 'own' WHERE kind = 'fan' AND id IN (SELECT id FROM youtube_videos)`);
   await db.query(
     `UPDATE youtube_videos SET format = 'video', live_start = NULL, live_end = NULL
       WHERE format = 'livestream' AND live_end IS NOT NULL AND duration_s <= $1
