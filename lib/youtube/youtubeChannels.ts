@@ -160,6 +160,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "montanablack88", id: "UCSfMSePxSvUG8bGAhqzLUVw", title: "Die Crew" },
   { player: "montanablack88", id: "UCo6utge9KpJI61gXe7ngUJQ", title: "Richtiger Kevin" },
   { player: "montanablack88", id: "UCpAMOlA_0hFXopIxMq8ar0w", title: "MontanaBlack" },
+  { player: "montanablack88", id: "UCxplmGnUKD3oBj6mNghgV0g", title: "MontanaBlack Uncut" }, // Zweitkanal, gegenseitig verlinkt (22.12.2026)
   { player: "mooo", id: "UCunhAp2MrhctTY_V9Epsa4Q", title: "mooo" },
   { player: "mrmoregame", id: "UCQ8BoBePX70ctc1dFWHFkbw", title: "MrMoregame" },
   { player: "mrmoregame", id: "UCwDiMLAS9DAe2yc1r_9pmbQ", title: "MrOneMoreGame" },
@@ -221,6 +222,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "sintica", id: "UCZNLEX-f9LQCYNybcHheIRA", title: "SinticaGaming" },
   { player: "spacemitx", id: "UCFoYivpqBoPLHwHanD5opdQ", title: "SpaceMitX" },
   { player: "sparkofphoenixtv", id: "UCwl446ypHa5u3YMRqHE81Ng", title: "SparkofPhoenix" },
+  { player: "sparkofphoenixtv", id: "UCS3CA9TWSW7pr54YUULQI7g", title: "SparkGamingTV" }, // Zweitkanal, gegenseitig verlinkt (22.12.2026)
   { player: "stegi", id: "UC9-atKITnuQB13Oe8Lk8y3w", title: "StegiShorts" },
   { player: "stegi", id: "UCNziYXOR9LaoG4_3nSrk8Yw", title: "byStegi" },
   { player: "stegi", id: "UCqbFEaUkg7tjk4UR3xc-r1Q", title: "StegiTrash" },
