@@ -227,6 +227,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "syou", id: "UCqk9a9CE8ieYoLUDQdC1fgA", title: "SYou" },
   { player: "thejocraft", id: "UCPKdEtnrMCm9CmvWHi3Dv-A", title: "TheJoCraft Archiv" },
   { player: "thejocraft", id: "UCt9i_ht4i8Q7vtGTO42PgTg", title: "TheJoCraft" },
+  { player: "thejocraft", id: "UCDDHWJ9Azk4m2KRKo_rOGSA", title: "TheJoCraft 2" }, // Zweitkanal (Nutzer 22.12.2026)
   { player: "toobad", id: "UCrDI6glxHE9BOFjQZfWmQtw", title: "TooBad" },
   { player: "toobad", id: "UCxmeqbDApGewdp2agCM0uWA", title: "Mehr TooBad" },
   { player: "tridanyt", id: "UCPZNpsaGsOQ4zrIcUIDKXvQ", title: "TriDan" },
