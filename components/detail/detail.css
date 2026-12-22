@@ -34,6 +34,29 @@
   padding: 0;
   list-style: none;
 }
+/* Andere Blickwinkel: höchstens 3, Rest aufklappbar */
+.vs-angles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 10px;
+}
+.vs-angles > .vs-facts {
+  margin-top: 0;
+}
+.vs-angles .tag img {
+  vertical-align: -4px;
+  image-rendering: pixelated;
+}
+.vs-angles__more label {
+  cursor: pointer;
+}
+/* weitere erst nach Klick auf „+N“ */
+.vs-angles:not(:has(.vs-angles__more input:checked)) .vs-angles__extra,
+.vs-angles:has(.vs-angles__more input:checked) .vs-angles__more {
+  display: none;
+}
 .vs-nav {
   display: flex;
   flex-wrap: wrap;
