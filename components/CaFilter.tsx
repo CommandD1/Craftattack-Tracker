@@ -5,7 +5,8 @@ import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players
  * Auswahl „CraftAttack / Alles“ für Zuschauer und Raids (Verbindungen hat dieselbe Auswahl in der Seitenleiste). Steht
  * als `?ca=alle|beide` in der Adresse (ohne = CraftAttack); die Reiter der Community behalten sie beim Wechsel (components/layout/NavLinks.tsx).
  */
-export function CaFilter({ path, sp, mode }: { path: string; sp: Record<string, string | string[] | undefined>; mode: CaMode }) {
+/** `modes`: angebotene Auswahl (Twitch kennt nur „CraftAttack“ und „Alles“) */
+export function CaFilter({ path, sp, mode, modes = CA_MODES }: { path: string; sp: Record<string, string | string[] | undefined>; mode: CaMode; modes?: CaMode[] }) {
   const href = (m: CaMode) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "ca" && k !== "server") q.set(k, v);
@@ -15,7 +16,7 @@ export function CaFilter({ path, sp, mode }: { path: string; sp: Record<string, 
   };
   return (
     <div className="ca-filter">
-      <SegLinks caption="Daten" label="Daten" items={CA_MODES.map((m) => ({ key: m, label: CA_LABEL[m], hint: CA_HINT[m] }))} value={mode} href={href} scroll={false} replace />
+      <SegLinks caption="Daten" label="Daten" items={modes.map((m) => ({ key: m, label: CA_LABEL[m], hint: CA_HINT[m] }))} value={mode} href={href} scroll={false} replace />
     </div>
   );
 }
