@@ -491,6 +491,9 @@ export interface EarningStream {
   /** genaue Erfassung: Stufen auf dem Server und Einnahmen im ganzen Stream */
   tiers: Tiers | null;
   eurAll: number | null;
+  /** Abos und Bits im ganzen Stream (Abos nur mit genauer Erfassung) */
+  subsAll: number | null;
+  bitsAll: number;
   /** Abos und Einnahmen unbekannt (vor der Live-Erfassung, VOD nicht nachgelesen) */
   unknown: boolean;
 }
@@ -516,6 +519,8 @@ function value(b: Base, s: BaseStream, share: Share): EarningStream {
     eur: (p ? tierEur(p.server, f) : s.legacy * entryEur(b.perEntry, f)) + s.bitsServer * BIT_EUR,
     tiers: p ? p.server : null,
     eurAll: p ? tierEur(p.all, f) + s.bitsAll * BIT_EUR : null,
+    subsAll: p ? tierUnits(p.all) : null,
+    bitsAll: s.bitsAll,
     unknown: s.unknown,
   };
 }
@@ -524,6 +529,12 @@ function value(b: Base, s: BaseStream, share: Share): EarningStream {
 export async function getAllEarningStreams(mode: ShareMode = "auto"): Promise<EarningStream[]> {
   const b = await getBase();
   return b.streams.filter((s) => s.serverMin >= MIN_STREAM_MIN).map((s) => value(b, s, channelShare(b, s.player, mode)));
+}
+
+/** Alle Streams seit Beginn der Abo-Zählung, auch ohne Zeit auf dem Server, älteste zuerst; für /twitch „Alles“ */
+export async function getAllStreamsAnywhere(mode: ShareMode = "auto"): Promise<EarningStream[]> {
+  const b = await getBase();
+  return b.streams.map((s) => value(b, s, channelShare(b, s.player, mode)));
 }
 
 /* ------------------------------------------------------------------ Kennzahl für Graph und Spielerseite */
