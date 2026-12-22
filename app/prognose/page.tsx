@@ -11,13 +11,16 @@ import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { Section } from "@/components/Section";
-import { LinkSelect } from "@/components/LinkSelect";
-import { SegLinks } from "@/components/Seg";
+import { ItemPicker } from "@/components/ItemPicker";
+import { TopicLabel } from "@/components/TopicLabel";
 import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
 import { getForecast } from "@/lib/stats/forecast";
-import { FORECAST_EXTRA, FORECAST_KEYS, FORECAST_LABEL, FORECAST_MAIN, type ForecastKey, type PlayerForecast, type Quant } from "@/lib/stats/forecastModel";
+import { itemForecast, restForecast } from "@/lib/stats/forecastList";
+import { FORECAST_KEYS, FORECAST_LABEL, FORECAST_MAIN, type ForecastKey, type PlayerForecast, type Quant } from "@/lib/stats/forecastModel";
+import { LEADERBOARDS, LEADERBOARD_GROUPS, LEADERBOARD_KEYS, itemBoardMeta, itemOptions, parseItemParam, type TopCategory } from "@/lib/stats/leaderboards";
+import { listRows } from "@/lib/stats/leaderboardRows";
 import { forecastDate } from "@/lib/stats/forecastText";
 import { dmTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
@@ -31,6 +34,11 @@ export const metadata: Metadata = {
 };
 
 const isKey = (v: unknown): v is ForecastKey => FORECAST_KEYS.includes(v as ForecastKey);
+/** Vielfalt-Listen der Bestenliste (Gesamtwert ohne eigene Top 10), Prognose wie dort erst beim Öffnen */
+type RestKey = `rest-${TopCategory}`;
+const isRest = (v: unknown): v is RestKey => typeof v === "string" && v.startsWith("rest-") && v in LEADERBOARDS;
+/** Wählbare Listen in der Reihenfolge und Gruppierung der Bestenliste */
+const CHOICES = LEADERBOARD_KEYS.filter((k) => isKey(k) || isRest(k)) as (ForecastKey | RestKey)[];
 const happens = (q: Quant | null | undefined): q is Quant => Boolean(q && q.p >= 0.05 && q.mid >= 0);
 
 /** Zeitleiste über die Prognose-Tage: grünes Gesicht = den überholt er, rotes = der überholt ihn; Strich = wahrscheinlicher Bereich */
@@ -61,20 +69,37 @@ function Lane({ f, horizon, people, href }: { f: PlayerForecast; horizon: number
 }
 
 async function Inner({ searchParams }: PageProps<"/prognose">) {
-  const { state } = await loadTracker();
+  const { state, now } = await loadTracker();
   const [{ value: fc, at }, sp] = await Promise.all([getForecast(), searchParams]);
   const people: Record<string, Person> = Object.fromEntries(Object.values(state.players).map((p) => [p.id, { name: p.name, uuid: p.uuid ?? undefined }]));
   const name = (id: string) => people[id]?.name ?? id;
-  const key: ForecastKey = isKey(sp.wert) ? sp.wert : "playtimeSeconds";
+  // Gewählte Liste: Wert der großen Prognose, Vielfalt (`wert=rest-…`) oder ein einzelnes Item (`wert=top&item=…`)
+  const item = sp.wert === "top" ? parseItemParam(typeof sp.item === "string" ? sp.item : undefined) : null;
+  const rest = !item && isRest(sp.wert) ? sp.wert : null;
+  const key: ForecastKey = !item && !rest && isKey(sp.wert) ? sp.wert : "playtimeSeconds";
+  const wert = item ? `top&item=${encodeURIComponent(`${item.category}|${item.key}`)}` : (rest ?? key);
+  const options = item ? itemOptions(Object.values(state.players)) : null;
+  const itemName = item ? (options![item.category]?.find((o) => o.key === item.key)?.name ?? item.key) : "";
+  const meta = item ? itemBoardMeta(item.category, itemName) : rest ? LEADERBOARDS[rest] : null;
+  // Einzel-Listen: aktuelle Werte wie auf der Bestenliste, Prognose erst jetzt (eine Stunde zwischengespeichert)
+  const listKey = item ? ("top" as const) : rest;
+  const list = listKey ? await listRows(listKey, item, state, now) : null;
+  const cur = list?.rows ?? [];
+  const curValue = new Map(cur.map((r) => [r.id, r.value]));
+  const lf = item ? await itemForecast(item.category, item.key, curValue).catch(() => null) : rest ? await restForecast(rest.slice("rest-".length) as TopCategory, curValue).catch(() => null) : null;
+  const forecastOf = (id: string): PlayerForecast | undefined => (listKey ? lf?.players[id] : fc.players[id]?.[key]);
   const ids = Object.keys(fc.players).filter((id) => people[id]);
   const pick = [...ids].sort((a, b) => name(a).localeCompare(name(b), "de")).map((id) => ({ id, name: name(id), uuid: people[id].uuid }));
   const sel = typeof sp.spieler === "string" && fc.players[sp.spieler] && people[sp.spieler] ? sp.spieler : null;
-  const toPlayer = (id: string) => `/prognose?wert=${key}&spieler=${encodeURIComponent(id)}`;
-  const base = (k: ForecastKey) => `/prognose?wert=${k}${sel ? `&spieler=${encodeURIComponent(sel)}` : ""}`;
-  const board = ids
-    .map((id) => ({ id, f: fc.players[id][key] }))
+  const toPlayer = (id: string) => `/prognose?wert=${wert}&spieler=${encodeURIComponent(id)}`;
+  const withSel = (h: string) => `${h}${sel ? `&spieler=${encodeURIComponent(sel)}` : ""}`;
+  const base = (k: ForecastKey | RestKey) => withSel(`/prognose?wert=${k}`);
+  const boardIds = listKey ? Object.keys(lf?.players ?? {}).filter((id) => people[id]) : ids;
+  const board = boardIds
+    .map((id) => ({ id, f: forecastOf(id) }))
     .filter((r): r is { id: string; f: PlayerForecast } => Boolean(r.f))
     .sort((a, b) => a.f.rank - b.f.rank || name(a.id).localeCompare(name(b.id), "de"));
+  const title = meta ? meta.title : FORECAST_LABEL[key];
   const leader = board[0];
   // Rennen um Platz 1: der Erste mit der Chance, vorne zu bleiben, und alle mit Chance, Erster zu werden
   const race = [
@@ -83,7 +108,7 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
   ].sort((a, b) => b.p - a.p);
   const acc = fc.accuracy;
   const better = acc ? 1 - FORECAST_MAIN.reduce((s, k) => s + (acc.vsNaive[k] ?? 1), 0) / FORECAST_MAIN.length : null;
-  const I = Icon[forecastIcon(key)];
+  const I = Icon[(meta ? meta.icon : forecastIcon(key)) as keyof typeof Icon];
 
   return (
     <>
@@ -99,7 +124,7 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
         <div className="pick-row">
-          <PlayerPickNav players={pick} value={sel} base={`/prognose?wert=${key}`} label="Spieler" />
+          <PlayerPickNav players={pick} value={sel} base={`/prognose?wert=${wert}`} label="Spieler" />
           {sel && <Link href={playerHref(sel)}>Spielerseite</Link>}
         </div>
         {sel ? (
@@ -109,10 +134,36 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
         )}
       </Section>
 
-      <Section title={FORECAST_LABEL[key]} id="rangliste" tone="white">
-        <SegLinks label="Rangliste" caption="Rangliste" items={FORECAST_MAIN.map((k) => ({ key: k, label: FORECAST_LABEL[k] }))} value={key} href={(k) => `${base(k)}#rangliste`} scroll={false} />
-        {/* über 20 weitere Werte: Auswahlliste statt mehrerer Zeilen Knöpfe */}
-        <LinkSelect label="Weitere Werte" caption="Weitere" items={FORECAST_EXTRA.map((k) => ({ key: k, label: FORECAST_LABEL[k], href: `${base(k)}#rangliste` }))} value={key} placeholder="Wert wählen …" />
+      <Section title={title} id="rangliste" tone="white">
+        {/* Auswahl wie auf der Bestenliste: Rubriken, darunter einzelne Blöcke, Mobs und Tiere */}
+        <div className="ev-filters pg-pick">
+          {LEADERBOARD_GROUPS.map((g) => {
+            const keys = CHOICES.filter((k) => LEADERBOARDS[k].group === g.key);
+            if (keys.length === 0) return null;
+            return (
+              <div key={g.key} className="ev-filters__row">
+                <p className="eyebrow">
+                  <TopicLabel t={g} />
+                </p>
+                <ul className="filters" aria-label={`Listen: ${g.label}`}>
+                  {keys.map((k) => (
+                    <li key={k}>
+                      <Link className="tag" data-tone="white" aria-current={!item && k === (rest ?? key) ? "true" : undefined} href={`${base(k)}#rangliste`} scroll={false} title={LEADERBOARDS[k].sub}>
+                        <span className="swatch" data-tone={LEADERBOARDS[k].tone} aria-hidden="true" />
+                        {LEADERBOARDS[k].title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          <div className="ev-filters__row">
+            <p className="eyebrow">Einzeln</p>
+            <ItemPicker options={options ?? itemOptions(Object.values(state.players))} selected={item ? [`${item.category}|${item.key}`] : []} hrefPrefix={`/prognose?${sel ? `spieler=${encodeURIComponent(sel)}&` : ""}wert=top&item=`} initialCategory={item?.category} />
+          </div>
+        </div>
+        {listKey && !lf && <p className="muted">Für diese Liste gibt es noch zu wenig Verlauf für eine Prognose.</p>}
 
         <div className="pg-race">
           <h3 className="t-3">
@@ -147,11 +198,11 @@ async function Inner({ searchParams }: PageProps<"/prognose">) {
           <ShowMore height={720} label="Spieler">
             {board.map(({ id, f }) => {
               const sp = state.players[id];
-              const v = (FORECAST_MAIN as readonly string[]).includes(key) ? sp?.stats[key as (typeof FORECAST_MAIN)[number]] : sp?.detail?.stats[key as ExtraStatKey];
+              const v = listKey ? curValue.get(id) : (FORECAST_MAIN as readonly string[]).includes(key) ? sp?.stats[key as (typeof FORECAST_MAIN)[number]] : sp?.detail?.stats[key as ExtraStatKey];
               return (
                 <div key={id} className={`pg-board__row${id === sel ? " is-sel" : ""}`}>
                   <span className="pg-board__rank">{f.rank === 1 ? <Crown size={16} aria-label="1" /> : num(f.rank)}</span>
-                  <Link href={toPlayer(id)} className="pg-board__who" title={typeof v === "number" ? `${name(id)}: ${forecastValue(key, v)}` : name(id)}>
+                  <Link href={toPlayer(id)} className="pg-board__who" title={typeof v === "number" ? `${name(id)}: ${list ? list.fmt(v) : forecastValue(key, v)}` : name(id)}>
                     <Head id={id} uuid={people[id]?.uuid} name={name(id)} size={24} decorative />
                     <span>{name(id)}</span>
                   </Link>
