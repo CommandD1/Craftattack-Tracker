@@ -29,6 +29,7 @@ import { EventSteps } from "@/app/ereignis/[id]/EventSteps";
 import { EventOccurrences } from "@/app/ereignis/[id]/EventOccurrences";
 import { EventMatrix } from "@/app/ereignis/[id]/EventMatrix";
 import { videoHref } from "@/lib/youtube/youtubeFormat";
+import { otherAngles, type Angle, type AngleReason } from "@/lib/media/otherAngles";
 import { PairMatrix } from "@/components/detail/PairMatrix";
 
 export const metadata: Metadata = { title: "Ereignis" };
@@ -139,6 +140,11 @@ async function Detail(props: PageProps<"/ereignis/[id]">) {
           </p>
           <Held v={v} />
           <Fakten v={v} />
+          {!v.vod && !v.youtube && v.e.where !== "youtube" && (
+            <Suspense fallback={null}>
+              <Blickwinkel v={v} />
+            </Suspense>
+          )}
           <Zusammenhang v={v} />
           <Beteiligte v={v} />
         </div>
@@ -822,6 +828,45 @@ function SonstPassiert({ v }: { v: DetailView }) {
       <ShowMore height={700} label="Ereignisse">
         <EventFeed events={d.around} isShown={isShown} hrefFor={href} empty="Sonst passierte in dieser Zeit nichts." />
       </ShowMore>
+    </div>
+  );
+}
+
+const REASON: Record<AngleReason, string> = { beteiligt: "war beteiligt", nah: "stand in der Nähe", voice: "im Voicechat dabei", live: "war live auf dem Server" };
+const KIND_TONE: Record<Angle["kind"], string> = { twitch: "twitch", "yt-live": "youtube", "yt-vod": "youtube", clip: "white" };
+
+/** Ohne eigene Aufzeichnung: dieselbe Stelle in den Aufzeichnungen anderer, die da und live waren (lib/media/otherAngles.ts) */
+async function Blickwinkel({ v }: { v: DetailView }) {
+  const { e, at, d, state, others, deathAt, name } = v;
+  const list = await otherAngles({ player: e.player ?? null, at, involved: others, present: d.present, pos: deathAt }).catch(() => []);
+  if (!list.length) return null;
+  const item = (a: Angle, i: number) => {
+    const p = state.players[a.id];
+    return (
+      <li key={a.id} className={i >= 3 ? "vs-angles__extra" : undefined}>
+        <a className="tag" data-tone={KIND_TONE[a.kind]} href={a.href} target="_blank" rel="noopener noreferrer" title={`${p?.name ?? a.id} ${a.reason === "voice" && name ? `im Voicechat mit ${name}` : REASON[a.reason]} · ${a.label}`}>
+          ▶ <Head id={a.id} uuid={p?.uuid} name={p?.name ?? a.id} size={20} decorative /> {p?.name ?? a.id}
+        </a>
+      </li>
+    );
+  };
+  const toggle = `bw-${e.id}`;
+  return (
+    <div className="vs-angles">
+      <span className="muted" title="Kein eigener Stream an dieser Stelle: dieselbe Stelle bei anderen, die gerade auf dem Server live waren">
+        Andere Blickwinkel
+      </span>
+      <ul className="vs-facts">
+        {list.map(item)}
+        {list.length > 3 && (
+          <li className="vs-angles__more">
+            <input type="checkbox" id={toggle} hidden />
+            <label className="tag" data-tone="white" htmlFor={toggle} title="Weitere zeigen">
+              +{list.length - 3}
+            </label>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }
