@@ -15,7 +15,7 @@ import { ensureLoaded } from "../core/store";
 import { getAllSessions } from "../players/sessions";
 import { createSwrCache } from "../core/swrCache";
 import { ON_SERVER_GAP } from "../players/onServer";
-import { getAllEarningStreams, type EarningStream } from "./earnings";
+import { getAllEarningStreams, getAllStreamsAnywhere, type EarningStream } from "./earnings";
 import { CA_TITLE } from "../players/craftScope";
 import { processShared } from "@/lib/core/processShared";
 
@@ -32,8 +32,9 @@ export interface TwHour {
   /** Zuschauerstunden / davon auf dem Server */
   vh: number;
   vhOn: number;
-  /** Höchste Zuschauerzahl in der Stunde, während der Streamer auf dem Server war */
+  /** Höchste Zuschauerzahl in der Stunde, während der Streamer auf dem Server war / insgesamt */
   mxOn: number;
+  mx: number;
 }
 
 /**
@@ -67,6 +68,8 @@ export interface TwitchPageData {
   /** Tracker-Lücken (ms): keine Zeile in player_history über GAP_MIN */
   gaps: [number, number][];
   streams: EarningStream[];
+  /** Alle Streams, auch ohne Zeit auf dem Server (Auswahl „Alles“) */
+  streamsAll: EarningStream[];
 }
 
 /** Ab so viel Minuten ohne eine Zeile in player_history gilt die Zeit als Lücke */
@@ -86,6 +89,7 @@ interface Packed {
   vh: Float32Array;
   vhOn: Float32Array;
   mxOn: Uint32Array;
+  mx: Uint32Array;
   /** Beginn der jüngsten Stunde (ms) */
   upTo: number;
 }
@@ -103,6 +107,7 @@ function pack(rows: TwHour[], upTo: number): Packed {
     vh: new Float32Array(n),
     vhOn: new Float32Array(n),
     mxOn: new Uint32Array(n),
+    mx: new Uint32Array(n),
     upTo,
   };
   rows.forEach((r, i) => {
@@ -113,12 +118,13 @@ function pack(rows: TwHour[], upTo: number): Packed {
     out.vh[i] = r.vh;
     out.vhOn[i] = r.vhOn;
     out.mxOn[i] = r.mxOn;
+    out.mx[i] = r.mx;
   });
   return out;
 }
 
 function unpack(k: Packed): TwHour[] {
-  return Array.from(k.h, (h, i) => ({ player: k.players[k.p[i]], h: h * HOUR, s: k.s[i], so: k.so[i], vh: k.vh[i], vhOn: k.vhOn[i], mxOn: k.mxOn[i] }));
+  return Array.from(k.h, (h, i) => ({ player: k.players[k.p[i]], h: h * HOUR, s: k.s[i], so: k.so[i], vh: k.vh[i], vhOn: k.vhOn[i], mxOn: k.mxOn[i], mx: k.mx[i] }));
 }
 
 const swr = createSwrCache("twitch/twitchPage", { maxEntries: 1 });
@@ -136,7 +142,7 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
   const from = M.packed ? M.packed.upTo - HOUR : SEASON_FROM;
   // lead() über alle Zeilen (auch ohne Zuschauer), damit das Stream-Ende nicht bis zur nächsten Messung zählt.
   // Lücken über ON_SERVER_GAP (Tracker-Ausfall) zählen nicht, jede Messung höchstens 5 Minuten.
-  const r = await db.query<{ player: string; h: Date; s: number; so: number; vh: number; vh_on: number; mx_on: number }>(
+  const r = await db.query<{ player: string; h: Date; s: number; so: number; vh: number; vh_on: number; mx_on: number; mx: number }>(
     `WITH x AS (
        SELECT player, at, viewers, online, lead(at) OVER (PARTITION BY player ORDER BY at) AS nx
          FROM player_history WHERE at >= $1
@@ -147,7 +153,7 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
      SELECT player, date_trunc('hour', at) AS h,
             sum(dt)::float8 AS s, coalesce(sum(dt) FILTER (WHERE online), 0)::float8 AS so,
             (sum(viewers * dt) / 3600)::float8 AS vh, coalesce(sum(viewers * dt) FILTER (WHERE online) / 3600, 0)::float8 AS vh_on,
-            coalesce(max(viewers) FILTER (WHERE online), 0)::int AS mx_on
+            coalesce(max(viewers) FILTER (WHERE online), 0)::int AS mx_on, coalesce(max(viewers), 0)::int AS mx
        FROM y GROUP BY 1, 2`,
     [new Date(from)],
   );
@@ -159,6 +165,7 @@ async function loadHours(): Promise<{ k: Packed; fill: TwFill[]; gaps: [number, 
     vh: x.vh,
     vhOn: x.vh_on,
     mxOn: x.mx_on,
+    mx: x.mx,
   }));
   const kept = M.packed ? unpack(M.packed).filter((x) => x.h < from) : [];
   const rows = [...kept, ...fresh].sort((a, b) => a.h - b.h);
@@ -289,6 +296,48 @@ async function vodFill(): Promise<{ fill: Omit<TwFill, "vhEst" | "estFrom">[]; g
  * lib/twitch/earnings.ts ohnehin zwischengespeichert; sie werden je Aufruf daraus gelesen statt hier ein zweites Mal gehalten.
  */
 export async function getTwitchPage(): Promise<TwitchPageData> {
-  const [{ k, fill, gaps }, streams] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams()]);
-  return { hours: unpack(k), fill, gaps, streams };
+  const [{ k, fill, gaps }, streams, streamsAll] = await Promise.all([swr("twitch-hours", 10 * 60_000, loadHours), getAllEarningStreams(), getAllStreamsAnywhere()]);
+  return { hours: unpack(k), fill, gaps, streams, streamsAll };
+}
+
+export interface TwitchAllExtras {
+  /** Zuschauer aller Streamer zusammen, Höchstwert je Minute (auch neben dem Server) */
+  peakViewers: { value: number; at: number } | null;
+  /** Gleichzeitig live, Höchstwert je Minute */
+  peakLive: { value: number; at: number } | null;
+  /** Follower-Zuwachs seit Staffelbeginn je Spieler (erster bis letzter Messwert, Nullwerte ausgelassen) */
+  followerGain: Map<string, number>;
+}
+
+const swrAll = createSwrCache("twitch/twitchPage-all", { maxEntries: 1 });
+
+/**
+ * Werte für die Auswahl „Alles“ auf /twitch, über die ganze Stream-Zeit. Je Spieler und Minute zählt die letzte
+ * Messung. Rund 5–8 s Datenbank, deshalb alle 30 Minuten im Hintergrund.
+ */
+export function getTwitchAllExtras(): Promise<TwitchAllExtras> {
+  return swrAll("alle", 30 * 60_000, async () => {
+    const db = await getDb();
+    const from = new Date(SEASON_FROM);
+    const [peak, live, fol] = await Promise.all([
+      db.query<{ t: Date; v: string }>(
+        `WITH m AS (SELECT DISTINCT ON (player, date_trunc('minute', at)) date_trunc('minute', at) AS t, viewers
+                      FROM player_history WHERE at >= $1 AND viewers IS NOT NULL ORDER BY player, date_trunc('minute', at), at DESC)
+         SELECT t, sum(viewers) AS v FROM m GROUP BY t ORDER BY 2 DESC LIMIT 1`,
+        [from],
+      ),
+      db.query<{ t: Date; v: string }>(
+        `WITH m AS (SELECT DISTINCT player, date_trunc('minute', at) AS t FROM player_history WHERE at >= $1 AND viewers IS NOT NULL)
+         SELECT t, count(*) AS v FROM m GROUP BY t ORDER BY 2 DESC, 1 LIMIT 1`,
+        [from],
+      ),
+      db.query<{ player: string; g: string }>(
+        `SELECT player, (array_agg(followers_total ORDER BY at DESC))[1] - (array_agg(followers_total ORDER BY at))[1] AS g
+           FROM player_history WHERE at >= $1 AND followers_total > 0 GROUP BY player`,
+        [from],
+      ),
+    ]);
+    const rec = (x: { t: Date; v: string } | undefined) => (x ? { value: Number(x.v), at: x.t.getTime() } : null);
+    return { peakViewers: rec(peak.rows[0]), peakLive: rec(live.rows[0]), followerGain: new Map(fol.rows.map((x) => [x.player, Math.max(0, Number(x.g))])) };
+  });
 }
