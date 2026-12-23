@@ -12,6 +12,7 @@ import { CELL, getBuildSites } from "@/lib/preview/buildSites";
 import { num } from "@/lib/ui/format";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { BuildMap, type Site } from "./BuildMap";
+import { MINE_RATIO } from "@/lib/preview/buildSitesShared";
 import "@/app/weltkarte/weltkarte.css";
 import "./baustellen.css";
 
@@ -20,6 +21,13 @@ export const metadata: Metadata = { title: "Baustellen-Karte" };
 /** Baustelle = Fläche SITE × SITE Blöcke */
 const SITE = 128;
 const SITES = 12;
+/** Abbaugebiet: Fläche MINE × MINE Blöcke, mindestens MINE_MIN abgebaut (mit Ort), gebaut höchstens MINE_RATIO davon */
+const MINE = 64;
+const MINE_MIN = 2000;
+/** Farm oder Abbaustelle: an so vielen Tagen abgebaut (je mindestens 50); aus den Zählern allein nicht zu unterscheiden */
+const FARM_DAYS = 6;
+/** Darunter (mittlere Höhe beim Abbau): Bergbau unter Tage */
+const DEEP_Y = 45;
 
 async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/baustellen">) {
   const base = await previewGate(params);
@@ -55,8 +63,9 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/bauste
   const area = new Map<string, { dim: number; ax: number; az: number; placed: number; broken: number; who: Map<number, number>; d0: number; d1: number; sx: number; sz: number; w: number }>();
   const perPlayer = new Map<number, [number, number]>();
   const c = data.cells;
-  for (let i = 0; i < c.length; i += 7) {
-    const [d, dm, cx, cz, pi, p, b] = [c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5], c[i + 6]];
+  const mine = new Map<string, { dim: number; placed: number; broken: number; yb: number; days: Map<number, number>; who: Map<number, number>; sx: number; sz: number }>();
+  for (let i = 0; i < c.length; i += 8) {
+    const [d, dm, cx, cz, pi, p, b, y] = [c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5], c[i + 6], c[i + 7]];
     if (want && !want.has(pi)) continue;
     const k = `${d},${dm},${cx},${cz}`;
     const e = agg.get(k) ?? agg.set(k, [d, dm, cx, cz, 0, 0]).get(k)!;
@@ -71,6 +80,15 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/bauste
     a.sx += (cx * CELL + CELL / 2) * (p + 1);
     a.sz += (cz * CELL + CELL / 2) * (p + 1);
     a.w += p + 1;
+    const mk = `${dm},${Math.floor((cx * CELL) / MINE)},${Math.floor((cz * CELL) / MINE)}`;
+    const mm = mine.get(mk) ?? mine.set(mk, { dim: dm, placed: 0, broken: 0, yb: 0, days: new Map(), who: new Map(), sx: 0, sz: 0 }).get(mk)!;
+    mm.placed += p;
+    mm.broken += b;
+    mm.yb += y * b;
+    mm.sx += (cx * CELL + CELL / 2) * b;
+    mm.sz += (cz * CELL + CELL / 2) * b;
+    if (b) mm.days.set(d, (mm.days.get(d) ?? 0) + b);
+    if (b) mm.who.set(pi, (mm.who.get(pi) ?? 0) + b);
     const pp = perPlayer.get(pi) ?? perPlayer.set(pi, [0, 0]).get(pi)!;
     pp[0] += p;
     pp[1] += b;
@@ -92,7 +110,43 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/bauste
     }));
   // je Dimension höchstens SITES
   const shownSites = [0, 1, 2].flatMap((dm) => sites.filter((s) => s.dim === dm).slice(0, SITES));
-  const names = Object.fromEntries([...new Set(shownSites.flatMap((s) => s.who.map(([id]) => id)))].map((id) => [id, name(id)]));
+  // Abbaugebiete: viel abgebaut, kaum gebaut; Art aus Dimension, Tiefe und wie oft
+  const mines: Site[] = [0, 1, 2].flatMap((dm) =>
+    [...mine.values()]
+      .filter((m) => m.dim === dm && m.broken >= MINE_MIN && m.placed <= m.broken * MINE_RATIO)
+      .sort((x, y) => y.broken - x.broken)
+      .slice(0, SITES)
+      .map((m) => {
+        const y = Math.round(m.yb / m.broken), dayList = [...m.days].filter(([, v]) => v >= 50).map(([d]) => d).sort((a, b) => a - b);
+        // Nether auf Höhe 8–22: dort liegt Antiker Schutt (Netherit)
+        const kind =
+          dm === 1
+            ? y >= 8 && y <= 22
+              ? "Netherit-Suche"
+              : "Nether-Abbau"
+            : dm === 2
+              ? "Abbau im End"
+              : y < DEEP_Y
+                ? "Bergbau"
+                : dayList.length >= FARM_DAYS
+                  ? "Farm oder Abbaustelle"
+                  : "Rohstoffe an der Oberfläche";
+        return {
+          x: Math.round(m.sx / m.broken),
+          z: Math.round(m.sz / m.broken),
+          dim: dm,
+          placed: Math.round(m.placed),
+          broken: Math.round(m.broken),
+          who: [...m.who].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pi, v]) => [data.players[pi], Math.round(v)] as [string, number]),
+          from: data.days[dayList[0] ?? 0],
+          to: data.days[dayList.at(-1) ?? 0],
+          kind,
+          days: dayList.length,
+          y,
+        };
+      }),
+  );
+  const names = Object.fromEntries([...new Set([...shownSites, ...mines].flatMap((s) => s.who.map(([id]) => id)))].map((id) => [id, name(id)]));
   const pick = data.players.map((id) => ({ id, name: name(id), uuid: state.players[id]?.uuid })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const sum = [...perPlayer.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
   const pct = (x: [number, number]) => `${Math.round((x[1] / Math.max(1, x[0])) * 100)} %`;
@@ -113,7 +167,7 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/bauste
         </dl>
       </Section>
       <Section tight>
-        <BuildMap cell={CELL} days={data.days} cells={cells} sites={shownSites} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, base: "/weltkarte/kachel" }} />
+        <BuildMap cell={CELL} days={data.days} cells={cells} sites={shownSites} mines={mines} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, base: "/weltkarte/kachel" }} />
       </Section>
     </>
   );
