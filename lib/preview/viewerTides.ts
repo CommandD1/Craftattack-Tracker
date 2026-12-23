@@ -5,30 +5,37 @@ import { createSwrCache } from "../core/swrCache";
 /**
  * Zuschauer-Gezeiten (/vorschau/<key>/gezeiten): Zuschauer aller CraftAttack-Streams über die Staffel. Gezählt wird nur,
  * wer auf dem Server UND live war (player_history: online, viewers); erst je 5 Minuten gemittelt (der Tracker misst
- * jeden Spieler etwa alle 5 Minuten), dann je Stunde: Summe / 12 = mittlere gleichzeitige Zuschauer der Stunde.
+ * jeden Spieler etwa alle 5 Minuten). Einzelne fehlende 5-Minuten-Werte (Messung knapp daneben) werden aus den Nachbarn
+ * ergänzt, sonst zeigte jede Schicht Zacken bis auf null.
  *
- * Jede Stream-Sitzung ist eine eigene Schicht (Stunden mit Zuschauern, Lücken bis GAP_H Stunden gehören dazu; nach
+ * Jede Stream-Sitzung ist eine eigene Schicht (5-Minuten-Werte mit Zuschauern, Lücken bis GAP Werte gehören dazu; nach
  * einem ausgehenden Raid beginnt eine neue). Damit ein Raid als Übergang von Schicht zu Schicht gezeichnet werden kann,
  * müssen Raider und Ziel in dem Moment aneinandergrenzen – dazwischen darf nur liegen, was gerade nicht live ist.
  * Anordnung als Wald: jede Sitzung hängt an der Sitzung, die sie geraidet hat; die Raider eines Ziels liegen der Zeit
  * nach von innen nach außen, auf der Seite, auf der dazwischen gerade niemand live ist (beide Seiten frei: die mit
  * weniger Gewicht). Unmöglich ist das nur bei mehr als zwei Raids in derselben Stunde ins selbe Ziel (`blocked`).
  */
-const HOUR = 3600_000;
-const GAP_H = 2;
+/** Abtastung: 5 Minuten */
+export const SLOT_MS = 5 * 60_000;
+/** Lücke bis 30 Minuten: dieselbe Sitzung */
+const GAP = 6;
+/** Raid-Zeit und Sitzungsende/-anfang dürfen so viele Werte auseinanderliegen */
+const SLACK = 3;
 
 export interface TidePiece {
   /** Spieler-ID */
   p: string;
-  /** erste Stunde (Index ab `start`) */
+  /** erster 5-Minuten-Wert (Index ab `start`) */
   a: number;
-  /** Zuschauer je Stunde ab `a` */
+  /** Zuschauer je 5 Minuten ab `a` */
   v: number[];
 }
 export interface Tides {
-  /** Beginn der ersten Stunde (ms) */
+  /** Beginn des ersten 5-Minuten-Werts (ms) */
   start: number;
-  hours: number;
+  /** Länge eines Werts (ms) und Anzahl Werte */
+  slot: number;
+  slots: number;
   /** Sitzungen in Zeichenreihenfolge (unten → oben) */
   pieces: TidePiece[];
   /** Zuschauerstunden je Spieler */
@@ -44,14 +51,12 @@ export interface Tides {
 const swr = createSwrCache("preview/viewerTides", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 export function getViewerTides(): Promise<Tides | null> {
-  return swr("tides2", 30 * 60_000, async () => {
+  return swr("tides5", 30 * 60_000, async () => {
     const db = await getDb();
     const [rows, raidRows] = await Promise.all([
       db.query<{ player: string; h: number; v: number }>(
-        `SELECT player, floor(b / 12)::int AS h, sum(v) / 12 AS v FROM (
-           SELECT player, floor(extract(epoch FROM at) / 300)::bigint AS b, avg(viewers) AS v FROM player_history
-            WHERE online AND viewers IS NOT NULL GROUP BY 1, 2
-         ) s GROUP BY 1, 2`,
+        `SELECT player, floor(extract(epoch FROM at) / 300)::int AS h, avg(viewers) AS v FROM player_history
+          WHERE online AND viewers IS NOT NULL GROUP BY 1, 2`,
       ),
       db.query<{ at: Date; player: string; value: number | null; target: string }>(
         `SELECT at, player, value, meta->>'raidTargetPlayerId' AS target FROM events
@@ -59,15 +64,31 @@ export function getViewerTides(): Promise<Tides | null> {
       ),
     ]);
     if (!rows.rows.length) return null;
-    const h0 = Math.min(...rows.rows.map((r) => r.h)), h1 = Math.max(...rows.rows.map((r) => r.h));
-    const hours = h1 - h0 + 1;
-    const start = h0 * HOUR;
+    // ohne Spread: über 100.000 Zeilen sprengen den Aufrufstapel
+    let h0 = Infinity, h1 = -Infinity;
+    for (const r of rows.rows) [h0, h1] = [Math.min(h0, r.h), Math.max(h1, r.h)];
+    const slots = h1 - h0 + 1;
+    const start = h0 * SLOT_MS;
     const per = new Map<string, Map<number, number>>();
     for (const r of rows.rows) {
       const v = Math.round(Number(r.v));
       if (v > 0) (per.get(r.player) ?? per.set(r.player, new Map()).get(r.player)!).set(r.h - h0, v);
     }
-    const raids = raidRows.rows.map((r) => ({ h: Math.floor((r.at.getTime() - start) / HOUR), t: r.at.getTime(), from: r.player, to: r.target, v: r.value ?? 0 }));
+    // einzelne Lücken (ein oder zwei Werte) aus den Nachbarn füllen
+    for (const m of per.values()) {
+      const add: [number, number][] = [];
+      for (const [h, v] of m) {
+        if (m.has(h + 1)) continue;
+        for (const d of [2, 3]) {
+          const w = m.get(h + d);
+          if (w === undefined) continue;
+          for (let k = 1; k < d; k++) add.push([h + k, Math.round(v + ((w - v) * k) / d)]);
+          break;
+        }
+      }
+      for (const [h, v] of add) m.set(h, v);
+    }
+    const raids = raidRows.rows.map((r) => ({ h: Math.floor((r.at.getTime() - start) / SLOT_MS), t: r.at.getTime(), from: r.player, to: r.target, v: r.value ?? 0 }));
     const raidOut = new Map<string, Set<number>>();
     for (const r of raids) (raidOut.get(r.from) ?? raidOut.set(r.from, new Set()).get(r.from)!).add(r.h);
 
@@ -77,11 +98,11 @@ export function getViewerTides(): Promise<Tides | null> {
     const totals: Record<string, number> = {};
     for (const [p, m] of per) {
       const hs = [...m.keys()].sort((x, y) => x - y);
-      totals[p] = [...m.values()].reduce((x, y) => x + y, 0);
+      totals[p] = Math.round([...m.values()].reduce((x, y) => x + y, 0) / 12);
       const out = raidOut.get(p) ?? new Set<number>();
       let a = hs[0], b = hs[0];
       for (const h of hs.slice(1)) {
-        if (h - b <= GAP_H && ![...out].some((r) => r >= b && r < h)) b = h;
+        if (h - b <= GAP && ![...out].some((r) => r >= b && r < h)) b = h;
         else {
           pieces.push({ p, a, b });
           a = b = h;
@@ -93,11 +114,11 @@ export function getViewerTides(): Promise<Tides | null> {
     pieces.forEach((x, i) => (of.get(x.p) ?? of.set(x.p, []).get(x.p)!).push(i));
     const val = (i: number, h: number) => (h >= pieces[i].a && h <= pieces[i].b ? (per.get(pieces[i].p)!.get(h) ?? 0) : 0);
 
-    // Raids den Sitzungen zuordnen (Raider: endet in dieser Stunde oder kurz davor; Ziel: läuft oder beginnt gleich)
+    // Raids den Sitzungen zuordnen (Raider: endet gerade oder kurz davor; Ziel: läuft oder beginnt gleich)
     const mapped: { h: number; t: number; a: number; b: number; v: number }[] = [];
     for (const r of raids) {
-      const a = (of.get(r.from) ?? []).find((i) => pieces[i].a <= r.h && r.h <= pieces[i].b + 1);
-      const b = (of.get(r.to) ?? []).find((i) => pieces[i].a - 1 <= r.h && r.h <= pieces[i].b);
+      const a = (of.get(r.from) ?? []).find((i) => pieces[i].a <= r.h && r.h <= pieces[i].b + SLACK);
+      const b = (of.get(r.to) ?? []).find((i) => pieces[i].a - SLACK <= r.h && r.h <= pieces[i].b);
       if (a !== undefined && b !== undefined && a !== b) mapped.push({ h: r.h, t: r.t, a, b, v: r.v });
     }
     // Wald: je Sitzung der erste ausgehende Raid (ohne Kreis)
@@ -131,7 +152,7 @@ export function getViewerTides(): Promise<Tides | null> {
             const cost = live(between, h) * 1e9 + weight(side);
             if (!best || cost < best.cost) best = { cost, side, part: o };
           }
-        best!.side.push(...best!.part);
+        for (const i of best!.part) best!.side.push(i);
       }
       return [...left.reverse(), b, ...right];
     };
@@ -162,7 +183,8 @@ export function getViewerTides(): Promise<Tides | null> {
     }
     return {
       start,
-      hours,
+      slot: SLOT_MS,
+      slots,
       pieces: order.map((i) => ({ p: pieces[i].p, a: pieces[i].a, v: Array.from({ length: pieces[i].b - pieces[i].a + 1 }, (_, k) => val(i, pieces[i].a + k)) })),
       totals,
       raids: mapped.map((r) => [r.t, pos.get(r.a)!, pos.get(r.b)!, r.v] as [number, number, number, number]),

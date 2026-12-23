@@ -6,17 +6,18 @@ import { num } from "@/lib/ui/format";
 import type { TidePiece } from "@/lib/preview/viewerTides";
 
 /**
- * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer (Stundenmittel), symmetrisch um die Mitte. Jede
+ * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer (je 5 Minuten), symmetrisch um die Mitte. Jede
  * Stream-Sitzung ist eine Schicht, angeordnet so, dass Raider und Ziel beim Raid aneinandergrenzen
  * (lib/preview/viewerTides.ts); ein Raid ist dann ein Band mit Farbverlauf von der einen Schicht in die andere.
  * Farbe je Streamer: die TOP stärksten des Ausschnitts bunt, der Rest grau. Unten die ganze Staffel: ziehen wählt
  * den Ausschnitt. Klick auf eine Schicht oder einen Namen hebt den Streamer hervor.
  */
 const W = 1200, H = 440, L = 8, R = 8, T = 10, B = 26, OV = 64;
-const HOUR = 3600_000;
+const DAY_SLOTS = 288;
 const TOP = 16;
 const RAID_DAYS = 8;
 const MAX_COLS = 600;
+const RIBBON_PX = 30;
 const GRAY = "hsl(250 8% 55%)";
 const VIEWS = [
   { key: "abs", label: "Zuschauer" },
@@ -28,7 +29,7 @@ const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-d
 const whenFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const hue = (rank: number) => `hsl(${Math.round(rank * 137.5 + 260) % 360} 62% 56%)`;
 
-export function Tides({ start, hours, pieces, totals, names, raids }: { start: number; hours: number; pieces: TidePiece[]; totals: Record<string, number>; names: Record<string, string>; raids: [number, number, number, number][] }) {
+export function Tides({ start, slot, slots: hours, pieces, totals, names, raids }: { start: number; slot: number; slots: number; pieces: TidePiece[]; totals: Record<string, number>; names: Record<string, string>; raids: [number, number, number, number][] }) {
   const [view, setView] = useState<"abs" | "sqrt" | "rel">("sqrt");
   const [range, setRange] = useState<[number, number]>([0, hours]);
   const [focus, setFocus] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
         v[colOf(h) - c0] += x / step;
         s += x;
       }
-      sum.set(pc.p, (sum.get(pc.p) ?? 0) + s);
+      sum.set(pc.p, (sum.get(pc.p) ?? 0) + s / 12);
       segs.push({ k, c0, v });
     });
     const tot = new Float64Array(cols);
@@ -98,19 +99,19 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
       }
       out.set(s.k, { c0, lo, hi });
     }
-    return out;
+    return { out, k };
     // f hängt nur von `view` ab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segs, tot, cols, view, maxTot, mid, full]);
   const path = (k: number) => {
-    const e = bands.get(k)!;
+    const e = bands.out.get(k)!;
     let d = `M${x(e.c0).toFixed(1)},${e.hi[0].toFixed(1)}`;
     for (let i = 1; i < e.hi.length; i++) d += `L${x(e.c0 + i).toFixed(1)},${e.hi[i].toFixed(1)}`;
     for (let i = e.lo.length - 1; i >= 0; i--) d += `L${x(e.c0 + i).toFixed(1)},${e.lo[i].toFixed(1)}`;
     return d + "Z";
   };
   const edge = (k: number, c: number) => {
-    const e = bands.get(k);
+    const e = bands.out.get(k);
     if (!e) return null;
     const i = Math.max(0, Math.min(e.lo.length - 1, c - e.c0));
     return { lo: e.lo[i], hi: e.hi[i] };
@@ -118,20 +119,19 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
 
   // Datumsachse (an Berliner Mitternacht, ungefähr UTC+1)
   const ticks = useMemo(() => {
-    const days = span / 24;
+    const days = span / DAY_SLOTS;
     const every = days > 40 ? 7 : days > 14 ? 3 : days > 4 ? 1 : 0.25;
     const out: { c: number; label: string }[] = [];
-    const t0 = start + a * HOUR, t1 = start + b * HOUR, stepMs = every * 24 * HOUR;
-    for (let t = Math.ceil((t0 + HOUR) / stepMs) * stepMs - HOUR; t <= t1; t += stepMs) out.push({ c: (t - t0) / HOUR / step, label: every < 1 ? `${dateFmt.format(t)} ${timeFmt.format(t)}` : dateFmt.format(t) });
+    const t0 = start + a * slot, t1 = start + b * slot, stepMs = every * 86_400_000, tz = 3600_000;
+    for (let t = Math.ceil((t0 + tz) / stepMs) * stepMs - tz; t <= t1; t += stepMs) out.push({ c: (t - t0) / slot / step, label: every < 1 ? `${dateFmt.format(t)} ${timeFmt.format(t)}` : dateFmt.format(t) });
     return out;
-  }, [start, a, b, span, step]);
+  }, [start, slot, a, b, span, step]);
 
   // Raids: Band von der Raider-Schicht (letzte Spalte) in die Ziel-Schicht (nächste Spalte), Breite nach Zuschauern
   const ribbons = useMemo(() => {
-    if (!showRaids || span > RAID_DAYS * 24) return [];
-    const perViewer = view === "rel" ? 0 : (f(maxTot) ? full / f(maxTot) : 0);
+    if (!showRaids || span > RAID_DAYS * DAY_SLOTS) return [];
     return raids.flatMap(([t, ia, ib, v], n) => {
-      const h = Math.floor((t - start) / HOUR);
+      const h = Math.floor((t - start) / slot);
       if (h < a || h >= b) return [];
       // Raider: letzte Spalte mit Zuschauern bis zum Raid; Ziel: erste Spalte danach mit Zuschauern
       const thick = (k: number, c: number) => {
@@ -140,22 +140,27 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
       };
       let ca = colOf(h);
       if (!thick(ia, ca) && thick(ia, ca - 1)) ca--;
-      let cb = Math.min(cols - 1, ca + 1);
+      // mindestens RIBBON_PX breit, sonst ist ein Raid bei feiner Auflösung nur ein Strich
+      const colPx = (W - L - R) / Math.max(1, cols - 1);
+      let cb = Math.min(cols - 1, ca + Math.max(1, Math.ceil(RIBBON_PX / colPx)));
+      while (cb > ca + 1 && !thick(ib, cb)) cb--;
       if (!thick(ib, cb) && thick(ib, ca)) cb = ca;
       const ra = edge(ia, ca), rb = edge(ib, cb);
       if (!ra || !rb) return [];
       const xa = x(ca), xb = cb > ca ? x(cb) : xa + 6;
-      const bh = rb.lo - rb.hi;
-      const th = Math.max(1.5, Math.min(bh, view === "sqrt" ? Math.sqrt(v) * perViewer * 0.6 : v * perViewer || bh / 3));
-      // Raider liegt unter dem Ziel (weiter vorn in der Reihenfolge) → am unteren Rand des Ziels andocken
+      // Breite = Raid-Zuschauer im Maßstab der jeweiligen Spalte, höchstens so dick wie die Schicht
+      const ta = Math.max(1, Math.min(ra.lo - ra.hi, v * bands.k(ca)));
+      const tb = Math.max(1, Math.min(rb.lo - rb.hi, v * bands.k(cb)));
+      // Raider liegt unter dem Ziel (weiter vorn in der Reihenfolge) → oberer Rand des Raiders an den unteren des Ziels
       const below = ia < ib;
-      const [b1, b2] = below ? [rb.lo - th, rb.lo] : [rb.hi, rb.hi + th];
+      const [a1, a2] = below ? [ra.hi, ra.hi + ta] : [ra.lo - ta, ra.lo];
+      const [b1, b2] = below ? [rb.lo - tb, rb.lo] : [rb.hi, rb.hi + tb];
       const mx = (xa + xb) / 2;
-      const d = `M${xa},${ra.hi} C${mx},${ra.hi} ${mx},${b1} ${xb},${b1} L${xb},${b2} C${mx},${b2} ${mx},${ra.lo} ${xa},${ra.lo} Z`;
+      const d = `M${xa},${a1} C${mx},${a1} ${mx},${b1} ${xb},${b1} L${xb},${b2} C${mx},${b2} ${mx},${a2} ${xa},${a2} Z`;
       return [{ n, t, v, d, xa, xb, from: pieces[ia].p, to: pieces[ib].p }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showRaids, span, raids, start, a, b, cols, bands, view, maxTot, full, pieces]);
+  }, [showRaids, span, raids, start, slot, a, b, cols, bands, pieces]);
 
   // Übersicht: Summe über die ganze Staffel (Wurzel)
   const overview = useMemo(() => {
@@ -182,7 +187,7 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
   const onOvMove = (e: PointerEvent<SVGSVGElement>) => {
     if (drag.current === null) return;
     const h = hourAt(e), s = drag.current;
-    if (Math.abs(h - s) >= 6) setRange([Math.min(s, h), Math.max(s, h)]);
+    if (Math.abs(h - s) >= 12) setRange([Math.min(s, h), Math.max(s, h)]);
   };
   const onOvUp = () => void (drag.current = null);
   const onMainMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -197,12 +202,13 @@ export function Tides({ start, hours, pieces, totals, names, raids }: { start: n
       const v = s.v[hover - s.c0];
       if (v) by.set(pieces[s.k].p, (by.get(pieces[s.k].p) ?? 0) + v);
     }
-    return { when: whenFmt.format(start + (a + hover * step) * HOUR), tot: tot[hover], top: [...by].filter(([, v]) => v >= 1).sort((p, q) => q[1] - p[1]).slice(0, 6) };
-  }, [hover, segs, pieces, start, a, step, tot]);
+    return { when: whenFmt.format(start + (a + hover * step) * slot), tot: tot[hover], top: [...by].filter(([, v]) => v >= 1).sort((p, q) => q[1] - p[1]).slice(0, 6) };
+  }, [hover, segs, pieces, start, slot, a, step, tot]);
   const presets: [string, [number, number]][] = [
     ["Ganze Staffel", [0, hours]],
-    ["Erste Woche", [0, Math.min(hours, 7 * 24)]],
-    ["Letzte 7 Tage", [Math.max(0, hours - 7 * 24), hours]],
+    ["Erste Woche", [0, Math.min(hours, 7 * DAY_SLOTS)]],
+    ["Letzte 7 Tage", [Math.max(0, hours - 7 * DAY_SLOTS), hours]],
+    ["Letzter Tag", [Math.max(0, hours - DAY_SLOTS), hours]],
   ];
   const legend = [...top].sort((p, q) => (sum.get(q) ?? 0) - (sum.get(p) ?? 0));
   const others = sum.size - top.size;
