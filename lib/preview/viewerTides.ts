@@ -3,30 +3,50 @@ import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 
 /**
- * Zuschauer-Gezeiten (/vorschau/<key>/gezeiten): Zuschauer aller CraftAttack-Streams über die Staffel, je Streamer eine
- * Schicht. Gezählt wird nur, wer auf dem Server UND live war (player_history: online, viewers). Erst je 5 Minuten
- * gemittelt (der Tracker misst jeden Spieler etwa alle 5 Minuten), dann je Stunde: Summe / 12 = mittlere gleichzeitige
- * Zuschauer der Stunde. Alle Streamer, dünn besetzt (nur Stunden mit Zuschauern); welche Schichten einzeln gezeigt
- * werden, entscheidet die Seite je Ausschnitt. Dazu Raids zwischen Spielern.
+ * Zuschauer-Gezeiten (/vorschau/<key>/gezeiten): Zuschauer aller CraftAttack-Streams über die Staffel. Gezählt wird nur,
+ * wer auf dem Server UND live war (player_history: online, viewers); erst je 5 Minuten gemittelt (der Tracker misst
+ * jeden Spieler etwa alle 5 Minuten), dann je Stunde: Summe / 12 = mittlere gleichzeitige Zuschauer der Stunde.
+ *
+ * Jede Stream-Sitzung ist eine eigene Schicht (Stunden mit Zuschauern, Lücken bis GAP_H Stunden gehören dazu; nach
+ * einem ausgehenden Raid beginnt eine neue). Damit ein Raid als Übergang von Schicht zu Schicht gezeichnet werden kann,
+ * müssen Raider und Ziel in dem Moment aneinandergrenzen – dazwischen darf nur liegen, was gerade nicht live ist.
+ * Anordnung als Wald: jede Sitzung hängt an der Sitzung, die sie geraidet hat; die Raider eines Ziels liegen der Zeit
+ * nach von innen nach außen, auf der Seite, auf der dazwischen gerade niemand live ist (beide Seiten frei: die mit
+ * weniger Gewicht). Unmöglich ist das nur bei mehr als zwei Raids in derselben Stunde ins selbe Ziel (`blocked`).
  */
 const HOUR = 3600_000;
+const GAP_H = 2;
 
+export interface TidePiece {
+  /** Spieler-ID */
+  p: string;
+  /** erste Stunde (Index ab `start`) */
+  a: number;
+  /** Zuschauer je Stunde ab `a` */
+  v: number[];
+}
 export interface Tides {
   /** Beginn der ersten Stunde (ms) */
   start: number;
   hours: number;
-  /** je Streamer: Spieler-ID, Zuschauerstunden, Stunden mit Zuschauern als Paare [Stunde, Wert] hintereinander */
-  layers: { id: string; total: number; s: number[] }[];
-  /** [Zeit ms, von, nach, Zuschauer] */
-  raids: [number, string, string, number][];
+  /** Sitzungen in Zeichenreihenfolge (unten → oben) */
+  pieces: TidePiece[];
+  /** Zuschauerstunden je Spieler */
+  totals: Record<string, number>;
+  /** [Zeit ms, Sitzung Raider, Sitzung Ziel, Zuschauer]; nur Raids, bei denen beide auf dem Server live waren */
+  raids: [number, number, number, number][];
+  /** Raids, die sich nicht anliegend legen ließen */
+  blocked: number;
+  /** Raids zwischen Spielern insgesamt (auch außerhalb des Servers) */
+  allRaids: number;
 }
 
 const swr = createSwrCache("preview/viewerTides", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 export function getViewerTides(): Promise<Tides | null> {
-  return swr("tides", 30 * 60_000, async () => {
+  return swr("tides2", 30 * 60_000, async () => {
     const db = await getDb();
-    const [rows, raids] = await Promise.all([
+    const [rows, raidRows] = await Promise.all([
       db.query<{ player: string; h: number; v: number }>(
         `SELECT player, floor(b / 12)::int AS h, sum(v) / 12 AS v FROM (
            SELECT player, floor(extract(epoch FROM at) / 300)::bigint AS b, avg(viewers) AS v FROM player_history
@@ -41,24 +61,113 @@ export function getViewerTides(): Promise<Tides | null> {
     if (!rows.rows.length) return null;
     const h0 = Math.min(...rows.rows.map((r) => r.h)), h1 = Math.max(...rows.rows.map((r) => r.h));
     const hours = h1 - h0 + 1;
-    const per = new Map<string, Float64Array>();
-    for (const r of rows.rows) (per.get(r.player) ?? per.set(r.player, new Float64Array(hours)).get(r.player)!)[r.h - h0] += Number(r.v);
-    const layers = [...per]
-      .map(([id, v]) => {
-        const s: number[] = [];
-        v.forEach((x, h) => {
-          if (x >= 0.5) s.push(h, Math.round(x));
-        });
-        return { id, total: Math.round(v.reduce((a, b) => a + b, 0)), s };
-      })
-      .filter((l) => l.s.length)
-      .sort((a, b) => b.total - a.total);
     const start = h0 * HOUR;
+    const per = new Map<string, Map<number, number>>();
+    for (const r of rows.rows) {
+      const v = Math.round(Number(r.v));
+      if (v > 0) (per.get(r.player) ?? per.set(r.player, new Map()).get(r.player)!).set(r.h - h0, v);
+    }
+    const raids = raidRows.rows.map((r) => ({ h: Math.floor((r.at.getTime() - start) / HOUR), t: r.at.getTime(), from: r.player, to: r.target, v: r.value ?? 0 }));
+    const raidOut = new Map<string, Set<number>>();
+    for (const r of raids) (raidOut.get(r.from) ?? raidOut.set(r.from, new Set()).get(r.from)!).add(r.h);
+
+    // Sitzungen: zusammenhängende Stunden, nach einem ausgehenden Raid neu
+    type Piece = { p: string; a: number; b: number };
+    const pieces: Piece[] = [];
+    const totals: Record<string, number> = {};
+    for (const [p, m] of per) {
+      const hs = [...m.keys()].sort((x, y) => x - y);
+      totals[p] = [...m.values()].reduce((x, y) => x + y, 0);
+      const out = raidOut.get(p) ?? new Set<number>();
+      let a = hs[0], b = hs[0];
+      for (const h of hs.slice(1)) {
+        if (h - b <= GAP_H && ![...out].some((r) => r >= b && r < h)) b = h;
+        else {
+          pieces.push({ p, a, b });
+          a = b = h;
+        }
+      }
+      pieces.push({ p, a, b });
+    }
+    const of = new Map<string, number[]>();
+    pieces.forEach((x, i) => (of.get(x.p) ?? of.set(x.p, []).get(x.p)!).push(i));
+    const val = (i: number, h: number) => (h >= pieces[i].a && h <= pieces[i].b ? (per.get(pieces[i].p)!.get(h) ?? 0) : 0);
+
+    // Raids den Sitzungen zuordnen (Raider: endet in dieser Stunde oder kurz davor; Ziel: läuft oder beginnt gleich)
+    const mapped: { h: number; t: number; a: number; b: number; v: number }[] = [];
+    for (const r of raids) {
+      const a = (of.get(r.from) ?? []).find((i) => pieces[i].a <= r.h && r.h <= pieces[i].b + 1);
+      const b = (of.get(r.to) ?? []).find((i) => pieces[i].a - 1 <= r.h && r.h <= pieces[i].b);
+      if (a !== undefined && b !== undefined && a !== b) mapped.push({ h: r.h, t: r.t, a, b, v: r.v });
+    }
+    // Wald: je Sitzung der erste ausgehende Raid (ohne Kreis)
+    const parent = new Map<number, number>();
+    const inc = new Map<number, { h: number; a: number }[]>();
+    for (const r of [...mapped].sort((x, y) => x.h - y.h)) {
+      if (parent.has(r.a)) continue;
+      let x: number | undefined = r.b, cyc = false;
+      while (x !== undefined) {
+        if (x === r.a) {
+          cyc = true;
+          break;
+        }
+        x = parent.get(x);
+      }
+      if (cyc) continue;
+      parent.set(r.a, r.b);
+      (inc.get(r.b) ?? inc.set(r.b, []).get(r.b)!).push({ h: r.h, a: r.a });
+    }
+    const weight = (list: number[]) => list.reduce((s, i) => s + (pieces[i].b - pieces[i].a + 1), 0);
+    const live = (list: number[], h: number) => list.reduce((n, i) => n + (val(i, h) > 0 ? 1 : 0), 0);
+    // Block einer Sitzung: [links außen … links innen, Sitzung, rechts innen … rechts außen]
+    const block = (b: number): number[] => {
+      const left: number[] = [], right: number[] = []; // jeweils von innen nach außen
+      for (const { h, a } of (inc.get(b) ?? []).sort((x, y) => x.h - y.h)) {
+        const sub = block(a);
+        let best: { cost: number; side: number[]; part: number[] } | null = null;
+        for (const side of [left, right])
+          for (const o of [sub, [...sub].reverse()]) {
+            const between = [...side, ...o.slice(0, o.indexOf(a))];
+            const cost = live(between, h) * 1e9 + weight(side);
+            if (!best || cost < best.cost) best = { cost, side, part: o };
+          }
+        best!.side.push(...best!.part);
+      }
+      return [...left.reverse(), b, ...right];
+    };
+    // Wurzeln von innen nach außen: nach Beginn, jeweils auf die leichtere Seite
+    const roots = pieces.map((_, i) => i).filter((i) => !parent.has(i)).sort((x, y) => pieces[x].a - pieces[y].a);
+    const up: number[][] = [], down: number[][] = [];
+    let su = 0, sd = 0;
+    for (const r of roots) {
+      const bl = block(r), w = bl.reduce((s, i) => s + [...Array(pieces[i].b - pieces[i].a + 1)].reduce((t, _, k) => t + val(i, pieces[i].a + k), 0), 0);
+      if (su <= sd) {
+        up.push(bl);
+        su += w;
+      } else {
+        down.push(bl);
+        sd += w;
+      }
+    }
+    const order = [...down.reverse(), ...up].flat();
+    const pos = new Map(order.map((i, k) => [i, k]));
+    let blocked = 0;
+    for (const r of mapped) {
+      const [lo, hi] = [Math.min(pos.get(r.a)!, pos.get(r.b)!), Math.max(pos.get(r.a)!, pos.get(r.b)!)];
+      for (let k = lo + 1; k < hi; k++)
+        if (val(order[k], r.h) > 0) {
+          blocked++;
+          break;
+        }
+    }
     return {
       start,
       hours,
-      layers,
-      raids: raids.rows.filter((r) => r.at.getTime() >= start).map((r) => [r.at.getTime(), r.player, r.target, r.value ?? 0] as [number, string, string, number]),
+      pieces: order.map((i) => ({ p: pieces[i].p, a: pieces[i].a, v: Array.from({ length: pieces[i].b - pieces[i].a + 1 }, (_, k) => val(i, pieces[i].a + k)) })),
+      totals,
+      raids: mapped.map((r) => [r.t, pos.get(r.a)!, pos.get(r.b)!, r.v] as [number, number, number, number]),
+      blocked,
+      allRaids: raids.length,
     };
   });
 }
