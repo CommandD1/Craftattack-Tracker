@@ -5,6 +5,7 @@ import { dayKey } from "../core/days";
 import { createSwrCache } from "../core/swrCache";
 import { extraStatSql } from "../players/playerStats";
 import { publicWorld } from "../world/worldMap";
+import { MINE } from "./buildSitesShared";
 
 /**
  * Baustellen-Karte (/vorschau/<key>/baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
@@ -22,11 +23,16 @@ export interface BuildSites {
   players: string[];
   /** je Eintrag 8 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, Spieler-Index, platziert, abgebaut, mittlere Höhe beim Abbau */
   cells: number[];
+  /** Blockarten (Schlüssel) und deutsche Namen */
+  blocks: string[];
+  blockNames: Record<string, string>;
+  /** je Eintrag 5 Zahlen: Dimension, Gebiet x, Gebiet z (MINE Blöcke), Blockart-Index, abgebaut (aus den Top 10) */
+  mineBlocks: number[];
   /** [insgesamt, davon mit Ort] */
   cover: { placed: [number, number]; broken: [number, number] };
 }
 
-const swr = createSwrCache("preview/buildSites2", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const swr = createSwrCache("preview/buildSites3", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 interface Track {
   t: number[];
@@ -115,5 +121,73 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
     const rp = Math.round(p), rb = Math.round(b);
     if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb, b > 0 ? Math.round(yb / b) : 0);
   }
-  return { days: sorted, players, cells, cover };
+  const { blocks, blockNames, mineBlocks } = await topBlocks(db, tracks, lower, t, x, z, dim);
+  return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks };
+}
+
+/** Abstand zweier Abfragen eines Online-Spielers (Top-10-Änderung stammt aus dieser Zeit davor) */
+const POLL_S = 400;
+/** Darunter nicht ausgeben (Blöcke je Blockart und Gebiet) */
+const MIN_BLOCKS = 10;
+
+/**
+ * Welche Blockarten wo abgebaut wurden: Die Top 10 „abgebaut“ jedes Spielers (player_top_history, seit 21.10.) steigen
+ * je Blockart; der Zuwachs wird wie oben auf die Positionen kurz davor verteilt. Nur Blockarten in den Top 10 des
+ * Spielers; rückt eine neu hinein, zählt nur der Teil über dem bisherigen Letzten der Liste.
+ */
+async function topBlocks(
+  db: Awaited<ReturnType<typeof getDb>>,
+  tracks: Map<string, Track>,
+  lower: (a: number[], v: number) => number,
+  t: Uint32Array,
+  x: Int32Array,
+  z: Int32Array,
+  dim: Uint8Array,
+) {
+  const [rows, names] = await Promise.all([
+    db.query<{ player: string; at: number; bb: Record<string, number> | null; anchor: boolean }>(
+      `SELECT player, extract(epoch FROM at)::int AS at, tops->'blocksBroken' AS bb, anchor FROM player_top_history
+        WHERE anchor OR tops ? 'blocksBroken' ORDER BY player, at`,
+    ),
+    db.query<{ k: string; n: string }>(
+      `SELECT DISTINCT e->>'key' AS k, e->>'name' AS n FROM players, jsonb_each(detail->'tops') l, jsonb_array_elements(l.value) e WHERE l.key = 'blocksBroken'`,
+    ),
+  ]);
+  const blocks: string[] = [];
+  const blockIdx = new Map<string, number>();
+  const acc = new Map<string, Map<number, number>>();
+  let player = "", prevAt = 0;
+  let cur = null as Record<string, number> | null;
+  for (const r of rows.rows) {
+    if (r.player !== player) [player, cur, prevAt] = [r.player, null, 0];
+    const next: Record<string, number> | null = r.anchor ? { ...(r.bb ?? {}) } : cur ? { ...cur, ...(r.bb ?? {}) } : null;
+    // nach einer Lücke (Tracker-Neustart, offline) ist unklar, wann der Zuwachs entstand
+    if (cur && next && r.bb && r.at - prevAt <= MAX_GAP_S) {
+      const vals = Object.values(cur), floor = vals.length >= 10 ? Math.min(...vals) : 0;
+      const tr = tracks.get(player);
+      const lo = tr ? lower(tr.t, Math.max(prevAt, r.at - POLL_S) - SLACK_S) : 0, hi = tr ? lower(tr.t, r.at + SLACK_S + 1) : 0;
+      if (tr && hi > lo)
+        for (const [b, n] of Object.entries(r.bb)) {
+          const d = n - (cur[b] ?? floor);
+          if (d <= 0) continue;
+          let bi = blockIdx.get(b);
+          if (bi === undefined) blockIdx.set(b, (bi = blocks.push(b) - 1));
+          const share = d / (hi - lo);
+          for (let j = lo; j < hi; j++) {
+            const i = tr.i[j];
+            const key = `${dim[i]},${Math.floor(x[i] / MINE)},${Math.floor(z[i] / MINE)}`;
+            const m = acc.get(key) ?? acc.set(key, new Map()).get(key)!;
+            m.set(bi, (m.get(bi) ?? 0) + share);
+          }
+        }
+    }
+    if (next) [cur, prevAt] = [next, r.at];
+  }
+  const mineBlocks: number[] = [];
+  for (const [key, m] of acc) {
+    const [dm, mx, mz] = key.split(",").map(Number);
+    for (const [bi, v] of m) if (v >= MIN_BLOCKS) mineBlocks.push(dm, mx, mz, bi, Math.round(v));
+  }
+  const blockNames = Object.fromEntries(names.rows.filter((r) => blockIdx.has(r.k)).map((r) => [r.k, r.n]));
+  return { blocks, blockNames, mineBlocks };
 }

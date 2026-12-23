@@ -6,3 +6,8 @@
 .bs-sites button:hover { border-color: var(--ink) }
 .bs-sites__who { font-size: 0.9rem }
 .bs-sites__when { font-size: 0.8rem; color: color-mix(in srgb, var(--ink) 65%, transparent) }
+.bs-sites__blocks { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; font-size: 0.85rem }
+.bs-sites__blocks > span { display: inline-flex; align-items: center; gap: 0.3rem }
+.bs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem }
+.bs-legend li { display: inline-flex; align-items: center; gap: 0.4rem }
+.bs-legend li::before { content: ""; width: 0.8rem; height: 0.8rem; background: var(--c) }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Move, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { grid, world, type View, type WorldTiles } from "@/app/weltkarte/worldDraw";
-import { MINE_RATIO } from "@/lib/preview/buildSitesShared";
+import { McIcon } from "@/components/McIcon";
+import { MINE, MINE_RATIO, RESOURCE } from "@/lib/preview/buildSitesShared";
 
 /** „Nur Abbau“: je Feld mindestens so viel abgebaut */
 const MINE_MIN = 150;
@@ -15,7 +16,7 @@ const MINE_MIN = 150;
  * Baustellen-Karte: Zellen (CELL Blöcke) nach platzierten bzw. abgebauten Blöcken, über der rekonstruierten Oberwelt.
  * Zeitregler: bis zu einem Tag aufsummiert oder nur dieser Tag; Abspielen lässt die Baustellen Tag für Tag wachsen.
  */
-export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string; kind?: string; days?: number; y?: number };
+export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string; kind?: string; days?: number; y?: number; blocks?: [string, string, number][] };
 
 const DIMS = [
   { key: "0", label: "Oberwelt" },
@@ -35,7 +36,7 @@ const SPAN = [
 const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
-export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
+export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.12 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -73,6 +74,17 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
   const shown = useMemo(() => sumCells(day, span === "day"), [sumCells, day, span]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“)
   const top = useMemo(() => Math.max(1, ...sumCells(days.length - 1, false).values()), [sumCells, days.length]);
+  const kindAt = useCallback((cx: number, cz: number) => kinds[`${dim},${Math.floor((cx * cell) / MINE)},${Math.floor((cz * cell) / MINE)}`] as number | undefined, [kinds, dim, cell]);
+  // Legende: Ressourcen, die in der Ansicht vorkommen
+  const legend = useMemo(() => {
+    if (what !== "m") return [];
+    const seen = new Set<number>();
+    for (const key of shown.keys()) {
+      const [cx, cz] = key.split(",").map(Number), k = kindAt(cx, cz);
+      if (k !== undefined) seen.add(k);
+    }
+    return [...seen].sort((a, b) => a - b);
+  }, [what, shown, kindAt]);
   const total = useMemo(() => [...shown.values()].reduce((a, b) => a + b, 0), [shown]);
 
   const repaintRef = useRef<() => void>(() => {});
@@ -104,7 +116,9 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
       const px = (cx * cell - v.x) * v.k + cw / 2, pz = (cz * cell - v.z) * v.k + ch / 2;
       if (px + s < 0 || pz + s < 0 || px > cw || pz > ch) continue;
       const f = Math.min(1, Math.log1p(val) / ref);
-      g.fillStyle = `hsl(${hue} 95% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`;
+      // „Nur Abbau“: Farbe nach Ressource (aus den Top 10), unbekannt grau
+      const rk = what === "m" ? kindAt(cx, cz) : undefined;
+      g.fillStyle = what === "m" ? `hsl(${rk === undefined ? 0 : RESOURCE[rk].hue} ${rk === undefined ? 0 : 85}% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})` : `hsl(${hue} 95% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`;
       g.fillRect(px, pz, s, s);
     }
     if (hover) {
@@ -207,6 +221,8 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
     });
   };
   const list = (what === "m" ? mines : sites).filter((s) => s.dim === Number(dim));
+  const here = sources.filter((x) => x.dim === Number(dim));
+  const lists: [string, Site[]][] = [...(what === "m" && here.length ? [["Fundorte je Ressource", here] as [string, Site[]]] : []), ...(list.length ? [[what === "m" ? "Abbaugebiete" : "Größte Baustellen", list] as [string, Site[]]] : [])];
 
   return (
     <div className="wm bs">
@@ -238,18 +254,28 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
       <div className="wm-map">
         <canvas ref={canvas} role="img" aria-label="Karte der Baustellen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(null)} />
         <p className="wm-read" aria-hidden="true">
-          {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${NOUN[what]}` : `${num(total)} Blöcke ${NOUN[what]}`}
+          {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${NOUN[what]}${what === "m" && kindAt(hover.x, hover.z) !== undefined ? ` · ${RESOURCE[kindAt(hover.x, hover.z)!].label}` : ""}` : `${num(total)} Blöcke ${NOUN[what]}`}
         </p>
       </div>
+      {legend.length > 0 && (
+        <ul className="bs-legend" aria-label="Ressourcen">
+          {legend.map((k) => (
+            <li key={k} style={{ "--c": `hsl(${RESOURCE[k].hue} 85% 55%)` } as CSSProperties}>
+              {RESOURCE[k].label}
+            </li>
+          ))}
+          <li style={{ "--c": "hsl(0 0% 55%)" } as CSSProperties}>unbekannt</li>
+        </ul>
+      )}
       <p className="wm-hints">
         <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
         <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
       </p>
-      {list.length > 0 && (
-        <div className="bs-sites">
-          <h3 className="t-3">{what === "m" ? "Abbaugebiete" : "Größte Baustellen"}</h3>
+      {lists.map(([title, items]) => (
+        <div className="bs-sites" key={title}>
+          <h3 className="t-3">{title}</h3>
           <ol>
-            {list.map((s) => (
+            {items.map((s) => (
               <li key={`${s.dim}:${s.x}:${s.z}`}>
                 <button type="button" onClick={() => goTo(s)} title="Auf der Karte zeigen">
                   {s.kind ? (
@@ -261,6 +287,15 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
                       <b>{num(s.placed)}</b> gebaut · {num(s.broken)} abgebaut
                     </span>
                   )}
+                  {s.blocks && s.blocks.length > 0 && (
+                    <span className="bs-sites__blocks">
+                      {s.blocks.map(([k, n, c]) => (
+                        <span key={k} title={`${n}: ${num(c)}`}>
+                          <McIcon k={k} name={n} size={18} /> {num(c)}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                   <span className="bs-sites__who">{s.who.map(([id]) => names[id] ?? id).join(", ")}</span>
                   <span className="bs-sites__when">
                     x {s.x}, z {s.z}{s.y !== undefined ? `, Höhe ${s.y}` : ""}{s.days ? ` · an ${s.days} ${s.days === 1 ? "Tag" : "Tagen"}` : ""} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
@@ -270,7 +305,7 @@ export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: {
             ))}
           </ol>
         </div>
-      )}
+      ))}
     </div>
   );
 }
