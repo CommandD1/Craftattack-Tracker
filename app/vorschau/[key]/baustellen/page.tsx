@@ -1,0 +1,128 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { Explain } from "@/components/Explain";
+import { Fig } from "@/components/Fig";
+import { PageHead } from "@/components/PageHead";
+import { PlayerMultiNav } from "@/components/PlayerMultiNav";
+import { Section } from "@/components/Section";
+import { PageSkeleton } from "@/components/Skeletons";
+import { loadTracker } from "@/lib/core/data";
+import { previewGate } from "@/lib/preview/preview";
+import { CELL, getBuildSites } from "@/lib/preview/buildSites";
+import { num } from "@/lib/ui/format";
+import { loadWorldTiles } from "@/lib/world/worldTiles";
+import { BuildMap, type Site } from "./BuildMap";
+import "@/app/weltkarte/weltkarte.css";
+import "./baustellen.css";
+
+export const metadata: Metadata = { title: "Baustellen-Karte" };
+
+/** Baustelle = Fläche SITE × SITE Blöcke */
+const SITE = 128;
+const SITES = 12;
+
+async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/baustellen">) {
+  const base = await previewGate(params);
+  const [data, { state }, sp, tiles] = await Promise.all([getBuildSites(), loadTracker(), searchParams, loadWorldTiles()]);
+  const name = (id: string) => state.players[id]?.name ?? id;
+  const chosen = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))] : [];
+  const head = (
+    <PageHead eyebrow="Vorschau" title="Baustellen-Karte">
+      <p className="lead">
+        Wo gebaut und abgebaut wird.{" "}
+        <Explain label="Wie das berechnet wird">
+          Der Zuwachs von „Blöcke platziert“ und „abgebaut“ (etwa alle 5 Minuten gemessen) wird auf die Positionen verteilt, an denen der Spieler in der Zeit stand. Die Positionen
+          stammen aus den Minimap-Koordinaten in den Streams, also nur, während jemand live war und die Koordinaten zu sehen waren. Raster 32 × 32 Blöcke.
+        </Explain>
+      </p>
+    </PageHead>
+  );
+  if (!data?.cells.length)
+    return (
+      <>
+        {head}
+        <Section tight>
+          <p>Noch keine Daten.</p>
+        </Section>
+      </>
+    );
+  const sel = chosen.filter((id) => data.players.includes(id));
+  const want = sel.length ? new Set(sel.map((id) => data.players.indexOf(id))) : null;
+
+  // Über die Spieler zusammenfassen: [Tag, Dimension, Zelle x, Zelle z, gebaut, abgebaut]
+  const agg = new Map<string, [number, number, number, number, number, number]>();
+  // Baustellen: Fläche je Dimension über die ganze Staffel, mit Spielern und Tagen
+  const area = new Map<string, { dim: number; ax: number; az: number; placed: number; broken: number; who: Map<number, number>; d0: number; d1: number; sx: number; sz: number; w: number }>();
+  const perPlayer = new Map<number, [number, number]>();
+  const c = data.cells;
+  for (let i = 0; i < c.length; i += 7) {
+    const [d, dm, cx, cz, pi, p, b] = [c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5], c[i + 6]];
+    if (want && !want.has(pi)) continue;
+    const k = `${d},${dm},${cx},${cz}`;
+    const e = agg.get(k) ?? agg.set(k, [d, dm, cx, cz, 0, 0]).get(k)!;
+    e[4] += p;
+    e[5] += b;
+    const ax = Math.floor((cx * CELL) / SITE), az = Math.floor((cz * CELL) / SITE), ak = `${dm},${ax},${az}`;
+    const a = area.get(ak) ?? area.set(ak, { dim: dm, ax, az, placed: 0, broken: 0, who: new Map(), d0: d, d1: d, sx: 0, sz: 0, w: 0 }).get(ak)!;
+    a.placed += p;
+    a.broken += b;
+    a.who.set(pi, (a.who.get(pi) ?? 0) + p + b / 10);
+    if (p) [a.d0, a.d1] = [Math.min(a.d0, d), Math.max(a.d1, d)];
+    a.sx += (cx * CELL + CELL / 2) * (p + 1);
+    a.sz += (cz * CELL + CELL / 2) * (p + 1);
+    a.w += p + 1;
+    const pp = perPlayer.get(pi) ?? perPlayer.set(pi, [0, 0]).get(pi)!;
+    pp[0] += p;
+    pp[1] += b;
+  }
+  const cells = [...agg.values()].flat();
+  const sites: Site[] = [...area.values()]
+    .filter((a) => a.placed > 0)
+    .sort((x, y) => y.placed - x.placed)
+    .slice(0, SITES * 3)
+    .map((a) => ({
+      x: Math.round(a.sx / a.w),
+      z: Math.round(a.sz / a.w),
+      dim: a.dim,
+      placed: Math.round(a.placed),
+      broken: Math.round(a.broken),
+      who: [...a.who].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([pi, v]) => [data.players[pi], Math.round(v)] as [string, number]),
+      from: data.days[a.d0],
+      to: data.days[a.d1],
+    }));
+  // je Dimension höchstens SITES
+  const shownSites = [0, 1, 2].flatMap((dm) => sites.filter((s) => s.dim === dm).slice(0, SITES));
+  const names = Object.fromEntries([...new Set(shownSites.flatMap((s) => s.who.map(([id]) => id)))].map((id) => [id, name(id)]));
+  const pick = data.players.map((id) => ({ id, name: name(id), uuid: state.players[id]?.uuid })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const sum = [...perPlayer.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
+  const pct = (x: [number, number]) => `${Math.round((x[1] / Math.max(1, x[0])) * 100)} %`;
+  const builder = [...perPlayer].sort((a, b) => b[1][0] - a[1][0])[0];
+
+  return (
+    <>
+      {head}
+      <Section tone="ink" tight>
+        <div className="pick-row">
+          <PlayerMultiNav players={pick} selected={sel} path={`${base}/baustellen`} />
+        </div>
+        <dl className="grid st-figs">
+          <Fig tone="white" label="Gebaut mit Ort" hint="Platzierte Blöcke, die einer Position zugeordnet werden konnten">{num(Math.round(sum[0]))}</Fig>
+          <Fig tone="white" label="Abgebaut mit Ort">{num(Math.round(sum[1]))}</Fig>
+          <Fig tone="white" label="Davon mit Ort" hint={`Anteil aller platzierten bzw. abgebauten Blöcke der Staffel (seit 20.10. bzw. 10.10.), für die es Koordinaten gibt`}>{`${pct(data.cover.placed)} / ${pct(data.cover.broken)}`}</Fig>
+          {builder && !sel.length && <Fig tone="white" label="Baut am meisten" hint="Mit Ort, also während Koordinaten im Stream zu sehen waren">{name(data.players[builder[0]])}</Fig>}
+        </dl>
+      </Section>
+      <Section tight>
+        <BuildMap cell={CELL} days={data.days} cells={cells} sites={shownSites} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, base: "/weltkarte/kachel" }} />
+      </Section>
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/vorschau/[key]/baustellen">) {
+  return (
+    <Suspense fallback={<PageSkeleton eyebrow="Vorschau" title="Baustellen-Karte" figs={4} />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}

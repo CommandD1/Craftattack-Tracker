@@ -1,0 +1,8 @@
+/* Baustellen-Karte (/vorschau/<key>/baustellen) */
+.bs-sites ol { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin: 8px 0 0; padding: 0; list-style: none; counter-reset: bs }
+.bs-sites li { counter-increment: bs }
+.bs-sites button { display: grid; gap: 2px; width: 100%; padding: 8px 10px 8px 38px; position: relative; text-align: left; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums }
+.bs-sites button::before { content: counter(bs); position: absolute; left: 10px; top: 8px; font-weight: 700; color: color-mix(in srgb, var(--ink) 55%, transparent) }
+.bs-sites button:hover { border-color: var(--ink) }
+.bs-sites__who { font-size: 0.9rem }
+.bs-sites__when { font-size: 0.8rem; color: color-mix(in srgb, var(--ink) 65%, transparent) }
