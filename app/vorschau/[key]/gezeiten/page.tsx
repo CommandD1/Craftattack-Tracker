@@ -22,7 +22,7 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
       <p className="lead">
         Wer wann wie viele Zuschauer auf den Server brachte.{" "}
         <Explain label="Wie das berechnet wird">
-          Gleichzeitige Zuschauer aller Streams, die auf dem Server live waren, als Stundenmittel. Jede Schicht ist eine Stream-Sitzung, bunt die 16 stärksten Streamer des
+          Gleichzeitige Zuschauer aller Streams, die auf dem Server live waren, je 5 Minuten. Jede Schicht ist eine Stream-Sitzung, bunt die 16 stärksten Streamer des
           gewählten Zeitraums, der Rest grau. Die Sitzungen liegen so, dass Raider und Ziel beim Raid aneinandergrenzen: Ein Raid ist ein Band mit Farbverlauf von der
           einen in die andere Schicht.
         </Explain>
@@ -41,10 +41,10 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
   const totals = data.totals;
   const names = Object.fromEntries(Object.keys(totals).map((id) => [id, state.players[id]?.name ?? id]));
   const total = Object.values(totals).reduce((x, y) => x + y, 0);
-  const perHour = new Float64Array(data.hours);
-  for (const pc of data.pieces) pc.v.forEach((v, i) => (perHour[pc.a + i] += v));
+  const perSlot = new Float64Array(data.slots);
+  for (const pc of data.pieces) pc.v.forEach((v, i) => (perSlot[pc.a + i] += v));
   let peak = 0, peakAt = 0;
-  perHour.forEach((s, h) => {
+  perSlot.forEach((s, h) => {
     if (s > peak) [peak, peakAt] = [s, h];
   });
   const best = Object.entries(totals).sort((x, y) => y[1] - x[1])[0];
@@ -56,13 +56,13 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
       <Section tone="ink" tight>
         <dl className="grid st-figs">
           <Fig tone="white" label="Zuschauerstunden" hint="Auf dem Server, alle Streams zusammen">{num(total)}</Fig>
-          <Fig tone="white" label="Stärkste Stunde" hint={peakFmt.format(data.start + peakAt * 3600_000)}>{num(Math.round(peak))}</Fig>
+          <Fig tone="white" label="Höchststand" hint={`Gleichzeitige Zuschauer (5-Minuten-Mittel), ${peakFmt.format(data.start + peakAt * data.slot)}`}>{num(Math.round(peak))}</Fig>
           <Fig tone="white" label="Meiste Zuschauer" hint={`${num(best[1])} Zuschauerstunden`}>{names[best[0]]}</Fig>
           <Fig tone="white" label="Raids als Übergang" hint={`Raider und Ziel beide live auf dem Server: ${num(data.raids.length)} der ${num(data.allRaids)} Raids zwischen Spielern; ${num(fit)} davon grenzen beim Raid lückenlos aneinander`}>{`${num(fit)} / ${num(data.raids.length)}`}</Fig>
         </dl>
       </Section>
       <Section tight>
-        <Tides start={data.start} hours={data.hours} pieces={data.pieces} totals={totals} names={names} raids={data.raids} />
+        <Tides start={data.start} slot={data.slot} slots={data.slots} pieces={data.pieces} totals={totals} names={names} raids={data.raids} />
       </Section>
     </>
   );
