@@ -7,7 +7,7 @@
 .tides__grid { stroke: rgb(255 255 255 / 0.08) }
 .tides__axis { fill: rgb(255 255 255 / 0.65); font: 11px ui-monospace, monospace }
 .tides__rule { stroke: #fff; stroke-width: 1; pointer-events: none }
-.tides__raid { fill: none; stroke: #fff; stroke-linecap: round }
+.tides__raid { stroke: rgb(255 255 255 / 0.55); stroke-width: 0.5 }
 .tides__tip { position: absolute; top: 8px; left: 8px; padding: 6px 10px; background: rgb(0 0 0 / 0.78); color: #fff; font-size: 0.85rem; pointer-events: none; font-variant-numeric: tabular-nums; max-width: calc(100% - 16px) }
 .tides__tip ul { margin: 4px 0 0; padding: 0; list-style: none }
 .tides__tip i, .tides__legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px }

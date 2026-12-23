@@ -3,22 +3,21 @@
 import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { Seg } from "@/components/Seg";
 import { num } from "@/lib/ui/format";
+import type { TidePiece } from "@/lib/preview/viewerTides";
 
 /**
- * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer je Streamer (Stundenmittel), symmetrisch um die Mitte.
- * Einzeln gezeigt werden die TOP stärksten Streamer des gewählten Ausschnitts (Farbe bleibt je Streamer gleich), der Rest
- * grau. Unten die ganze Staffel: ziehen wählt den Ausschnitt. Klick auf eine Schicht oder einen Namen hebt hervor.
- * Raids als Bögen von Schicht zu Schicht (die größten, sobald der Ausschnitt höchstens RAID_DAYS Tage umfasst).
+ * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer (Stundenmittel), symmetrisch um die Mitte. Jede
+ * Stream-Sitzung ist eine Schicht, angeordnet so, dass Raider und Ziel beim Raid aneinandergrenzen
+ * (lib/preview/viewerTides.ts); ein Raid ist dann ein Band mit Farbverlauf von der einen Schicht in die andere.
+ * Farbe je Streamer: die TOP stärksten des Ausschnitts bunt, der Rest grau. Unten die ganze Staffel: ziehen wählt
+ * den Ausschnitt. Klick auf eine Schicht oder einen Namen hebt den Streamer hervor.
  */
-export type TideLayer = { id: string; name: string; total: number; s: number[] };
-
 const W = 1200, H = 440, L = 8, R = 8, T = 10, B = 26, OV = 64;
 const HOUR = 3600_000;
 const TOP = 16;
 const RAID_DAYS = 8;
-const RAID_MAX = 40;
 const MAX_COLS = 600;
-const REST = -1;
+const GRAY = "hsl(250 8% 55%)";
 const VIEWS = [
   { key: "abs", label: "Zuschauer" },
   { key: "sqrt", label: "Gestaucht", hint: "Höhe nach der Wurzel der Zuschauer: ruhige Zeiten bleiben neben großen Spitzen sichtbar; Anteile je Stunde stimmen weiter" },
@@ -27,9 +26,9 @@ const VIEWS = [
 const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const whenFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const color = (rank: number) => (rank === REST ? "hsl(250 8% 55%)" : `hsl(${Math.round(rank * 137.5 + 260) % 360} 62% 56%)`);
+const hue = (rank: number) => `hsl(${Math.round(rank * 137.5 + 260) % 360} 62% 56%)`;
 
-export function Tides({ start, hours, layers, raids }: { start: number; hours: number; layers: TideLayer[]; raids: [number, string, string, number][] }) {
+export function Tides({ start, hours, pieces, totals, names, raids }: { start: number; hours: number; pieces: TidePiece[]; totals: Record<string, number>; names: Record<string, string>; raids: [number, number, number, number][] }) {
   const [view, setView] = useState<"abs" | "sqrt" | "rel">("sqrt");
   const [range, setRange] = useState<[number, number]>([0, hours]);
   const [focus, setFocus] = useState<string | null>(null);
@@ -39,99 +38,82 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
   const ov = useRef<SVGSVGElement>(null);
   const main = useRef<SVGSVGElement>(null);
 
-  // dicht je Streamer (Index = Rang über die ganze Staffel, bestimmt die Farbe)
-  const dense = useMemo(
-    () =>
-      layers.map((l) => {
-        const v = new Float32Array(hours);
-        for (let i = 0; i < l.s.length; i += 2) v[l.s[i]] = l.s[i + 1];
-        return v;
-      }),
-    [layers, hours],
-  );
+  // feste Farbe je Streamer (Rang über die ganze Staffel)
+  const rankOf = useMemo(() => new Map(Object.entries(totals).sort((p, q) => q[1] - p[1]).map(([id], i) => [id, i])), [totals]);
   const [a, b] = range;
   const span = b - a;
   const step = Math.max(1, Math.ceil(span / MAX_COLS));
   const cols = Math.ceil(span / step);
+  const colOf = (h: number) => Math.floor((h - a) / step);
 
-  // Schichten des Ausschnitts: die TOP stärksten einzeln, Rest zusammen; Werte je Spalte (Mittel über `step` Stunden)
-  const shown = useMemo(() => {
-    const sum = dense.map((v) => {
+  // Spalten je Sitzung (Mittel über `step` Stunden) und Summe je Spieler im Ausschnitt
+  const data = useMemo(() => {
+    const segs: { k: number; c0: number; v: Float64Array }[] = [];
+    const sum = new Map<string, number>();
+    pieces.forEach((pc, k) => {
+      const end = pc.a + pc.v.length;
+      if (end <= a || pc.a >= b) return;
+      const c0 = Math.max(0, colOf(Math.max(a, pc.a))), c1 = Math.min(cols - 1, colOf(Math.min(b, end) - 1));
+      const v = new Float64Array(c1 - c0 + 1);
       let s = 0;
-      for (let h = a; h < b; h++) s += v[h];
-      return s;
+      for (let h = Math.max(a, pc.a); h < Math.min(b, end); h++) {
+        const x = pc.v[h - pc.a];
+        v[colOf(h) - c0] += x / step;
+        s += x;
+      }
+      sum.set(pc.p, (sum.get(pc.p) ?? 0) + s);
+      segs.push({ k, c0, v });
     });
-    const pick = sum.map((s, i) => ({ i, s })).filter((x) => x.s > 0).sort((p, q) => q.s - p.s);
-    const top = pick.slice(0, TOP).map((x) => x.i);
-    const isTop = new Set(top);
-    const col = (pick1: (h: number) => number) => {
-      const out = new Float64Array(cols);
-      for (let c = 0; c < cols; c++) {
-        let s = 0, n = 0;
-        for (let h = a + c * step; h < Math.min(b, a + (c + 1) * step); h++) {
-          s += pick1(h);
-          n++;
-        }
-        out[c] = n ? s / n : 0;
-      }
-      return out;
-    };
-    const list = top.map((i) => ({ rank: i, id: layers[i].id, name: layers[i].name, total: sum[i], v: col((h) => dense[i][h]) }));
-    const others = pick.filter((x) => !isTop.has(x.i));
-    if (others.length) list.push({ rank: REST, id: "", name: `Andere (${others.length})`, total: others.reduce((p, x) => p + x.s, 0), v: col((h) => others.reduce((p, x) => p + dense[x.i][h], 0)) });
-    // Reihenfolge „von innen nach außen“: nach Beginn im Ausschnitt, jeweils auf die leichtere Seite
-    const onset = (v: Float64Array, tot: number) => {
-      let s = 0;
-      for (let c = 0; c < v.length; c++) if ((s += v[c]) >= tot * 0.1) return c;
-      return v.length;
-    };
-    const byOnset = list.map((l, k) => ({ k, o: l.id ? onset(l.v, l.v.reduce((p, x) => p + x, 0)) : -1, t: l.total })).sort((p, q) => p.o - q.o);
-    const up: number[] = [], down: number[] = [];
-    let su = 0, sd = 0;
-    for (const x of byOnset) {
-      if (su <= sd) {
-        up.push(x.k);
-        su += x.t;
-      } else {
-        down.push(x.k);
-        sd += x.t;
-      }
-    }
     const tot = new Float64Array(cols);
-    for (const l of list) for (let c = 0; c < cols; c++) tot[c] += l.v[c];
-    return { list, order: [...down.reverse(), ...up], tot };
-  }, [dense, layers, a, b, step, cols]);
+    for (const s of segs) s.v.forEach((x, i) => (tot[s.c0 + i] += x));
+    const top = new Set([...sum].sort((p, q) => q[1] - p[1]).slice(0, TOP).map(([id]) => id));
+    return { segs, sum, tot, top };
+    // colOf hängt nur von a und step ab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieces, a, b, step, cols]);
+  const { segs, sum, tot, top } = data;
+  const color = (id: string) => (top.has(id) ? hue(rankOf.get(id) ?? 0) : GRAY);
 
-  const { list, order, tot } = shown;
   const f = (v: number) => (view === "sqrt" ? Math.sqrt(v) : v);
   const maxTot = Math.max(1, ...tot);
   const x = (c: number) => L + (c / Math.max(1, cols - 1)) * (W - L - R);
   const mid = T + (H - T - B) / 2;
   const full = H - T - B;
-  // untere und obere Kante je Schicht und Spalte
+  // Kanten je Sitzung: eine Spalte davor und danach mit Höhe 0 (sauberer Anfang und Ende)
   const bands = useMemo(() => {
-    const lo = list.map(() => new Float64Array(cols)), hi = list.map(() => new Float64Array(cols));
-    const top = view === "rel" ? 1 : f(maxTot);
-    for (let c = 0; c < cols; c++) {
-      const t = tot[c], height = view === "rel" ? (t ? full : 0) : (f(t) / top) * full;
-      let y = view === "rel" ? H - B : mid + height / 2;
-      for (const k of order) {
-        const h = t ? (list[k].v[c] / t) * height : 0;
-        lo[k][c] = y;
-        hi[k][c] = y - h;
-        y -= h;
+    const topH = view === "rel" ? 1 : f(maxTot);
+    const height = (c: number) => (view === "rel" ? (tot[c] ? full : 0) : (f(tot[c]) / topH) * full);
+    const y = Float64Array.from({ length: cols }, (_, c) => (view === "rel" ? H - B : mid + height(c) / 2));
+    const k = (c: number) => (tot[c] ? height(c) / tot[c] : 0);
+    const out = new Map<number, { c0: number; lo: number[]; hi: number[] }>();
+    // Reihenfolge der Sitzungen = Reihenfolge in `pieces` (segs ist danach sortiert)
+    for (const s of segs) {
+      const c0 = Math.max(0, s.c0 - 1), c1 = Math.min(cols - 1, s.c0 + s.v.length);
+      const lo: number[] = [], hi: number[] = [];
+      for (let c = c0; c <= c1; c++) {
+        const v = c >= s.c0 && c < s.c0 + s.v.length ? s.v[c - s.c0] : 0;
+        lo.push(y[c]);
+        hi.push(y[c] - v * k(c));
+        y[c] -= v * k(c);
       }
+      out.set(s.k, { c0, lo, hi });
     }
-    return { lo, hi };
+    return out;
     // f hängt nur von `view` ab
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, order, tot, cols, view, maxTot, mid, full]);
+  }, [segs, tot, cols, view, maxTot, mid, full]);
   const path = (k: number) => {
-    const { lo, hi } = bands;
-    let d = `M${x(0).toFixed(1)},${hi[k][0].toFixed(1)}`;
-    for (let c = 1; c < cols; c++) d += `L${x(c).toFixed(1)},${hi[k][c].toFixed(1)}`;
-    for (let c = cols - 1; c >= 0; c--) d += `L${x(c).toFixed(1)},${lo[k][c].toFixed(1)}`;
+    const e = bands.get(k)!;
+    let d = `M${x(e.c0).toFixed(1)},${e.hi[0].toFixed(1)}`;
+    for (let i = 1; i < e.hi.length; i++) d += `L${x(e.c0 + i).toFixed(1)},${e.hi[i].toFixed(1)}`;
+    for (let i = e.lo.length - 1; i >= 0; i--) d += `L${x(e.c0 + i).toFixed(1)},${e.lo[i].toFixed(1)}`;
     return d + "Z";
+  };
+  const edge = (k: number, c: number) => {
+    const e = bands.get(k);
+    if (!e) return null;
+    const i = Math.max(0, Math.min(e.lo.length - 1, c - e.c0));
+    return { lo: e.lo[i], hi: e.hi[i] };
   };
 
   // Datumsachse (an Berliner Mitternacht, ungefähr UTC+1)
@@ -144,36 +126,50 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
     return out;
   }, [start, a, b, span, step]);
 
-  // Raids im Ausschnitt: die größten
-  const raidMarks = useMemo(() => {
+  // Raids: Band von der Raider-Schicht (letzte Spalte) in die Ziel-Schicht (nächste Spalte), Breite nach Zuschauern
+  const ribbons = useMemo(() => {
     if (!showRaids || span > RAID_DAYS * 24) return [];
-    const k = new Map(list.map((l, i) => [l.id, i]));
-    const rest = list.findIndex((l) => !l.id);
-    return raids
-      .filter(([t]) => t >= start + a * HOUR && t < start + b * HOUR)
-      .sort((p, q) => q[3] - p[3])
-      .slice(0, RAID_MAX)
-      .flatMap(([t, from, to, v]) => {
-        const c = Math.min(cols - 1, Math.round(((t - start) / HOUR - a) / step));
-        const fi = k.get(from) ?? rest, ti = k.get(to) ?? rest;
-        if (fi < 0 || ti < 0) return [];
-        const ymid = (i: number) => (bands.lo[i][c] + bands.hi[i][c]) / 2;
-        return [{ t, from, to, v, px: L + (c / Math.max(1, cols - 1)) * (W - L - R), y1: ymid(fi), y2: ymid(ti) }];
-      });
-  }, [showRaids, span, raids, start, a, b, step, cols, list, bands]);
-  const nameOf = useMemo(() => new Map(layers.map((l) => [l.id, l.name])), [layers]);
+    const perViewer = view === "rel" ? 0 : (f(maxTot) ? full / f(maxTot) : 0);
+    return raids.flatMap(([t, ia, ib, v], n) => {
+      const h = Math.floor((t - start) / HOUR);
+      if (h < a || h >= b) return [];
+      // Raider: letzte Spalte mit Zuschauern bis zum Raid; Ziel: erste Spalte danach mit Zuschauern
+      const thick = (k: number, c: number) => {
+        const e = edge(k, c);
+        return e && e.lo - e.hi > 0.5 ? e : null;
+      };
+      let ca = colOf(h);
+      if (!thick(ia, ca) && thick(ia, ca - 1)) ca--;
+      let cb = Math.min(cols - 1, ca + 1);
+      if (!thick(ib, cb) && thick(ib, ca)) cb = ca;
+      const ra = edge(ia, ca), rb = edge(ib, cb);
+      if (!ra || !rb) return [];
+      const xa = x(ca), xb = cb > ca ? x(cb) : xa + 6;
+      const bh = rb.lo - rb.hi;
+      const th = Math.max(1.5, Math.min(bh, view === "sqrt" ? Math.sqrt(v) * perViewer * 0.6 : v * perViewer || bh / 3));
+      // Raider liegt unter dem Ziel (weiter vorn in der Reihenfolge) → am unteren Rand des Ziels andocken
+      const below = ia < ib;
+      const [b1, b2] = below ? [rb.lo - th, rb.lo] : [rb.hi, rb.hi + th];
+      const mx = (xa + xb) / 2;
+      const d = `M${xa},${ra.hi} C${mx},${ra.hi} ${mx},${b1} ${xb},${b1} L${xb},${b2} C${mx},${b2} ${mx},${ra.lo} ${xa},${ra.lo} Z`;
+      return [{ n, t, v, d, xa, xb, from: pieces[ia].p, to: pieces[ib].p }];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showRaids, span, raids, start, a, b, cols, bands, view, maxTot, full, pieces]);
 
-  // Übersicht: Summe über die ganze Staffel
+  // Übersicht: Summe über die ganze Staffel (Wurzel)
   const overview = useMemo(() => {
+    const all = new Float64Array(hours);
+    for (const pc of pieces) pc.v.forEach((v, i) => (all[pc.a + i] += v));
     const n = Math.min(MAX_COLS, hours), st = Math.ceil(hours / n), sums: number[] = [];
     for (let c = 0; c * st < hours; c++) {
       let s = 0;
-      for (let h = c * st; h < Math.min(hours, (c + 1) * st); h++) for (const v of dense) s += v[h];
+      for (let h = c * st; h < Math.min(hours, (c + 1) * st); h++) s += all[h];
       sums.push(Math.sqrt(s / st));
     }
     const m = Math.max(1, ...sums), ox = (c: number) => L + (c / Math.max(1, sums.length - 1)) * (W - L - R);
     return `M${ox(0)},${OV} ${sums.map((v, c) => `L${ox(c).toFixed(1)},${(OV - (v / m) * (OV - 4)).toFixed(1)}`).join(" ")} L${ox(sums.length - 1)},${OV} Z`;
-  }, [dense, hours]);
+  }, [pieces, hours]);
   const hx = (h: number) => L + (h / hours) * (W - L - R);
   const hourAt = (e: PointerEvent<SVGSVGElement>) => {
     const r = ov.current!.getBoundingClientRect();
@@ -194,25 +190,24 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
     const c = Math.round(((((e.clientX - r.left) / r.width) * W - L) / (W - L - R)) * (cols - 1));
     setHover(c >= 0 && c < cols ? c : null);
   };
-  const hoverInfo =
-    hover !== null
-      ? {
-          when: whenFmt.format(start + (a + hover * step) * HOUR),
-          tot: tot[hover],
-          top: list
-            .map((l) => ({ l, v: l.v[hover] }))
-            .filter((p) => p.v >= 1)
-            .sort((p, q) => q.v - p.v)
-            .slice(0, 6),
-        }
-      : null;
+  const hoverInfo = useMemo(() => {
+    if (hover === null) return null;
+    const by = new Map<string, number>();
+    for (const s of segs) {
+      const v = s.v[hover - s.c0];
+      if (v) by.set(pieces[s.k].p, (by.get(pieces[s.k].p) ?? 0) + v);
+    }
+    return { when: whenFmt.format(start + (a + hover * step) * HOUR), tot: tot[hover], top: [...by].filter(([, v]) => v >= 1).sort((p, q) => q[1] - p[1]).slice(0, 6) };
+  }, [hover, segs, pieces, start, a, step, tot]);
   const presets: [string, [number, number]][] = [
     ["Ganze Staffel", [0, hours]],
     ["Erste Woche", [0, Math.min(hours, 7 * 24)]],
     ["Letzte 7 Tage", [Math.max(0, hours - 7 * 24), hours]],
   ];
-  const legend = [...list].sort((p, q) => (p.id ? 0 : 1) - (q.id ? 0 : 1) || q.total - p.total);
+  const legend = [...top].sort((p, q) => (sum.get(q) ?? 0) - (sum.get(p) ?? 0));
+  const others = sum.size - top.size;
   const dimmed = (id: string) => !!focus && focus !== id;
+  const name = (id: string) => names[id] ?? id;
 
   return (
     <div className="tides">
@@ -226,13 +221,21 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
           ))}
         </div>
         <div className="gb__seg" role="group" aria-label="Raids">
-          <button type="button" aria-pressed={showRaids} onClick={() => setShowRaids(!showRaids)} title={`Die ${RAID_MAX} größten Raids als Bögen, wenn höchstens ${RAID_DAYS} Tage gezeigt werden`}>
+          <button type="button" aria-pressed={showRaids} onClick={() => setShowRaids(!showRaids)} title={`Raids als Übergang von Schicht zu Schicht, wenn höchstens ${RAID_DAYS} Tage gezeigt werden`}>
             Raids
           </button>
         </div>
       </div>
       <div className="tides__main">
         <svg ref={main} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Zuschauer je Streamer über die Zeit" onPointerMove={onMainMove} onPointerLeave={() => setHover(null)}>
+          <defs>
+            {ribbons.map((r) => (
+              <linearGradient key={r.n} id={`rg${r.n}`} gradientUnits="userSpaceOnUse" x1={r.xa} x2={r.xb} y1={0} y2={0}>
+                <stop offset="0" stopColor={color(r.from)} />
+                <stop offset="1" stopColor={color(r.to)} />
+              </linearGradient>
+            ))}
+          </defs>
           {ticks.map((t) => (
             <g key={t.c}>
               <line className="tides__grid" x1={x(t.c)} x2={x(t.c)} y1={T} y2={H - B} />
@@ -241,14 +244,17 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
               </text>
             </g>
           ))}
-          {order.map((k) => (
-            <path key={list[k].id || "rest"} d={path(k)} fill={color(list[k].rank)} opacity={dimmed(list[k].id) ? 0.18 : 0.92} onClick={() => setFocus(focus === list[k].id || !list[k].id ? null : list[k].id)} className="tides__layer">
-              <title>{`${list[k].name}: ${num(Math.round(list[k].total))} Zuschauerstunden im Ausschnitt`}</title>
-            </path>
-          ))}
-          {raidMarks.map((r, k) => (
-            <path key={k} className="tides__raid" d={`M${r.px},${r.y1} Q${r.px + 36},${(r.y1 + r.y2) / 2} ${r.px},${r.y2}`} strokeWidth={Math.max(0.75, Math.min(4, Math.sqrt(r.v) / 40))} opacity={focus && focus !== r.from && focus !== r.to ? 0.12 : 0.75}>
-              <title>{`Raid ${nameOf.get(r.from) ?? r.from} → ${nameOf.get(r.to) ?? r.to} · ${num(r.v)} Zuschauer · ${whenFmt.format(r.t)}`}</title>
+          {segs.map((s) => {
+            const id = pieces[s.k].p;
+            return (
+              <path key={s.k} d={path(s.k)} fill={color(id)} opacity={dimmed(id) ? 0.18 : 0.92} onClick={() => setFocus(focus === id ? null : id)} className="tides__layer">
+                <title>{`${name(id)}: ${num(Math.round(sum.get(id) ?? 0))} Zuschauerstunden im Ausschnitt`}</title>
+              </path>
+            );
+          })}
+          {ribbons.map((r) => (
+            <path key={r.n} d={r.d} fill={`url(#rg${r.n})`} className="tides__raid" opacity={focus && focus !== r.from && focus !== r.to ? 0.15 : 1}>
+              <title>{`Raid ${name(r.from)} → ${name(r.to)} · ${num(r.v)} Zuschauer · ${whenFmt.format(r.t)}`}</title>
             </path>
           ))}
           {hover !== null && <line className="tides__rule" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} />}
@@ -262,9 +268,9 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
           <div className="tides__tip" aria-hidden="true">
             <b>{hoverInfo.when}</b> · {num(Math.round(hoverInfo.tot))} Zuschauer
             <ul>
-              {hoverInfo.top.map(({ l, v }) => (
-                <li key={l.id || "rest"}>
-                  <i style={{ background: color(l.rank) }} /> {l.name} {num(Math.round(v))}
+              {hoverInfo.top.map(([id, v]) => (
+                <li key={id}>
+                  <i style={{ background: color(id) }} /> {name(id)} {num(Math.round(v))}
                 </li>
               ))}
             </ul>
@@ -277,19 +283,20 @@ export function Tides({ start, hours, layers, raids }: { start: number; hours: n
       </svg>
       <p className="tides__hint muted">Unten ziehen wählt den Zeitraum · Klick auf eine Schicht hebt den Streamer hervor</p>
       <ul className="tides__legend">
-        {legend.map((l) => (
-          <li key={l.id || "rest"}>
-            {l.id ? (
-              <button type="button" aria-pressed={focus === l.id} onClick={() => setFocus(focus === l.id ? null : l.id)} title={`${num(Math.round(l.total))} Zuschauerstunden im Ausschnitt`}>
-                <i style={{ background: color(l.rank) }} /> {l.name}
-              </button>
-            ) : (
-              <span className="tides__other">
-                <i style={{ background: color(REST) }} /> {l.name}
-              </span>
-            )}
+        {legend.map((id) => (
+          <li key={id}>
+            <button type="button" aria-pressed={focus === id} onClick={() => setFocus(focus === id ? null : id)} title={`${num(Math.round(sum.get(id) ?? 0))} Zuschauerstunden im Ausschnitt`}>
+              <i style={{ background: color(id) }} /> {name(id)}
+            </button>
           </li>
         ))}
+        {others > 0 && (
+          <li>
+            <span className="tides__other">
+              <i style={{ background: GRAY }} /> Andere ({others})
+            </span>
+          </li>
+        )}
       </ul>
     </div>
   );

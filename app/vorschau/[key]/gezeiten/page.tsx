@@ -22,8 +22,9 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
       <p className="lead">
         Wer wann wie viele Zuschauer auf den Server brachte.{" "}
         <Explain label="Wie das berechnet wird">
-          Gleichzeitige Zuschauer aller Streams, die auf dem Server live waren, als Stundenmittel. Jede Schicht ist ein Streamer; einzeln die 16 stärksten des gewählten
-          Zeitraums, der Rest grau. Weiße Bögen sind die größten Raids zwischen Spielern.
+          Gleichzeitige Zuschauer aller Streams, die auf dem Server live waren, als Stundenmittel. Jede Schicht ist eine Stream-Sitzung, bunt die 16 stärksten Streamer des
+          gewählten Zeitraums, der Rest grau. Die Sitzungen liegen so, dass Raider und Ziel beim Raid aneinandergrenzen: Ein Raid ist ein Band mit Farbverlauf von der
+          einen in die andere Schicht.
         </Explain>
       </p>
     </PageHead>
@@ -37,18 +38,18 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
         </Section>
       </>
     );
-  const name = (id: string) => state.players[id]?.name ?? id;
-  const layers = data.layers.map((l) => ({ ...l, name: name(l.id) }));
-  const total = layers.reduce((a, l) => a + l.total, 0);
-  // Stunde mit den meisten Zuschauern
+  const totals = data.totals;
+  const names = Object.fromEntries(Object.keys(totals).map((id) => [id, state.players[id]?.name ?? id]));
+  const total = Object.values(totals).reduce((x, y) => x + y, 0);
   const perHour = new Float64Array(data.hours);
-  for (const l of layers) for (let i = 0; i < l.s.length; i += 2) perHour[l.s[i]] += l.s[i + 1];
+  for (const pc of data.pieces) pc.v.forEach((v, i) => (perHour[pc.a + i] += v));
   let peak = 0, peakAt = 0;
   perHour.forEach((s, h) => {
     if (s > peak) [peak, peakAt] = [s, h];
   });
+  const best = Object.entries(totals).sort((x, y) => y[1] - x[1])[0];
   const peakFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-  const raidsIn = data.raids.length;
+  const fit = data.raids.length - data.blocked;
   return (
     <>
       {head}
@@ -56,12 +57,12 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
         <dl className="grid st-figs">
           <Fig tone="white" label="Zuschauerstunden" hint="Auf dem Server, alle Streams zusammen">{num(total)}</Fig>
           <Fig tone="white" label="Stärkste Stunde" hint={peakFmt.format(data.start + peakAt * 3600_000)}>{num(Math.round(peak))}</Fig>
-          <Fig tone="white" label="Größte Schicht" hint={`${num(layers[0].total)} Zuschauerstunden`}>{layers[0].name}</Fig>
-          <Fig tone="white" label="Raids zwischen Spielern">{num(raidsIn)}</Fig>
+          <Fig tone="white" label="Meiste Zuschauer" hint={`${num(best[1])} Zuschauerstunden`}>{names[best[0]]}</Fig>
+          <Fig tone="white" label="Raids als Übergang" hint={`Raider und Ziel beide live auf dem Server: ${num(data.raids.length)} der ${num(data.allRaids)} Raids zwischen Spielern; ${num(fit)} davon grenzen beim Raid lückenlos aneinander`}>{`${num(fit)} / ${num(data.raids.length)}`}</Fig>
         </dl>
       </Section>
       <Section tight>
-        <Tides start={data.start} hours={data.hours} layers={layers} raids={data.raids} />
+        <Tides start={data.start} hours={data.hours} pieces={data.pieces} totals={totals} names={names} raids={data.raids} />
       </Section>
     </>
   );
