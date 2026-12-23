@@ -1,0 +1,21 @@
+/* Zuschauer-Gezeiten (/vorschau/<key>/gezeiten) */
+.tides { display: grid; gap: 10px; min-width: 0 }
+.tides__bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.tides__main { position: relative; background: #14111c; box-shadow: var(--outline); margin: 4px }
+.tides__main svg { display: block; width: 100%; height: auto; touch-action: pan-y }
+.tides__layer { cursor: pointer; transition: opacity 0.15s }
+.tides__grid { stroke: rgb(255 255 255 / 0.08) }
+.tides__axis { fill: rgb(255 255 255 / 0.65); font: 11px ui-monospace, monospace }
+.tides__rule { stroke: #fff; stroke-width: 1; pointer-events: none }
+.tides__raid { fill: none; stroke: #fff; stroke-linecap: round }
+.tides__tip { position: absolute; top: 8px; left: 8px; padding: 6px 10px; background: rgb(0 0 0 / 0.78); color: #fff; font-size: 0.85rem; pointer-events: none; font-variant-numeric: tabular-nums; max-width: calc(100% - 16px) }
+.tides__tip ul { margin: 4px 0 0; padding: 0; list-style: none }
+.tides__tip i, .tides__legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px }
+.tides__ov { display: block; width: 100%; height: 64px; margin: 0 4px; width: calc(100% - 8px); background: var(--white); box-shadow: var(--outline); cursor: ew-resize; touch-action: none }
+.tides__ovarea { fill: color-mix(in srgb, var(--ink) 55%, transparent) }
+.tides__brush { fill: rgb(140 90 255 / 0.25); stroke: var(--ink); stroke-width: 2 }
+.tides__hint { margin: 0; font-size: 0.85rem }
+.tides__legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none }
+.tides__legend button, .tides__other { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); color: var(--ink); font-size: 0.85rem; cursor: pointer }
+.tides__legend button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.tides__other { cursor: default }

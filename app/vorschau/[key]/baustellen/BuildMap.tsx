@@ -1,0 +1,259 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
+import { Move, ZoomIn } from "lucide-react";
+import { Seg } from "@/components/Seg";
+import { dayDmFmt } from "@/lib/ui/dateFormats";
+import { num } from "@/lib/ui/format";
+import { grid, world, type View, type WorldTiles } from "@/app/weltkarte/worldDraw";
+
+/**
+ * Baustellen-Karte: Zellen (CELL Blöcke) nach platzierten bzw. abgebauten Blöcken, über der rekonstruierten Oberwelt.
+ * Zeitregler: bis zu einem Tag aufsummiert oder nur dieser Tag; Abspielen lässt die Baustellen Tag für Tag wachsen.
+ */
+export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string };
+
+const DIMS = [
+  { key: "0", label: "Oberwelt" },
+  { key: "1", label: "Nether" },
+  { key: "2", label: "End" },
+] as const;
+const WHAT = [
+  { key: "p", label: "Gebaut", hint: "Platzierte Blöcke" },
+  { key: "b", label: "Abgebaut", hint: "Abgebaute Blöcke" },
+] as const;
+const SPAN = [
+  { key: "sum", label: "Bis zum Tag", hint: "Alles bis zum gewählten Tag" },
+  { key: "day", label: "Nur der Tag" },
+] as const;
+const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
+const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
+
+export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View>({ x: 0, z: 0, k: 0.12 });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(false);
+  const frame = useRef(0);
+  const [dim, setDim] = useState<"0" | "1" | "2">("0");
+  const [what, setWhat] = useState<"p" | "b">("p");
+  const [span, setSpan] = useState<"sum" | "day">("sum");
+  const [day, setDay] = useState(days.length - 1);
+  const [playing, setPlaying] = useState(false);
+  const [showWorld, setShowWorld] = useState(true);
+  const [hover, setHover] = useState<{ x: number; z: number; v: number } | null>(null);
+  const tiles = useMemo<WorldTiles | null>(() => (w && (w.one.length || w.eight.length) ? { one: new Set(w.one), eight: new Set(w.eight), href: (l, x, z) => `${w.base}/${l}_${x}_${z}` } : null), [w]);
+
+  // Zellen der Ansicht: Schlüssel "cx,cz" → Summe
+  const shown = useMemo(() => {
+    const m = new Map<string, number>(), d = Number(dim), k = what === "p" ? 4 : 5;
+    for (let i = 0; i < cells.length; i += 6) {
+      if (cells[i + 1] !== d || cells[i] > day || (span === "day" && cells[i] !== day)) continue;
+      const v = cells[i + k];
+      if (!v) continue;
+      const key = `${cells[i + 2]},${cells[i + 3]}`;
+      m.set(key, (m.get(key) ?? 0) + v);
+    }
+    return m;
+  }, [cells, dim, what, span, day]);
+  // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“)
+  const top = useMemo(() => {
+    const m = new Map<string, number>(), d = Number(dim), k = what === "p" ? 4 : 5;
+    for (let i = 0; i < cells.length; i += 6) if (cells[i + 1] === d) m.set(`${cells[i + 2]},${cells[i + 3]}`, (m.get(`${cells[i + 2]},${cells[i + 3]}`) ?? 0) + cells[i + k]);
+    return Math.max(1, ...m.values());
+  }, [cells, dim, what]);
+  const total = useMemo(() => [...shown.values()].reduce((a, b) => a + b, 0), [shown]);
+
+  const repaintRef = useRef<() => void>(() => {});
+  const repaint = useCallback(() => {
+    if (!frame.current) frame.current = requestAnimationFrame(() => repaintRef.current());
+  }, []);
+  const paint = useEffectEvent(() => {
+    frame.current = 0;
+    const c = canvas.current;
+    if (!c) return;
+    const r = window.devicePixelRatio || 1, cw = c.clientWidth, ch = c.clientHeight;
+    if (c.width !== Math.round(cw * r) || c.height !== Math.round(ch * r)) [c.width, c.height] = [Math.round(cw * r), Math.round(ch * r)];
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    g.fillStyle = "#14111c";
+    g.fillRect(0, 0, cw, ch);
+    const v = view.current;
+    if (tiles && showWorld && dim === "0") {
+      world(g, tiles, v, cw, ch, repaint);
+      g.fillStyle = "rgb(20 17 28 / 0.45)";
+      g.fillRect(0, 0, cw, ch);
+    }
+    // nah dran durchsichtiger, damit die Landschaft darunter erkennbar bleibt
+    const fade = v.k >= 1 ? 0.55 : v.k >= 0.4 ? 0.8 : 1;
+    const s = Math.max(1.5, cell * v.k), hue = what === "p" ? 38 : 190, ref = Math.log1p(span === "day" ? top / 8 : top);
+    for (const [key, val] of shown) {
+      const [cx, cz] = key.split(",").map(Number);
+      const px = (cx * cell - v.x) * v.k + cw / 2, pz = (cz * cell - v.z) * v.k + ch / 2;
+      if (px + s < 0 || pz + s < 0 || px > cw || pz > ch) continue;
+      const f = Math.min(1, Math.log1p(val) / ref);
+      g.fillStyle = `hsl(${hue} 95% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`;
+      g.fillRect(px, pz, s, s);
+    }
+    if (hover) {
+      g.strokeStyle = "#fff";
+      g.lineWidth = 2;
+      g.strokeRect((hover.x * cell - v.x) * v.k + cw / 2, (hover.z * cell - v.z) * v.k + ch / 2, s, s);
+    }
+    grid(g, v, cw, ch);
+  });
+  useEffect(() => {
+    repaintRef.current = () => paint();
+  }, []);
+  useEffect(repaint, [shown, hover, showWorld, dim, repaint]);
+
+  // Startansicht: Mitte der größten Baustellen der Dimension
+  useEffect(() => {
+    const c = canvas.current;
+    const list = sites.filter((x) => x.dim === Number(dim)).slice(0, 6);
+    if (c && list.length) {
+      const xs = list.map((x) => x.x), zs = list.map((x) => x.z);
+      const wide = Math.max(600, Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) * 1.3;
+      view.current = { x: (Math.max(...xs) + Math.min(...xs)) / 2, z: (Math.max(...zs) + Math.min(...zs)) / 2, k: clampK(Math.min(c.clientWidth, c.clientHeight) / wide) };
+    }
+    repaint();
+  }, [dim, sites, repaint]);
+
+  const zoom = useCallback(
+    (f: number, px?: number, py?: number) => {
+      const c = canvas.current;
+      if (!c) return;
+      const v = view.current, dx = (px ?? c.clientWidth / 2) - c.clientWidth / 2, dy = (py ?? c.clientHeight / 2) - c.clientHeight / 2;
+      const k = clampK(v.k * f);
+      view.current = { x: v.x + dx / v.k - dx / k, z: v.z + dy / v.k - dy / k, k };
+      repaint();
+    },
+    [repaint],
+  );
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoom(Math.exp(-e.deltaY * 0.004), e.offsetX, e.offsetY);
+    };
+    c.addEventListener("wheel", wheel, { passive: false });
+    const size = new ResizeObserver(repaint);
+    size.observe(c);
+    return () => {
+      c.removeEventListener("wheel", wheel);
+      size.disconnect();
+    };
+  }, [repaint, zoom]);
+
+  // Abspielen: ein Tag je 0,6 s
+  const step = useEffectEvent(() => {
+    if (day >= days.length - 1) setPlaying(false);
+    else setDay(day + 1);
+  });
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => step(), 600);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  const at = (e: PointerEvent<HTMLCanvasElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - b.left, y: e.clientY - b.top };
+  };
+  const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!pointers.current.size) moved.current = false;
+    pointers.current.set(e.pointerId, at(e));
+  };
+  const onMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const p = at(e), old = pointers.current.get(e.pointerId), c = e.currentTarget, v = view.current;
+    if (!old) {
+      const bx = Math.floor((v.x + (p.x - c.clientWidth / 2) / v.k) / cell), bz = Math.floor((v.z + (p.y - c.clientHeight / 2) / v.k) / cell);
+      const val = shown.get(`${bx},${bz}`) ?? 0;
+      setHover(val ? { x: bx, z: bz, v: val } : null);
+      return;
+    }
+    if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
+    moved.current = true;
+    const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const a = Math.hypot(old.x - other.x, old.y - other.y), b = Math.hypot(p.x - other.x, p.y - other.y);
+      view.current = { ...v, x: v.x - (p.x - old.x) / 2 / v.k, z: v.z - (p.y - old.y) / 2 / v.k };
+      if (a > 0) zoom(b / a, (p.x + other.x) / 2, (p.y + other.y) / 2);
+    } else view.current = { ...v, x: v.x - (p.x - old.x) / v.k, z: v.z - (p.y - old.y) / v.k };
+    pointers.current.set(e.pointerId, p);
+    repaint();
+  };
+  const onUp = (e: PointerEvent<HTMLCanvasElement>) => void pointers.current.delete(e.pointerId);
+  const goTo = (s: Site) => {
+    setDim(String(s.dim) as "0" | "1" | "2");
+    requestAnimationFrame(() => {
+      view.current = { x: s.x, z: s.z, k: 1.5 };
+      repaint();
+    });
+  };
+  const list = sites.filter((s) => s.dim === Number(dim));
+
+  return (
+    <div className="wm bs">
+      <div className="wm-bar">
+        <Seg label="Was" caption="Was" items={WHAT} value={what} onPick={setWhat} />
+        <Seg label="Dimension" caption="Dimension" items={DIMS} value={dim} onPick={(k) => { setDim(k); setHover(null); }} />
+        <div className="gb__seg" role="group" aria-label="Zoom">
+          <button type="button" aria-label="Kleiner" onClick={() => zoom(1 / 1.6)}>−</button>
+          <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
+        </div>
+        {tiles && dim === "0" && (
+          <div className="gb__seg" role="group" aria-label="Hintergrund">
+            <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)}>Landschaft</button>
+          </div>
+        )}
+      </div>
+      <div className="wm-lapse">
+        <div className="gb__seg">
+          <button type="button" aria-pressed={playing} onClick={() => { if (!playing && day >= days.length - 1) setDay(0); setPlaying(!playing); }}>
+            {playing ? "Pause" : "▶ Abspielen"}
+          </button>
+        </div>
+        <Seg label="Zeitraum" items={SPAN} value={span} onPick={setSpan} />
+        <label className="wm-lapse__time">
+          <b>{span === "sum" ? `bis ${dayLabel(days[day])}` : dayLabel(days[day])}</b>
+          <input type="range" min={0} max={days.length - 1} value={day} onChange={(e) => { setPlaying(false); setDay(Number(e.target.value)); }} />
+        </label>
+      </div>
+      <div className="wm-map">
+        <canvas ref={canvas} role="img" aria-label="Karte der Baustellen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(null)} />
+        <p className="wm-read" aria-hidden="true">
+          {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${what === "p" ? "gebaut" : "abgebaut"}` : `${num(total)} Blöcke ${what === "p" ? "gebaut" : "abgebaut"}`}
+        </p>
+      </div>
+      <p className="wm-hints">
+        <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
+        <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
+      </p>
+      {list.length > 0 && (
+        <div className="bs-sites">
+          <h3 className="t-3">Größte Baustellen</h3>
+          <ol>
+            {list.map((s) => (
+              <li key={`${s.dim}:${s.x}:${s.z}`}>
+                <button type="button" onClick={() => goTo(s)} title="Auf der Karte zeigen">
+                  <span>
+                    <b>{num(s.placed)}</b> gebaut · {num(s.broken)} abgebaut
+                  </span>
+                  <span className="bs-sites__who">{s.who.map(([id]) => names[id] ?? id).join(", ")}</span>
+                  <span className="bs-sites__when">
+                    x {s.x}, z {s.z} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}

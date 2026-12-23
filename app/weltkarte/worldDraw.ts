@@ -173,7 +173,7 @@ function heat(g: CanvasRenderingContext2D, p: Points, s: Scene, v: View, w: numb
   g.drawImage(tmp, 0, 0, W * CELL, H * CELL);
 }
 
-function grid(g: CanvasRenderingContext2D, v: View, w: number, h: number) {
+export function grid(g: CanvasRenderingContext2D, v: View, w: number, h: number) {
   const step = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000].find((n) => n * v.k >= 70) ?? 50_000;
   g.font = "11px ui-monospace, monospace";
   g.lineWidth = 1;
@@ -243,7 +243,7 @@ function tileImage(src: string, onLoad: () => void): HTMLImageElement | null {
   }
   return im.complete && im.naturalWidth ? im : null;
 }
-function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: number, h: number, redraw: () => void) {
+export function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: number, h: number, redraw: () => void) {
   // Unter 1 Bildpunkt je 2 Blöcke reicht die Übersicht
   const level: 1 | 8 = v.k < 0.5 && t.eight.size ? 8 : 1;
   const span = TILE * level, have = level === 8 ? t.eight : t.one;
