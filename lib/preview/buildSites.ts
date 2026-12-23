@@ -20,13 +20,13 @@ const SLACK_S = 60;
 export interface BuildSites {
   days: string[];
   players: string[];
-  /** je Eintrag 7 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, Spieler-Index, platziert, abgebaut */
+  /** je Eintrag 8 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, Spieler-Index, platziert, abgebaut, mittlere Höhe beim Abbau */
   cells: number[];
   /** [insgesamt, davon mit Ort] */
   cover: { placed: [number, number]; broken: [number, number] };
 }
 
-const swr = createSwrCache("preview/buildSites", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const swr = createSwrCache("preview/buildSites2", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 interface Track {
   t: number[];
@@ -42,7 +42,7 @@ export async function getBuildSites(): Promise<BuildSites | null> {
 async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>): Promise<BuildSites> {
   const n = w.index.n;
   const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
-  const t = new Uint32Array(ab, 0, n), x = new Int32Array(ab, 4 * n, n), z = new Int32Array(ab, 8 * n, n);
+  const t = new Uint32Array(ab, 0, n), x = new Int32Array(ab, 4 * n, n), z = new Int32Array(ab, 8 * n, n), y = new Int16Array(ab, 12 * n, n);
   const pl = new Uint8Array(ab, 16 * n, n), dim = new Uint8Array(ab, 17 * n, n);
   const ids = w.index.players.map((p) => p.id);
   const tracks = new Map<string, Track>();
@@ -69,7 +69,8 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   const dayIdx = new Map<string, number>();
   const players: string[] = [];
   const playerIdx = new Map<string, number>();
-  const acc = new Map<string, [number, number]>();
+  // [platziert, abgebaut, Höhe × abgebaut]
+  const acc = new Map<string, [number, number, number]>();
   const cover = { placed: [0, 0] as [number, number], broken: [0, 0] as [number, number] };
   const lower = (a: number[], v: number) => {
     let lo = 0, hi = a.length;
@@ -97,8 +98,9 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
         let di = dayIdx.get(day);
         if (di === undefined) dayIdx.set(day, (di = days.push(day) - 1));
         const key = `${di},${dim[i]},${Math.floor(x[i] / CELL)},${Math.floor(z[i] / CELL)},${pi}`;
-        const v = acc.get(key) ?? acc.set(key, [0, 0]).get(key)!;
+        const v = acc.get(key) ?? acc.set(key, [0, 0, 0]).get(key)!;
         v[k] += share;
+        if (k === 1) v[2] += share * y[i];
       }
     }
   };
@@ -108,10 +110,10 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   const sorted = [...days].sort();
   const remap = days.map((d) => sorted.indexOf(d));
   const cells: number[] = [];
-  for (const [key, [p, b]] of acc) {
+  for (const [key, [p, b, yb]] of acc) {
     const [di, dm, cx, cz, pi] = key.split(",").map(Number);
     const rp = Math.round(p), rb = Math.round(b);
-    if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb);
+    if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb, b > 0 ? Math.round(yb / b) : 0);
   }
   return { days: sorted, players, cells, cover };
 }

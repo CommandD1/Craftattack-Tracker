@@ -6,12 +6,16 @@ import { Seg } from "@/components/Seg";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { grid, world, type View, type WorldTiles } from "@/app/weltkarte/worldDraw";
+import { MINE_RATIO } from "@/lib/preview/buildSitesShared";
+
+/** „Nur Abbau“: je Feld mindestens so viel abgebaut */
+const MINE_MIN = 150;
 
 /**
  * Baustellen-Karte: Zellen (CELL Blöcke) nach platzierten bzw. abgebauten Blöcken, über der rekonstruierten Oberwelt.
  * Zeitregler: bis zu einem Tag aufsummiert oder nur dieser Tag; Abspielen lässt die Baustellen Tag für Tag wachsen.
  */
-export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string };
+export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string; kind?: string; days?: number; y?: number };
 
 const DIMS = [
   { key: "0", label: "Oberwelt" },
@@ -21,7 +25,9 @@ const DIMS = [
 const WHAT = [
   { key: "p", label: "Gebaut", hint: "Platzierte Blöcke" },
   { key: "b", label: "Abgebaut", hint: "Abgebaute Blöcke" },
+  { key: "m", label: "Nur Abbau", hint: `Felder, in denen fast nur abgebaut wird (gebaut höchstens ${MINE_RATIO * 100} %): Farmen und Rohstoffe` },
 ] as const;
+const NOUN = { p: "gebaut", b: "abgebaut", m: "abgebaut, kaum gebaut" } as const;
 const SPAN = [
   { key: "sum", label: "Bis zum Tag", hint: "Alles bis zum gewählten Tag" },
   { key: "day", label: "Nur der Tag" },
@@ -29,14 +35,14 @@ const SPAN = [
 const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
-export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
+export function BuildMap({ cell, days, cells, sites, mines, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.12 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
   const frame = useRef(0);
   const [dim, setDim] = useState<"0" | "1" | "2">("0");
-  const [what, setWhat] = useState<"p" | "b">("p");
+  const [what, setWhat] = useState<"p" | "b" | "m">("p");
   const [span, setSpan] = useState<"sum" | "day">("sum");
   const [day, setDay] = useState(days.length - 1);
   const [playing, setPlaying] = useState(false);
@@ -44,24 +50,29 @@ export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: 
   const [hover, setHover] = useState<{ x: number; z: number; v: number } | null>(null);
   const tiles = useMemo<WorldTiles | null>(() => (w && (w.one.length || w.eight.length) ? { one: new Set(w.one), eight: new Set(w.eight), href: (l, x, z) => `${w.base}/${l}_${x}_${z}` } : null), [w]);
 
-  // Zellen der Ansicht: Schlüssel "cx,cz" → Summe
-  const shown = useMemo(() => {
-    const m = new Map<string, number>(), d = Number(dim), k = what === "p" ? 4 : 5;
-    for (let i = 0; i < cells.length; i += 6) {
-      if (cells[i + 1] !== d || cells[i] > day || (span === "day" && cells[i] !== day)) continue;
-      const v = cells[i + k];
-      if (!v) continue;
-      const key = `${cells[i + 2]},${cells[i + 3]}`;
-      m.set(key, (m.get(key) ?? 0) + v);
-    }
-    return m;
-  }, [cells, dim, what, span, day]);
+  // Zellen der Ansicht: Schlüssel "cx,cz" → Wert (gebaut, abgebaut oder bei „Nur Abbau“ abgebaut, wo kaum gebaut wurde)
+  const sumCells = useCallback(
+    (upTo: number, only: boolean) => {
+      const m = new Map<string, [number, number]>(), d = Number(dim);
+      for (let i = 0; i < cells.length; i += 6) {
+        if (cells[i + 1] !== d || cells[i] > upTo || (only && cells[i] !== upTo)) continue;
+        const key = `${cells[i + 2]},${cells[i + 3]}`;
+        const e = m.get(key) ?? m.set(key, [0, 0]).get(key)!;
+        e[0] += cells[i + 4];
+        e[1] += cells[i + 5];
+      }
+      const out = new Map<string, number>();
+      for (const [key, [p, b]] of m) {
+        const v = what === "p" ? p : what === "b" ? b : b >= MINE_MIN && p <= b * MINE_RATIO ? b : 0;
+        if (v) out.set(key, v);
+      }
+      return out;
+    },
+    [cells, dim, what],
+  );
+  const shown = useMemo(() => sumCells(day, span === "day"), [sumCells, day, span]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“)
-  const top = useMemo(() => {
-    const m = new Map<string, number>(), d = Number(dim), k = what === "p" ? 4 : 5;
-    for (let i = 0; i < cells.length; i += 6) if (cells[i + 1] === d) m.set(`${cells[i + 2]},${cells[i + 3]}`, (m.get(`${cells[i + 2]},${cells[i + 3]}`) ?? 0) + cells[i + k]);
-    return Math.max(1, ...m.values());
-  }, [cells, dim, what]);
+  const top = useMemo(() => Math.max(1, ...sumCells(days.length - 1, false).values()), [sumCells, days.length]);
   const total = useMemo(() => [...shown.values()].reduce((a, b) => a + b, 0), [shown]);
 
   const repaintRef = useRef<() => void>(() => {});
@@ -87,7 +98,7 @@ export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: 
     }
     // nah dran durchsichtiger, damit die Landschaft darunter erkennbar bleibt
     const fade = v.k >= 1 ? 0.55 : v.k >= 0.4 ? 0.8 : 1;
-    const s = Math.max(1.5, cell * v.k), hue = what === "p" ? 38 : 190, ref = Math.log1p(span === "day" ? top / 8 : top);
+    const s = Math.max(1.5, cell * v.k), hue = what === "p" ? 38 : what === "b" ? 190 : 0, ref = Math.log1p(span === "day" ? top / 8 : top);
     for (const [key, val] of shown) {
       const [cx, cz] = key.split(",").map(Number);
       const px = (cx * cell - v.x) * v.k + cw / 2, pz = (cz * cell - v.z) * v.k + ch / 2;
@@ -195,7 +206,7 @@ export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: 
       repaint();
     });
   };
-  const list = sites.filter((s) => s.dim === Number(dim));
+  const list = (what === "m" ? mines : sites).filter((s) => s.dim === Number(dim));
 
   return (
     <div className="wm bs">
@@ -227,7 +238,7 @@ export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: 
       <div className="wm-map">
         <canvas ref={canvas} role="img" aria-label="Karte der Baustellen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => setHover(null)} />
         <p className="wm-read" aria-hidden="true">
-          {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${what === "p" ? "gebaut" : "abgebaut"}` : `${num(total)} Blöcke ${what === "p" ? "gebaut" : "abgebaut"}`}
+          {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${NOUN[what]}` : `${num(total)} Blöcke ${NOUN[what]}`}
         </p>
       </div>
       <p className="wm-hints">
@@ -236,17 +247,23 @@ export function BuildMap({ cell, days, cells, sites, names, world: w }: { cell: 
       </p>
       {list.length > 0 && (
         <div className="bs-sites">
-          <h3 className="t-3">Größte Baustellen</h3>
+          <h3 className="t-3">{what === "m" ? "Abbaugebiete" : "Größte Baustellen"}</h3>
           <ol>
             {list.map((s) => (
               <li key={`${s.dim}:${s.x}:${s.z}`}>
                 <button type="button" onClick={() => goTo(s)} title="Auf der Karte zeigen">
-                  <span>
-                    <b>{num(s.placed)}</b> gebaut · {num(s.broken)} abgebaut
-                  </span>
+                  {s.kind ? (
+                    <span>
+                      <b>{s.kind}</b> · {num(s.broken)} abgebaut · {num(s.placed)} gebaut
+                    </span>
+                  ) : (
+                    <span>
+                      <b>{num(s.placed)}</b> gebaut · {num(s.broken)} abgebaut
+                    </span>
+                  )}
                   <span className="bs-sites__who">{s.who.map(([id]) => names[id] ?? id).join(", ")}</span>
                   <span className="bs-sites__when">
-                    x {s.x}, z {s.z} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
+                    x {s.x}, z {s.z}{s.y !== undefined ? `, Höhe ${s.y}` : ""}{s.days ? ` · an ${s.days} ${s.days === 1 ? "Tag" : "Tagen"}` : ""} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
                   </span>
                 </button>
               </li>
