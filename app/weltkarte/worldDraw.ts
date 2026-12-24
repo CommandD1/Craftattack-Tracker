@@ -212,6 +212,8 @@ export interface WorldTiles {
   one: ReadonlySet<string>;
   eight: ReadonlySet<string>;
   href: (level: 1 | 8, x: number, z: number) => string;
+  /** Karte vom Start als Grund (linke obere Ecke x/z, s Blöcke je Bildpunkt) */
+  under?: { src: string; x: number; z: number; s: number } | null;
 }
 /** Waypoint eines Spielers, aus den Minimap-Bildern erkannt (Farbe des Kästchens, erste und letzte Sichtung) */
 export interface Waypoint {
@@ -251,6 +253,10 @@ export function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: nu
   const z0 = Math.floor((v.z - h / 2 / v.k) / span), z1 = Math.floor((v.z + h / 2 / v.k) / span);
   if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) return;
   g.imageSmoothingEnabled = v.k < 2;
+  if (t.under) {
+    const im = tileImage(t.under.src, redraw);
+    if (im) g.drawImage(im, (t.under.x - v.x) * v.k + w / 2, (t.under.z - v.z) * v.k + h / 2, im.naturalWidth * t.under.s * v.k, im.naturalHeight * t.under.s * v.k);
+  }
   for (let tz = z0; tz <= z1; tz++)
     for (let tx = x0; tx <= x1; tx++) {
       if (!have.has(`${tx}_${tz}`)) continue;

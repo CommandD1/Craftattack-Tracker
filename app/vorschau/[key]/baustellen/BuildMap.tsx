@@ -36,7 +36,7 @@ const SPAN = [
 const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
-export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string } | null }) {
+export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.12 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -49,7 +49,7 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
   const [playing, setPlaying] = useState(false);
   const [showWorld, setShowWorld] = useState(true);
   const [hover, setHover] = useState<{ x: number; z: number; v: number } | null>(null);
-  const tiles = useMemo<WorldTiles | null>(() => (w && (w.one.length || w.eight.length) ? { one: new Set(w.one), eight: new Set(w.eight), href: (l, x, z) => `${w.base}/${l}_${x}_${z}` } : null), [w]);
+  const tiles = useMemo<WorldTiles | null>(() => (w && (w.one.length || w.eight.length) ? { one: new Set(w.one), eight: new Set(w.eight), href: (l, x, z) => `${w.base}/${l}_${x}_${z}`, under: w.under ? { ...w.under, src: `${w.base}/vorkarte` } : null } : null), [w]);
 
   // Zellen der Ansicht: Schlüssel "cx,cz" → Wert (gebaut, abgebaut oder bei „Nur Abbau“ abgebaut, wo kaum gebaut wurde)
   const sumCells = useCallback(

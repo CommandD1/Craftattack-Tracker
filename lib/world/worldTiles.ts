@@ -7,7 +7,8 @@ import { processShared } from "@/lib/core/processShared";
 /**
  * Rekonstruierte Oberwelt (Hintergrund der Weltkarte) aus ~/craftattack-stats/scripts/chat/export-welt.mjs:
  * REVIEW_DIR/welt/index.json und je Kachel welt/<Stufe>_<x>_<z>.png (Stufe 1: 512 Blöcke, Stufe 8: 4096 Blöcke je Kachel).
- * Dazu welt/waypoints.json: Waypoints der Spieler.
+ * Dazu welt/waypoints.json: Waypoints der Spieler; welt/vorkarte.png + .json: Karte vom Start (Bauplatz-Karte 10.10. ohne Linien,
+ * 1 Bildpunkt = s Blöcke, linke obere Ecke bei x/z) als Grund unter den Kacheln, wo die Minimaps nichts zeigen.
  */
 const DIR = join(REVIEW_DIR, "welt");
 export interface WorldWaypoint {
@@ -19,7 +20,8 @@ export interface WorldWaypoint {
   from: string;
   to: string;
 }
-type Data = { one: string[]; eight: string[]; waypoints: WorldWaypoint[] };
+export type WorldUnder = { x: number; z: number; s: number };
+type Data = { one: string[]; eight: string[]; waypoints: WorldWaypoint[]; under: WorldUnder | null };
 const M = processShared("world/worldTiles", () => ({
   index: null as { mtime: number; data: Data | null } | null,
 }));
@@ -30,13 +32,14 @@ export async function loadWorldTiles(): Promise<Data | null> {
   const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
   if (M.index?.mtime !== mtime) {
     const idx = mtime ? await readJson<{ one: string[]; eight: string[] } | null>("index.json", null) : null;
-    M.index = { mtime, data: idx && { ...idx, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []) } };
+    const under = await readJson<WorldUnder | null>("vorkarte.json", null);
+    M.index = { mtime, data: idx && { ...idx, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []), under: under && { x: under.x, z: under.z, s: under.s } } };
   }
   return M.index.data;
 }
 
 /** Eine Kachel; name = <Stufe>_<x>_<z> */
 export async function readWorldTile(name: string): Promise<Buffer | null> {
-  if (!/^(1|8)_-?\d{1,4}_-?\d{1,4}$/.test(name)) return null;
+  if (name !== "vorkarte" && !/^(1|8)_-?\d{1,4}_-?\d{1,4}$/.test(name)) return null;
   return readFile(join(DIR, `${name}.png`)).catch(() => null);
 }

@@ -64,7 +64,7 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gebiete">) {
         </dl>
       </Section>
       <Section tight>
-        <TerritoryMap data={data} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, base: "/weltkarte/kachel" }} />
+        <TerritoryMap data={data} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, under: tiles.under, base: "/weltkarte/kachel" }} />
       </Section>
       <Section tight>
         <div className="gt-plan">
