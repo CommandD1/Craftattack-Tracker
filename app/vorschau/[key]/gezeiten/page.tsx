@@ -23,8 +23,8 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
         Wer wann wie viele Zuschauer auf den Server brachte.{" "}
         <Explain label="Wie das berechnet wird">
           Gleichzeitige Zuschauer aller Streams, die auf dem Server live waren, je 5 Minuten. Jede Schicht ist eine Stream-Sitzung, jeder Streamer hat eine feste
-          Farbe. Raids liegen im Graphen: Die Raider-Schicht färbt sich vor dem Raid zur Farbe des Ziels, im Ziel zeigt ein Streifen in Raider-Farbe nur die
-          Zuschauer, die dazukamen – die bisherigen bleiben.
+          Farbe. Raids liegen im Graphen: Die Zuschauer, die beim Raid dazukamen, beginnen im Ziel in der Farbe des Raiders und gehen in 5 Minuten in die
+          Farbe des Ziels über – die bisherigen bleiben.
         </Explain>
       </p>
     </PageHead>

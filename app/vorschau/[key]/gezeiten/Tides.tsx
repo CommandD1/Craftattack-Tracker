@@ -9,9 +9,8 @@ import type { TidePiece } from "@/lib/preview/viewerTides";
  * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer (je 5 Minuten), symmetrisch um die Mitte. Jede
  * Stream-Sitzung ist eine Schicht, angeordnet so, dass Raider und Ziel beim Raid aneinandergrenzen
  * (lib/preview/viewerTides.ts).
- * Raids liegen im Graphen selbst: die Raider-Schicht färbt sich vor dem Raid zur Farbe des Ziels hin, im Ziel zeigt ein
- * Streifen in Raider-Farbe nur die Zuschauer, die dazukamen (Anstieg über den Stand vor dem Raid, höchstens die
- * gemeldete Raid-Größe; die bisherigen Zuschauer bleiben), und blendet danach aus.
+ * Raids liegen im Graphen selbst: im Ziel beginnen die Zuschauer, die dazukamen (Anstieg über den Stand vor dem Raid,
+ * höchstens die gemeldete Raid-Größe; die bisherigen bleiben), in Raider-Farbe und gehen in 5 Minuten in die Ziel-Farbe über.
  * Farbe je Streamer fest über die Staffel: Palette mit vielen Farbtönen, gierig so verteilt, dass Raid-Partner und
  * benachbarte Schichten möglichst verschieden aussehen.
  * Bedienung: unten zwei Regler (oder Fenster verschieben), im Graphen ziehen oder Strg + Mausrad zoomt.
@@ -21,9 +20,6 @@ const DAY_SLOTS = 288;
 const LEGEND = 24;
 const RAID_DAYS = 14;
 const MAX_COLS = 600;
-/** Raid-Streifen im Ziel: höchstens 2 Stunden, Vorlauf im Raider ~30 Pixel */
-const RAID_WIN = 24;
-const PRE_PX = 30;
 /** kleinster Ausschnitt: 1 Stunde */
 const MIN_SPAN = 12;
 const VIEWS = [
@@ -198,14 +194,15 @@ export function Tides({ start, slot, slots: hours, pieces, totals, names, raids 
     return out;
   }, [start, slot, a, b, span, step]);
 
-  // Raids im Graphen: Vorlauf in der Raider-Schicht (Verlauf zur Ziel-Farbe) und Streifen der Dazugekommenen im Ziel
+  // Raids im Graphen: ein kurzer Verlauf (5 Minuten) im Ziel – die Dazugekommenen beginnen in Raider-Farbe und gehen
+  // in die Ziel-Farbe über; der Raider endet in seiner eigenen Farbe direkt daneben
   const raidMarks = useMemo(() => {
     if (!showRaids || span > RAID_DAYS * DAY_SLOTS) return [];
     const colPx = (W - L - R) / Math.max(1, cols - 1);
-    const pre = Math.max(1, Math.round(PRE_PX / colPx));
+    const fadePx = Math.max(4, colPx / step);
     return raids.flatMap(([t, ia, ib, v], n) => {
       const h = Math.floor((t - start) / slot);
-      if (h < a - RAID_WIN || h >= b) return [];
+      if (h < a || h >= b) return [];
       const tp = pieces[ib], at = (s: number) => (s >= tp.a && s < tp.a + tp.v.length ? tp.v[s - tp.a] : 0);
       // Stand vor dem Raid bleibt, gezeigt wird nur der Anstieg (höchstens die gemeldete Raid-Größe)
       const base = Math.max(at(h - 1), at(h - 2));
@@ -213,55 +210,36 @@ export function Tides({ start, slot, slots: hours, pieces, totals, names, raids 
       for (let s = h; s <= h + 3; s++) after = Math.max(after, at(s));
       const gain = v > 0 ? Math.min(v, after - base) : after - base;
       if (gain < 1) return [];
-      const add = new Float64Array(cols);
-      let lastC = -1;
-      for (let s = h; s < h + RAID_WIN; s++) {
-        const extra = Math.min(gain, at(s) - base);
-        if (s > h + 3 && extra <= 0) break;
-        const c = colOf(s);
-        if (c < 0 || c >= cols || extra <= 0) continue;
-        add[c] += extra / step;
-        lastC = c;
-      }
-      const c0 = Math.max(0, colOf(h));
-      const out: { n: number; key: string; d: string; x0: number; x1: number; kind: "pre" | "post"; from: string; to: string; t: number; v: number; gain: number; c0: number; c1: number }[] = [];
-      const info = { n, t, v, gain: Math.round(gain), from: pieces[ia].p, to: tp.p };
-      // Raider: letzte Spalten mit Zuschauern bis zum Raid
-      let ce = Math.min(cols - 1, colOf(h));
-      while (ce > 0 && !(edge(ia, ce) && edge(ia, ce)!.lo - edge(ia, ce)!.hi > 0.3)) ce--;
-      const ps = Math.max(0, ce - pre);
-      const top: [number, number][] = [], bot: [number, number][] = [];
-      for (let c = ps; c <= ce; c++) {
-        const e = edge(ia, c);
+      const c0 = Math.max(0, colOf(h)), x0 = x(c0), x1 = x0 + fadePx;
+      let c1 = c0;
+      while (c1 < cols - 1 && x(c1) < x1) c1++;
+      // Dicke je Spalte: Anstieg über den Stand davor, im Spaltenmittel
+      const th = (c: number) => {
+        let sum = 0;
+        for (let s = a + c * step; s < a + (c + 1) * step; s++) if (s >= h) sum += Math.max(0, Math.min(gain, at(s) - base));
+        return sum / step;
+      };
+      const below = ia < ib;
+      const st: [number, number][] = [], sb: [number, number][] = [];
+      for (let c = c0; c <= c1; c++) {
+        const e = edge(ib, c);
         if (!e) continue;
-        top.push([x(c), e.hi]);
-        bot.push([x(c), e.lo]);
-      }
-      if (top.length > 1) out.push({ ...info, key: `p${n}`, d: poly(top, bot), x0: x(ps), x1: x(ce), kind: "pre", c0: ps, c1: ce });
-      // Ziel: Streifen auf der Seite zum Raider (Raider weiter vorn = darunter → unterer Rand)
-      if (lastC >= c0) {
-        const below = ia < ib;
-        const st: [number, number][] = [], sb: [number, number][] = [];
-        for (let c = c0; c <= lastC; c++) {
-          const e = edge(ib, c);
-          if (!e) continue;
-          const th = Math.min(e.lo - e.hi, add[c] * bands.k(c));
-          if (below) {
-            st.push([x(c), e.lo - th]);
-            sb.push([x(c), e.lo]);
-          } else {
-            st.push([x(c), e.hi]);
-            sb.push([x(c), e.hi + th]);
-          }
+        const d = Math.min(e.lo - e.hi, th(c) * bands.k(c));
+        const px = Math.min(x(c), x1);
+        if (below) {
+          st.push([px, e.lo - d]);
+          sb.push([px, e.lo]);
+        } else {
+          st.push([px, e.hi]);
+          sb.push([px, e.hi + d]);
         }
-        // mindestens zwei Punkte, sonst einen Hauch nach rechts verlängern
-        if (st.length === 1) {
-          st.push([st[0][0] + 6, st[0][1]]);
-          sb.push([sb[0][0] + 6, sb[0][1]]);
-        }
-        if (st.length > 1) out.push({ ...info, key: `q${n}`, d: poly(st, sb), x0: st[0][0], x1: st[st.length - 1][0], kind: "post", c0, c1: lastC });
       }
-      return out;
+      if (st.length === 1) {
+        st.push([x1, st[0][1]]);
+        sb.push([x1, sb[0][1]]);
+      }
+      if (st.length < 2) return [];
+      return [{ n, key: `q${n}`, d: poly(st, sb), x0, x1, from: pieces[ia].p, to: tp.p, t, v, gain: Math.round(gain), c0, c1 }];
     });
     // edge, colOf, x hängen an bands/a/step/cols
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -362,7 +340,7 @@ export function Tides({ start, slot, slots: hours, pieces, totals, names, raids 
       const v = s.v[hover - s.c0];
       if (v) by.set(pieces[s.k].p, (by.get(pieces[s.k].p) ?? 0) + v);
     }
-    const near = raidMarks.filter((m) => m.kind === "post" && hover >= m.c0 - 2 && hover <= m.c1);
+    const near = raidMarks.filter((m) => hover >= m.c0 - 2 && hover <= m.c1 + 2);
     return { when: whenFmt.format(start + (a + hover * step) * slot), tot: tot[hover], top: [...by].filter(([, v]) => v >= 1).sort((p, q) => q[1] - p[1]).slice(0, 6), raids: near };
   }, [hover, segs, pieces, start, slot, a, step, tot, raidMarks]);
   const presets: [string, [number, number]][] = [
@@ -411,20 +389,12 @@ export function Tides({ start, slot, slots: hours, pieces, totals, names, raids 
           }}
         >
           <defs>
-            {raidMarks.map((m) =>
-              m.kind === "pre" ? (
-                <linearGradient key={m.key} id={`tg${m.key}`} gradientUnits="userSpaceOnUse" x1={m.x0} x2={m.x1} y1={0} y2={0}>
-                  <stop offset="0" stopColor={color(m.to)} stopOpacity={0} />
-                  <stop offset="1" stopColor={color(m.to)} stopOpacity={0.85} />
-                </linearGradient>
-              ) : (
-                <linearGradient key={m.key} id={`tg${m.key}`} gradientUnits="userSpaceOnUse" x1={m.x0} x2={Math.max(m.x1, m.x0 + 24)} y1={0} y2={0}>
-                  <stop offset="0" stopColor={color(m.from)} stopOpacity={1} />
-                  <stop offset="0.35" stopColor={color(m.from)} stopOpacity={0.9} />
-                  <stop offset="1" stopColor={color(m.from)} stopOpacity={0} />
-                </linearGradient>
-              ),
-            )}
+            {raidMarks.map((m) => (
+              <linearGradient key={m.key} id={`tg${m.key}`} gradientUnits="userSpaceOnUse" x1={m.x0} x2={m.x1} y1={0} y2={0}>
+                <stop offset="0" stopColor={color(m.from)} stopOpacity={1} />
+                <stop offset="1" stopColor={color(m.from)} stopOpacity={0} />
+              </linearGradient>
+            ))}
           </defs>
           {ticks.map((t) => (
             <g key={t.c}>
