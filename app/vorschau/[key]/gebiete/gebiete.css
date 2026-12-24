@@ -1,0 +1,10 @@
+/* Gebiete (/vorschau/<key>/gebiete) */
+.gt-plan { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)) }
+.gt-plan h3 span { font-weight: 400; color: color-mix(in srgb, var(--ink) 55%, transparent) }
+.gt-plan ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px }
+.gt-plan li { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 5px 8px; border-left: 4px solid var(--c, #888); background: var(--white); font-size: 0.9rem }
+.gt-plan li > span { display: inline-flex; flex-wrap: wrap; gap: 0 6px; color: color-mix(in srgb, var(--ink) 70%, transparent) }
+.gt-plan__col--plan { --c: #2e9d5b }
+.gt-plan__col--other { --c: #e0a020 }
+.gt-plan__col--empty { --c: #999 }
+.gt-own { font-weight: 700; color: var(--ink) }
