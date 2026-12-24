@@ -62,7 +62,7 @@ export function WorldMap({
   /** Spieler-ID, vorgewählt (?spieler=) */
   initial?: string[];
   /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */
-  world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string } | null;
+  world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string; under?: { x: number; z: number; s: number } | null } | null;
   /** Tode (Ort kurz davor) und Basen */
   deaths?: DeathPin[];
   bases?: BasePin[];
@@ -100,7 +100,7 @@ export function WorldMap({
   const [showWp, setShowWp] = useState(false);
   const wps = useMemo(() => world?.waypoints ?? [], [world]);
   const tiles = useMemo<WorldTiles | null>(
-    () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}` } : null),
+    () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}`, under: world.under ? { ...world.under, src: `${world.base}/vorkarte` } : null } : null),
     [world],
   );
 
