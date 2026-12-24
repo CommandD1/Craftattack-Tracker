@@ -29,7 +29,10 @@ const M = processShared("world/worldTiles", () => ({
 const readJson = async <T>(name: string, fallback: T): Promise<T> => JSON.parse(await readFile(join(DIR, name), "utf8").catch(() => "null")) ?? fallback;
 
 export async function loadWorldTiles(): Promise<Data | null> {
-  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
+  // Kacheln und Karte vom Start zählen beide (der Welt-Export tauscht den ganzen Ordner)
+  const at = (f: string) => stat(join(DIR, f)).then((s) => s.mtimeMs, () => 0);
+  const [mi, mu] = await Promise.all([at("index.json"), at("vorkarte.json")]);
+  const mtime = mi && mi + mu;
   if (M.index?.mtime !== mtime) {
     const idx = mtime ? await readJson<{ one: string[]; eight: string[] } | null>("index.json", null) : null;
     const under = await readJson<WorldUnder | null>("vorkarte.json", null);
