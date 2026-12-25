@@ -1166,12 +1166,13 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
                   key={j}
                   className={`wb__vod${x.youtube ? " wb__vod--youtube" : ""}`}
                   vod={x.vod ? { kind: x.vod.kind, id: x.vod.id } : null}
+                  player={focus}
                   startOffset={x.vod ? x.vod.offset : null}
                   start={day.start + x.a * 60_000}
                   end={day.start + x.b * 60_000}
                   style={{ left: `${(x.a / 1440) * 100}%`, width: `${Math.max(0.3, ((x.b - x.a) / 1440) * 100)}%` }}
                   edge={mid > 72 ? "right" : mid < 18 ? "left" : undefined}
-                  tip={`${name} · live ${x.youtube ? "auf YouTube " : ""}${clock.format(day.start + x.a * 60_000)}–${clock.format(day.start + x.b * 60_000)}${x.vod ? "" : " · keine Aufzeichnung"}`}
+                  tip={`${name} · live ${x.youtube ? "auf YouTube " : ""}${clock.format(day.start + x.a * 60_000)}–${clock.format(day.start + x.b * 60_000)}`}
                 />
               );
             })}

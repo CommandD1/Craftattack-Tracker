@@ -1,6 +1,7 @@
 "use client";
 
 import { postJson } from "@/lib/ui/postJson";
+import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -34,7 +35,6 @@ const hm = (m: number) => {
   return `${String(Math.floor(c / 60) % 24).padStart(2, "0")}:${String(c % 60).padStart(2, "0")}`;
 };
 const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`);
-const hms = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
 
 export function VoiceTimeline({
   day,
@@ -641,11 +641,13 @@ function Panel({
                     <span className="muted">
                       {hm(Math.floor(run[0] / 60))}–{hm(Math.floor((run[1] + 10) / 60))}
                     </span>{" "}
-                    {!String(run[3]).startsWith("live-") && (
-                      <a href={`https://www.twitch.tv/videos/${run[3]}?t=${hms(sec)}`} target="_blank" rel="noopener noreferrer">
-                        ▶ VOD
-                      </a>
-                    )}
+                    <a
+                      href={String(run[3]).startsWith("live-") ? momentHrefAt(s, (data.start + Math.max(run[0], sel.m * 60)) * 1000) : momentHref(String(run[3]), sec)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      ▶ VOD
+                    </a>
                   </p>
                   <ol>
                     {heads.map((h, k) => {

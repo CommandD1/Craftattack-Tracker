@@ -1,5 +1,5 @@
 import { NextResponse, connection } from "next/server";
-import { resolveMoment, resolveVodMoment } from "@/lib/media/moments";
+import { resolveMoment, resolveVodMoment, vodsOverlapping } from "@/lib/media/moments";
 import { vodLink } from "@/lib/twitch/twitch";
 
 /**
@@ -16,7 +16,9 @@ export async function GET(req: Request) {
   const p = sp.get("p");
   const at = Number(sp.get("at"));
   const m = v && /^\d+$/.test(v) ? await resolveVodMoment(v, t, lead) : p && Number.isFinite(at) ? await resolveMoment(p, at, lead) : null;
-  const href = m?.href ?? (v && /^\d+$/.test(v) ? vodLink(v, t) : null);
+  // Nichts gefunden: zum (gelöschten) Twitch-VOD, Twitch zeigt dann „nicht verfügbar“
+  const gone = !m && !v && p && Number.isFinite(at) ? (await vodsOverlapping(p, at, at + 1))[0] : undefined;
+  const href = m?.href ?? (v && /^\d+$/.test(v) ? vodLink(v, t) : gone ? vodLink(gone.id, (at - gone.start) / 1000) : null);
   if (!href) return new NextResponse("Keine Aufzeichnung gefunden", { status: 404 });
   return NextResponse.redirect(href, { status: 302, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }

@@ -833,7 +833,7 @@ function SonstPassiert({ v }: { v: DetailView }) {
 }
 
 const REASON: Record<AngleReason, string> = { beteiligt: "war beteiligt", nah: "stand in der Nähe", voice: "im Voicechat dabei", live: "war live auf dem Server" };
-const KIND_TONE: Record<Angle["kind"], string> = { twitch: "twitch", "yt-live": "youtube", "yt-vod": "youtube", clip: "white" };
+const KIND_TONE: Record<Angle["kind"], string> = { twitch: "twitch", "yt-live": "youtube", "yt-vod": "youtube", clip: "white", "yt-ungefaehr": "youtube" };
 
 /** Ohne eigene Aufzeichnung: dieselbe Stelle in den Aufzeichnungen anderer, die da und live waren (lib/media/otherAngles.ts) */
 async function Blickwinkel({ v }: { v: DetailView }) {

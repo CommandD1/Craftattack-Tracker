@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { momentHref } from "@/lib/media/momentHref";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -177,7 +178,7 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 <tr key={x.id}>
                   <td>{dayDmFmt.format(new Date(x.at))}</td>
                   <td>
-                    <a href={`https://www.twitch.tv/videos/${x.id}`} target="_blank" rel="noopener noreferrer">
+                    <a href={momentHref(x.id, 0)} target="_blank" rel="noopener noreferrer">
                       {dmTimeFmt.format(new Date(x.at))}
                     </a>
                   </td>

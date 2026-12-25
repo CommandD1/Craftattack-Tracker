@@ -13,8 +13,10 @@ import { processShared } from "@/lib/core/processShared";
  * 3. YouTube-Upload des VODs, sekundengenau: ganzer Stream bzw. Teile (`vod_start`) oder über den Ton (vod-fp, Treffer-Kette;
  *    nur, wo die Stelle sicher nicht herausgeschnitten ist)
  * 4. Clip des Spielers höchstens 5 Minuten daneben (der nächste, bei Gleichstand der meistgesehene)
+ * 5. YouTube-Video aus dem Stream, Stelle nur ungefähr: dem VOD zugeordneter Upload (Ton: nächste gehörte Stelle; ganzer
+ *    Stream: gleiche Sekunde; sonst Anfang), sonst ein CraftAttack-Upload des Spielers bis 3 Tage nach dem Stream
  */
-export type MomentKind = "twitch" | "yt-live" | "yt-vod" | "clip";
+export type MomentKind = "twitch" | "yt-live" | "yt-vod" | "clip" | "yt-ungefaehr";
 export interface Moment {
   href: string;
   kind: MomentKind;
@@ -50,6 +52,10 @@ interface Index {
   ytLive: Map<string, Span[]>;
   ytExact: Map<string, Span[]>;
   ytTon: Map<string, { id: string; hits: AudioHit[] }[]>;
+  /** Stufe 5: Uploads je Twitch-VOD (jede Zuordnung) */
+  ytOfVod: Map<string, { id: string; dur: number; hits: AudioHit[] | null }[]>;
+  /** Stufe 5: nicht zugeordnete CraftAttack-Uploads je Spieler */
+  ytCa: Map<string, { id: string; pub: number }[]>;
 }
 
 const M = processShared("media/moments", () => ({
@@ -62,13 +68,15 @@ async function build(): Promise<Index> {
     db.query<{ id: string; player: string; created_at: Date; duration_s: number; alive: boolean }>(
       `SELECT id, player, created_at, duration_s, fetched_at > now() - interval '30 hours' AS alive FROM twitch_vods`,
     ),
-    db.query<{ id: string; player: string; format: string; start: Date | null; end: Date | null; duration_s: number | null; vod_how: string | null; twitch_vods: string[] | null }>(
-      `SELECT id, player, format, coalesce(live_start, vod_start) AS start, live_end AS end, duration_s, vod_how, twitch_vods FROM youtube_videos
-        WHERE (format = 'livestream' AND live_start IS NOT NULL) OR (format = 'vod' AND vod_start IS NOT NULL) OR vod_how = 'ton'`,
+    db.query<{ id: string; player: string; format: string; start: Date | null; end: Date | null; duration_s: number | null; vod_how: string | null; twitch_vods: string[] | null; pub: Date; ca: boolean }>(
+      `SELECT id, player, format, coalesce(live_start, vod_start) AS start, live_end AS end, duration_s, vod_how, twitch_vods, published_at AS pub, ca
+         FROM youtube_videos
+        WHERE (format = 'livestream' AND live_start IS NOT NULL) OR (format = 'vod' AND vod_start IS NOT NULL) OR vod_how = 'ton'
+           OR cardinality(twitch_vods) > 0 OR (ca AND format IN ('vod', 'video'))`,
     ),
     getAudioUploads(),
   ]);
-  const ix: Index = { vods: new Map(), vodsOf: new Map(), ytLive: new Map(), ytExact: new Map(), ytTon: new Map() };
+  const ix: Index = { vods: new Map(), vodsOf: new Map(), ytLive: new Map(), ytExact: new Map(), ytTon: new Map(), ytOfVod: new Map(), ytCa: new Map() };
   const push = <T>(m: Map<string, T[]>, k: string, v: T) => (m.get(k) ?? m.set(k, []).get(k)!).push(v);
   for (const r of vods.rows) {
     const v = { id: r.id, player: r.player, start: r.created_at.getTime(), end: r.created_at.getTime() + r.duration_s * 1000, alive: r.alive };
@@ -76,6 +84,9 @@ async function build(): Promise<Index> {
     push(ix.vodsOf, v.player, v);
   }
   for (const r of yt.rows) {
+    const heard = r.vod_how === "ton" ? new Map(audio[r.id]?.vods.map((x) => [x.vod, x.hits]) ?? []) : null;
+    for (const v of r.twitch_vods ?? []) push(ix.ytOfVod, v, { id: r.id, dur: r.duration_s ?? 0, hits: heard?.get(v)?.length ? heard.get(v)! : null });
+    if (!r.twitch_vods?.length && r.ca && (r.format === "vod" || r.format === "video")) push(ix.ytCa, r.player, { id: r.id, pub: r.pub.getTime() });
     if (r.start && (r.format === "livestream" || r.format === "vod")) {
       const span = { id: r.id, start: r.start.getTime(), end: r.end?.getTime() ?? r.start.getTime() + (r.duration_s ?? 0) * 1000 };
       push(r.format === "livestream" ? ix.ytLive : ix.ytExact, r.player, span);
@@ -152,7 +163,38 @@ async function fallback(ix: Index, player: string, at: number, lead: number): Pr
     if (d > CLIP_WINDOW_MS) continue;
     if (d < bestD || (d === bestD && best && c.views > best.views)) [best, bestD] = [c, d];
   }
-  return best ? { href: best.url, kind: "clip", label: `Clip „${best.title}“` } : null;
+  if (best) return { href: best.url, kind: "clip", label: `Clip „${best.title}“` };
+  return roughly(ix, player, at, lead);
+}
+
+const CA_LATE_MS = 3 * 86400_000;
+const ROUGH = { kind: "yt-ungefaehr", label: "YouTube-Video aus dem Stream (Stelle ungefähr)" } as const;
+
+/** Stufe 5: irgendein YouTube-Video aus dem Stream, lieber ungefähr als gar nicht */
+function roughly(ix: Index, player: string, at: number, lead: number): Moment | null {
+  const vods = (ix.vodsOf.get(player) ?? []).filter((v) => at >= v.start - 60_000 && at <= v.end + 60_000);
+  for (const v of vods) {
+    const s = Math.max(0, (at - v.start) / 1000);
+    const ups = ix.ytOfVod.get(v.id) ?? [];
+    // Über den Ton gehört: die nächste gehörte Stelle
+    let near: { id: string; y: number; d: number } | null = null;
+    for (const u of ups)
+      for (const [a, b] of u.hits ?? []) {
+        const d = Math.abs(b - s);
+        if (!near || d < near.d) near = { id: u.id, y: a, d };
+      }
+    if (near) return { href: youtubeMomentUrl(near.id, Math.max(0, near.y - lead), 0), ...ROUGH };
+    // Ganzer Stream hochgeladen (fast gleich lang): gleiche Sekunde; sonst der längste Upload ab Anfang
+    const full = ups.find((u) => u.dur >= ((v.end - v.start) / 1000) * 0.9 && s <= u.dur);
+    if (full) return { href: youtubeMomentUrl(full.id, Math.max(0, s - lead), 0), ...ROUGH };
+    const longest = ups.reduce<(typeof ups)[number] | null>((m, u) => (!m || u.dur > m.dur ? u : m), null);
+    if (longest) return { href: youtubeMomentUrl(longest.id, 0, 0), ...ROUGH };
+  }
+  // Kein zugeordneter Upload: CraftAttack-Upload des Spielers, der während des Streams oder bis 3 Tage danach erschien
+  const end = vods.length ? Math.max(...vods.map((v) => v.end)) : at;
+  let best: { id: string; pub: number } | null = null;
+  for (const u of ix.ytCa.get(player) ?? []) if (u.pub >= at && u.pub <= end + CA_LATE_MS && (!best || u.pub < best.pub)) best = u;
+  return best ? { href: youtubeMomentUrl(best.id, 0, 0), ...ROUGH } : null;
 }
 
 /** Stelle in einem Twitch-VOD (Sekunde `t`, mit `lead` Sekunden Vorlauf darin); unbekanntes VOD: null */
@@ -176,4 +218,10 @@ export async function resolveMoment(player: string, at: number, lead = 0): Promi
 export async function vodsOverlapping(player: string, a: number, b: number): Promise<Vod[]> {
   const ix = await index();
   return (ix.vodsOf.get(player) ?? []).filter((v) => v.start < b && v.end > a);
+}
+
+/** Hat der Spieler zu diesen Zeitpunkten gestreamt (Twitch-VOD, auch gelöscht, oder YouTube-Livestream)? Ohne Datenbank */
+export async function streamedAt(spots: { p: string; t: number }[]): Promise<boolean[]> {
+  const ix = await index();
+  return spots.map(({ p, t }) => Boolean((ix.vodsOf.get(p) ?? []).some((v) => t >= v.start && t <= v.end) || cover(ix.ytLive.get(p), t)));
 }
