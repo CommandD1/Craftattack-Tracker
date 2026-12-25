@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { CalendarDays, Crown, Flame, Share2, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
+import { CalendarDays, Crown, Flame, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Share2, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
 import type { QuizCat, QuizQ } from "@/lib/quiz/quiz";
 import { headUrl } from "@/lib/ui/format";
 import { factsOf, pickRound, ROUND, shuffle } from "@/lib/quiz/draw";
@@ -506,6 +506,11 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
                     ? "Zeit um!"
                     : "Leider falsch"}
             </span>
+          )}
+          {!open && q.media && (
+            <a href={q.media.href} target="_blank" rel="noopener noreferrer" className="btn qz-media">
+              <Play size={16} aria-hidden /> {q.media.label}
+            </a>
           )}
           {!open && q.more && (
             <a href={q.more} target="_blank" rel="noreferrer" className="qz-more">

@@ -60,6 +60,8 @@ export interface QuizQ {
   faces?: boolean;
   /** Wo man mehr sieht */
   more?: string;
+  /** Nach der Antwort: Clip bzw. Video, um das es geht */
+  media?: { href: string; label: string };
   /** Fakten, die die Frage fragt oder zeigt (sonst aus Art und Antworten abgeleitet, lib/quiz/draw.ts factsOf) */
   facts?: string[];
 }
@@ -416,7 +418,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
          AND EXISTS (SELECT 1 FROM ca WHERE ca.player = e.player AND e.at BETWEEN ca.created_at AND ca.created_at + make_interval(secs => ca.duration_s) + interval '20 minutes')
        GROUP BY 1, 2`,
     ).catch(() => ({ rows: [] })),
-    db.query<{ player: string; title: string; views: number }>(`SELECT player, title, view_count AS views FROM twitch_clips WHERE on_server ORDER BY view_count DESC LIMIT 60`).catch(() => ({ rows: [] })),
+    db.query<{ player: string; title: string; views: number; url: string }>(`SELECT player, title, view_count AS views, url FROM twitch_clips WHERE on_server ORDER BY view_count DESC LIMIT 60`).catch(() => ({ rows: [] })),
     // je Spieler: längster Stream, Streams nach Startzeit (Berlin) morgens/mittags/abends/nachts
     db.query<{ player: string; longest: number; n: number; m: number; d: number; a: number; x: number }>(
       `SELECT player, max(duration_s)::int AS longest, count(*)::int AS n,
@@ -434,7 +436,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     const words = t.split(/[^a-z0-9äöüß_]+/).filter((w) => w.length >= 4);
     return words.some((w) => names.some((n) => n.startsWith(w)));
   };
-  const titleQ = (kind: "clip-titel" | "yt-titel", cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string }[], n: number, more: string) => {
+  const titleQ = (kind: "clip-titel" | "yt-titel", cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string; href?: string }[], n: number, more: string) => {
     const pool = rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
     const seen = new Set<string>();
     for (const r of sample(pool.slice(0, 40), pool.length)) {
@@ -443,10 +445,11 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const wrong = sample([...new Set(pool.map((x) => x.player))].filter((x) => x !== r.player), 3);
       if (wrong.length < 3) break;
       seen.add(r.player);
-      out.push({ kind, cat, level: 2, q: q(r.title.trim()), opts: [who(r.player, r.value), ...wrong.map((x) => who(x))], more, facts: [`${kind === "clip-titel" ? "clip" : "video"}:${r.title.trim()}`] });
+      out.push({ kind, cat, level: 2, q: q(r.title.trim()), opts: [who(r.player, r.value), ...wrong.map((x) => who(x))], more,
+        ...(r.href && { media: { href: r.href, label: kind === "clip-titel" ? "Clip ansehen" : "Video ansehen" } }), facts: [`${kind === "clip-titel" ? "clip" : "video"}:${r.title.trim()}`] });
     }
   };
-  titleQ("clip-titel", "twitch", (t) => `Aus wessen Stream stammt der Clip „${t}“?`, topClips.rows.map((r) => ({ ...r, value: `${num(r.views)} Aufrufe` })), 4, "/twitch/clips");
+  titleQ("clip-titel", "twitch", (t) => `Aus wessen Stream stammt der Clip „${t}“?`, topClips.rows.map((r) => ({ ...r, value: `${num(r.views)} Aufrufe`, href: r.url })), 4, "/twitch/clips");
   {
     const pool = topClips.rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
     matchQ("match-clip", "twitch", "Ordne die Clips den Streams zu", pool.slice(0, 40).map((r) => [{ label: `„${r.title.trim()}“` }, P(r.player)!.name] as [QuizOpt, string]), 3, "/twitch/clips");
@@ -508,12 +511,13 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     numQ("yt-uploads", "youtube", (n) => `Wie viele CraftAttack-Videos hat ${n} hochgeladen?`, [...uploads], num, 2, () => "/youtube/videos");
     for (const v of sample(yt.videos.filter((v) => P(v.player) && Number(v.views) >= 1000 && v.title.trim().length >= 8), 3)) {
       const o = numOpts(Number(v.views), num);
-      if (o) out.push({ kind: `zahl-yt-video-${v.id}`, cat: "youtube", level: o.level, q: `Wie oft wurde „${v.title.trim()}“ von ${P(v.player)!.name} angesehen?`, about: about(v.player), opts: o.opts, more: "/youtube/videos", facts: [`video:${v.title.trim()}`] });
+      if (o) out.push({ kind: `zahl-yt-video-${v.id}`, cat: "youtube", level: o.level, q: `Wie oft wurde „${v.title.trim()}“ von ${P(v.player)!.name} angesehen?`, about: about(v.player), opts: o.opts, more: "/youtube/videos",
+        media: { href: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`, label: "Video ansehen" }, facts: [`video:${v.title.trim()}`] });
     }
     topQ("yt-views", "youtube", "Wessen CraftAttack-Videos wurden am häufigsten angesehen?", [...views], (v) => `${num(v)} Aufrufe`, "/youtube");
     topQ("yt-uploads", "youtube", "Wer hat die meisten CraftAttack-Videos hochgeladen?", [...uploads], (v) => `${num(v)} Videos`, "/youtube/videos");
     const best = [...yt.videos].sort((a, b) => Number(b.views) - Number(a.views));
-    titleQ("yt-titel", "youtube", (t) => `Wer hat das Video „${t}“ hochgeladen?`, best.map((v) => ({ player: v.player, title: v.title, value: `${num(Number(v.views))} Aufrufe` })), 4, "/youtube/videos");
+    titleQ("yt-titel", "youtube", (t) => `Wer hat das Video „${t}“ hochgeladen?`, best.map((v) => ({ player: v.player, title: v.title, value: `${num(Number(v.views))} Aufrufe`, href: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}` })), 4, "/youtube/videos");
     {
       const pool = best.filter((v) => P(v.player) && v.title.trim().length >= 8 && !named(v.player, v.title));
       matchQ("match-video", "youtube", "Ordne die Videos zu", pool.slice(0, 40).map((v) => [{ label: `„${v.title.trim()}“` }, P(v.player)!.name] as [QuizOpt, string]), 3, "/youtube/videos");
