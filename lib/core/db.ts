@@ -196,6 +196,57 @@ async function migrate(db: Db) {
       last_at    timestamptz NOT NULL,
       PRIMARY KEY (channel_id, user_id)
     )`);
+  // Weitere Live-Chat-Signale (lib/twitch/chatSignals.ts); nicht öffentlich, nur Summen
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_chat_hourly (
+      channel_id  text NOT NULL,
+      hour        timestamptz NOT NULL,
+      on_server   boolean NOT NULL,
+      live        boolean NOT NULL,
+      msgs        integer NOT NULL DEFAULT 0,
+      sub_msgs    integer NOT NULL DEFAULT 0,
+      mod_msgs    integer NOT NULL DEFAULT 0,
+      vip_msgs    integer NOT NULL DEFAULT 0,
+      first_msg   integer NOT NULL DEFAULT 0,
+      first_sub   integer NOT NULL DEFAULT 0,
+      returning   integer NOT NULL DEFAULT 0,
+      highlights  integer NOT NULL DEFAULT 0,
+      powerups    integer NOT NULL DEFAULT 0,
+      fo_msgs     integer NOT NULL DEFAULT 0,
+      fo_sub_msgs integer NOT NULL DEFAULT 0,
+      so_msgs     integer NOT NULL DEFAULT 0,
+      PRIMARY KEY (channel_id, hour, on_server, live)
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_chat_paid (
+      id         text PRIMARY KEY,
+      at         timestamptz NOT NULL,
+      channel_id text NOT NULL,
+      user_id    text,
+      amount     numeric NOT NULL,
+      currency   text,
+      level      text,
+      on_server  boolean NOT NULL,
+      live       boolean NOT NULL
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_watch_streaks (
+      id         text PRIMARY KEY,
+      at         timestamptz NOT NULL,
+      channel_id text NOT NULL,
+      user_id    text,
+      streak     integer NOT NULL,
+      on_server  boolean NOT NULL,
+      live       boolean NOT NULL
+    )`);
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_chat_modes (
+      channel_id text NOT NULL,
+      at         timestamptz NOT NULL,
+      mode       text NOT NULL,
+      value      integer NOT NULL,
+      PRIMARY KEY (channel_id, at, mode)
+    )`);
   // Gelöschte Nachrichten im Zuschauerchat der Spieler-Kanäle (lib/twitch/chatDeletions.ts); nicht öffentlich
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_chat_deleted (
