@@ -6,6 +6,7 @@ import { getEvents, getState } from "../core/store";
 import { saveTwitchCheer, saveTwitchSub } from "./supportStore";
 import { observeSharedChatPair } from "./sharedChat";
 import { noteChatter } from "../viewers/chatMoves";
+import { noteSubMonths } from "./chatSubMonths";
 import { recordClearChat, recordClearMsg, rememberRecent } from "./chatDeletions";
 import { noteIrcAlive, noteIrcLost, noteIrcRejoin } from "./ircCoverage";
 import { KNOWN_LOGINS } from "../tracker/tracker";
@@ -575,6 +576,8 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
 
     // Chat-Spur (nur Summen, siehe lib/viewers/chatMoves.ts); Kopien aus dem geteilten Chat nicht doppelt
     if (!isCopy) noteChatter(owner.id, message.tags["user-id"], Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now());
+    // Genaue Abo-Monate aus badge-info (nicht öffentlich, lib/twitch/chatSubMonths.ts); Kopien gehören zum Ursprungskanal
+    if (!isCopy) noteSubMonths(owner.id, message.tags["user-id"], senderLogin, message.tags, Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now());
     // Kurz merken, um sie bei Timeout/Bann als gelöscht speichern zu können (lib/twitch/chatDeletions.ts)
     if (!isCopy && message.tags.id && message.tags["user-id"])
       rememberRecent(owner.id, { id: message.tags.id, userId: message.tags["user-id"], login: senderLogin, text: message.trailing.slice(0, 600), at: Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now() });

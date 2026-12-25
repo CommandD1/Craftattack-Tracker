@@ -183,6 +183,19 @@ async function migrate(db: Db) {
       message      text NOT NULL
     )`);
   await db.query(`CREATE INDEX IF NOT EXISTS twitch_chat_messages_at_idx ON twitch_chat_messages (at DESC, id DESC)`);
+  // Genaue Abo-Monate der Chatter aus badge-info (lib/twitch/chatSubMonths.ts); nicht öffentlich, nur Summen
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_chat_sub_months (
+      channel_id text NOT NULL,
+      user_id    text NOT NULL,
+      login      text NOT NULL,
+      months     integer NOT NULL,
+      plan       text,
+      founder    boolean NOT NULL DEFAULT false,
+      first_at   timestamptz NOT NULL,
+      last_at    timestamptz NOT NULL,
+      PRIMARY KEY (channel_id, user_id)
+    )`);
   // Gelöschte Nachrichten im Zuschauerchat der Spieler-Kanäle (lib/twitch/chatDeletions.ts); nicht öffentlich
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_chat_deleted (
