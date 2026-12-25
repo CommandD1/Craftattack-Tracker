@@ -166,7 +166,8 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/abos">
             Abo-Meldungen im Live-Chat aller Spieler-Kanäle seit Staffelbeginn: neue Abos, Verlängerungen (mit Monaten insgesamt, so wie Twitch sie im Chat
             zeigt) und verschenkte Abos. Verlängerungen erscheinen nur, wenn der Zuschauer sie teilt. Seit 25.12. zusätzlich die genaue Abo-Dauer jedes
             Chatters aus seinen Nachrichten (badge-info) – auch ohne geteilte Verlängerung. Nur Summen, keine Namen.
-          </Explain>
+          </Explain>{" "}
+          <Link href={`${base}/live-chat`}>Live-Chat</Link> · <Link href={`${base}/chatter`}>Gemeinsame Chatter</Link>
         </p>
       </PageHead>
       <Section tight>
