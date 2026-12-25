@@ -140,6 +140,9 @@ export interface TwitchStream {
   startedAt: string;
   gameId: string;
   gameName: string;
+  tags?: string[];
+  language?: string | null;
+  mature?: boolean | null;
 }
 
 const streamUrl = (login: string) => `https://www.twitch.tv/${encodeURIComponent(login)}`;
@@ -166,7 +169,7 @@ export async function fetchLiveStreams(logins: Iterable<string>): Promise<Map<st
     });
     if (res.status === 401) g().token = null;
     if (!res.ok) throw new Error(`Twitch streams HTTP ${res.status}`);
-    const data = ((await res.json()) as { data: { user_id: string; user_login: string; user_name: string; title: string; viewer_count: number; started_at: string; type: string; game_id: string; game_name: string }[] }).data;
+    const data = ((await res.json()) as { data: { user_id: string; user_login: string; user_name: string; title: string; viewer_count: number; started_at: string; type: string; game_id: string; game_name: string; tags?: string[] | null; language?: string; is_mature?: boolean }[] }).data;
     for (const s of data) {
       if (s.type !== "live") continue;
       out.set(s.user_login.toLowerCase(), {
@@ -177,6 +180,9 @@ export async function fetchLiveStreams(logins: Iterable<string>): Promise<Map<st
         startedAt: s.started_at,
         gameId: s.game_id,
         gameName: s.game_name,
+        tags: s.tags ?? [],
+        language: s.language || null,
+        mature: typeof s.is_mature === "boolean" ? s.is_mature : null,
       });
     }
   }
