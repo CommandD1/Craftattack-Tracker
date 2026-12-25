@@ -1,0 +1,17 @@
+/* Gemeinsame Chatter (/vorschau/<key>/chatter) */
+.ov-matrix { overflow-x: auto; max-width: 100% }
+.ov-matrix table { border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums }
+.ov-matrix th { font-weight: 500; padding: 0 3px; white-space: nowrap; text-align: right }
+.ov-matrix thead th { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; height: 92px; vertical-align: bottom }
+.ov-matrix td { width: 22px; height: 22px; padding: 0; text-align: center; color: transparent; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08) }
+.ov-matrix td:hover { color: #fff; outline: 2px solid var(--ink) }
+.ov-matrix td.ov-self { background: repeating-linear-gradient(45deg, #0001 0 3px, transparent 3px 6px) }
+.ov-matrix a { color: inherit; text-decoration: none }
+.ov-scatter { display: block; width: 100%; max-width: 900px; height: auto; background: var(--white); box-shadow: var(--outline) }
+.ov-scatter text { font: 11px ui-monospace, monospace; fill: currentColor }
+.ov-bar { display: flex; height: 12px; min-width: 120px; background: color-mix(in srgb, var(--ink) 12%, transparent) }
+.ov-bar i { display: block; height: 100%; background: rgb(140 90 255) }
+.ov-bar b { display: block; height: 100%; background: var(--ink) }
+.ov-rows { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; max-width: 720px; font-variant-numeric: tabular-nums }
+.ov-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; margin: 6px 0 }
+.ov-key i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px }

@@ -1,0 +1,66 @@
+import { REVIEW_DIR } from "../core/reviewDir";
+import "server-only";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { processShared } from "@/lib/core/processShared";
+
+/**
+ * Gemeinsame Chatter und Abonnenten zwischen den Spieler-Kanälen (/vorschau/<key>/chatter), NUR Summen. Erzeugt im
+ * Videoprojekt aus dem Zuschauerchat-Archiv (VOD-Chats): `scripts/chat/export-chatter-overlap.mjs` →
+ * FACE_REVIEW_DIR/chatter-overlap.json. Abonnent = im Zeitraum mindestens eine Nachricht mit Sub-Abzeichen im Kanal.
+ */
+const FILE = join(REVIEW_DIR, "chatter-overlap.json");
+
+export interface OverlapChannel {
+  id: string;
+  chatters: number;
+  msgs: number;
+  subs: number;
+  sub_msgs: number;
+  staff: number;
+  gifters: number;
+  /** schreibt in keinem anderen Spieler-Kanal */
+  exclusive: number;
+  one_msg: number;
+  avg_channels: number;
+  /** kein Abo hier, aber in einem anderen Spieler-Kanal */
+  sub_elsewhere: number;
+  /** Abo hier und in mindestens einem weiteren Kanal */
+  sub_multi: number;
+  median_msgs: number;
+}
+
+export interface OverlapPair {
+  a: string;
+  b: string;
+  shared: number;
+  shared_subs: number;
+  a_sub_only: number;
+  b_sub_only: number;
+}
+
+export interface ChatterOverlap {
+  made: string;
+  range: { from: string; to: string; vods: number };
+  total: { chatters: number; subs: number; msgs: number };
+  channels: OverlapChannel[];
+  pairs: OverlapPair[];
+  dist: { b: string; chatters: number; msgs: number }[];
+  subDist: { b: string; n: number }[];
+  activity: { sub: boolean; b: string; chatters: number; msgs: number }[];
+}
+
+const M = processShared("preview/chatterOverlap", () => ({ cache: null as { mtime: number; data: ChatterOverlap } | null }));
+
+export async function loadChatterOverlap(): Promise<ChatterOverlap | null> {
+  const s = await stat(FILE).catch(() => null);
+  if (!s) return null;
+  if (M.cache?.mtime === s.mtimeMs) return M.cache.data;
+  try {
+    const data = JSON.parse(await readFile(FILE, "utf8")) as ChatterOverlap;
+    M.cache = { mtime: s.mtimeMs, data };
+    return data;
+  } catch {
+    return M.cache?.data ?? null;
+  }
+}
