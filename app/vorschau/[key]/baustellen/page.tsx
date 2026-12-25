@@ -222,7 +222,7 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/bauste
         </dl>
       </Section>
       <Section tight>
-        <BuildMap cell={CELL} days={data.days} cells={cells} sites={shownSites} mines={mines} sources={sources} kinds={kinds} names={names} world={tiles && { one: tiles.one, eight: tiles.eight, under: tiles.under, base: "/weltkarte/kachel" }} />
+        <BuildMap cell={CELL} days={data.days} cells={cells} sites={shownSites} mines={mines} sources={sources} kinds={kinds} names={names} endpoint={`${base}/baustellen/feld`} players={sel} world={tiles && { one: tiles.one, eight: tiles.eight, under: tiles.under, base: "/weltkarte/kachel" }} />
       </Section>
     </>
   );
