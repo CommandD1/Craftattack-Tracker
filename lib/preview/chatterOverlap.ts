@@ -8,6 +8,8 @@ import { processShared } from "@/lib/core/processShared";
  * Gemeinsame Chatter und Abonnenten zwischen den Spieler-Kanälen (/vorschau/<key>/chatter), NUR Summen. Erzeugt im
  * Videoprojekt aus dem Zuschauerchat-Archiv (VOD-Chats): `scripts/chat/export-chatter-overlap.mjs` →
  * FACE_REVIEW_DIR/chatter-overlap.json. Abonnent = im Zeitraum mindestens eine Nachricht mit Sub-Abzeichen im Kanal.
+ * Geteilter Chat: Twitch legt die Nachrichten einer gemeinsamen Sitzung in jedes beteiligte VOD; der Export zählt sie
+ * einmal und ordnet sie einem Kanal zu (oder lässt sie offen), siehe `shared`.
  */
 const FILE = join(REVIEW_DIR, "chatter-overlap.json");
 
@@ -48,6 +50,14 @@ export interface ChatterOverlap {
   dist: { b: string; chatters: number; msgs: number }[];
   subDist: { b: string; n: number }[];
   activity: { sub: boolean; b: string; chatters: number; msgs: number }[];
+  shared?: {
+    /** Nachrichten aus geteiltem Chat (einmal gezählt) und ihre Kopien in den VODs */
+    groups: number;
+    copies: number;
+    /** Zuordnung: eigen (Absender ist der Streamer), solo (schreibt dort sonst am meisten), abzeichen (Abo/Mod/VIP), offen */
+    rules: Partial<Record<"eigen" | "solo" | "abzeichen" | "offen", number>>;
+    combos: { channels: string[]; msgs: number; chatters: number; open: number; from: string; to: string; split: Record<string, number> }[];
+  };
 }
 
 const M = processShared("preview/chatterOverlap", () => ({ cache: null as { mtime: number; data: ChatterOverlap } | null }));

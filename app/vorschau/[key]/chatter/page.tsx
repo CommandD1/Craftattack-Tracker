@@ -21,6 +21,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "�
 const pct1 = (a: number, b: number) => (b ? `${((a / b) * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %` : "–");
 const dec = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 const MATRIX = 30;
+const SPLIT = ["rgb(140 90 255)", "#ff7a3d", "#3dbb8a", "#3d8bff", "#e0c03a"];
 type Art = "chatter" | "subs";
 
 async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
@@ -33,7 +34,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
         <Explain label="Woher die Zahlen kommen">
           Alle Nachrichten aus den VOD-Chats der Spieler-Kanäle (Zuschauerchat-Archiv), nur Summen. Abonnent heißt: mindestens eine Nachricht mit
           Sub-Abzeichen in diesem Kanal. Bots zählen nicht. Ob jemand folgt, steht nicht im Chat – Twitch zeigt das nur dem Kanal selbst (mit
-          Moderatorrechten). Follower ohne Abo und Abonnenten ohne Follow lassen sich deshalb nicht erkennen.
+          Moderatorrechten). Follower ohne Abo und Abonnenten ohne Follow lassen sich deshalb nicht erkennen. Geteilter Chat (Stream Together)
+          steht im Archiv in jedem beteiligten VOD; solche Nachrichten zählen nur einmal, beim Kanal, in dem der Absender sonst schreibt (siehe
+          „Geteilter Chat“).
         </Explain>
       </p>
     </PageHead>
@@ -262,6 +265,50 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
                   <td className="yt-num">{num(oSubOnly)}</td>
                 </tr>
               ))}
+            </DataTable>
+          </ShowMore>
+        </Section>
+      )}
+
+      {data.shared && data.shared.groups > 0 && (
+        <Section title="Geteilter Chat" tight>
+          <p className="ov-key">
+            <span>{num(data.shared.groups)} Nachrichten standen in mehreren VODs ({num(data.shared.copies)} Kopien), zählen hier einmal</span>
+            <span>offen: {pct(data.shared.rules.offen ?? 0, data.shared.groups)}</span>
+            <Explain label="Wie zugeordnet">
+              Twitch legt jede Nachricht einer gemeinsamen Chat-Sitzung in jedes beteiligte VOD – mit neuer ID, aber gleichem Absender und Zeitstempel
+              auf die Millisekunde. Die Abzeichen zeigen den Status des Absenders im jeweiligen Kanal, nicht wo er geschrieben hat. Zugeordnet wird
+              deshalb: Streamer selbst → eigener Kanal ({num(data.shared.rules.eigen ?? 0)}); sonst der Kanal, in dem der Absender außerhalb
+              geteilter Sitzungen am meisten schreibt ({num(data.shared.rules.solo ?? 0)}); sonst der mit Abo/Mod/VIP ({num(data.shared.rules.abzeichen ?? 0)});
+              sonst bleibt sie offen. Kanäle mit wenig eigener Sendezeit (z. B. wenn ein VOD immer zugleich mit einem anderen läuft) bekommen so eher
+              zu wenig. Seit 25.12. zählt der Live-Chat jede Nachricht exakt beim Ursprungskanal.
+            </Explain>
+          </p>
+          <ShowMore label="Sitzungen" height={520}>
+            <DataTable head={["Kanäle", "Zeitraum", { label: "Nachrichten", num: true }, { label: "Chatter", num: true }, "Zugeordnet"]}>
+              {data.shared.combos.map((c) => {
+                const fmt = (d: string) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" }).format(new Date(d));
+                const a = fmt(c.from), b = fmt(c.to);
+                return (
+                  <tr key={c.channels.join("+")}>
+                    <td>{c.channels.map(name).join(" + ")}</td>
+                    <td>{a === b ? a : `${a}–${b}`}</td>
+                    <td className="yt-num">{num(c.msgs)}</td>
+                    <td className="yt-num">{num(c.chatters)}</td>
+                    <td>
+                      <span className="ov-split">
+                        {c.channels.map((id, i) => (
+                          <i key={id} style={{ width: `${((c.split[id] ?? 0) / c.msgs) * 100}%`, background: SPLIT[i % SPLIT.length] }} title={`${name(id)}: ${num(c.split[id] ?? 0)} (${pct(c.split[id] ?? 0, c.msgs)})`} />
+                        ))}
+                        <i style={{ width: `${(c.open / c.msgs) * 100}%` }} className="ov-split__open" title={`offen: ${num(c.open)} (${pct(c.open, c.msgs)})`} />
+                      </span>
+                      <small className="ov-split__names">
+                        {c.channels.map((id, i) => <span key={id}><i style={{ background: SPLIT[i % SPLIT.length] }} />{name(id)} {pct(c.split[id] ?? 0, c.msgs)}</span>)}
+                      </small>
+                    </td>
+                  </tr>
+                );
+              })}
             </DataTable>
           </ShowMore>
         </Section>
