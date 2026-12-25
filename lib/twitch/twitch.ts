@@ -482,3 +482,76 @@ export async function fetchSharedChatSession(broadcasterId: string): Promise<Twi
   if (!s?.session_id) return null;
   return { sessionId: s.session_id, hostBroadcasterId: s.host_broadcaster_id, participants: s.participants.map((p) => p.broadcaster_id), createdAt: s.created_at };
 }
+
+/** Helix-Abfrage mit vielen gleichen Parametern (`id=a&id=b…`), je 100 */
+async function helixMulti<T>(path: string, key: string, values: string[]): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < values.length; i += 100) {
+    const q = new URLSearchParams();
+    for (const v of values.slice(i, i + 100)) q.append(key, v);
+    const res = await fetch(`https://api.twitch.tv/helix/${path}?${q}`, {
+      headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${await token()}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status === 401) g().token = null;
+    if (!res.ok) throw new Error(`Twitch ${path} HTTP ${res.status}`);
+    out.push(...((await res.json()) as { data: T[] }).data);
+  }
+  return out;
+}
+
+/** Twitch-IDs zu Logins (Kleinbuchstaben → ID), je 100 Logins ein Aufruf */
+export async function userIds(logins: string[]): Promise<Map<string, string>> {
+  if (!TWITCH_ENABLED || !logins.length) return new Map();
+  const ok = [...new Set(logins.map((l) => l.toLowerCase()).filter((l) => /^[a-z0-9_]{3,25}$/.test(l)))];
+  const data = await helixMulti<{ id: string; login: string }>("users", "login", ok);
+  return new Map(data.map((u) => [u.login.toLowerCase(), u.id]));
+}
+
+export interface TwitchChannelInfo {
+  id: string;
+  branded: boolean;
+  /** Inhaltswarnungen (Content Classification Labels), z. B. MatureGame, ProfanityVulgarity */
+  labels: string[];
+}
+
+/** Kanal-Infos (bezahlte Werbung, Inhaltswarnungen), je 100 Kanäle ein Aufruf */
+export async function fetchChannelInfo(ids: string[]): Promise<Map<string, TwitchChannelInfo>> {
+  if (!TWITCH_ENABLED || !ids.length) return new Map();
+  const data = await helixMulti<{ broadcaster_id: string; is_branded_content?: boolean; content_classification_labels?: string[] }>("channels", "broadcaster_id", ids);
+  return new Map(data.map((c) => [c.broadcaster_id, { id: c.broadcaster_id, branded: Boolean(c.is_branded_content), labels: c.content_classification_labels ?? [] }]));
+}
+
+export interface TwitchScheduleSegment {
+  id: string;
+  start: string;
+  end: string | null;
+  title: string;
+  category: string | null;
+  recurring: boolean;
+  canceled: boolean;
+}
+
+/** Streamplan eines Kanals (die nächsten bis zu 25 Termine) und Urlaub; ohne Plan: null */
+export async function fetchSchedule(broadcasterId: string): Promise<{ segments: TwitchScheduleSegment[]; vacation: { start: string; end: string } | null } | null> {
+  if (!TWITCH_ENABLED) return null;
+  const res = await fetch(`https://api.twitch.tv/helix/schedule?broadcaster_id=${encodeURIComponent(broadcasterId)}&first=25`, {
+    headers: { "Client-Id": CLIENT_ID, Authorization: `Bearer ${await token()}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return null;
+  if (res.status === 401) g().token = null;
+  if (!res.ok) throw new Error(`Twitch schedule HTTP ${res.status}`);
+  const d = ((await res.json()) as {
+    data: {
+      segments: { id: string; start_time: string; end_time: string | null; title: string; canceled_until: string | null; category: { name: string } | null; is_recurring: boolean }[] | null;
+      vacation: { start_time: string; end_time: string } | null;
+    };
+  }).data;
+  return {
+    segments: (d.segments ?? []).map((s) => ({ id: s.id, start: s.start_time, end: s.end_time, title: s.title, category: s.category?.name ?? null, recurring: s.is_recurring, canceled: Boolean(s.canceled_until) })),
+    vacation: d.vacation ? { start: d.vacation.start_time, end: d.vacation.end_time } : null,
+  };
+}
