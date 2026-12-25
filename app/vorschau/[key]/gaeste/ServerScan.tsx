@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { momentHref } from "@/lib/media/momentHref";
 import { Section } from "@/components/Section";
 import { dmTimeFmt, timeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { duration, num } from "@/lib/ui/format";
 import type { GuestScan } from "@/lib/guests/guestScan";
 
 const KIND: Record<string, string> = { advancement: "Fortschritt", chat: "Nachricht", death: "Tod", kill: "Kill", join: "Beigetreten", leave: "Verlassen" };
-const vodAt = (vod: string, s: number) => `https://www.twitch.tv/videos/${vod}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
+const vodAt = (vod: string, s: number) => momentHref(vod, s);
 
 /** Auf dem Server laut Stream-Aufnahmen: Skin, Voicechat, Ingame-Chat (lib/guests/guestScan.ts) */
 export function ServerScan({ s, names, guests }: { s: GuestScan & { made: string }; names: Record<string, string>; guests: Record<string, string> }) {

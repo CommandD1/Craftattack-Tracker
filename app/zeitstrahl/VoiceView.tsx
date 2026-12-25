@@ -116,6 +116,7 @@ export async function VoiceView({
                       key={`v${k}`}
                       className="gantt__voice"
                       vod={v.vod ? { kind: "twitch", id: v.vod } : null}
+                      player={r.id}
                       startOffset={v.vod ? v.offset : null}
                       start={v.a}
                       end={v.b}

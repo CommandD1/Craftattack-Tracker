@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { momentHref } from "@/lib/media/momentHref";
 import type { Metadata } from "next";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -33,7 +34,7 @@ function vodAt(beat: Beat, t: number): string | null {
   const v = beat.day.vods.find((s) => t >= s.from && t <= s.to);
   if (!v) return null;
   const s = Math.max(0, Math.round((t - v.vodStart) / 1000));
-  return `https://www.twitch.tv/videos/${v.vodId}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
+  return momentHref(v.vodId, s);
 }
 
 function Chart({ beat, name }: { beat: Beat; name: (id: string) => string }) {

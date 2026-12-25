@@ -1,6 +1,6 @@
 "use client";
 
-import { momentHref } from "@/lib/media/momentHref";
+import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useState } from "react";
 import type { CSSProperties, MouseEvent, PointerEvent } from "react";
@@ -26,6 +26,8 @@ interface Props {
   youtube?: boolean;
   /** Eigene Klasse statt Live-Balken (z. B. Voicechat-Gruppe im Zeitstrahl), „tip“ wird angehängt */
   className?: string;
+  /** Ohne bekanntes VOD: Spieler-ID für /moment (Live-Mitschnitt, YouTube-Upload, Clip) */
+  player?: string;
 }
 
 function vodUrl(vod: LiveVod, offset: number) {
@@ -34,18 +36,21 @@ function vodUrl(vod: LiveVod, offset: number) {
   return momentHref(vod.id, seconds);
 }
 
-export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, tip, youtube, className }: Props) {
+export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, tip, youtube, className, player }: Props) {
   const [cursorRatio, setCursorRatio] = useState<number | null>(null);
   const cls = className ? `${className} tip` : youtube ? "gantt__live gantt__live--youtube tip" : "gantt__live tip";
-  if (!vod || startOffset === null) {
+  const known = vod && startOffset !== null;
+  if (!known && !player) {
     return <span className={cls} style={style} data-edge={edge} data-tip={tip} tabIndex={0} />;
   }
 
-  const onYt = vod.kind === "youtube";
-  const offsetAtRatio = (ratio: number) => startOffset + ((end - start) / 1000) * ratio;
+  const onYt = vod?.kind === "youtube";
+  // Ohne VOD: Zeit seit Balkenanfang als Cursor, verlinkt über Spieler + Zeitpunkt
+  const offsetAtRatio = (ratio: number) => (startOffset ?? 0) + ((end - start) / 1000) * ratio;
+  const urlAt = (ratio: number) => (vod && startOffset !== null ? vodUrl(vod, offsetAtRatio(ratio)) : momentHrefAt(player!, start + (end - start) * ratio));
   const cursorOffset = cursorRatio === null ? null : offsetAtRatio(cursorRatio);
-  const cursorTime = cursorOffset === null ? null : new Date(cursorOffset * 1000).toISOString().slice(11, 19);
-  const href = vodUrl(vod, cursorOffset ?? startOffset);
+  const cursorTime = !known || cursorOffset === null ? null : new Date(cursorOffset * 1000).toISOString().slice(11, 19);
+  const href = urlAt(cursorRatio ?? 0);
   const trackPointer = (event: PointerEvent<HTMLAnchorElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     if (bounds.width === 0) return;
@@ -55,10 +60,10 @@ export function GanttLiveSegment({ vod, startOffset, start, end, style, edge, ti
     event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
     const ratio = event.detail === 0 || bounds.width === 0 ? 0 : Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-    window.open(vodUrl(vod, offsetAtRatio(ratio)), "_blank", "noopener,noreferrer");
+    window.open(urlAt(ratio), "_blank", "noopener,noreferrer");
   };
   const currentTip = cursorTime ? `${tip} · ${onYt ? "YouTube" : "VOD"} ${cursorTime}` : tip;
-  const target = onYt ? "Auf YouTube" : vod.gone ? "VOD gelöscht – YouTube-Upload oder Clip" : "Im VOD";
+  const target = onYt ? "Auf YouTube" : !known ? "Aufzeichnung (YouTube oder Clip)" : vod?.gone ? "VOD gelöscht – YouTube-Upload oder Clip" : "Im VOD";
 
   return (
     <a

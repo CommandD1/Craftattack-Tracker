@@ -129,6 +129,7 @@ export async function CostreamView({
                     key={`c${k}`}
                     className={`gantt__voice${v.est ? " gantt__voice--est" : ""}`}
                     vod={v.vod}
+                    player={r.id}
                     startOffset={v.offset}
                     start={v.a}
                     end={v.b}

@@ -280,6 +280,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
                       <GanttLiveSegment
                         key={`l${k}`}
                         vod={vodOffsets[rowIndex]?.[k]?.vod ?? null}
+                        player={r.id}
                         startOffset={vodOffsets[rowIndex]?.[k]?.offset ?? null}
                         start={a}
                         end={b}
