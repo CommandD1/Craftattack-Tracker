@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, Medal, RotateCcw, Sparkles, Target, Users } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Medal, RotateCcw, Sparkles, Target, Users } from "lucide-react";
 import type { PQ } from "@/lib/quiz/playerQuiz";
 
 /** wie MAP_VIEW in lib/quiz/playerQuiz.ts (Server-Modul, hier nicht importierbar) */
@@ -156,13 +156,18 @@ export function PlayerQuiz({ player, questions: initial }: { player: { id: strin
             );
           })}
         </ol>
+        <Link className="qz-profile" href={playerHref(player.id)}>
+          <img src={head(player.id, player.uuid, 96)} alt="" width={56} height={56} />
+          <span>
+            <b>{player.name}</b>
+            <span className="muted">Alle Zahlen im Profil</span>
+          </span>
+          <ArrowRight size={20} aria-hidden />
+        </Link>
         <div className="qz-modes">
           <button type="button" className="btn qz-go" onClick={() => window.location.reload()}>
             <RotateCcw size={18} aria-hidden /> Neue Runde
           </button>
-          <Link className="btn qz-free" href={playerHref(player.id)}>
-            Zum Profil
-          </Link>
         </div>
       </div>
     );
