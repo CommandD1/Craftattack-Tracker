@@ -50,6 +50,8 @@ export interface PQ {
   /** Zuordnen: jedes linke Feld bekommt einen der rechten Werte */
   pairs?: { left: string; right: string }[];
   more?: string;
+  /** Nach der Antwort: Clip bzw. Video der richtigen Antwort öffnen */
+  media?: { href: string; label: string };
   /** Fakten, die die Frage fragt oder zeigt (sonst nur die Fragenart); eine Runde enthält jeden Fakt höchstens einmal */
   facts?: string[];
 }
@@ -311,8 +313,8 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   }
   const db = await getDb();
   const [clips, raids, starts] = await Promise.all([
-    db.query<{ id: string; title: string; views: number; thumb: boolean; age: number; at: number }>(
-      `SELECT id, title, view_count AS views, thumbnail IS NOT NULL AS thumb, extract(epoch FROM now() - created_at)::float8 / 86400 AS age,
+    db.query<{ id: string; url: string; title: string; views: number; thumb: boolean; age: number; at: number }>(
+      `SELECT id, url, title, view_count AS views, thumbnail IS NOT NULL AS thumb, extract(epoch FROM now() - created_at)::float8 / 86400 AS age,
          extract(epoch FROM created_at)::float8 * 1000 AS at
          FROM twitch_clips WHERE on_server AND player = $1 ORDER BY view_count DESC LIMIT 200`,
       [id],
@@ -348,12 +350,13 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     }
   }
   /** Bild-Fragen zu Uploads/Clips: Welcher Titel gehört zum Bild? Mehr oder weniger als X? Was kam zuerst? */
-  const pics = (kind: string, what: string, items: { title: string; views: number; img?: string; at: number }[], more: string) => {
+  const med = (kind: string, x: { href?: string }) => (x.href ? { href: x.href, label: kind === "clip" ? "Clip ansehen" : "Video ansehen" } : undefined);
+  const pics = (kind: string, what: string, items: { title: string; views: number; img?: string; at: number; href?: string }[], more: string) => {
     const r = items.filter((x) => x.img && x.title.trim().length >= 3);
     const titles = [...new Map(r.map((x) => [x.title.trim().toLowerCase(), x])).values()];
     if (titles.length >= 4) {
       const [a, ...rest] = shuffle(titles);
-      pick.push({ kind: `${kind}-titel`, q: `Welcher Titel gehört zu diesem ${what}?`, img: a.img, opts: [a, ...rest.slice(0, 3)].map((x) => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe` })), more, facts: [a, ...rest.slice(0, 3)].map((x) => `${kind}:${x.title.trim()}`) });
+      pick.push({ kind: `${kind}-titel`, q: `Welcher Titel gehört zu diesem ${what}?`, img: a.img, opts: [a, ...rest.slice(0, 3)].map((x) => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe` })), more, media: med(kind, a), facts: [a, ...rest.slice(0, 3)].map((x) => `${kind}:${x.title.trim()}`) });
     }
     const big = r.filter((x) => x.views >= 20);
     if (big.length) {
@@ -362,35 +365,35 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
       const x = niceNum(a.views * factor);
       if (x !== a.views) {
         const more2 = a.views > x;
-        pick.push({ kind: `${kind}-mehr`, q: `Hat ${what === "Video" ? "dieses Video" : what === "Short" ? "dieser Short" : "dieser Clip"} mehr oder weniger als ${num(x)} Aufrufe?`, img: a.img, opts: [more2 ? "Mehr" : "Weniger", more2 ? "Weniger" : "Mehr"].map((label, i) => ({ label, value: i === 0 ? `${num(a.views)} Aufrufe` : undefined })), more, facts: [`${kind}:${a.title.trim()}`] });
+        pick.push({ kind: `${kind}-mehr`, q: `Hat ${what === "Video" ? "dieses Video" : what === "Short" ? "dieser Short" : "dieser Clip"} mehr oder weniger als ${num(x)} Aufrufe?`, img: a.img, opts: [more2 ? "Mehr" : "Weniger", more2 ? "Weniger" : "Mehr"].map((label, i) => ({ label, value: i === 0 ? `${num(a.views)} Aufrufe` : undefined })), more, media: med(kind, a), facts: [`${kind}:${a.title.trim()}`] });
       }
     }
     if (r.length >= 2) {
       const [a, b] = shuffle(r);
       if (Math.abs(a.at - b.at) >= 2 * 86_400_000) {
         const [old, neu] = a.at < b.at ? [a, b] : [b, a];
-        pick.push({ kind: `${kind}-zuerst`, q: `Welche${what === "Video" ? "s Video" : what === "Short" ? "r Short" : "r Clip"} kam zuerst?`, opts: [old, neu].map((x) => ({ label: `„${x.title.trim()}“`, value: dateLabel(x.at), img: x.img })), more, facts: [old, neu].map((x) => `${kind}-datum:${x.title.trim()}`) });
+        pick.push({ kind: `${kind}-zuerst`, q: `Welche${what === "Video" ? "s Video" : what === "Short" ? "r Short" : "r Clip"} kam zuerst?`, opts: [old, neu].map((x) => ({ label: `„${x.title.trim()}“`, value: dateLabel(x.at), img: x.img })), more, media: med(kind, old), facts: [old, neu].map((x) => `${kind}-datum:${x.title.trim()}`) });
       }
     }
   };
   /** Meiste/wenigste Aufrufe mit Vorschaubild; „wenigste“ nur unter Dingen, die älter als eine Woche sind */
-  const views = (kind: string, what: string, items: { title: string; views: number; img?: string; age: number }[], more: string) => {
+  const views = (kind: string, what: string, items: { title: string; views: number; img?: string; age: number; href?: string }[], more: string) => {
     // gleiche Titel nur einmal (sonst zwei gleich lautende Antworten), der meistgesehene bleibt
     const r = [...new Map(items.filter((x) => x.title.trim().length >= 3).sort((a, b) => a.views - b.views).map((x) => [x.title.trim().toLowerCase(), x])).values()].sort((a, b) => b.views - a.views);
     const opt = (x: (typeof r)[number]): PQOpt => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe`, img: x.img });
     const facts = (xs: typeof r) => xs.map((x) => `${kind}:${x.title.trim()}`);
     if (r.length >= 4 && r[0].views > r[1].views) {
       const xs = [r[0], ...shuffle(r.slice(1, 12)).slice(0, 3)];
-      pick.push({ kind: `${kind}-meiste`, q: `Welche${what} hat die meisten Aufrufe?`, opts: xs.map(opt), more, facts: facts(xs) });
+      pick.push({ kind: `${kind}-meiste`, q: `Welche${what} hat die meisten Aufrufe?`, opts: xs.map(opt), more, media: med(kind, xs[0]), facts: facts(xs) });
     }
     const old = r.filter((x) => x.age >= 7);
     const low = old.at(-1);
     if (old.length >= 4 && low && low.views < old.at(-2)!.views) {
       const xs = [low, ...shuffle(old.slice(-12, -1)).slice(0, 3)];
-      pick.push({ kind: `${kind}-wenigste`, q: `Welche${what} hat die wenigsten Aufrufe?`, opts: xs.map(opt), more, facts: facts(xs) });
+      pick.push({ kind: `${kind}-wenigste`, q: `Welche${what} hat die wenigsten Aufrufe?`, opts: xs.map(opt), more, media: med(kind, xs[0]), facts: facts(xs) });
     }
   };
-  const clipItems = clips.rows.map((c) => ({ ...c, img: c.thumb ? `/api/clip-thumb/${encodeURIComponent(c.id)}` : undefined }));
+  const clipItems = clips.rows.map((c) => ({ ...c, href: c.url, img: c.thumb ? `/api/clip-thumb/${encodeURIComponent(c.id)}` : undefined }));
   views("clip", "r deiner CraftAttack-Clips", clipItems, "/twitch/clips");
   pics("clip", "Clip", clipItems, "/twitch/clips");
   top("raid-an", "Wen hast du am häufigsten geraidet?", raids.rows.filter((r) => r.src === id).map((r) => [r.target, r.n]), (v) => `${num(v)}×`, "/raids");
@@ -399,7 +402,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const mine = yt.videos.filter((v) => v.player === id);
     const now = Math.max(...yt.videos.map((v) => v.at));
     guess("yt", "Wie oft wurden deine CraftAttack-Videos auf YouTube insgesamt angesehen?", mine.reduce((t, v) => t + Number(v.views), 0), "Aufrufe", "/youtube/videos");
-    const item = (v: (typeof mine)[number]) => ({ title: v.title, views: Number(v.views), img: `/api/yt-thumb/${encodeURIComponent(v.id)}`, age: (now - v.at) / 86_400_000 });
+    const item = (v: (typeof mine)[number]) => ({ title: v.title, views: Number(v.views), img: `/api/yt-thumb/${encodeURIComponent(v.id)}`, age: (now - v.at) / 86_400_000, href: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}` });
     views("video", "s deiner CraftAttack-Videos", mine.filter((v) => v.format !== "short").map(item), "/youtube/videos");
     views("short", "r deiner CraftAttack-Shorts", mine.filter((v) => v.format === "short").map(item), "/youtube/videos");
     const withAt = (v: (typeof mine)[number]) => ({ ...item(v), at: v.at });

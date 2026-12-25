@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, Medal, RotateCcw, Sparkles, Target, Users } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Medal, Play, RotateCcw, Sparkles, Target, Users } from "lucide-react";
 import type { PQ } from "@/lib/quiz/playerQuiz";
 
 /** wie MAP_VIEW in lib/quiz/playerQuiz.ts (Server-Modul, hier nicht importierbar) */
@@ -313,6 +313,11 @@ export function PlayerQuiz({ player, questions: initial }: { player: { id: strin
             </button>
           )}
           {!open && <span className={`qz-result ${a.points >= 50 ? "is-right" : "is-wrong"}`}>{a.points > 0 ? `+${a.points}` : q.est ? "Weit daneben" : "Leider falsch"}</span>}
+          {!open && q.media && (
+            <a href={q.media.href} target="_blank" rel="noopener noreferrer" className="btn qz-media">
+              <Play size={16} aria-hidden /> {q.media.label}
+            </a>
+          )}
           {!open && q.more && (
             <a href={q.more} target="_blank" rel="noreferrer" className="qz-more">
               mehr dazu
