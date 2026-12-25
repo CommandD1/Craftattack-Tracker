@@ -19,6 +19,7 @@ export function Chart({
   step = false,
   sub,
   href,
+  tracked = true,
 }: {
   label: string;
   tone: string;
@@ -28,6 +29,8 @@ export function Chart({
   sub?: string;
   /** Link auf den großen Graphen */
   href?: string;
+  /** false: Datenlücken des Trackers gelten nicht (Abos, Tageswerte) */
+  tracked?: boolean;
 }) {
   const current = points.length ? fmt(kind, points[points.length - 1].v) : "–";
   let body: React.ReactNode;
@@ -41,10 +44,10 @@ export function Chart({
       <>
         {href ? (
           <Link href={href} className="chart__body-link" title={`${label} im Graphen öffnen`}>
-            <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} />
+            <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} tracked={tracked} />
           </Link>
         ) : (
-          <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} />
+          <Sparkline points={points} width={320} height={110} kind={kind} step={step} label={label} tracked={tracked} />
         )}
         <div className="chart__axis">
           <span>{dMonTimeFmt.format(t0)}</span>

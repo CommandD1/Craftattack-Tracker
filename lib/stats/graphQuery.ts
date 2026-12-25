@@ -156,6 +156,12 @@ export function isMetric(m: string): m is Metric {
 }
 
 /**
+ * Misst der Tracker die Kennzahl selbst? Nur dann gelten seine Datenlücken. Abos, Bits und Einnahmen kommen aus dem
+ * Twitch-Chat (Lücken aus VODs gefüllt), YouTube-Werte und Zuschauerstunden haben eigene Quellen.
+ */
+export const isTracked = (m: Metric) => !/^(twitch|youtube|viewerHours)/.test(m);
+
+/**
  * Beschreibung jeder Kennzahl, auch der zusammengesetzten (Rang, einzelnes Item).
  * `itemName` liefert den Anzeigenamen eines Items (z. B. „Netherrack“), sonst steht der Key da.
  */

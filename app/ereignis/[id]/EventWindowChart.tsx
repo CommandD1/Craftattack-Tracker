@@ -2,6 +2,8 @@
 
 import { FORMATTERS } from "@/lib/players/playerStats";
 import { timeFmt } from "@/lib/ui/dateFormats";
+import { GapLines, GapTip, useDataGaps, visibleGaps } from "@/components/DataGaps";
+import { gapAt, mostlyGap } from "@/lib/ui/dataGaps";
 import { useRef, useState } from "react";
 
 function niceTicks(min: number, max: number, count = 3, minStep = 0): number[] {
@@ -16,7 +18,7 @@ function niceTicks(min: number, max: number, count = 3, minStep = 0): number[] {
 }
 
 /**
- * Verlauf eines Werts rund um ein Ereignis (±3 Std): Linie mit Lücken, senkrechte Markierung beim Ereignis,
+ * Verlauf eines Werts rund um ein Ereignis (±3 Std): Linie (Datenlücken gestrichelt), senkrechte Markierung beim Ereignis,
  * Fadenkreuz mit Tooltip. Eine Reihe, eine Achse.
  */
 type Format = "num" | "distance" | "duration" | "hearts";
@@ -54,6 +56,8 @@ export function EventWindowChart({
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [hoverT, setHoverT] = useState(0);
+  const allHoles = useDataGaps();
   const fmt = FORMATTERS[format];
   const W = 600;
   const H = 180;
@@ -70,9 +74,11 @@ export function EventWindowChart({
   const yMax = ticks[ticks.length - 1] === yMin ? yMin + 1 : ticks[ticks.length - 1];
   const x = (t: number) => L + ((t - from) / (to - from)) * (W - L - R);
   const y = (v: number) => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
-  // Pfad mit Lücken
+  const holes = visibleGaps(allHoles, x, from, to);
+  // Pfad: über Datenlücken hinweg verbunden (dort gestrichelt), sonst Pausen ohne Werte frei lassen
   let d = "";
   let pen = false;
+  let last = 0;
   for (const [t, v] of points) {
     if (v === null) {
       pen = false;
@@ -80,23 +86,31 @@ export function EventWindowChart({
     }
     const X = x(t).toFixed(1);
     const Y = y(v).toFixed(1);
-    if (!pen) d += `M${X},${Y}`;
+    if (!pen && !(d && mostlyGap(allHoles, last, t))) d += `M${X},${Y}`;
     else d += step ? `H${X}V${Y}` : `L${X},${Y}`;
     pen = true;
+    last = t;
   }
+  // Lücke bis über den Rand des Fensters: letzten bzw. ersten Wert waagerecht (gestrichelt) weiterführen
+  const known = points.filter((p): p is [number, number] => p[1] !== null);
+  const [head, tail] = [known[0], known[known.length - 1]];
+  if (d && holes.some((g) => g.to >= to && mostlyGap([g], tail[0], to))) d += `M${x(tail[0]).toFixed(1)},${y(tail[1]).toFixed(1)}H${x(to).toFixed(1)}`;
+  if (d && holes.some((g) => g.from <= from && mostlyGap([g], from, head[0]))) d = `M${x(from).toFixed(1)},${y(head[1]).toFixed(1)}H${x(head[0]).toFixed(1)}${d}`;
   const hours: number[] = [];
   for (let t = Math.ceil(from / 3600_000) * 3600_000; t <= to; t += 3600_000) hours.push(t);
-  const withVal = points.filter(([, v]) => v !== null) as [number, number][];
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
     const t = from + (((e.clientX - r.left) / r.width) * W - L) / (W - L - R) * (to - from);
     let best = 0;
-    for (let i = 1; i < withVal.length; i++) if (Math.abs(withVal[i][0] - t) < Math.abs(withVal[best][0] - t)) best = i;
+    for (let i = 1; i < known.length; i++) if (Math.abs(known[i][0] - t) < Math.abs(known[best][0] - t)) best = i;
     setHover(best);
+    setHoverT(t);
   };
-  const h = hover !== null ? withVal[hover] : null;
-  const atVal = withVal.reduce<[number, number] | null>((m, p) => (p[0] <= at + 60_000 && (!m || p[0] > m[0]) ? p : m), null);
+  const h = hover !== null ? known[hover] : null;
+  const hole = h ? gapAt(holes, hoverT) : null;
+  const cx = hole ? x(hoverT) : h ? x(h[0]) : 0;
+  const atVal = known.reduce<[number, number] | null>((m, p) => (p[0] <= at + 60_000 && (!m || p[0] > m[0]) ? p : m), null);
   return (
     <div className="ewc">
       {/* Ein Klick aufs Diagramm öffnet den Graphen (kein eigener Link mehr, der Platz geht ans Diagramm) */}
@@ -137,16 +151,23 @@ export function EventWindowChart({
             </g>
           );
         })}
-        <path d={d} fill="none" stroke={tone} strokeWidth={2} strokeLinejoin="round" />
+        <GapLines gaps={holes} x={x} width={W} height={H}>
+          <path d={d} fill="none" stroke={tone} strokeWidth={2} strokeLinejoin="round" />
+        </GapLines>
         {atVal && <circle cx={x(atVal[0])} cy={y(atVal[1])} r={4.5} fill={tone} className="ewc__dot" />}
         {h && (
           <>
-            <line x1={x(h[0])} x2={x(h[0])} y1={T} y2={H - B} className="ewc__cross" />
-            <circle cx={x(h[0])} cy={y(h[1])} r={4} fill={tone} className="ewc__dot" />
+            <line x1={cx} x2={cx} y1={T} y2={H - B} className="ewc__cross" />
+            {!hole && <circle cx={x(h[0])} cy={y(h[1])} r={4} fill={tone} className="ewc__dot" />}
           </>
         )}
       </svg>
-      {h && (
+      {hole && (
+        <div className="ewc__tip" style={{ left: `${(cx / W) * 100}%` }} role="status">
+          <GapTip gap={hole} />
+        </div>
+      )}
+      {h && !hole && (
         <div className="ewc__tip" style={{ left: `${(x(h[0]) / W) * 100}%` }} role="status">
           <b>{fmt(h[1])}</b> {timeFmt.format(h[0])} Uhr
           {Math.abs(h[0] - at) < 90_000 ? " · Ereignis" : h[0] < at ? ` · ${Math.round((at - h[0]) / 60_000)} Min davor` : ` · ${Math.round((h[0] - at) / 60_000)} Min danach`}

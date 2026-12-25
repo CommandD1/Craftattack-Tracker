@@ -127,7 +127,7 @@ async function Profile(props: PageProps<"/fitnacraft/[key]/spieler/[id]">) {
             <p className="muted" style={{ marginBottom: 8 }}>
               Alle Sessions hintereinander, höchster Wert je 5 Minuten.
             </p>
-            <Sparkline points={points} width={600} height={120} label="Zuschauer" />
+            <Sparkline points={points} width={600} height={120} label="Zuschauer" tracked={false} />
           </div>
         </div>
         <div className="fc-two">

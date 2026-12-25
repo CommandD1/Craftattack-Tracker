@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DayProfileChart, daysBetween, type DayLine } from "./DayProfileChart";
 import { EstimateRects, EstimateTip, useEstimateGaps } from "@/components/Estimates";
+import { GapLines, GapTip, useDataGaps, visibleGaps } from "@/components/DataGaps";
+import { gapAt, mostlyGap, type DataGap } from "@/lib/ui/dataGaps";
 import { BASE_PATH } from "@/lib/core/estimateMode";
 import { fuzzyFilter } from "@/lib/ui/fuzzy";
 import { compareHref } from "@/lib/ui/compareHref";
@@ -19,6 +21,7 @@ import {
   RANGES,
   RANK_KEYS,
   RASTER,
+  isTracked,
   itemMetric,
   metaOf,
   parseItemMetric,
@@ -207,16 +210,19 @@ function smoothPath(pts: (readonly [number, number])[]) {
 }
 
 /**
- * Teilt eine Linie an Datenlücken (z. B. Tracker aus): Abstand über dem Dreifachen des üblichen Abstands,
- * mindestens 15 Min. Dort bleibt der Graph leer, statt eine Schräge über die fehlende Zeit zu ziehen.
+ * Teilt eine Linie an Pausen ohne Werte (z. B. nicht mehr in den Top 10): Abstand über dem Dreifachen des üblichen
+ * Abstands, mindestens 15 Min. Dort bleibt der Graph leer, statt eine Schräge über die fehlende Zeit zu ziehen.
+ * Über Datenlücken des Trackers (`gaps`) läuft die Linie weiter, `GapLines` zeichnet sie dort gestrichelt.
  */
-function splitAtGaps<T extends { at: string }>(points: T[]): T[][] {
+function splitAtGaps<T extends { at: string }>(points: T[], gaps: DataGap[]): T[][] {
   if (points.length < 3) return [points];
   const steps = points.slice(1).map((p, i) => Date.parse(p.at) - Date.parse(points[i].at)).sort((a, b) => a - b);
   const limit = Math.max(15 * 60_000, steps[Math.floor(steps.length / 2)] * 3);
   const parts: T[][] = [[points[0]]];
   for (let i = 1; i < points.length; i++) {
-    if (Date.parse(points[i].at) - Date.parse(points[i - 1].at) > limit) parts.push([]);
+    const a = Date.parse(points[i - 1].at);
+    const b = Date.parse(points[i].at);
+    if (b - a > limit && !mostlyGap(gaps, a, b)) parts.push([]);
     parts[parts.length - 1].push(points[i]);
   }
   return parts;
@@ -227,8 +233,8 @@ function splitAtGaps<T extends { at: string }>(points: T[]): T[][] {
  * aber weiter auf dem Stand des letzten Logins. Statt einer Lücke läuft die Linie deshalb waagerecht weiter
  * („hold“) bzw. im Zuwachs-Modus auf 0 („zero“), bis der nächste Messpunkt kommt.
  */
-function bridgeGaps<T extends { at: string; v: number }>(points: T[], mode: "hold" | "zero"): { at: string; v: number }[] {
-  const parts = splitAtGaps(points);
+function bridgeGaps<T extends { at: string; v: number }>(points: T[], mode: "hold" | "zero", gaps: DataGap[]): { at: string; v: number }[] {
+  const parts = splitAtGaps(points, gaps);
   if (parts.length < 2) return points;
   const steps = points.slice(1).map((p, i) => Date.parse(p.at) - Date.parse(points[i].at)).sort((a, b) => a - b);
   const step = Math.max(60_000, steps[Math.floor(steps.length / 2)] ?? 60_000);
@@ -308,6 +314,7 @@ function MultiChart({
   /** Touch: lange drücken erklärt (kein Rechtsklick auf dem Handy) */
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; fired: boolean } | null>(null);
   const zones = useEstimateGaps();
+  const allHoles = useDataGaps(lines.some((l) => isTracked(l.metric)));
   /** Angeheftete VOD-Auswahl (mehrere Spieler mit VOD an der Stelle, oder Touch) */
   const [vodPick, setVodPick] = useState<{ at: number; left: number } | null>(null);
   const plotRef = useRef<HTMLDivElement>(null);
@@ -355,12 +362,14 @@ function MultiChart({
   const yOf = (v: number) => (invert ? ((v - ymin) / (ymax - ymin)) * H : H - ((v - ymin) / (ymax - ymin)) * H);
   const y = (l: Line, v: number) => yOf(scaled(l, v));
 
+  const holes = visibleGaps(allHoles, x, t0, t1);
   const paths = lines
     .filter((l) => l.points.length > 0)
     .map((l) => {
-      const parts = l.meta.counter ? [bridgeGaps(l.points, l.delta ? "zero" : "hold")] : splitAtGaps(l.points);
+      const gaps = isTracked(l.metric) ? allHoles : [];
+      const parts = l.meta.counter ? [bridgeGaps(l.points, l.delta ? "zero" : "hold", gaps)] : splitAtGaps(l.points, gaps);
       const d = parts.map((part) => smoothPath(part.map((p) => [x(Date.parse(p.at)), y(l, p.v)] as const))).join(" ");
-      return { id: l.id, d, color: l.color, off: hidden.has(l.id) };
+      return { id: l.id, d, color: l.color, off: hidden.has(l.id), holes: gaps.length ? holes : [] };
     });
 
   const yTicks: number[] = [];
@@ -489,11 +498,15 @@ function MultiChart({
     else onSelect(selected.from, Math.max(selected.to + d, selected.from + step));
   };
 
+  // Zeiger in einer Datenlücke: erklären statt den Rand-Wert zu zeigen (Lücken unter einem Bündel haben einen Wert)
+  const hole = hover === null || !visible.some((l) => isTracked(l.metric)) ? null : gapAt(holes, hover);
+  const blank = hole !== null && hole.to - hole.from > step;
   // Werte je Linie zum Hover-Zeitpunkt (nächster Messpunkt)
   const tip =
     hover === null
       ? null
       : visible.map((l) => {
+          if (blank && isTracked(l.metric)) return { line: l, p: null };
           let best = -1;
           let bestD = Infinity;
           for (let i = 0; i < l.points.length; i++) {
@@ -506,7 +519,7 @@ function MultiChart({
           return { line: l, p: best >= 0 ? l.points[best] : null };
         });
   const firstHit = tip?.find((t) => t.p)?.p;
-  const tipT = firstHit ? Date.parse(firstHit.at) : hover;
+  const tipT = firstHit && !hole ? Date.parse(firstHit.at) : hover;
   const tipLeft = tipT === null ? 0 : (tipT - t0) / span;
 
   return (
@@ -544,18 +557,19 @@ function MultiChart({
           {/* key = Daten-Identität: bei neuen Daten wird die Gruppe neu eingeblendet (Einzeichnen von links nach rechts) */}
           <g key={dataKey} className="gb-chart__lines">
             {paths.map((p) => (
-              <path
-                key={p.id}
-                d={p.d}
-                className="gb-chart__line"
-                data-off={p.off || undefined}
-                fill="none"
-                stroke={p.color}
-                strokeWidth={3}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
+              <GapLines key={p.id} gaps={p.holes} x={x} width={W} height={H}>
+                <path
+                  d={p.d}
+                  className="gb-chart__line"
+                  data-off={p.off || undefined}
+                  fill="none"
+                  stroke={p.color}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </GapLines>
             ))}
           </g>
           {band && band.to > t0 && band.from < t1 && (
@@ -605,6 +619,7 @@ function MultiChart({
           <div className="gb-chart__tip" style={{ left: `${tipLeft * 100}%`, transform: `translateX(${tipLeft > 0.7 ? "-100%" : tipLeft < 0.3 ? "0" : "-50%"})` }} role="status">
             <span className="gb-chart__tip-time">{dayTimeFmt.format(tipT)} Uhr</span>
             <EstimateTip zones={zones} t={tipT} />
+            <GapTip gap={hole} />
             {tip.map((t) => (
               <span key={t.line.id} className="gb-chart__tip-row">
                 <i style={{ background: t.line.color }} />
@@ -1394,6 +1409,7 @@ function Zeichnung({ v }: { v: GraphView }) {
               invert: l.meta.invert,
               additive: Boolean(l.delta),
               zeroFill: q.luecken === "null" ? true : q.luecken === "auslassen" ? false : Boolean(l.delta),
+              gapAware: q.luecken !== "null" && isTracked(l.metric),
               format: l.format,
               points: l.points,
             }),

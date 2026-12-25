@@ -848,8 +848,8 @@ async function Verlaeufe({ player, now }: { player: string | null; now: number }
             <Chart label="Zuschauer gesamt" href={graphHref("viewers")} tone={METRIC_TONE.viewers} points={h.map((p) => ({ at: p.at, v: p.viewers }))} />
           </>
         )}
-        <Chart label="Twitch Subs" href={graphHref("twitchSubs", players)} tone={METRIC_TONE.twitchSubs} points={subs.series[0]?.points ?? []} step sub="auf dem Server" />
-        <Chart label="Twitch-Einnahmen" href={graphHref("twitchEarnings", players)} tone={METRIC_TONE.twitchEarnings} points={earn.series[0]?.points ?? []} kind="eur" step sub="geschätzt, auf dem Server" />
+        <Chart label="Twitch Subs" href={graphHref("twitchSubs", players)} tone={METRIC_TONE.twitchSubs} points={subs.series[0]?.points ?? []} step sub="auf dem Server" tracked={false} />
+        <Chart label="Twitch-Einnahmen" href={graphHref("twitchEarnings", players)} tone={METRIC_TONE.twitchEarnings} points={earn.series[0]?.points ?? []} kind="eur" step sub="geschätzt, auf dem Server" tracked={false} />
         {foll && <Chart label="Follower" href={graphHref("followers", players)} tone={METRIC_TONE.followers} points={foll.series[0]?.points ?? []} step sub="Zuwachs auf dem Server" />}
       </div>
     </Section>

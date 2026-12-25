@@ -2,6 +2,8 @@
 
 import { isoDayFmt, dayShortFmt } from "@/lib/ui/dateFormats";
 import { niceStep } from "@/lib/ui/chartScale";
+import { GapTip, useDataGaps } from "@/components/DataGaps";
+import type { DataGap } from "@/lib/ui/dataGaps";
 import { useRef, useState } from "react";
 
 /**
@@ -23,6 +25,8 @@ export interface DayLine {
   additive: boolean;
   /** Abschnitte ohne Messpunkt als 0 zählen (z. B. Zähler: offline = kein Zuwachs), sonst auslassen */
   zeroFill: boolean;
+  /** Datenlücken des Trackers nicht als 0 zählen und gestrichelt zeichnen */
+  gapAware: boolean;
   format: (v: number) => string;
   points: { at: string; v: number }[];
 }
@@ -67,6 +71,8 @@ interface Folded {
   line: DayLine;
   /** je Tag (in der Reihenfolge von `days`) die Werte je Abschnitt; null = keine Daten */
   byDay: (number | null)[][];
+  /** je Tag die Abschnitte ohne Wert, die in einer Datenlücke liegen */
+  holes: Map<number, DataGap>[];
   avg: (number | null)[];
   sum: (number | null)[];
   lo: (number | null)[];
@@ -81,7 +87,7 @@ const quantile = (sorted: number[], p: number) => {
   return sorted[a] + (sorted[b] - sorted[a]) * (i - a);
 };
 
-function fold(line: DayLine, days: string[], slotMin: number, spread: DaySpread): Folded {
+function fold(line: DayLine, days: string[], slotMin: number, spread: DaySpread, gaps: DataGap[]): Folded {
   const zeroFill = line.zeroFill;
   const slots = Math.round(1440 / slotMin);
   const index = new Map(days.map((d, i) => [d, i]));
@@ -96,11 +102,20 @@ function fold(line: DayLine, days: string[], slotMin: number, spread: DaySpread)
     counts[di][s] += 1;
   }
   const hasData = counts.map((c) => c.some((n) => n > 0));
+  const holes = days.map(() => new Map<number, DataGap>());
+  if (line.gapAware)
+    for (const g of gaps)
+      for (let t = g.from; t < g.to; t += slotMin * 60_000) {
+        const b = berlin(t);
+        const di = index.get(b.day);
+        const s = Math.min(slots - 1, Math.floor(b.minute / slotMin));
+        if (di !== undefined && counts[di][s] === 0) holes[di].set(s, g);
+      }
   const byDay = days.map((_, di) =>
     sums[di].map((v, s) => {
       if (counts[di][s] > 0) return line.additive ? v : v / counts[di][s];
       // Ohne Messpunkt: 0, wenn gewünscht (z. B. Zähler: offline = kein Zuwachs); sonst unbekannt
-      return zeroFill ? 0 : null;
+      return zeroFill && !holes[di].has(s) ? 0 : null;
     }),
   );
   // Tage ganz ohne Daten zählen nur mit, wenn Lücken als 0 gelten
@@ -124,7 +139,7 @@ function fold(line: DayLine, days: string[], slotMin: number, spread: DaySpread)
     lo.push(spread === "spanne" ? vals[0] : quantile(vals, 0.25));
     hi.push(spread === "spanne" ? vals[vals.length - 1] : quantile(vals, 0.75));
   }
-  return { line, byDay: byDay.map((row, di) => (useDay[di] ? row : row.map(() => null))), avg, sum, lo, hi };
+  return { line, byDay: byDay.map((row, di) => (useDay[di] ? row : row.map(() => null))), holes, avg, sum, lo, hi };
 }
 
 
@@ -152,7 +167,8 @@ export function DayProfileChart({
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const slots = Math.round(1440 / slotMin);
-  const folded = lines.filter((l) => !hidden.has(l.id)).map((l) => fold(l, days, slotMin, spread));
+  const gaps = useDataGaps(lines.some((l) => l.gapAware));
+  const folded = lines.filter((l) => !hidden.has(l.id)).map((l) => fold(l, days, slotMin, spread, gaps));
   const shown = (f: Folded): (number | null)[][] =>
     mode === "linien" ? f.byDay : mode === "summe" ? [f.sum] : spread === "keine" ? [f.avg] : [f.avg, f.lo, f.hi];
   const allVals = folded.flatMap((f) => shown(f).flat()).filter((v): v is number => v !== null);
@@ -186,6 +202,18 @@ export function DayProfileChart({
     });
     return d;
   };
+  /** Verbindungen über Datenlücken eines Tages, vom letzten zum nächsten Wert */
+  const bridges = (f: Folded, di: number) => {
+    const row = f.byDay[di];
+    let d = "";
+    let last = -1;
+    row.forEach((v, s) => {
+      if (v === null) return;
+      if (last >= 0 && s - last > 1 && f.holes[di].has(last + 1)) d += `M${x(last).toFixed(1)},${y(f, row[last]!).toFixed(1)}L${x(s).toFixed(1)},${y(f, v).toFixed(1)}`;
+      last = s;
+    });
+    return d;
+  };
   /** Streuband je zusammenhängendem Abschnitt */
   const band = (f: Folded) => {
     let d = "";
@@ -216,7 +244,10 @@ export function DayProfileChart({
     setHover(Math.max(0, Math.min(slots - 1, Math.round(((e.clientX - r.left) / r.width) * (slots - 1)))));
   };
   const tipLeft = hover === null ? 0 : x(hover) / W;
+  // Datenlücke unter dem Zeiger: bei einzelnen Tagen die jüngste der im Tooltip gezeigten
   const recent = days.map((d, di) => ({ d, di })).reverse();
+  const listed = folded.length > 1 ? 4 : 6;
+  const hole = hover === null || mode !== "linien" ? null : (recent.slice(0, listed).flatMap(({ di }) => folded.map((f) => f.holes[di].get(hover))).find(Boolean) ?? null);
 
   return (
     <div className="gb-chart">
@@ -271,6 +302,16 @@ export function DayProfileChart({
               />
             ),
           )}
+          {mode === "linien" && (
+            <g className="gap-lines">
+              {folded.flatMap((f) =>
+                f.byDay.map((_, di) => {
+                  const d = f.holes[di].size ? bridges(f, di) : "";
+                  return d ? <path key={`${f.line.id}-${days[di]}`} d={d} fill="none" stroke={f.line.color} strokeOpacity={dayOpacity(di)} strokeWidth={1.5} vectorEffect="non-scaling-stroke" /> : null;
+                }),
+              )}
+            </g>
+          )}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} className="spark__cursor" vectorEffect="non-scaling-stroke" />}
         </svg>
         {hover !== null && (
@@ -282,6 +323,7 @@ export function DayProfileChart({
             <span className="gb-chart__tip-time">
               {slotTime(hover, slotMin)}–{slotTime(hover + 1, slotMin)} Uhr
             </span>
+            <GapTip gap={hole} />
             {folded.map((f) => {
               const fmt = f.line.format;
               if (mode === "summe")
@@ -309,22 +351,21 @@ export function DayProfileChart({
                   </span>
                 );
               // Linie je Tag: je Linie ihr Name als Überschrift, darunter die jüngsten Tage (bei mehreren Linien weniger)
-              const n = folded.length > 1 ? 4 : 6;
               return (
                 <span key={f.line.id} className="gb-chart__tip-group">
                   {folded.length > 1 && <span className="gb-chart__tip-head">{f.line.name}</span>}
-                  {recent.slice(0, n).map(({ d, di }) => (
+                  {recent.slice(0, listed).map(({ d, di }) => (
                     <span key={d} className="gb-chart__tip-row">
                       <i style={{ background: f.line.color, opacity: dayOpacity(di) }} />
                       <span className="gb-chart__tip-name">{dayLabel(d)}</span>
-                      <span className="num">{f.byDay[di][hover] === null ? "–" : fmt(f.byDay[di][hover]!)}</span>
+                      <span className="num">{f.byDay[di][hover] === null ? (f.holes[di].has(hover) ? "Lücke" : "–") : fmt(f.byDay[di][hover]!)}</span>
                     </span>
                   ))}
                 </span>
               );
             })}
-            {mode === "linien" && days.length > (folded.length > 1 ? 4 : 6) && (
-              <span className="muted">… und {days.length - (folded.length > 1 ? 4 : 6)} ältere Tage je Linie</span>
+            {mode === "linien" && days.length > listed && (
+              <span className="muted">… und {days.length - listed} ältere Tage je Linie</span>
             )}
           </div>
         )}
