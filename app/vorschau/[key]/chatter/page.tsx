@@ -283,7 +283,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
               Twitch legt jede Nachricht einer gemeinsamen Chat-Sitzung in jedes beteiligte VOD, mit gleichem Absender und Zeitstempel. Die Abzeichen
               zeigen den Status im jeweiligen Kanal. Streamer zählen nicht als Zuschauer. Entschieden wird, sobald ein Kanal allein vorn liegt: höchste
               Abo-Stufe, Tier vor Monaten ({num(r.abo ?? 0)}) → Sub-Gifter ({num(r.gifter ?? 0)}) → Mod ({num(r.mod ?? 0)}) → VIP ({num(r.vip ?? 0)}) →
-              am selben Tag dort geschrieben, ab ⅔ ({num(r.tag ?? 0)}) → sonst dort geschrieben, ab ⅔ ({num(r.solo ?? 0)}); sonst offen.
+              sonst dort geschrieben, ab ⅔ ({num(r.solo ?? 0)}) → am selben Tag dort geschrieben, ab ⅔ ({num(r.tag ?? 0)}); sonst offen.
               {data.shared.check && data.shared.check.n > 0 && (
                 <>
                   {" "}
