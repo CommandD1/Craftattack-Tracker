@@ -375,7 +375,8 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   };
   /** Meiste/wenigste Aufrufe mit Vorschaubild; „wenigste“ nur unter Dingen, die älter als eine Woche sind */
   const views = (kind: string, what: string, items: { title: string; views: number; img?: string; age: number }[], more: string) => {
-    const r = items.filter((x) => x.title.trim().length >= 3).sort((a, b) => b.views - a.views);
+    // gleiche Titel nur einmal (sonst zwei gleich lautende Antworten), der meistgesehene bleibt
+    const r = [...new Map(items.filter((x) => x.title.trim().length >= 3).sort((a, b) => a.views - b.views).map((x) => [x.title.trim().toLowerCase(), x])).values()].sort((a, b) => b.views - a.views);
     const opt = (x: (typeof r)[number]): PQOpt => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe`, img: x.img });
     const facts = (xs: typeof r) => xs.map((x) => `${kind}:${x.title.trim()}`);
     if (r.length >= 4 && r[0].views > r[1].views) {
