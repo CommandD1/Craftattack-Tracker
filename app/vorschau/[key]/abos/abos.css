@@ -1,0 +1,10 @@
+/* Abo-Auswertung (/vorschau/<key>/abos) */
+.abos-hist { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; font-variant-numeric: tabular-nums; max-width: 720px }
+.abos-hist__bar { height: 16px; background: color-mix(in srgb, var(--ink) 18%, transparent); position: relative }
+.abos-hist__bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink) }
+.abos-hist__bar b { position: absolute; inset: 0 auto 0 0; background: rgb(140 90 255) }
+.abos-hist__n { text-align: right; font-size: 0.85rem }
+.abos-days { display: block; width: 100%; height: auto; background: var(--white); box-shadow: var(--outline) }
+.abos-days text { font: 11px ui-monospace, monospace; fill: currentColor }
+.abos-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; margin: 6px 0 }
+.abos-key i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px }
