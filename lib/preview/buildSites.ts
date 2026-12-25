@@ -209,3 +209,53 @@ async function topBlocks(
   const blockNames = Object.fromEntries(names.rows.filter((r) => blockIdx.has(r.k)).map((r) => [r.k, r.n]));
   return { blocks, blockNames, mineBlocks };
 }
+
+/** Ein angeklicktes Feld der Baustellen-Karte (Route …/baustellen/feld) */
+export interface CellDetail {
+  placed: number;
+  broken: number;
+  /** mittlere Höhe beim Abbau */
+  y: number | null;
+  /** [Spieler, gebaut, abgebaut], meiste zuerst */
+  who: [string, number, number][];
+  /** [Tag, gebaut, abgebaut] */
+  days: [string, number, number][];
+  /** Blockarten im umgebenden Gebiet (MINE × MINE Blöcke, aus den Top 10): [Schlüssel, Name, abgebaut] */
+  blocks: [string, string, number][];
+}
+
+/** Daten eines Feldes (CELL × CELL) bis einschließlich Tag `upTo` (oder nur dieser Tag), optional nur bestimmte Spieler */
+export async function getCellDetail(dim: number, cx: number, cz: number, upTo: number, only: boolean, players: string[] | null): Promise<CellDetail | null> {
+  const data = await getBuildSites();
+  if (!data) return null;
+  const want = players?.length ? new Set(players.map((id) => data.players.indexOf(id)).filter((i) => i >= 0)) : null;
+  const who = new Map<number, [number, number]>(), days = new Map<number, [number, number]>();
+  let placed = 0, broken = 0, yb = 0;
+  const c = data.cells;
+  for (let i = 0; i < c.length; i += 8) {
+    if (c[i + 1] !== dim || c[i + 2] !== cx || c[i + 3] !== cz || c[i] > upTo || (only && c[i] !== upTo)) continue;
+    if (want && !want.has(c[i + 4])) continue;
+    const [p, b] = [c[i + 5], c[i + 6]];
+    placed += p;
+    broken += b;
+    yb += c[i + 7] * b;
+    const w = who.get(c[i + 4]) ?? who.set(c[i + 4], [0, 0]).get(c[i + 4])!;
+    w[0] += p;
+    w[1] += b;
+    const d = days.get(c[i]) ?? days.set(c[i], [0, 0]).get(c[i])!;
+    d[0] += p;
+    d[1] += b;
+  }
+  const mx = Math.floor((cx * CELL) / MINE), mz = Math.floor((cz * CELL) / MINE), mb = data.mineBlocks;
+  const blocks: [string, string, number][] = [];
+  for (let i = 0; i < mb.length; i += 5)
+    if (mb[i] === dim && mb[i + 1] === mx && mb[i + 2] === mz) blocks.push([data.blocks[mb[i + 3]], data.blockNames[data.blocks[mb[i + 3]]] ?? data.blocks[mb[i + 3]], mb[i + 4]]);
+  return {
+    placed,
+    broken,
+    y: broken > 0 ? Math.round(yb / broken) : null,
+    who: [...who].map(([pi, [p, b]]) => [data.players[pi], p, b] as [string, number, number]).sort((a, b) => b[1] + b[2] - a[1] - a[2]),
+    days: [...days].sort((a, b) => a[0] - b[0]).map(([d, [p, b]]) => [data.days[d], p, b]),
+    blocks: blocks.sort((a, b) => b[2] - a[2]).slice(0, 10),
+  };
+}

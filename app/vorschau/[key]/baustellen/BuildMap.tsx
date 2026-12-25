@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Move, ZoomIn } from "lucide-react";
+import { MousePointerClick, Move, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { grid, world, type View, type WorldTiles } from "@/app/weltkarte/worldDraw";
 import { McIcon } from "@/components/McIcon";
 import { MINE, MINE_RATIO, RESOURCE } from "@/lib/preview/buildSitesShared";
+import type { CellDetail } from "@/lib/preview/buildSites";
 
 /** „Nur Abbau“: je Feld mindestens so viel abgebaut */
 const MINE_MIN = 150;
@@ -36,7 +37,7 @@ const SPAN = [
 const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
-export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w }: { cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null }) {
+export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w, endpoint, players }: { endpoint: string; players: string[]; cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ x: 0, z: 0, k: 0.12 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -49,6 +50,10 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
   const [playing, setPlaying] = useState(false);
   const [showWorld, setShowWorld] = useState(true);
   const [hover, setHover] = useState<{ x: number; z: number; v: number } | null>(null);
+  // angeklicktes Feld: Einzelheiten vom Server (Spieler, Tage, Blockarten im Gebiet)
+  const [pick, setPick] = useState<{ x: number; z: number } | null>(null);
+  const [detail, setDetail] = useState<{ key: string; d: CellDetail | null } | null>(null);
+  const pickKey = pick ? `${dim},${pick.x},${pick.z},${day},${span}` : "";
   const tiles = useMemo<WorldTiles | null>(() => (w && (w.one.length || w.eight.length) ? { one: new Set(w.one), eight: new Set(w.eight), href: (l, x, z) => `${w.base}/${l}_${x}_${z}`, under: w.under ? { ...w.under, src: `${w.base}/vorkarte` } : null } : null), [w]);
 
   // Zellen der Ansicht: Schlüssel "cx,cz" → Wert (gebaut, abgebaut oder bei „Nur Abbau“ abgebaut, wo kaum gebaut wurde)
@@ -121,6 +126,11 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
       g.fillStyle = what === "m" ? `hsl(${rk === undefined ? 0 : RESOURCE[rk].hue} ${rk === undefined ? 0 : 85}% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})` : `hsl(${hue} 95% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`;
       g.fillRect(px, pz, s, s);
     }
+    if (pick) {
+      g.strokeStyle = "#ffd23f";
+      g.lineWidth = 3;
+      g.strokeRect((pick.x * cell - v.x) * v.k + cw / 2, (pick.z * cell - v.z) * v.k + ch / 2, s, s);
+    }
     if (hover) {
       g.strokeStyle = "#fff";
       g.lineWidth = 2;
@@ -131,7 +141,18 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
   useEffect(() => {
     repaintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [shown, hover, showWorld, dim, repaint]);
+  useEffect(repaint, [shown, hover, pick, showWorld, dim, repaint]);
+  // Einzelheiten laden, wenn sich Feld, Tag oder Zeitraum ändern
+  useEffect(() => {
+    if (!pick) return;
+    const key = pickKey;
+    const ctl = new AbortController();
+    fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal, body: JSON.stringify({ dim: Number(dim), cx: pick.x, cz: pick.z, upTo: day, only: span === "day", players }) })
+      .then((r) => (r.ok ? (r.json() as Promise<CellDetail>) : null))
+      .then((d) => setDetail({ key, d }))
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [pick, pickKey, endpoint, dim, day, span, players]);
 
   // Startansicht: Mitte der größten Baustellen der Dimension
   useEffect(() => {
@@ -212,7 +233,15 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
     pointers.current.set(e.pointerId, p);
     repaint();
   };
-  const onUp = (e: PointerEvent<HTMLCanvasElement>) => void pointers.current.delete(e.pointerId);
+  const onUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    const single = pointers.current.size === 1;
+    pointers.current.delete(e.pointerId);
+    if (!single || moved.current) return;
+    // Klick ohne Ziehen: Feld auswählen (leeres Feld oder dasselbe nochmal: abwählen)
+    const p = at(e), c = e.currentTarget, v = view.current;
+    const bx = Math.floor((v.x + (p.x - c.clientWidth / 2) / v.k) / cell), bz = Math.floor((v.z + (p.y - c.clientHeight / 2) / v.k) / cell);
+    setPick(shown.has(`${bx},${bz}`) && !(pick?.x === bx && pick?.z === bz) ? { x: bx, z: bz } : null);
+  };
   const goTo = (s: Site) => {
     setDim(String(s.dim) as "0" | "1" | "2");
     requestAnimationFrame(() => {
@@ -228,7 +257,7 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
     <div className="wm bs">
       <div className="wm-bar">
         <Seg label="Was" caption="Was" items={WHAT} value={what} onPick={setWhat} />
-        <Seg label="Dimension" caption="Dimension" items={DIMS} value={dim} onPick={(k) => { setDim(k); setHover(null); }} />
+        <Seg label="Dimension" caption="Dimension" items={DIMS} value={dim} onPick={(k) => { setDim(k); setHover(null); setPick(null); }} />
         <div className="gb__seg" role="group" aria-label="Zoom">
           <button type="button" aria-label="Kleiner" onClick={() => zoom(1 / 1.6)}>−</button>
           <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
@@ -257,6 +286,7 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
           {hover ? `x ${hover.x * cell}…${hover.x * cell + cell - 1}, z ${hover.z * cell}…${hover.z * cell + cell - 1} · ${num(hover.v)} ${NOUN[what]}${what === "m" && kindAt(hover.x, hover.z) !== undefined ? ` · ${RESOURCE[kindAt(hover.x, hover.z)!].label}` : ""}` : `${num(total)} Blöcke ${NOUN[what]}`}
         </p>
       </div>
+      {pick && <CellPanel cell={cell} x={pick.x} z={pick.z} dim={DIMS[Number(dim)].label} span={span === "sum" ? `bis ${dayLabel(days[day])}` : dayLabel(days[day])} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setPick(null)} />}
       {legend.length > 0 && (
         <ul className="bs-legend" aria-label="Ressourcen">
           {legend.map((k) => (
@@ -270,6 +300,7 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
       <p className="wm-hints">
         <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
         <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
+        <span title="Feld anklicken: wer, wann und welche Blöcke"><MousePointerClick size={16} aria-hidden /> Feld anklicken</span>
       </p>
       {lists.map(([title, items]) => (
         <div className="bs-sites" key={title}>
@@ -306,6 +337,70 @@ export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, name
           </ol>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Einzelheiten zum angeklickten Feld */
+function CellPanel({ cell, x, z, dim, span, d, names, onClose }: { cell: number; x: number; z: number; dim: string; span: string; d: CellDetail | null | undefined; names: Record<string, string>; onClose: () => void }) {
+  const max = d ? Math.max(1, ...d.who.map(([, p, b]) => p + b)) : 1;
+  const dmax = d ? Math.max(1, ...d.days.map(([, p, b]) => Math.max(p, b))) : 1;
+  return (
+    <div className="bs-cell" aria-live="polite">
+      <div className="bs-cell__head">
+        <b>
+          {dim} · x {x * cell}…{x * cell + cell - 1}, z {z * cell}…{z * cell + cell - 1}
+        </b>
+        <span>{span}</span>
+        <button type="button" onClick={onClose} aria-label="Schließen" title="Schließen">×</button>
+      </div>
+      {d === undefined ? (
+        <p className="bs-cell__wait">lädt …</p>
+      ) : !d ? (
+        <p className="bs-cell__wait">Keine Daten.</p>
+      ) : (
+        <>
+          <p className="bs-cell__figs">
+            <span><i className="is-p" />{num(d.placed)} gebaut</span>
+            <span><i className="is-b" />{num(d.broken)} abgebaut</span>
+            {d.y !== null && <span title="mittlere Höhe beim Abbau">Höhe {d.y}</span>}
+            {d.days.length > 0 && <span>an {d.days.length} {d.days.length === 1 ? "Tag" : "Tagen"}</span>}
+          </p>
+          <ul className="bs-cell__who">
+            {d.who.slice(0, 8).map(([id, p, b]) => (
+              <li key={id} title={`${names[id] ?? id}: ${num(p)} gebaut, ${num(b)} abgebaut`}>
+                <span>{names[id] ?? id}</span>
+                <span className="bs-cell__bar">
+                  <i className="is-p" style={{ width: `${(p / max) * 100}%` }} />
+                  <i className="is-b" style={{ width: `${(b / max) * 100}%` }} />
+                </span>
+                <span>{num(p)} / {num(b)}</span>
+              </li>
+            ))}
+          </ul>
+          {d.days.length > 1 && (
+            <svg className="bs-cell__days" viewBox={`0 0 ${d.days.length * 10} 40`} preserveAspectRatio="none" role="img" aria-label="Gebaut und abgebaut je Tag">
+              {d.days.map(([day, p, b], i) => (
+                <g key={day}>
+                  <title>{`${dayLabel(day)}: ${num(p)} gebaut, ${num(b)} abgebaut`}</title>
+                  <rect x={i * 10} y={0} width={10} height={40} fill="transparent" />
+                  <rect className="is-p" x={i * 10 + 1} y={40 - (p / dmax) * 40} width={4} height={(p / dmax) * 40} />
+                  <rect className="is-b" x={i * 10 + 5} y={40 - (b / dmax) * 40} width={4} height={(b / dmax) * 40} />
+                </g>
+              ))}
+            </svg>
+          )}
+          {d.blocks.length > 0 && (
+            <p className="bs-sites__blocks" title={`Abgebaute Blockarten im Gebiet ${MINE} × ${MINE} (aus den Top 10 der Spieler, ganze Staffel)`}>
+              {d.blocks.map(([k, n, c]) => (
+                <span key={k} title={`${n}: ${num(c)}`}>
+                  <McIcon k={k} name={n} size={18} /> {num(c)}
+                </span>
+              ))}
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }
