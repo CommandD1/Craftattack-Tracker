@@ -72,6 +72,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
   const subMsgs = ch.reduce((s, c) => s + c.sub_msgs, 0);
   const allMsgs = ch.reduce((s, c) => s + c.msgs, 0);
   const one = data.dist.find((d) => d.b === "1");
+  const r = data.shared?.rules ?? {};
   const multi = data.subDist.filter((d) => d.b !== "1").reduce((s, d) => s + d.n, 0);
 
   // Matrix: Anteil des kleineren Kanals, der auch im anderen schreibt (bzw. abonniert ist)
@@ -279,12 +280,18 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
             <span>{num(data.shared.groups)} Nachrichten standen in mehreren VODs ({num(data.shared.copies)} Kopien), zählen hier einmal</span>
             <span>offen: {pct(data.shared.rules.offen ?? 0, data.shared.groups)}</span>
             <Explain label="Wie zugeordnet">
-              Twitch legt jede Nachricht einer gemeinsamen Chat-Sitzung in jedes beteiligte VOD – mit neuer ID, aber gleichem Absender und Zeitstempel
-              auf die Millisekunde. Die Abzeichen zeigen den Status des Absenders im jeweiligen Kanal, nicht wo er geschrieben hat. Zugeordnet wird
-              deshalb: Streamer selbst → eigener Kanal ({num(data.shared.rules.eigen ?? 0)}); sonst der Kanal, in dem der Absender außerhalb
-              geteilter Sitzungen am meisten schreibt ({num(data.shared.rules.solo ?? 0)}); sonst der mit Abo/Mod/VIP ({num(data.shared.rules.abzeichen ?? 0)});
-              sonst bleibt sie offen. Kanäle mit wenig eigener Sendezeit (z. B. wenn ein VOD immer zugleich mit einem anderen läuft) bekommen so eher
-              zu wenig. Seit 25.12. zählt der Live-Chat jede Nachricht exakt beim Ursprungskanal.
+              Twitch legt jede Nachricht einer gemeinsamen Chat-Sitzung in jedes beteiligte VOD, mit gleichem Absender und Zeitstempel. Die Abzeichen
+              zeigen den Status im jeweiligen Kanal. Streamer zählen nicht als Zuschauer. Entschieden wird, sobald ein Kanal allein vorn liegt: höchste
+              Abo-Stufe, Tier vor Monaten ({num(r.abo ?? 0)}) → Sub-Gifter ({num(r.gifter ?? 0)}) → Mod ({num(r.mod ?? 0)}) → VIP ({num(r.vip ?? 0)}) →
+              am selben Tag dort geschrieben, ab ⅔ ({num(r.tag ?? 0)}) → sonst dort geschrieben, ab ⅔ ({num(r.solo ?? 0)}); sonst offen.
+              {data.shared.check && data.shared.check.n > 0 && (
+                <>
+                  {" "}
+                  Gegenprobe mit der Live-Herkunft von {num(data.shared.check.n)} Spieler-Nachrichten: {pct(data.shared.check.ok, data.shared.check.n)} richtig,{" "}
+                  {pct(data.shared.check.open, data.shared.check.n)} offen
+                  {data.shared.check.in_group ? <> ({pct(data.shared.check.ok, data.shared.check.in_group)} richtig, wo das VOD des Ursprungskanals im Archiv ist)</> : null}.
+                </>
+              )}
             </Explain>
           </p>
           <ShowMore label="Sitzungen" height={520}>

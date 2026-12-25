@@ -69,8 +69,10 @@ export interface ChatterOverlap {
     /** Nachrichten aus geteiltem Chat (einmal gezählt) und ihre Kopien in den VODs */
     groups: number;
     copies: number;
-    /** Zuordnung: eigen (Absender ist der Streamer), solo (schreibt dort sonst am meisten), abzeichen (Abo/Mod/VIP), offen */
-    rules: Partial<Record<"eigen" | "solo" | "abzeichen" | "offen", number>>;
+    /** Zuordnung je entscheidender Stufe: abo (höchste Abo-Stufe), gifter, mod, vip, tag (dort am selben Tag), solo (dort sonst), offen */
+    rules: Partial<Record<"abo" | "gifter" | "mod" | "vip" | "tag" | "solo" | "offen", number>>;
+    /** Abgleich mit der Live-Herkunft der Spieler→Spieler-Nachrichten: geprüft, richtig, offen */
+    check?: { n: number; ok: number; open: number; in_group?: number };
     combos: { channels: string[]; msgs: number; chatters: number; open: number; from: string; to: string; split: Record<string, number> }[];
   };
 }
