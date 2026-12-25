@@ -257,6 +257,24 @@ async function migrate(db: Db) {
       mature   boolean,
       PRIMARY KEY (player, at)
     )`);
+  // Kanal-Infos dazu: bezahlte Werbung gekennzeichnet, Inhaltswarnungen (NULL = nicht abgefragt)
+  await db.query(`ALTER TABLE twitch_stream_tags ADD COLUMN IF NOT EXISTS branded boolean`);
+  await db.query(`ALTER TABLE twitch_stream_tags ADD COLUMN IF NOT EXISTS labels text[]`);
+  // Streamplan der Spieler-Kanäle (lib/twitch/streamMeta.ts), alle 6 h; Termin-ID „urlaub“ = eingetragener Urlaub
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_schedule (
+      player     text NOT NULL,
+      segment_id text NOT NULL,
+      start_at   timestamptz NOT NULL,
+      end_at     timestamptz,
+      title      text,
+      category   text,
+      recurring  boolean NOT NULL DEFAULT false,
+      canceled   boolean NOT NULL DEFAULT false,
+      first_seen timestamptz NOT NULL,
+      last_seen  timestamptz NOT NULL,
+      PRIMARY KEY (player, segment_id, start_at)
+    )`);
   // Gelöschte Nachrichten im Zuschauerchat der Spieler-Kanäle (lib/twitch/chatDeletions.ts); nicht öffentlich
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_chat_deleted (
