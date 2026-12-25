@@ -222,7 +222,12 @@ export interface CellDetail {
   days: [string, number, number][];
   /** Blockarten im umgebenden Gebiet (MINE × MINE Blöcke, aus den Top 10): [Schlüssel, Name, abgebaut] */
   blocks: [string, string, number][];
+  /** Aufenthalte im Feld laut Weltkarte (Stream-Stellen): [Spieler, von ms, bis ms], die längsten zuerst */
+  visits: [string, number, number][];
 }
+/** Neuer Aufenthalt, wenn so lange kein Punkt im Feld lag */
+const VISIT_GAP_S = 10 * 60;
+const VISITS = 8;
 
 /** Daten eines Feldes (CELL × CELL) bis einschließlich Tag `upTo` (oder nur dieser Tag), optional nur bestimmte Spieler */
 export async function getCellDetail(dim: number, cx: number, cz: number, upTo: number, only: boolean, players: string[] | null): Promise<CellDetail | null> {
@@ -250,7 +255,42 @@ export async function getCellDetail(dim: number, cx: number, cz: number, upTo: n
   const blocks: [string, string, number][] = [];
   for (let i = 0; i < mb.length; i += 5)
     if (mb[i] === dim && mb[i + 1] === mx && mb[i + 2] === mz) blocks.push([data.blocks[mb[i + 3]], data.blockNames[data.blocks[mb[i + 3]]] ?? data.blocks[mb[i + 3]], mb[i + 4]]);
+  // Aufenthalte aus den Weltkarten-Punkten (dieselben Punkte wie oben, ±Zeitraum der Ansicht)
+  const visits: [string, number, number][] = [];
+  const w = await publicWorld();
+  if (w) {
+    const n = w.index.n, ab = new Uint8Array(gunzipSync(w.gz)).buffer;
+    const t = new Uint32Array(ab, 0, n), x = new Int32Array(ab, 4 * n, n), z = new Int32Array(ab, 8 * n, n);
+    const pl = new Uint8Array(ab, 16 * n, n), dm = new Uint8Array(ab, 17 * n, n);
+    const lastDay = data.days[upTo];
+    const firstDay = only ? lastDay : "";
+    const wantIds = players?.length ? new Set(players) : null;
+    const per = new Map<number, number[]>();
+    for (let i = 0; i < n; i++) {
+      if (dm[i] !== dim || Math.floor(x[i] / CELL) !== cx || Math.floor(z[i] / CELL) !== cz) continue;
+      const day = dayKey(t[i] * 1000);
+      if (day > lastDay || day < firstDay) continue;
+      (per.get(pl[i]) ?? per.set(pl[i], []).get(pl[i])!).push(t[i]);
+    }
+    for (const [pi, ts] of per) {
+      const id = w.index.players[pi]?.id;
+      if (!id || (wantIds && !wantIds.has(id))) continue;
+      ts.sort((a, b) => a - b);
+      let a = ts[0], b = ts[0];
+      for (const v of ts.slice(1)) {
+        if (v - b > VISIT_GAP_S) {
+          visits.push([id, a * 1000, b * 1000]);
+          a = v;
+        }
+        b = v;
+      }
+      visits.push([id, a * 1000, b * 1000]);
+    }
+    visits.sort((p, q) => q[2] - q[1] - (p[2] - p[1]));
+    visits.splice(VISITS);
+  }
   return {
+    visits,
     placed,
     broken,
     y: broken > 0 ? Math.round(yb / broken) : null,

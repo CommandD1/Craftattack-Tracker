@@ -7,6 +7,7 @@
  * typische OCR-Verwechslungen billig macht. Je Spieler und Tag gewinnt der häufigste Standard; Zeiträume von Hand
  * (players[id] = Wechsel ab Tag X) haben Vorrang.
  */
+import { momentHref } from "../media/momentHref";
 
 /** Die 16 Chatfarben von Minecraft (Name wie in /tellraw, Code §0–§f) */
 export const MC_COLORS = [
@@ -89,7 +90,7 @@ export function entryVod(data: PrefixData, e: DayEntry | undefined): string | nu
   const [, , vi, s] = e as [number, number, number, number];
   const id = data.vods?.[vi];
   if (!id) return null;
-  return `https://www.twitch.tv/videos/${id}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
+  return momentHref(id, s);
 }
 
 export const EMPTY_LABELS: PrefixLabels = { at: null, prefixes: [], ignore: [], players: {} };
