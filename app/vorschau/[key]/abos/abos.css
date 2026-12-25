@@ -8,3 +8,11 @@
 .abos-days text { font: 11px ui-monospace, monospace; fill: currentColor }
 .abos-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; margin: 6px 0 }
 .abos-key i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px }
+.abos-hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 160px; max-width: 900px; align-items: end }
+.abos-hours > div { display: flex; flex-direction: column-reverse; height: 100%; position: relative; padding-bottom: 16px }
+.abos-hours span { display: block; width: 100% }
+.abos-hours em { position: absolute; bottom: 0; left: 0; font: 11px ui-monospace, monospace; font-style: normal }
+.abos-fx { display: block; height: 12px; min-width: 140px; position: relative; background: color-mix(in srgb, var(--ink) 8%, transparent) }
+.abos-fx i { position: absolute; top: 0; bottom: 0; background: rgb(140 90 255) }
+.abos-fx i.neg { background: #e0703a }
+.abos-fx::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink) }
