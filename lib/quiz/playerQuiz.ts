@@ -50,6 +50,8 @@ export interface PQ {
   /** Zuordnen: jedes linke Feld bekommt einen der rechten Werte */
   pairs?: { left: string; right: string }[];
   more?: string;
+  /** Fakten, die die Frage fragt oder zeigt (sonst nur die Fragenart); eine Runde enthält jeden Fakt höchstens einmal */
+  facts?: string[];
 }
 
 const shuffle = <T,>(a: T[]): T[] => {
@@ -61,6 +63,8 @@ const shuffle = <T,>(a: T[]): T[] => {
   return b;
 };
 
+/** Ranglisten, deren Einzelwerte zusammen die Summe einer Schätzfrage ergeben können (wenige Partner) */
+const SUM_OF: Record<string, string> = { opfer: "kills", "voice-mit": "voice" };
 /** Höchstens so viele Fragen je Runde */
 const MAX = 16;
 /** Davon höchstens so viele Auswahl-/Zuordnen-Fragen (der Rest Schätzen) */
@@ -97,7 +101,9 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const near = shuffle(r.slice(1, 8)).slice(0, 3);
     const fill = shuffle(known.map((p) => p.id).filter((x) => !r.some(([y]) => y === x))).slice(0, 3 - near.length);
     const value = new Map(r);
-    pick.push({ kind, q, opts: [r[0][0], ...near.map(([x]) => x), ...fill].map((x) => who(x, value.has(x) ? fmt(value.get(x)!) : "–")), more });
+    const ids = [r[0][0], ...near.map(([x]) => x), ...fill];
+    const m = kind === "online-mit" ? "online" : kind;
+    pick.push({ kind, q, opts: ids.map((x) => who(x, value.has(x) ? fmt(value.get(x)!) : "–")), more, facts: [...ids.map((x) => `${m}:${x}`), ...(SUM_OF[kind] ? [SUM_OF[kind]] : [])] });
   };
 
   // ---------- Server
@@ -149,9 +155,10 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     loadWorldTiles().catch(() => null),
   ]);
   /** Eigene Zahlen für „mehr oder weniger“ und Zuordnen: [Bezeichnung, Wert, Einheit] */
-  const own: [string, number, string][] = [];
-  const addOwn = (label: string, v: number | null | undefined, unit: string) => {
-    if (v !== null && v !== undefined && Number.isFinite(v) && v >= 1) own.push([label, Math.round(v), unit]);
+  const own: [string, number, string, string][] = [];
+  /** fact = Art der Schätzfrage mit demselben Wert (damit Duell/Zuordnen sie nicht verraten) */
+  const addOwn = (label: string, v: number | null | undefined, unit: string, fact: string) => {
+    if (v !== null && v !== undefined && Number.isFinite(v) && v >= 1) own.push([label, Math.round(v), unit, fact]);
   };
 
   // Gleichzeitig online
@@ -163,7 +170,8 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const some = over.filter((o) => o.seconds >= 3600 && P(o.player)).sort((a, b) => b.seconds - a.seconds).slice(0, 15);
     if (never.length && some.length >= 3) {
       const n = never[Math.floor(Math.random() * never.length)];
-      pick.push({ kind: "nie-online", q: "Mit wem warst du NIE gleichzeitig online?", opts: [who(n.id, "0 h"), ...shuffle(some).slice(0, 3).map((o) => who(o.player, `${num(hours(o.seconds))} h`))], more: `/spieler/${id}#verlauf-h` });
+      const three = shuffle(some).slice(0, 3);
+      pick.push({ kind: "nie-online", q: "Mit wem warst du NIE gleichzeitig online?", opts: [who(n.id, "0 h"), ...three.map((o) => who(o.player, `${num(hours(o.seconds))} h`))], more: `/spieler/${id}#verlauf-h`, facts: [n.id, ...three.map((o) => o.player)].map((x) => `online:${x}`) });
     }
   }
   {
@@ -184,7 +192,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const r = [...perDay].sort((a, b) => b[1] - a[1]);
     if (r.length >= 6 && r[0][1] - r[1][1] >= 10 * 60_000) {
       const label = (d: string) => dateLabel(dayStart(d) + 12 * 3600_000);
-      addOwn("Stunden an deinem längsten Tag", r[0][1] / 3600_000, "h");
+      addOwn("Stunden an deinem längsten Tag", r[0][1] / 3600_000, "h", "langer-tag");
       pick.push({ kind: "langer-tag", q: "An welchem Tag warst du am längsten online?", opts: [r[0], ...shuffle(r.slice(1, 15)).slice(0, 3)].map(([d, ms]) => ({ label: label(d), value: `${num(Math.round(ms / 360_000) / 10)} h` })), more: `/spieler/${id}#verlauf-h` });
     }
   }
@@ -220,7 +228,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   if (adv) {
     const got = adv.players.find((r) => r.id === id)?.got;
     guess("fortschritte", "Wie viele Fortschritte hast du geschafft?", got, "Fortschritte", `/spieler/${id}#fortschritte-h`);
-    addOwn("Fortschritte", got, "");
+    addOwn("Fortschritte", got, "", "fortschritte");
   }
   if (board) {
     // Ein seltener Fortschritt, den du hast, gegen drei ähnlich seltene, die du (auch vermutet) nicht hast
@@ -280,20 +288,20 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     top("treffen", "Wen hast du in der Welt am längsten getroffen?", meets, (v) => (v < 1 ? `${Math.max(1, Math.round(v * 60))} min` : `${num(Math.round(v))} h`), `/unterwegs?spieler=${id}`);
   }
 
-  addOwn("Spielstunden", (s.playtimeSeconds ?? 0) / 3600, "h");
-  addOwn("Tode", s.deaths, "");
-  addOwn("Diamanten", s.diamonds, "");
-  addOwn("getötete Mobs", s.mobsKilled, "");
-  addOwn("abgebaute Blöcke", s.blocksBroken, "");
-  addOwn("Sprünge", extra.jumps, "");
-  addOwn("gesetzte Blöcke", extra.blocksPlaced, "");
-  addOwn("geöffnete Kisten", extra.chestsOpened, "");
-  addOwn("gefangene Fische", extra.fishCaught, "");
-  addOwn("gezüchtete Tiere", extra.animalsBred, "");
+  addOwn("Spielstunden", (s.playtimeSeconds ?? 0) / 3600, "h", "spielzeit");
+  addOwn("Tode", s.deaths, "", "tode");
+  addOwn("Diamanten", s.diamonds, "", "diamanten");
+  addOwn("getötete Mobs", s.mobsKilled, "", "mobs");
+  addOwn("abgebaute Blöcke", s.blocksBroken, "", "bloecke");
+  addOwn("Sprünge", extra.jumps, "", "extra-jumps");
+  addOwn("gesetzte Blöcke", extra.blocksPlaced, "", "extra-blocksPlaced");
+  addOwn("geöffnete Kisten", extra.chestsOpened, "", "extra-chestsOpened");
+  addOwn("gefangene Fische", extra.fishCaught, "", "extra-fishCaught");
+  addOwn("gezüchtete Tiere", extra.animalsBred, "", "extra-animalsBred");
 
   // Ingame-Chat
   const ic = chat?.players[id];
-  addOwn("Chat-Nachrichten", ic?.n, "");
+  addOwn("Chat-Nachrichten", ic?.n, "", "chat");
   if (ic) guess("chat", "Wie viele Nachrichten hast du im Ingame-Chat geschrieben?", ic.n, "Nachrichten", "/ingame-chat");
 
   // Twitch (nur CraftAttack-Streams) und YouTube
@@ -345,7 +353,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     const titles = [...new Map(r.map((x) => [x.title.trim().toLowerCase(), x])).values()];
     if (titles.length >= 4) {
       const [a, ...rest] = shuffle(titles);
-      pick.push({ kind: `${kind}-titel`, q: `Welcher Titel gehört zu diesem ${what}?`, img: a.img, opts: [a, ...rest.slice(0, 3)].map((x) => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe` })), more });
+      pick.push({ kind: `${kind}-titel`, q: `Welcher Titel gehört zu diesem ${what}?`, img: a.img, opts: [a, ...rest.slice(0, 3)].map((x) => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe` })), more, facts: [a, ...rest.slice(0, 3)].map((x) => `${kind}:${x.title.trim()}`) });
     }
     const big = r.filter((x) => x.views >= 20);
     if (big.length) {
@@ -354,14 +362,14 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
       const x = niceNum(a.views * factor);
       if (x !== a.views) {
         const more2 = a.views > x;
-        pick.push({ kind: `${kind}-mehr`, q: `Hat ${what === "Video" ? "dieses Video" : what === "Short" ? "dieser Short" : "dieser Clip"} mehr oder weniger als ${num(x)} Aufrufe?`, img: a.img, opts: [more2 ? "Mehr" : "Weniger", more2 ? "Weniger" : "Mehr"].map((label, i) => ({ label, value: i === 0 ? `${num(a.views)} Aufrufe` : undefined })), more });
+        pick.push({ kind: `${kind}-mehr`, q: `Hat ${what === "Video" ? "dieses Video" : what === "Short" ? "dieser Short" : "dieser Clip"} mehr oder weniger als ${num(x)} Aufrufe?`, img: a.img, opts: [more2 ? "Mehr" : "Weniger", more2 ? "Weniger" : "Mehr"].map((label, i) => ({ label, value: i === 0 ? `${num(a.views)} Aufrufe` : undefined })), more, facts: [`${kind}:${a.title.trim()}`] });
       }
     }
     if (r.length >= 2) {
       const [a, b] = shuffle(r);
       if (Math.abs(a.at - b.at) >= 2 * 86_400_000) {
         const [old, neu] = a.at < b.at ? [a, b] : [b, a];
-        pick.push({ kind: `${kind}-zuerst`, q: `Welche${what === "Video" ? "s Video" : what === "Short" ? "r Short" : "r Clip"} kam zuerst?`, opts: [old, neu].map((x) => ({ label: `„${x.title.trim()}“`, value: dateLabel(x.at), img: x.img })), more });
+        pick.push({ kind: `${kind}-zuerst`, q: `Welche${what === "Video" ? "s Video" : what === "Short" ? "r Short" : "r Clip"} kam zuerst?`, opts: [old, neu].map((x) => ({ label: `„${x.title.trim()}“`, value: dateLabel(x.at), img: x.img })), more, facts: [old, neu].map((x) => `${kind}-datum:${x.title.trim()}`) });
       }
     }
   };
@@ -369,12 +377,17 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   const views = (kind: string, what: string, items: { title: string; views: number; img?: string; age: number }[], more: string) => {
     const r = items.filter((x) => x.title.trim().length >= 3).sort((a, b) => b.views - a.views);
     const opt = (x: (typeof r)[number]): PQOpt => ({ label: `„${x.title.trim()}“`, value: `${num(x.views)} Aufrufe`, img: x.img });
-    if (r.length >= 4 && r[0].views > r[1].views)
-      pick.push({ kind: `${kind}-meiste`, q: `Welche${what} hat die meisten Aufrufe?`, opts: [r[0], ...shuffle(r.slice(1, 12)).slice(0, 3)].map(opt), more });
+    const facts = (xs: typeof r) => xs.map((x) => `${kind}:${x.title.trim()}`);
+    if (r.length >= 4 && r[0].views > r[1].views) {
+      const xs = [r[0], ...shuffle(r.slice(1, 12)).slice(0, 3)];
+      pick.push({ kind: `${kind}-meiste`, q: `Welche${what} hat die meisten Aufrufe?`, opts: xs.map(opt), more, facts: facts(xs) });
+    }
     const old = r.filter((x) => x.age >= 7);
     const low = old.at(-1);
-    if (old.length >= 4 && low && low.views < old.at(-2)!.views)
-      pick.push({ kind: `${kind}-wenigste`, q: `Welche${what} hat die wenigsten Aufrufe?`, opts: [low, ...shuffle(old.slice(-12, -1)).slice(0, 3)].map(opt), more });
+    if (old.length >= 4 && low && low.views < old.at(-2)!.views) {
+      const xs = [low, ...shuffle(old.slice(-12, -1)).slice(0, 3)];
+      pick.push({ kind: `${kind}-wenigste`, q: `Welche${what} hat die wenigsten Aufrufe?`, opts: xs.map(opt), more, facts: facts(xs) });
+    }
   };
   const clipItems = clips.rows.map((c) => ({ ...c, img: c.thumb ? `/api/clip-thumb/${encodeURIComponent(c.id)}` : undefined }));
   views("clip", "r deiner CraftAttack-Clips", clipItems, "/twitch/clips");
@@ -424,20 +437,20 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
 
   // Höher oder tiefer: zwei eigene Zahlen, die sich deutlich unterscheiden
   {
-    const fmtOwn = ([, v, unit]: [string, number, string]) => `${num(v)}${unit ? ` ${unit}` : ""}`;
+    const fmtOwn = ([, v, unit]: [string, number, string, string]) => `${num(v)}${unit ? ` ${unit}` : ""}`;
     const pool = shuffle(own.filter((x) => !x[2]));
     let n = 0;
     for (let i = 0; i + 1 < pool.length && n < 2; i += 2) {
       const [a, b] = [pool[i], pool[i + 1]];
       if (Math.max(a[1], b[1]) / Math.min(a[1], b[1]) < 1.25) continue;
       const [hi, lo] = a[1] > b[1] ? [a, b] : [b, a];
-      pick.push({ kind: `duell-${n}`, q: `Wovon hast du mehr: ${a[0]} oder ${b[0]}?`, opts: [hi, lo].map((x) => ({ label: x[0], value: fmtOwn(x) })) });
+      pick.push({ kind: `duell-${n}`, q: `Wovon hast du mehr: ${a[0]} oder ${b[0]}?`, opts: [hi, lo].map((x) => ({ label: x[0], value: fmtOwn(x) })), facts: [a[3], b[3]] });
       n++;
     }
     // Zuordnen: vier Zahlen mit klar verschiedenen Größen
-    const four: [string, number, string][] = [];
+    const four: [string, number, string, string][] = [];
     for (const x of shuffle(own)) if (four.length < 4 && four.every((y) => Math.max(x[1], y[1]) / Math.min(x[1], y[1]) >= 1.5)) four.push(x);
-    if (four.length === 4) pick.push({ kind: "zuordnen", q: "Ordne deine Zahlen zu", pairs: four.map((x) => ({ left: x[0], right: fmtOwn(x) })) });
+    if (four.length === 4) pick.push({ kind: "zuordnen", q: "Ordne deine Zahlen zu", pairs: four.map((x) => ({ left: x[0], right: fmtOwn(x) })), facts: four.map((x) => x[3]) });
   }
 
   // Mischung: höchstens zwei Fragen je Gruppe (video-…, clip-…, duell-…), mit Schätzfragen aufgefüllt, dann gemischt
@@ -447,7 +460,17 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     per.set(g, (per.get(g) ?? 0) + 1);
     return per.get(g)! <= 2;
   });
-  const chosen = [...picks.slice(0, MAX_PICK), ...shuffle(est)].slice(0, MAX);
+  // kein Fakt doppelt: keine Frage verrät die Antwort einer anderen (z. B. Duell „Tode oder Sprünge“ und „Wie oft bist du gestorben?“)
+  const facts = new Set<string>();
+  const fresh = (q: PQ) => {
+    const f = q.facts ?? [q.kind];
+    if (f.some((x) => facts.has(x))) return false;
+    for (const x of f) facts.add(x);
+    return true;
+  };
+  const chosen: PQ[] = [];
+  for (const q of picks) if (chosen.length < MAX_PICK && fresh(q)) chosen.push(q);
+  for (const q of shuffle(est)) if (chosen.length < MAX && fresh(q)) chosen.push(q);
   return shuffle(chosen);
 }
 

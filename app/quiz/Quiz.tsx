@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { CalendarDays, Crown, Flame, Share2, Map as MapIcon, Medal, MessageSquare, Mic, Pickaxe, Play, RotateCcw, Skull, Sparkles, Trophy, Tv, type LucideProps } from "lucide-react";
 import type { QuizCat, QuizQ } from "@/lib/quiz/quiz";
 import { headUrl } from "@/lib/ui/format";
-import { pickRound, ROUND, shuffle } from "@/lib/quiz/draw";
+import { factsOf, pickRound, ROUND, shuffle } from "@/lib/quiz/draw";
 
-/** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie. Keine Frage zweimal je Sitzung (sessionStorage ac.quiz.gesehen). */
+/** Quiz: 12 Fragen, leicht → schwer, gemischt über alle Bereiche. Punkte je Schwierigkeit, Tempo-Bonus, Serie. Keine Frage und kein Fakt zweimal je Sitzung (sessionStorage ac.quiz.gesehen), bis der Topf leer ist. */
 
 const SECONDS = 20;
 /** Zuordnen/Sortieren braucht länger */
@@ -55,19 +55,27 @@ const writeSeen = (seen: Set<string>) => {
 };
 
 /**
- * Runde aus den noch nicht gestellten Fragen ziehen. Reichen sie nicht mehr für eine volle Runde, beginnt der Topf von
- * vorn (alle Fragen wieder frei).
+ * Runde aus den noch nicht gestellten Fragen ziehen, ohne schon gezeigte Fakten. Reicht das nicht mehr für eine volle
+ * Runde, beginnt der Topf von vorn (alle Fragen und Fakten wieder frei).
  */
 function drawFresh(pool: QuizQ[], seen: Set<string>): Asked[] {
-  let fresh = pool.filter((q) => !seen.has(qKey(q)));
-  if (fresh.length < ROUND * 2) {
+  const facts = new Set([...seen].filter((k) => k.startsWith("f:")).map((k) => k.slice(2)));
+  let picked = pickRound(pool.filter((q) => !seen.has(qKey(q))), facts);
+  if (picked.length < ROUND) {
     seen.clear();
-    fresh = pool;
+    picked = pickRound(pool);
   }
-  const round = toAsked(pickRound(fresh));
-  for (const a of round) seen.add(qKey(a.q));
-  writeSeen(seen);
+  const round = toAsked(picked);
+  markSeen(seen, picked);
   return round;
+}
+/** Fragen und ihre Fakten als gesehen merken (Fakten mit „f:“ davor) */
+function markSeen(seen: Set<string>, qs: QuizQ[]) {
+  for (const q of qs) {
+    seen.add(qKey(q));
+    for (const f of factsOf(q)) seen.add(`f:${f}`);
+  }
+  writeSeen(seen);
 }
 
 /** Tagesquiz: Ergebnis von heute und Tage-Serie (localStorage ac.quiz.tag) */
@@ -203,8 +211,7 @@ export function Quiz({ pool }: { pool: QuizQ[] }) {
       if (!res.ok) return;
       const d = (await res.json()) as { day: string; version: string; questions: QuizQ[] };
       seen.current ??= readSeen();
-      for (const q of d.questions) seen.current.add(qKey(q));
-      writeSeen(seen.current);
+      markSeen(seen.current, d.questions);
       setDaily({ day: d.day, v: d.version });
       setShared(false);
       setRound(toAsked(d.questions));

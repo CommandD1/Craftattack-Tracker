@@ -11,6 +11,7 @@ import { loadVoicePairs } from "../voice/voiceSummary";
 import { getWorldTravel } from "../world/worldTravel";
 import { getYoutubePage } from "../youtube/youtubePage";
 import { getPrefixHistory } from "../players/prefixHistory";
+import { pairFact } from "./draw";
 
 /**
  * Quiz (/quiz, öffentlich seit 15.12.2026): Fragen aus möglichst vielen Daten der Seite. Jede Frage hat vier (oder zwei)
@@ -59,6 +60,8 @@ export interface QuizQ {
   faces?: boolean;
   /** Wo man mehr sieht */
   more?: string;
+  /** Fakten, die die Frage fragt oder zeigt (sonst aus Art und Antworten abgeleitet, lib/quiz/draw.ts factsOf) */
+  facts?: string[];
 }
 
 const swr = createSwrCache("quiz/quiz", { maxEntries: 1 });
@@ -385,7 +388,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
         const f = a.first.find((x) => x.player === pid);
         return f ? new Date(f.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : undefined;
       };
-      out.push({ kind: "adv-erster", cat: "fortschritte", level: 3, q: `Wer hat „${ADV_BY_ID.get(id)!.title}“ als Erster geschafft?`, opts: opts.map((p) => who(p, when(p))), more: "/fortschritte" });
+      out.push({ kind: "adv-erster", cat: "fortschritte", level: 3, q: `Wer hat „${ADV_BY_ID.get(id)!.title}“ als Erster geschafft?`, opts: opts.map((p) => who(p, when(p))), more: "/fortschritte", facts: [`adv-erster:${ADV_BY_ID.get(id)!.title}`] });
     }
     matchQ("match-adv", "fortschritte", "Ordne zu: Wer hat diesen Fortschritt als Erster geschafft?",
       cands.flatMap(([id, a]) => (a.first[0] && P(a.first[0].player) ? [[{ label: ADV_BY_ID.get(id)!.title }, P(a.first[0].player)!.name] as [QuizOpt, string]] : [])), 3, "/fortschritte");
@@ -431,7 +434,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     const words = t.split(/[^a-z0-9äöüß_]+/).filter((w) => w.length >= 4);
     return words.some((w) => names.some((n) => n.startsWith(w)));
   };
-  const titleQ = (kind: string, cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string }[], n: number, more: string) => {
+  const titleQ = (kind: "clip-titel" | "yt-titel", cat: QuizCat, q: (t: string) => string, rows: { player: string; title: string; value: string }[], n: number, more: string) => {
     const pool = rows.filter((r) => P(r.player) && r.title.trim().length >= 8 && !named(r.player, r.title));
     const seen = new Set<string>();
     for (const r of sample(pool.slice(0, 40), pool.length)) {
@@ -440,7 +443,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       const wrong = sample([...new Set(pool.map((x) => x.player))].filter((x) => x !== r.player), 3);
       if (wrong.length < 3) break;
       seen.add(r.player);
-      out.push({ kind, cat, level: 2, q: q(r.title.trim()), opts: [who(r.player, r.value), ...wrong.map((x) => who(x))], more });
+      out.push({ kind, cat, level: 2, q: q(r.title.trim()), opts: [who(r.player, r.value), ...wrong.map((x) => who(x))], more, facts: [`${kind === "clip-titel" ? "clip" : "video"}:${r.title.trim()}`] });
     }
   };
   titleQ("clip-titel", "twitch", (t) => `Aus wessen Stream stammt der Clip „${t}“?`, topClips.rows.map((r) => ({ ...r, value: `${num(r.views)} Aufrufe` })), 4, "/twitch/clips");
@@ -505,7 +508,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     numQ("yt-uploads", "youtube", (n) => `Wie viele CraftAttack-Videos hat ${n} hochgeladen?`, [...uploads], num, 2, () => "/youtube/videos");
     for (const v of sample(yt.videos.filter((v) => P(v.player) && Number(v.views) >= 1000 && v.title.trim().length >= 8), 3)) {
       const o = numOpts(Number(v.views), num);
-      if (o) out.push({ kind: `zahl-yt-video-${v.id}`, cat: "youtube", level: o.level, q: `Wie oft wurde „${v.title.trim()}“ von ${P(v.player)!.name} angesehen?`, about: about(v.player), opts: o.opts, more: "/youtube/videos" });
+      if (o) out.push({ kind: `zahl-yt-video-${v.id}`, cat: "youtube", level: o.level, q: `Wie oft wurde „${v.title.trim()}“ von ${P(v.player)!.name} angesehen?`, about: about(v.player), opts: o.opts, more: "/youtube/videos", facts: [`video:${v.title.trim()}`] });
     }
     topQ("yt-views", "youtube", "Wessen CraftAttack-Videos wurden am häufigsten angesehen?", [...views], (v) => `${num(v)} Aufrufe`, "/youtube");
     topQ("yt-uploads", "youtube", "Wer hat die meisten CraftAttack-Videos hochgeladen?", [...uploads], (v) => `${num(v)} Videos`, "/youtube/videos");
@@ -519,7 +522,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     if (best.length > 4) {
       const top = best[0];
       const wrong = sample([...new Set(best.slice(1, 30).map((v) => v.player))].filter((p) => p !== top.player && P(p)), 3);
-      if (wrong.length === 3) out.push({ kind: "yt-top", cat: "youtube", level: 2, q: "Von wem ist das meistgesehene CraftAttack-Video?", opts: [who(top.player, `${num(Number(top.views))} Aufrufe`), ...wrong.map((p) => who(p))], more: "/youtube/videos" });
+      if (wrong.length === 3) out.push({ kind: "yt-top", cat: "youtube", level: 2, q: "Von wem ist das meistgesehene CraftAttack-Video?", opts: [who(top.player, `${num(Number(top.views))} Aufrufe`), ...wrong.map((p) => who(p))], more: "/youtube/videos", facts: [`video:${top.title.trim()}`] });
     }
   }
 
@@ -567,7 +570,8 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
     if (wt.meets.length > 4) {
       const m = [...wt.meets].sort((a, b) => b.hours - a.hours);
       const pair = (x: (typeof m)[number]) => `${P(x.a)?.name ?? x.a} & ${P(x.b)?.name ?? x.b}`;
-      out.push({ kind: "paar", cat: "welt", level: levelOf(m[0].hours, m[1].hours), q: "Welche zwei waren in der Welt am meisten zusammen unterwegs?", opts: [m[0], ...sample(m.slice(1, 12), 3)].map((x) => ({ label: pair(x), value: hrs(x.hours) })), more: "/unterwegs" });
+      const four = [m[0], ...sample(m.slice(1, 12), 3)];
+      out.push({ kind: "paar", cat: "welt", level: levelOf(m[0].hours, m[1].hours), q: "Welche zwei waren in der Welt am meisten zusammen unterwegs?", opts: four.map((x) => ({ label: pair(x), value: hrs(x.hours) })), more: "/unterwegs", facts: four.map((x) => pairFact("treffen-paar", x.a, x.b)) });
     }
   }
 
@@ -592,7 +596,7 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
       if (wrong.length < 3) break;
       used.add(id);
       const when = new Date(m.t).toLocaleDateString("de-DE", { day: "numeric", month: "short", timeZone: "Europe/Berlin" });
-      out.push({ kind: "chat-zitat", cat: "chat", level: 2, q: `Wer hat im Chat geschrieben: „${m.x}“?`, opts: [who(id, when), ...wrong.map((x) => who(x))], more: "/ingame-chat" });
+      out.push({ kind: "chat-zitat", cat: "chat", level: 2, q: `Wer hat im Chat geschrieben: „${m.x}“?`, opts: [who(id, when), ...wrong.map((x) => who(x))], more: "/ingame-chat", facts: [`zitat:${m.x}`] });
     }
   }
 
