@@ -1,3 +1,4 @@
+import { momentHref } from "@/lib/media/momentHref";
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
 import { readFile, stat } from "node:fs/promises";
@@ -26,7 +27,7 @@ type VoiceEventsFile = {
 const vodUrl = (v: VodAt) => {
   if (!v) return null;
   const s = Math.max(0, Math.round(v[1]));
-  return `https://www.twitch.tv/videos/${encodeURIComponent(v[0])}?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`;
+  return momentHref(v[0], s);
 };
 
 async function buildEvents(f: VoiceEventsFile): Promise<TrackerEvent[]> {

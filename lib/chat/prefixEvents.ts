@@ -1,4 +1,5 @@
 import "server-only";
+import { momentHref } from "@/lib/media/momentHref";
 import { getDb } from "../core/db";
 import { dayStart } from "../core/days";
 import { getEvents, getState } from "../core/store";
@@ -32,7 +33,7 @@ async function buildEvents(): Promise<TrackerEvent[] | null> {
     const vod = s.vod;
     const start = vod ? starts.get(vod[0]) : undefined;
     const at = start !== undefined && vod ? start + vod[1] * 1000 : dayStart(s.from) + 12 * 3600_000;
-    const vodUrl = vod ? `https://www.twitch.tv/videos/${vod[0]}?t=${Math.floor(vod[1] / 3600)}h${Math.floor((vod[1] % 3600) / 60)}m${vod[1] % 60}s` : null;
+    const vodUrl = vod ? momentHref(vod[0], vod[1]) : null;
     return {
       id: `prefix-${player}-${s.from}`,
       at: new Date(at).toISOString(),

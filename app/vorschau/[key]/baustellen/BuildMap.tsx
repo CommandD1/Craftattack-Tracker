@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { MousePointerClick, Move, ZoomIn } from "lucide-react";
+import { MousePointerClick, Move, Play, ZoomIn } from "lucide-react";
+import { momentHrefAt } from "@/lib/media/momentHref";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
@@ -35,6 +36,7 @@ const SPAN = [
   { key: "day", label: "Nur der Tag" },
 ] as const;
 const clampK = (k: number) => Math.max(0.01, Math.min(8, k));
+const timeFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
 export function BuildMap({ cell, days, cells, sites, mines, sources, kinds, names, world: w, endpoint, players }: { endpoint: string; players: string[]; cell: number; days: string[]; cells: number[]; sites: Site[]; mines: Site[]; sources: Site[]; kinds: Record<string, number>; names: Record<string, string>; world: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null }) {
@@ -389,6 +391,18 @@ function CellPanel({ cell, x, z, dim, span, d, names, onClose }: { cell: number;
                 </g>
               ))}
             </svg>
+          )}
+          {d.visits.length > 0 && (
+            <ul className="bs-cell__vods" aria-label="Aufzeichnungen">
+              {d.visits.map(([id, a, b]) => (
+                <li key={`${id}-${a}`}>
+                  <a href={momentHrefAt(id, a)} target="_blank" rel="noopener noreferrer" title="Twitch-VOD, ist es gelöscht: YouTube-Upload oder Clip">
+                    <Play size={14} aria-hidden /> {names[id] ?? id} · {timeFmt.format(a)}
+                    {b - a >= 60_000 && <span> · {Math.round((b - a) / 60_000)} min</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
           {d.blocks.length > 0 && (
             <p className="bs-sites__blocks" title={`Abgebaute Blockarten im Gebiet ${MINE} × ${MINE} (aus den Top 10 der Spieler, ganze Staffel)`}>
