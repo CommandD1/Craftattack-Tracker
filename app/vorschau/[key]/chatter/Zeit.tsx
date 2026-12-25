@@ -138,7 +138,7 @@ function Sankey({ net, name }: { net: { a: string; b: string; net: number; n: nu
     .map(({ f, y0 }) => { const y1 = rOff.get(f.b)!; rOff.set(f.b, y1 + f.net * k); return { f, y0, y1, h: f.net * k }; });
   const x0 = LX + NW, x1 = RX, mx = (x0 + x1) / 2;
   return (
-    <svg className="ov-sankey" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Netto-Wege des Publikums zwischen Kanälen">
+    <svg className="ov-sankey" viewBox={`0 -24 ${W} ${H + 32}`} role="img" aria-label="Netto-Wege des Publikums zwischen Kanälen">
       {links.map(({ f, y0, y1, h }) => (
         <path key={`${f.a}|${f.b}`}
           d={`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}L${x1},${y1 + h}C${mx},${y1 + h} ${mx},${y0 + h} ${x0},${y0 + h}Z`}>
