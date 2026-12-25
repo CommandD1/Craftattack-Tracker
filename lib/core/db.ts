@@ -209,7 +209,7 @@ async function migrate(db: Db) {
       vip_msgs    integer NOT NULL DEFAULT 0,
       first_msg   integer NOT NULL DEFAULT 0,
       first_sub   integer NOT NULL DEFAULT 0,
-      returning   integer NOT NULL DEFAULT 0,
+      returners   integer NOT NULL DEFAULT 0,
       highlights  integer NOT NULL DEFAULT 0,
       powerups    integer NOT NULL DEFAULT 0,
       fo_msgs     integer NOT NULL DEFAULT 0,

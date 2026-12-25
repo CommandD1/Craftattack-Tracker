@@ -70,7 +70,7 @@ export function getLiveChat(): Promise<LiveChat> {
     const [ch, days, hours, streaks, sh, paid, modes] = await Promise.all([
       db.query<Record<string, string>>(`
         SELECT channel_id AS id, ${whereSql} AS w, sum(msgs) AS msgs, sum(sub_msgs) AS sub, sum(mod_msgs) AS mod, sum(vip_msgs) AS vip,
-          sum(first_msg) AS first, sum(first_sub) AS first_sub, sum(returning) AS returning, sum(highlights) AS highlights,
+          sum(first_msg) AS first, sum(first_sub) AS first_sub, sum(returners) AS ret, sum(highlights) AS highlights,
           sum(powerups) AS powerups, sum(fo_msgs) AS fo, sum(fo_sub_msgs) AS fo_sub, sum(so_msgs) AS so,
           extract(epoch FROM min(hour)) * 1000 AS since
         FROM twitch_chat_hourly GROUP BY 1, 2`),
@@ -104,7 +104,7 @@ export function getLiveChat(): Promise<LiveChat> {
     for (const r of ch.rows) {
       const c = get(r.id).by[r.w as Where];
       Object.assign(c, {
-        msgs: n(r.msgs), sub: n(r.sub), mod: n(r.mod), vip: n(r.vip), first: n(r.first), firstSub: n(r.first_sub), returning: n(r.returning),
+        msgs: n(r.msgs), sub: n(r.sub), mod: n(r.mod), vip: n(r.vip), first: n(r.first), firstSub: n(r.first_sub), returning: n(r.ret),
         highlights: n(r.highlights), powerups: n(r.powerups), fo: n(r.fo), foSub: n(r.fo_sub), so: n(r.so),
       });
       since = Math.min(since ?? Infinity, n(r.since));

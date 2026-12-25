@@ -15,7 +15,7 @@ import { getDb } from "../core/db";
 const FLUSH_MS = 60_000;
 const MAX_PENDING = 20_000;
 const BATCH = 1_000;
-const COLS = ["msgs", "sub_msgs", "mod_msgs", "vip_msgs", "first_msg", "first_sub", "returning", "highlights", "powerups", "fo_msgs", "fo_sub_msgs", "so_msgs"] as const;
+const COLS = ["msgs", "sub_msgs", "mod_msgs", "vip_msgs", "first_msg", "first_sub", "returners", "highlights", "powerups", "fo_msgs", "fo_sub_msgs", "so_msgs"] as const;
 type Col = (typeof COLS)[number];
 
 /** Modus → Wert (-1/0 = aus; Nur-Follower: -1 aus, sonst Mindest-Follow-Minuten) */
@@ -79,7 +79,7 @@ export function noteChatSignals(chan: string, tags: Record<string, string>, at: 
     b.c.first_msg++;
     if (sub) b.c.first_sub++;
   }
-  if (flag(tags["returning-chatter"])) b.c.returning++;
+  if (flag(tags["returning-chatter"])) b.c.returners++;
   if (msgId === "highlighted-message" || msgId === "skip-subs-mode-message") b.c.highlights++;
   if (msgId === "gigantified-emote-message" || msgId === "animated-message") b.c.powerups++;
   if (modeActive(chan, "fo")) {
