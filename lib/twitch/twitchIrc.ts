@@ -7,6 +7,7 @@ import { saveTwitchCheer, saveTwitchSub } from "./supportStore";
 import { observeSharedChatPair } from "./sharedChat";
 import { noteChatter } from "../viewers/chatMoves";
 import { noteSubMonths } from "./chatSubMonths";
+import { noteChatSignals, recordPaidChat, recordRoomState, recordWatchStreak } from "./chatSignals";
 import { recordClearChat, recordClearMsg, rememberRecent } from "./chatDeletions";
 import { noteIrcAlive, noteIrcLost, noteIrcRejoin } from "./ircCoverage";
 import { KNOWN_LOGINS } from "../tracker/tracker";
@@ -538,6 +539,9 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
   if (message.command === "ROOMSTATE") {
     const channel = safeChannel(message.params[0] ?? "");
     if (channel && message.tags["room-id"]) irc.roomIds.set(message.tags["room-id"], channel);
+    // Chat-Modi (Nur-Follower, Nur-Abo, …) mitschreiben (nicht öffentlich, lib/twitch/chatSignals.ts)
+    const owner = channel ? irc.desired.get(channel) : undefined;
+    if (owner) await recordRoomState(owner.id, message.tags, Date.now()).catch((e) => console.error("[twitch-irc] Chat-Modus nicht gespeichert:", e instanceof Error ? e.message : e));
     return;
   }
   // Gelöschte Nachrichten (nur gespeichert, nicht öffentlich): Einzellöschung bzw. Timeout/Bann/Chat geleert
@@ -581,6 +585,16 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
     // Kurz merken, um sie bei Timeout/Bann als gelöscht speichern zu können (lib/twitch/chatDeletions.ts)
     if (!isCopy && message.tags.id && message.tags["user-id"])
       rememberRecent(owner.id, { id: message.tags.id, userId: message.tags["user-id"], login: senderLogin, text: message.trailing.slice(0, 600), at: Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now() });
+
+    // Erste Nachricht, Rückkehrer, Mods, Modi, Hype Chat (nicht öffentlich, nur Summen; lib/twitch/chatSignals.ts)
+    if (!isCopy) {
+      const p = currentState.players[owner.id];
+      const t = Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now();
+      noteChatSignals(owner.id, message.tags, t, Boolean(p?.online), Boolean(p?.live));
+      if (message.tags["pinned-chat-paid-amount"])
+        await recordPaidChat(message.tags.id, owner.id, message.tags["user-id"], message.tags, t, Boolean(p?.online), Boolean(p?.live))
+          .catch((e) => console.error("[twitch-irc] Hype Chat nicht gespeichert:", e instanceof Error ? e.message : e));
+    }
 
     // Cheer (Bits): nur im Ursprungskanal zählen, Kopien aus dem geteilten Chat nicht noch einmal
     const bits = Number(message.tags.bits);
@@ -631,6 +645,16 @@ async function handleLine(irc: IrcState, socket: WebSocket, line: string) {
     if (!event || irc.seenIds.has(event.id)) return;
     await appendLiveEvent(event);
     rememberEventId(irc, event.id);
+    return;
+  }
+  // Watch-Streak (nicht öffentlich, nur Summen); Kopien aus dem geteilten Chat nicht doppelt
+  if (message.tags["msg-id"] === "viewermilestone") {
+    const src = message.tags["source-room-id"];
+    if (!owner || (src && message.tags["room-id"] && src !== message.tags["room-id"])) return;
+    const p = (await getState()).players[owner.id];
+    const sentAt = Number(message.tags["tmi-sent-ts"]);
+    await recordWatchStreak(message.tags.id, owner.id, message.tags, Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now(), Boolean(p?.online), Boolean(p?.live))
+      .catch((e) => console.error("[twitch-irc] Watch-Streak nicht gespeichert:", e instanceof Error ? e.message : e));
     return;
   }
   const event = subscriptionEventFromNotice(message, owner);
