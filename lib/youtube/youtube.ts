@@ -374,16 +374,25 @@ export function startYoutubeSync() {
     running = true;
     const t0 = Date.now();
     try {
+      // Fällig erst SYNC_MS nach dem letzten Abgleich, auch über Neustarts (Deploys) hinweg
+      const db = await getDb();
+      const last = (await db.query<{ youtube_sync_at: Date | null }>(`SELECT youtube_sync_at FROM tracker_meta WHERE id = 1`)).rows[0]?.youtube_sync_at;
+      if (last && Date.now() - last.getTime() < SYNC_MS - 10 * 60_000) return;
       const r = await syncYoutube();
+      await db.query(`UPDATE tracker_meta SET youtube_sync_at = now() WHERE id = 1`);
       console.log(`[youtube] ${r.channels} Kanäle · ${r.fetched} Uploads abgeglichen · ${r.events} neue Ereignisse · ${r.linked} Momente mit YouTube-Livestream verlinkt · ${r.units} API-Einheiten (${Math.round((Date.now() - t0) / 1000)} s)`);
     } catch (err) {
       console.warn("[youtube] Abgleich fehlgeschlagen:", err instanceof Error ? err.message : err, `(${units} API-Einheiten)`);
+      // Nach einem Fehler (z. B. Kontingent) frühestens in einer Stunde wieder, nicht alle 15 Minuten
+      await getDb()
+        .then((db) => db.query(`UPDATE tracker_meta SET youtube_sync_at = now() - $1::interval WHERE id = 1`, [`${SYNC_MS - 3600_000} milliseconds`]))
+        .catch(() => {});
     } finally {
       running = false;
     }
   };
   setTimeout(run, 4 * 60_000).unref();
-  setInterval(run, SYNC_MS).unref();
+  setInterval(run, 15 * 60_000).unref();
   // Handprüfung (/vorschau/<key>/youtube) und neue Ton-Zuordnung (vod-fp.mjs --result) ohne API sofort übernehmen:
   // Dateien alle 2 Minuten auf Änderung prüfen. So wirken sie auch, wenn das API-Kontingent des Tages aufgebraucht ist.
   const seen = { review: 0, audio: 0 };

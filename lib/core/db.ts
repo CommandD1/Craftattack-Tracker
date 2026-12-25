@@ -608,6 +608,8 @@ async function migrate(db: Db) {
   await db.query(`ALTER TABLE youtube_fan_videos ADD COLUMN IF NOT EXISTS desc_players text[]`);
   await db.query(`CREATE INDEX IF NOT EXISTS youtube_fan_videos_channel_idx ON youtube_fan_videos (channel_id, published_at)`);
   await db.query(`ALTER TABLE tracker_meta ADD COLUMN IF NOT EXISTS youtube_fans_at timestamptz`);
+  // Letzter erfolgreicher Upload-Abgleich (lib/youtube/youtube.ts): ein Neustart löst keinen neuen aus (≈ 500 Einheiten)
+  await db.query(`ALTER TABLE tracker_meta ADD COLUMN IF NOT EXISTS youtube_sync_at timestamptz`);
   // Upload-Listen der Fan-Kanäle (crawlFanChannels): zuletzt vollständig gelesen, neuester gesehener Upload
   await db.query(`ALTER TABLE youtube_fan_channels ADD COLUMN IF NOT EXISTS uploads_at timestamptz`);
   await db.query(`ALTER TABLE youtube_fan_channels ADD COLUMN IF NOT EXISTS uploads_until timestamptz`);
