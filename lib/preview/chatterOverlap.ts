@@ -50,6 +50,21 @@ export interface ChatterOverlap {
   dist: { b: string; chatters: number; msgs: number }[];
   subDist: { b: string; n: number }[];
   activity: { sub: boolean; b: string; chatters: number; msgs: number }[];
+  /** Verlauf je Woche (Mo–So); die letzte Woche läuft noch */
+  time?: {
+    weeks: string[];
+    partialLast: boolean;
+    channels: { id: string; chatters: number[]; msgs: number[]; neu: number[]; ret: number[]; neuGlobal: number[] }[];
+    totals: { active: number; avgCh: number; multi: number; msgs: number; neu: number }[];
+    /** [erste Woche][k Wochen später] = noch aktive Chatter (irgendwo) */
+    cohorts: number[][];
+    /** Neue im Kanal, die 1–4 Wochen später dort wieder schreiben */
+    retention: { id: string; cohort: number[]; back: number[] }[];
+    pairs: { a: string; b: string; shared: number[]; minc: number[] }[];
+    /** erster Kanal im Archiv → Kanäle, in denen der Chatter erst später schreibt */
+    flows: { a: string; b: string; n: number }[];
+    flowBase: Record<string, number>;
+  };
   shared?: {
     /** Nachrichten aus geteiltem Chat (einmal gezählt) und ihre Kopien in den VODs */
     groups: number;

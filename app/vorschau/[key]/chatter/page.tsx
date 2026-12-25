@@ -13,6 +13,7 @@ import { loadTracker } from "@/lib/core/data";
 import { previewGate } from "@/lib/preview/preview";
 import { loadChatterOverlap, type OverlapPair } from "@/lib/preview/chatterOverlap";
 import { num } from "@/lib/ui/format";
+import { Zeit } from "./Zeit";
 import "./chatter.css";
 
 export const metadata: Metadata = { title: "Gemeinsame Chatter" };
@@ -269,6 +270,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
           </ShowMore>
         </Section>
       )}
+
+      {data.time && data.time.weeks.length > 1 && <Zeit t={data.time} names={Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.name]))} />}
 
       {data.shared && data.shared.groups > 0 && (
         <Section title="Geteilter Chat" tight>
