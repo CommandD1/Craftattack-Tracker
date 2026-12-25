@@ -114,6 +114,49 @@ function Mini({ vals, stack, max, label, sub, weeks, fmt }: { vals?: (number | n
   );
 }
 
+/** Netto-Wege als Sankey: links „zuerst hier“, rechts „später auch hier“ (nur der Überschuss gegen die Gegenrichtung) */
+function Sankey({ net, name }: { net: { a: string; b: string; net: number; n: number; back: number }[]; name: (id: string) => string }) {
+  const W = 860, H = 520, NW = 10, GAP = 8, LX = 150, RX = W - 150 - NW;
+  const sum = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
+  const L = new Map<string, number>(), R = new Map<string, number>();
+  for (const f of net) { sum(L, f.a, f.net); sum(R, f.b, f.net); }
+  const lo = [...L].sort((x, y) => y[1] - x[1]).map(([k]) => k), ro = [...R].sort((x, y) => y[1] - x[1]).map(([k]) => k);
+  const tot = net.reduce((s, f) => s + f.net, 0) || 1;
+  const k = (H - GAP * (Math.max(lo.length, ro.length) - 1)) / tot;
+  const place = (order: string[], m: Map<string, number>) => {
+    const pos = new Map<string, number>();
+    let y = (H - (tot * k + GAP * (order.length - 1))) / 2;
+    for (const id of order) { pos.set(id, y); y += (m.get(id) ?? 0) * k + GAP; }
+    return pos;
+  };
+  const ly = place(lo, L), ry = place(ro, R);
+  const lOff = new Map(ly), rOff = new Map(ry);
+  const links = [...net]
+    .sort((x, y) => lo.indexOf(x.a) - lo.indexOf(y.a) || ro.indexOf(x.b) - ro.indexOf(y.b))
+    .map((f) => { const y0 = lOff.get(f.a)!; lOff.set(f.a, y0 + f.net * k); return { f, y0 }; })
+    .sort((x, y) => ro.indexOf(x.f.b) - ro.indexOf(y.f.b) || lo.indexOf(x.f.a) - lo.indexOf(y.f.a))
+    .map(({ f, y0 }) => { const y1 = rOff.get(f.b)!; rOff.set(f.b, y1 + f.net * k); return { f, y0, y1, h: f.net * k }; });
+  const x0 = LX + NW, x1 = RX, mx = (x0 + x1) / 2;
+  return (
+    <svg className="ov-sankey" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Netto-Wege des Publikums zwischen Kanälen">
+      {links.map(({ f, y0, y1, h }) => (
+        <path key={`${f.a}|${f.b}`}
+          d={`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}L${x1},${y1 + h}C${mx},${y1 + h} ${mx},${y0 + h} ${x0},${y0 + h}Z`}>
+          <title>{`${name(f.a)} → ${name(f.b)}: netto ${num(f.net)} (${num(f.n)} hin, ${num(f.back)} zurück)`}</title>
+        </path>
+      ))}
+      {lo.map((id) => { const h = (L.get(id) ?? 0) * k, y = ly.get(id)!; return (
+        <g key={`l${id}`}><rect x={LX} y={y} width={NW} height={Math.max(1, h)} rx={2}><title>{`${name(id)}: ${num(L.get(id) ?? 0)} netto abgegeben`}</title></rect>
+          <text x={LX - 6} y={y + h / 2} dy="0.35em" textAnchor="end">{name(id)}</text></g>); })}
+      {ro.map((id) => { const h = (R.get(id) ?? 0) * k, y = ry.get(id)!; return (
+        <g key={`r${id}`}><rect x={RX} y={y} width={NW} height={Math.max(1, h)} rx={2}><title>{`${name(id)}: ${num(R.get(id) ?? 0)} netto dazubekommen`}</title></rect>
+          <text x={RX + NW + 6} y={y + h / 2} dy="0.35em">{name(id)}</text></g>); })}
+      <text className="ov-sankey-h" x={LX + NW} y={-8} textAnchor="end">zuerst hier</text>
+      <text className="ov-sankey-h" x={RX} y={-8}>später auch hier</text>
+    </svg>
+  );
+}
+
 export function Zeit({ t, names }: { t: Time; names: Record<string, string> }) {
   const name = (id: string) => names[id] ?? id;
   const last = t.weeks.length - 1;
@@ -126,9 +169,9 @@ export function Zeit({ t, names }: { t: Time; names: Record<string, string> }) {
     .map((f) => ({ ...f, back: F.get(`${f.b}|${f.a}`) ?? 0 }))
     .filter((f) => f.n > f.back)
     .map((f) => ({ ...f, net: f.n - f.back }))
-    .sort((a, b) => b.net - a.net)
-    .slice(0, 25);
-  const nmax = Math.max(1, ...net.map((f) => f.n));
+    .sort((a, b) => b.net - a.net);
+  const top25 = net.slice(0, 25);
+  const nmax = Math.max(1, ...top25.map((f) => f.n));
   const out = new Map<string, number>(), inn = new Map<string, number>();
   for (const f of t.flows) {
     out.set(f.a, (out.get(f.a) ?? 0) + f.n);
@@ -215,9 +258,10 @@ export function Zeit({ t, names }: { t: Time; names: Record<string, string> }) {
             öfter „zuerst“. Deshalb zählt vor allem der Unterschied zur Gegenrichtung. Es zeigt Wege des Publikums, nicht wer wen geschickt hat.
           </Explain>
         </p>
+        <Sankey net={net.slice(0, 30)} name={name} />
         <ShowMore label="Wege" height={560}>
           <DataTable head={["Weg", { label: "A → B", num: true }, { label: "B → A", num: true }, { label: "Netto", num: true }, ""]}>
-            {net.map((f) => (
+            {top25.map((f) => (
               <tr key={`${f.a}|${f.b}`}>
                 <td>{name(f.a)} → {name(f.b)}</td>
                 <td className="yt-num">{num(f.n)}</td>
