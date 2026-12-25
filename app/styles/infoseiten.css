@@ -80,6 +80,34 @@
   color: var(--gold);
   font-weight: 700;
 }
+/* Datenlücken in Diagrammen (components/DataGaps.tsx) */
+.gap-lines path,
+.gap-lines polyline {
+  stroke-dasharray: 5 5;
+  stroke-linecap: butt;
+}
+.gap-tip {
+  display: block;
+  width: max-content;
+  max-width: 240px;
+  white-space: normal;
+}
+.gap-tip > b,
+.gap-tip > span {
+  display: block;
+}
+.gap-tip > span {
+  opacity: 0.8;
+}
+.gap-tip i {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  border: 0;
+  border-top: 2px dashed currentColor;
+  background: none;
+  vertical-align: middle;
+}
 .est-summary {
   margin-block-end: 20px;
   padding: 12px 16px;

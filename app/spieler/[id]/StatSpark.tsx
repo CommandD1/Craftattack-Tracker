@@ -53,7 +53,7 @@ export function StatSpark({ data: series, k, label, height = 56, href }: { data:
   const t1 = Date.parse(data[data.length - 1].at);
   const body = (
     <>
-      <Sparkline points={data} width={320} height={height} format={format} step={k !== "viewers"} label={label} zones={zones} />
+      <Sparkline points={data} width={320} height={height} format={format} step={k !== "viewers"} label={label} zones={zones} tracked={!k.startsWith("twitch")} />
       <div className="chart__axis">
         <span>{t1 - t0 > 36e5 * 20 ? dMonTimeFmt.format(t0) : timeFmt.format(t0)}</span>
         <span>{timeFmt.format(t1)}</span>

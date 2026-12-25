@@ -64,6 +64,7 @@ html[data-theme="dark"] .mig {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.mig__gap { stroke: currentColor; }
 .mig__l1 { stroke: var(--mig-s1); fill: var(--mig-s1); background: var(--mig-s1); }
 .mig__line.mig__l1 {
   fill: none;
@@ -134,6 +135,10 @@ html[data-theme="dark"] .mig {
   align-items: center;
   gap: 6px;
 }
+.mig__tip .gap-tip,
+.mig__tip .gap-tip > span {
+  display: block;
+}
 .mig__keys i,
 .mig__tip i {
   width: 12px;
@@ -141,6 +146,11 @@ html[data-theme="dark"] .mig {
   border-radius: 2px;
   display: inline-block;
   flex: none;
+}
+.mig__tip .gap-tip i {
+  width: 18px;
+  height: 0;
+  border-radius: 0;
 }
 .mig__plot {
   position: relative;

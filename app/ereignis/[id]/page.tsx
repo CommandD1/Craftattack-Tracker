@@ -464,7 +464,7 @@ function Verlaeufe({ v }: { v: DetailView }) {
           <div className="box" data-tone="white">
             <h3 className="t-3">Zuschauer von {name}</h3>
             <p className="muted" style={{ marginBottom: 8 }}>
-              Live auf Twitch; Lücken = nicht live.
+              0 = nicht live.
             </p>
             <EventWindowChart points={d.viewers} from={d.window.from} to={d.window.to} at={at} label={`Zuschauer von ${name} rund um das Ereignis`} tone="var(--twitch)" href={e.player ? graph("viewers", [e.player]) : undefined} />
           </div>

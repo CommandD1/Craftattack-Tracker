@@ -21,6 +21,8 @@ import { FlowList, HourlyChart, MethodNote, PairTable, RampChart, SourceTable, S
 import { loadTracker } from "@/lib/core/data";
 import { dayBounds, getDays, getDayStack, getFlows, getPlayerDay, getStreamerSeason, getStreamers, type ChartMarker, type FlowAnalysis } from "@/lib/viewers/viewerMigration";
 import { num } from "@/lib/ui/format";
+import { getTrackerGaps } from "@/lib/players/sessions";
+import { offlineZeros, type DataGap } from "@/lib/ui/dataGaps";
 import { CA_DEFAULT, caModeOf, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { CaFilter } from "@/components/CaFilter";
 
@@ -403,7 +405,7 @@ async function StreamerView({
   const streamers = await getStreamers();
   const id = wanted && streamers.includes(wanted) ? wanted : streamers[0];
   if (!id) return <p className="muted">Keine Zuschauerdaten.</p>;
-  const [pd, season] = await Promise.all([getPlayerDay(id, wantedDay, caOfRequest().mode), getStreamerSeason(id, caOfRequest().mode !== "alle")]);
+  const [pd, season, gaps] = await Promise.all([getPlayerDay(id, wantedDay, caOfRequest().mode), getStreamerSeason(id, caOfRequest().mode !== "alle"), getTrackerGaps()]);
   const sorted = [...streamers].sort((a, b) => (names[a]?.name ?? a).localeCompare(names[b]?.name ?? b, "de"));
   const name = names[id]?.name ?? id;
   const src = flows.sources.find((s) => s.id === id);
@@ -442,7 +444,7 @@ async function StreamerView({
         </dl>
       )}
 
-      {pd && <StreamerDay pd={pd} names={names} name={name} dayHref={dayHref} />}
+      {pd && <StreamerDay pd={pd} names={names} name={name} dayHref={dayHref} gaps={gaps} />}
       {!pd && caOfRequest().mode !== "alle" && <p className="muted">{name} war an keinem Tag gleichzeitig live und auf CraftAttack online.</p>}
 
       {season && season.days.length >= 2 && (
@@ -508,7 +510,7 @@ async function StreamerView({
   );
 }
 
-function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<ReturnType<typeof getPlayerDay>>>; names: Names; name: string; dayHref: (d: string) => string }) {
+function StreamerDay({ pd, names, name, dayHref, gaps }: { pd: NonNullable<Awaited<ReturnType<typeof getPlayerDay>>>; names: Names; name: string; dayHref: (d: string) => string; gaps: DataGap[] }) {
   const [dayStart] = dayBounds(pd.day);
   // Ein Stream nach Mitternacht läuft bis zu seinem Ende weiter (pd.end), nicht nur bis 24 Uhr
   const dayEnd = pd.end;
@@ -516,6 +518,17 @@ function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<Ret
   const last = pd.points.at(-1)?.[0] ?? dayEnd;
   const from = Math.max(dayStart, first - 30 * 60_000);
   const to = Math.min(dayEnd, Math.max(last + 30 * 60_000, from + 2 * 3_600_000));
+  // Offline = 0 Zuschauer, auch vor und nach dem Stream; Datenlücken bleiben ohne Punkt (gestrichelt)
+  const line: [number, number][] = [];
+  const pause = (a: number, b: number) => {
+    if (b - a > 15 * 60_000) for (const z of offlineZeros(a, b, gaps)) line.push([z, 0]);
+  };
+  pause(Math.max(from, pd.before ?? 0), first);
+  pd.points.forEach((p, i) => {
+    if (i) pause(pd.points[i - 1][0], p[0]);
+    line.push(p);
+  });
+  pause(last, Math.min(to, pd.until));
   // Stand zum Zeitpunkt eines Ereignisses (Trend, sonst Messwert) und ob es in einem Hype/Absturz liegt
   const levelAt = (t: number) => {
     let best = -1;
@@ -561,7 +574,7 @@ function StreamerDay({ pd, names, name, dayHref }: { pd: NonNullable<Awaited<Ret
             selben Zeitraum; ohne Ereignis war es vermutlich der Stream selbst.
           </Explain>
         </p>
-        <StreamerDayChart points={pd.points} trend={pd.trend} noise={pd.noise} markers={markers} bands={bands} competition={pd.competition} vods={pd.vods} from={from} to={to} />
+        <StreamerDayChart line={line} points={pd.points} trend={pd.trend} noise={pd.noise} markers={markers} bands={bands} competition={pd.competition} vods={pd.vods} from={from} to={to} />
       </div>
       <div className="box" data-tone="white">
         <ShowMore height={420}>

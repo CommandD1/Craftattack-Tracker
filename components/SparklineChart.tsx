@@ -5,6 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { unpackSpark } from "@/lib/ui/sparkPack";
 import { boardValue, eur, num } from "@/lib/ui/format";
 import { EstimateRects, EstimateTip, useEstimateGaps, type EstimateZone } from "./Estimates";
+import { GapLines, GapTip, useDataGaps, visibleGaps } from "./DataGaps";
+import { gapAt } from "@/lib/ui/dataGaps";
 
 /**
  * Kleine Verlaufskurve mit Hover: Zeigt beim Überfahren Zeitpunkt und Wert.
@@ -21,6 +23,7 @@ export function SparklineChart({
   invert = false,
   label,
   zones,
+  tracked = true,
 }: {
   data: string;
   width?: number;
@@ -35,13 +38,18 @@ export function SparklineChart({
   label?: string;
   /** Schätzung: geschätzte Bereiche (Standard: die Tracker-Lücken) */
   zones?: EstimateZone[];
+  /** false: Werte nicht vom Tracker gemessen (Abos, Tageswerte …), Datenlücken gelten dort nicht */
+  tracked?: boolean;
 }) {
   const points = useMemo(() => unpackSpark(data), [data]);
   const gaps = useEstimateGaps();
   const est = zones ?? gaps;
+  const allHoles = useDataGaps(tracked);
   const fmt = format ?? (kind === "num" ? num : kind === "eur" ? eur : kind === "rank" ? (v: number) => `Platz ${num(v)}` : (v: number) => boardValue(kind, v));
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
+  /** Zeiger steht in dieser Datenlücke */
+  const [hoverT, setHoverT] = useState(0);
 
   if (points.length < 2) {
     return (
@@ -61,6 +69,7 @@ export function SparklineChart({
   const pad = 4;
   const x = (t: number) => ((t - t0) / span) * width;
   const y = (v: number) => pad + (invert ? (v - min) / range : 1 - (v - min) / range) * (height - pad * 2);
+  const holes = visibleGaps(allHoles, x, t0, t1);
   const xs = points.map((p) => x(Date.parse(p.at)));
   const ys = points.map((p) => y(p.v));
 
@@ -85,12 +94,15 @@ export function SparklineChart({
       }
     }
     setHover(best);
+    setHoverT(t0 + (px / width) * span);
   };
 
   const h = hover ?? points.length - 1;
   const hp = points[h];
   const sameDay = span < 20 * 36e5;
-  const tipLeft = xs[h] / width;
+  const hole = hover === null ? null : gapAt(holes, hoverT);
+  const cx = hole ? x(hoverT) : xs[h];
+  const tipLeft = cx / width;
 
   return (
     <div className="spark-wrap">
@@ -105,12 +117,13 @@ export function SparklineChart({
         onPointerLeave={() => setHover(null)}
       >
         <EstimateRects zones={est} x={x} t0={t0} t1={t1} height={height} />
-        <path d={area} className="spark__area" />
-        <path d={d} className="spark__line" vectorEffect="non-scaling-stroke" />
+        <GapLines gaps={holes} x={x} width={width} height={height} area={<path d={area} className="spark__area" />}>
+          <path d={d} className="spark__line" vectorEffect="non-scaling-stroke" />
+        </GapLines>
         {hover !== null && (
-          <line x1={xs[h]} x2={xs[h]} y1={0} y2={height} className="spark__cursor" vectorEffect="non-scaling-stroke" />
+          <line x1={cx} x2={cx} y1={0} y2={height} className="spark__cursor" vectorEffect="non-scaling-stroke" />
         )}
-        <circle cx={xs[h]} cy={ys[h]} r="4" className="spark__dot" vectorEffect="non-scaling-stroke" />
+        {!hole && <circle cx={xs[h]} cy={ys[h]} r="4" className="spark__dot" vectorEffect="non-scaling-stroke" />}
       </svg>
       {hover !== null && (
         <div
@@ -118,9 +131,15 @@ export function SparklineChart({
           style={{ left: `${tipLeft * 100}%`, transform: `translateX(${tipLeft > 0.7 ? "-100%" : tipLeft < 0.3 ? "0" : "-50%"})` }}
           role="status"
         >
-          <span className="num spark__tip-val">{fmt(hp.v)}</span>
-          <span className="spark__tip-time">{sameDay ? `${timeFmt.format(new Date(hp.at))} Uhr` : dayTimeFmt.format(new Date(hp.at))}</span>
-          <EstimateTip zones={est} t={Date.parse(hp.at)} />
+          {hole ? (
+            <GapTip gap={hole} />
+          ) : (
+            <>
+              <span className="num spark__tip-val">{fmt(hp.v)}</span>
+              <span className="spark__tip-time">{sameDay ? `${timeFmt.format(new Date(hp.at))} Uhr` : dayTimeFmt.format(new Date(hp.at))}</span>
+              <EstimateTip zones={est} t={Date.parse(hp.at)} />
+            </>
+          )}
         </div>
       )}
     </div>

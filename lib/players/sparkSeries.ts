@@ -1,4 +1,6 @@
 import type { PlayerPoint } from "../core/types";
+import { offlineZeros, type DataGap } from "../ui/dataGaps";
+import { packSpark, unpackSpark } from "../ui/sparkPack";
 
 export interface SparkPoint {
   at: string;
@@ -36,11 +38,8 @@ function trackedSeries(points: PlayerPoint[]): SparkPoint[] {
   return out;
 }
 
-/**
- * Auf höchstens `max` Punkte ausdünnen. Je Zeitabschnitt bleibt der letzte Wert (Zähler) bzw. der höchste
- * (Zuschauer, damit Spitzen sichtbar bleiben); Anfang und Ende bleiben immer erhalten.
- */
-export function thinSpark(data: SparkPoint[], peak = false, max = MAX_POINTS): SparkPoint[] {
+/** Auf höchstens `max` Punkte ausdünnen. Je Zeitabschnitt bleibt der letzte Wert (Zähler); Anfang und Ende bleiben. */
+export function thinSpark(data: SparkPoint[], max = MAX_POINTS): SparkPoint[] {
   if (data.length <= max) return data;
   const t0 = Date.parse(data[0].at);
   const span = Math.max(1, Date.parse(data[data.length - 1].at) - t0);
@@ -52,25 +51,39 @@ export function thinSpark(data: SparkPoint[], peak = false, max = MAX_POINTS): S
     if (s !== slot) {
       out.push(p);
       slot = s;
-    } else if (!peak || p.v >= out[out.length - 1].v) out[out.length - 1] = p;
+    } else out[out.length - 1] = p;
   }
   out.push(data[data.length - 1]);
   return out;
 }
 
 /**
+ * Zuschauer für die Kachel: offline = 0 (dort speichert der Tracker keine Zeilen), Datenlücken (`gaps`) bleiben ohne
+ * Punkt, das Diagramm zeichnet sie gestrichelt. Braucht den vollen Verlauf: `thinHistory` fasst Stunden zu einem
+ * Punkt zusammen, Pausen wären darin nicht mehr zu erkennen. Je Abschnitt bleiben kleinster und größter Wert.
+ */
+export function viewerSpark(points: PlayerPoint[], gaps: DataGap[]): SparkPoint[] {
+  const all: SparkPoint[] = [];
+  let last = 0;
+  for (const p of points) {
+    const t = Date.parse(p.at);
+    if (last && t - last > 10 * 60_000) for (const z of offlineZeros(last, t, gaps)) all.push({ at: new Date(z).toISOString(), v: 0 });
+    all.push({ at: p.at, v: p.viewers ?? 0 });
+    last = t;
+  }
+  return unpackSpark(packSpark(all, 120));
+}
+
+/**
  * Nur die eine Kennzahl einer Kachel, fertig ausgedünnt (auf dem Server berechnet). Früher gingen alle Felder
  * jedes Messpunkts an den Browser, das waren pro Kachel rund 50 kB.
  */
-export function sparkSeries(points: PlayerPoint[], k: SparkKey): SparkPoint[] {
-  // Zuschauer: Messpunkt ohne Stream = 0, sonst verbindet die Kurve zwei Streams mit einer schrägen Linie
+export function sparkSeries(points: PlayerPoint[], k: Exclude<SparkKey, "viewers">): SparkPoint[] {
   let data: SparkPoint[] =
-    k === "viewers"
-      ? points.map((p) => ({ at: p.at, v: p.viewers ?? 0 }))
-      : points.filter((p) => p[k] !== null && p[k] !== undefined).map((p) => ({ at: p.at, v: p[k] as number }));
+    points.filter((p) => p[k] !== null && p[k] !== undefined).map((p) => ({ at: p.at, v: p[k] as number }));
   // Noch keine (oder nur eine) API-Spielzeit im Verlauf: die Tracker-Online-Zeit zeigen
   if (k === "playtimeSeconds" && data.length < 2 && points.length >= 2) data = trackedSeries(points);
-  return thinSpark(data, k === "viewers");
+  return thinSpark(data);
 }
 
 /** Verlauf aus Zeilen (Subs, Bits, Einnahmen) */

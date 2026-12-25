@@ -1,5 +1,7 @@
 import "server-only";
 import { getDb } from "../core/db";
+import { getTrackerGaps } from "../players/sessions";
+import { offlineZeros } from "../ui/dataGaps";
 import { COUNTER_EVENT_MIN } from "./events";
 import { EXTRA_EVENT_MIN } from "../tracker/extraEvents";
 import { getFeedFilter, getFeedMin } from "./feedThresholds";
@@ -339,13 +341,15 @@ export async function getEventDetail(id: string): Promise<EventDetail | null> {
   const statPoints: ChartPoint[] = [];
   const steps: [number, number][] = [];
   const viewers: ChartPoint[] = [];
+  const gaps = await getTrackerGaps();
   let lastAt = 0;
   let lastStat: [number, number] | null = null;
   for (const r of hist?.rows ?? []) {
     const ms = r.at.getTime();
-    if (lastAt && ms - lastAt > 10 * 60_000) viewers.push([lastAt + 60_000, null]);
+    // Zuschauer: ohne Stream 0 (offline speichert der Tracker keine Zeilen); nur Datenlücken bleiben ohne Punkt
+    if (ms - (lastAt || from) > 10 * 60_000) for (const z of offlineZeros(lastAt || from, ms, gaps)) viewers.push([z, 0]);
     lastAt = ms;
-    viewers.push([ms, r.viewers]);
+    viewers.push([ms, r.viewers ?? 0]);
     if (!stat || r.v === null) continue;
     const v = Number(r.v);
     if (lastStat && ms - lastStat[0] > 15 * 60_000) statPoints.push([lastStat[0] + 60_000, null]);
@@ -608,7 +612,7 @@ export async function getEventDetail(id: string): Promise<EventDetail | null> {
     },
     window: { from, to },
     stat: statFull,
-    viewers: viewers.some(([, v]) => v !== null) ? viewers : [],
+    viewers: viewers.some(([, v]) => v) ? viewers : [],
     online: srv.rows.map((r) => [r.at.getTime(), r.online_count] as ChartPoint),
     present: present.rows.map((r) => ({ id: r.player, online: r.online, viewers: r.viewers })),
     rivals,

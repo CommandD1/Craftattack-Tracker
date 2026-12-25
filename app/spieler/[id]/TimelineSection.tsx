@@ -6,15 +6,14 @@ import { ShowMore } from "@/components/ShowMore";
 import { craftFilter } from "@/lib/core/data";
 import { EVENT_GROUPS, eventTopic, eventsOfPlayer } from "@/lib/events/events";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
-import { thinHistory } from "@/lib/players/thinHistory";
 import { type TrackerEvent } from "@/lib/core/types";
 import { dateTime, duration, num } from "@/lib/ui/format";
 import { EventFeed } from "@/components/EventFeed";
 import { StatSpark } from "@/app/spieler/[id]/StatSpark";
-import { sparkSeries } from "@/lib/players/sparkSeries";
+import { viewerSpark } from "@/lib/players/sparkSeries";
 import { getYoutubeLives } from "@/lib/youtube/youtubeLive";
 import { EstimatePlayer } from "@/components/Estimates";
-import { getAllSessions } from "@/lib/players/sessions";
+import { getAllSessions, getTrackerGaps } from "@/lib/players/sessions";
 import { getPlayerHistory } from "@/lib/players/playerHistory";
 import { companionsOf, overlapsFor } from "@/lib/community/overlap";
 import { getPlayerAfkSpans, spanSeconds } from "@/lib/players/afk";
@@ -79,8 +78,7 @@ async function loadTimeline({ params, searchParams }: { params: Params; searchPa
   const { id: raw } = await params;
   const [{ id, state, now, p, events }, { scope, keep }] = await Promise.all([getCtx(raw), scopeFrom(searchParams)]);
   if (!p) return null;
-  const [history, allSessions, afkSpans, mine, lives] = await Promise.all([getPlayerHistory(id), getAllSessions(), getPlayerAfkSpans(id), getMine(raw), getYoutubeLives()]);
-  const sparkHistory = thinHistory(history);
+  const [history, allSessions, afkSpans, mine, lives, gaps] = await Promise.all([getPlayerHistory(id), getAllSessions(), getPlayerAfkSpans(id), getMine(raw), getYoutubeLives(), getTrackerGaps()]);
   const graphHref = graphHrefFor(id);
   const overlaps = overlapsFor(id, allSessions, now);
   const nameOf = (pid: string) => state.players[pid]?.name ?? pid;
@@ -121,7 +119,7 @@ async function loadTimeline({ params, searchParams }: { params: Params; searchPa
   });
   const deaths = mine.filter((e) => e.type === "death").reduce((s, e) => s + (e.delta ?? 0), 0);
 
-  return { id, scope, keep, shown, recent, p, getTimeState, isShown, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, sparkHistory, graphHref, overlaps, nameOf, state, phases, allSessions, now };
+  return { id, scope, keep, shown, recent, p, getTimeState, isShown, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, gaps, graphHref, overlaps, nameOf, state, phases, allSessions, now };
 }
 type TimelineView = NonNullable<Awaited<ReturnType<typeof loadTimeline>>>;
 
@@ -188,7 +186,7 @@ function VerlaufSpalte({ v }: { v: TimelineView }) {
 
 /** Online-, AFK- und Stream-Zeit laut Tracker */
 function GemesseneZeit({ v }: { v: TimelineView }) {
-  const { p, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, sparkHistory, graphHref } = v;
+  const { p, onlineSeconds, activeSeconds, deaths, afkSeconds, afkFarm, streamSeconds, mine, history, gaps, graphHref } = v;
   return (
     <div className="box" data-tone="white">
       <p className="eyebrow" style={{ marginBottom: 10 }}>
@@ -234,7 +232,7 @@ function GemesseneZeit({ v }: { v: TimelineView }) {
           <p className="eyebrow" style={{ marginBottom: 6 }}>
             Zuschauer
           </p>
-          <StatSpark data={sparkSeries(sparkHistory, "viewers")} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
+          <StatSpark data={viewerSpark(history, gaps)} k="viewers" label="Zuschauer" height={48} href={graphHref("viewers")} />
         </div>
       )}
     </div>

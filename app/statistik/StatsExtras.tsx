@@ -257,7 +257,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
         <Card id="treue" title="Treue" sub="Wie viele Spieler pro Tag da waren und wann jeder zuletzt gesehen wurde">
           {d.loyalty.perDay.length > 1 && (
             <ChartLink href={graphHref("onlineCount", [], "alle", { raster: "1440" })} title="Spieler online im Graphen öffnen">
-              <Sparkline points={d.loyalty.perDay.map((p) => ({ at: `${p.day}T12:00:00Z`, v: p.players }))} width={320} height={80} step label="Spieler pro Tag" />
+              <Sparkline points={d.loyalty.perDay.map((p) => ({ at: `${p.day}T12:00:00Z`, v: p.players }))} width={320} height={80} step label="Spieler pro Tag" tracked={false} />
             </ChartLink>
           )}
           {(() => {

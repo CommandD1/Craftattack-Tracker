@@ -5,6 +5,8 @@ import { momentHref } from "@/lib/media/momentHref";
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
 import { timeFmt, hourFmt } from "@/lib/ui/dateFormats";
 import { niceTicks } from "@/lib/ui/chartScale";
+import { GapLines, GapTip, useDataGaps, visibleGaps } from "@/components/DataGaps";
+import { gapAt } from "@/lib/ui/dataGaps";
 import { useRef, useState } from "react";
 import { headUrl, numberFmt, dec0Fmt } from "@/lib/ui/format";
 import { SegCaption } from "./Seg";
@@ -66,6 +68,9 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
       .join("");
     return { s, k, d };
   });
+  // Lücke zwischen zwei Abschnitten: Summe gestrichelt verbinden
+  const bridges = runs.slice(1).map(([b], i) => [runs[i][1], b] as const);
+  const bridge = hover !== null ? bridges.find(([a, b]) => hover > a && hover < b) : undefined;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!ref.current) return;
     const px = svgX(ref.current, e.clientX, W);
@@ -107,10 +112,18 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
           {bands.map(({ s, k, d }) => (
             <path key={s.id || "andere"} d={d} className={`mig__band ${k === series.length - 1 && !s.id ? "mig__c0" : `mig__c${k + 1}`}`} />
           ))}
+          {bridges.length > 0 && (
+            <g className="gap-lines">
+              {bridges.map(([a, b]) => (
+                <path key={a} d={`M${x(a).toFixed(1)},${y(totals[a]).toFixed(1)}L${x(b).toFixed(1)},${y(totals[b]).toFixed(1)}`} className="mig__line mig__gap" />
+              ))}
+            </g>
+          )}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="mig__cross" />}
         </svg>
         {hover !== null && (
-          <MigTip at={x(hover) / W} title={<>{timeFmt.format(times[hover])} · {covered[hover] ? `${numberFmt.format(totals[hover])} Zuschauer` : "keine Daten (Tracker lief nicht)"}</>}>
+          <MigTip at={x(hover) / W} title={<>{timeFmt.format(times[hover])}{covered[hover] ? ` · ${numberFmt.format(totals[hover])} Zuschauer` : bridge ? "" : " · keine Daten"}</>}>
+            <GapTip gap={bridge ? { from: times[bridge[0] + 1], to: times[bridge[1]] } : null} />
             {tip.slice(0, 8).map((r) => (
               <span key={r.name}>
                 <i className={r.k === series.length - 1 && !series[r.k].id ? "mig__c0" : `mig__c${r.k + 1}`} aria-hidden="true" /> {r.name}: {numberFmt.format(r.v)}
@@ -193,6 +206,7 @@ const LAYERS = [
 type Layer = (typeof LAYERS)[number]["key"];
 
 export function StreamerDayChart({
+  line,
   points,
   trend,
   noise,
@@ -203,6 +217,8 @@ export function StreamerDayChart({
   from,
   to,
 }: {
+  /** Gezeichneter Verlauf: `points` und 0 in den Zeiten ohne Stream; über Datenlücken hinweg verbunden */
+  line: [number, number][];
   points: [number, number][];
   trend: (number | null)[];
   noise: number;
@@ -234,7 +250,9 @@ export function StreamerDayChart({
   const x = (t: number) => L + ((t - from) / (to - from)) * (W - L - R);
   const y = (v: number) => T + (1 - v / yMax) * (H - T - B);
   const gap = (i: number) => i > 0 && points[i][0] - points[i - 1][0] > 15 * 60_000;
-  // Linien mit Lücken (Stream aus oder Tracker-Ausfall)
+  const allHoles = useDataGaps();
+  const holes = visibleGaps(allHoles, x, from, to);
+  // Trend: nur während der Streams
   const lineOf = (vals: (number | null)[]) => {
     const segs: string[] = [];
     let cur: string[] = [];
@@ -248,7 +266,7 @@ export function StreamerDayChart({
     if (cur.length > 1) segs.push(cur.join(" "));
     return segs;
   };
-  const actual = lineOf(points.map((p) => p[1]));
+  const actual = line.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const trendSegs = lineOf(trend);
   // Ausschläge: Flächen zwischen Verlauf und Trend, wo die Abweichung über dem Rauschen liegt
   const bumps: { d: string; up: boolean }[] = [];
@@ -293,7 +311,10 @@ export function StreamerDayChart({
   };
   const vodFor = (t: number) => vods.filter((v) => t >= v.from && t <= v.to).sort((p, q) => q.to - q.from - (p.to - p.from))[0] ?? null;
   const ht = hover;
-  const hi = ht !== null ? nearestIdx(ht) : -1;
+  const hole = ht !== null ? gapAt(holes, ht) : null;
+  const hi = ht !== null && !hole ? nearestIdx(ht) : -1;
+  // Nach dem Stand der Daten (heute) ist noch nichts bekannt
+  const known = ht !== null && line.length > 0 && ht <= line[line.length - 1][0] + 10 * 60_000;
   const hm = ht !== null ? shownMarkers.filter((m) => Math.abs(m.at - ht) <= 6 * 60_000) : [];
   const hb = ht !== null && on.shifts ? bands.find((b) => ht >= b.from && ht <= b.to) : undefined;
   const hc = ht !== null && on.comp ? competition.find((c) => ht >= c.at && ht < c.at + 5 * 60_000) : undefined;
@@ -372,9 +393,9 @@ export function StreamerDayChart({
           {bumps.map((b, i) => (
             <path key={i} d={b.d} className={b.up ? "vf__bump-up" : "vf__bump-down"} />
           ))}
-          {actual.map((d, i) => (
-            <polyline key={i} points={d} className={`mig__line mig__l1${on.trend ? " vf__raw" : ""}`} />
-          ))}
+          <GapLines gaps={holes} x={x} width={W} height={H}>
+            <polyline points={actual} className={`mig__line mig__l1${on.trend ? " vf__raw" : ""}`} />
+          </GapLines>
           {on.trend && trendSegs.map((d, i) => <polyline key={i} points={d} className="vf__trend" />)}
           {shownMarkers.length > 0 &&
             shownMarkers.map((m, i) => {
@@ -409,7 +430,8 @@ export function StreamerDayChart({
         </svg>
         {ht !== null && ht >= from && ht <= to && (
           <MigTip at={x(ht) / W} title={<>{timeFmt.format(ht)}
-              {hi >= 0 ? ` · ${numberFmt.format(points[hi][1])} Zuschauer` : " · offline"}</>}>
+              {hi >= 0 ? ` · ${numberFmt.format(points[hi][1])} Zuschauer` : hole || !known ? "" : " · 0 Zuschauer (offline)"}</>}>
+            <GapTip gap={hole} />
             {hi >= 0 && on.trend && trend[hi] !== null && <span className="muted">Trend {numberFmt.format(trend[hi]!)}</span>}
             {hm.map((m, i) => (
               <span key={i}>

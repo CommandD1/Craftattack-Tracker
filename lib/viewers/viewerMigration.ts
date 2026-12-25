@@ -565,6 +565,10 @@ export interface PlayerDay {
   vods: VodSpan[];
   /** Tage, an denen der Spieler live war, neueste zuerst */
   days: string[];
+  /** Letzter Messpunkt vor dem ersten gezeigten (ms), z. B. der Rest des Vortags-Streams */
+  before: number | null;
+  /** Stand der Daten (ms): danach ist noch nichts bekannt */
+  until: number;
   /** Ende des angezeigten Abschnitts (ms): Mitternacht oder das Ende des letzten an diesem Tag begonnenen Streams */
   end: number;
 }
@@ -709,6 +713,8 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
   const i0 = lowerBound(s.t, t0);
   let i1 = i0;
   for (; i1 < s.t.length && s.sess[i1] < tMid; i1++) if (s.sess[i1] >= t0) points.push([s.t[i1] * 60_000, s.v[i1]]);
+  const k0 = points.length ? lowerBound(s.t, points[0][0] / 60_000) : 0;
+  const before = k0 > 0 ? s.t[k0 - 1] * 60_000 : null;
   const t1 = Math.max(tMid, points.length ? points[points.length - 1][0] / 60_000 + 1 : tMid);
   const b = t1 * 60_000;
 
@@ -883,7 +889,7 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
   // Ohne den Rest des Vortags-Streams nach Mitternacht: erst ab kurz vor dem ersten eigenen Punkt
   const shownFrom = Math.max(a, (points[0]?.[0] ?? a) - 30 * 60_000);
   const shown = markers.filter((m) => m.at >= shownFrom && m.at < b);
-  return { id, day, points, trend, noise: Math.round(noise), competition, markers: shown, anomalies, vods, days, end: b };
+  return { id, day, points, trend, noise: Math.round(noise), competition, markers: shown, anomalies, vods, days, before, until: base.to * 60_000, end: b };
 }
 
 /* ------------------------------------------------------------------ Zwischenspeicher */

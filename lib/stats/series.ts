@@ -189,8 +189,8 @@ async function getSeriesNow(q: SeriesQuery): Promise<{ series: SeriesLine[]; buc
     ).rows;
     const byPlayer = new Map<string, SeriesLine>();
     for (const id of q.players) byPlayer.set(id, { id, name: players[id]?.name ?? id, points: [] });
-    if (q.metric === "viewers") {
-      // Zuschauer: nicht live = 0. Offline und nicht live speichert der Tracker keine Zeilen (nur den Wechsel);
+    if (q.metric === "viewers" || q.metric === "online") {
+      // Zuschauer: nicht live = 0, „online“ ebenso. Offline und nicht live speichert der Tracker keine Zeilen (nur den Wechsel);
       // jedes Bündel, in dem der Tracker lief (Server-Verlauf hat einen Punkt), bekommt daher 0, wenn der Spieler
       // dort keinen Wert hat. Echte Lücken (Tracker aus) bleiben leer.
       const buckets = (
@@ -210,23 +210,21 @@ async function getSeriesNow(q: SeriesQuery): Promise<{ series: SeriesLine[]; buc
     }
     // Zähler ändern sich offline nicht: Wer zu Beginn des Zeitraums nicht online war, hat dort trotzdem einen Stand
     // (den letzten davor). Ohne diesen Startpunkt begänne seine Linie erst mitten im Graphen.
-    if (q.metric !== "online") {
-      const before = (
-        await db.query<{ player: string; v: number | string }>(
-          `SELECT p.id AS player, h.v FROM unnest($1::text[]) AS p(id)
-             CROSS JOIN LATERAL (
-               SELECT ${col} AS v FROM player_history
-                WHERE player = p.id AND at < $2 AND ${col} IS NOT NULL
-                ORDER BY at DESC LIMIT 1
-             ) h`,
-          [q.players, from],
-        )
-      ).rows;
-      for (const b of before) {
-        const line = byPlayer.get(b.player);
-        if (!line) continue;
-        if (!line.points.length || Date.parse(line.points[0].at) > from.getTime()) line.points.unshift({ at: from.toISOString(), v: Number(b.v) });
-      }
+    const before = (
+      await db.query<{ player: string; v: number | string }>(
+        `SELECT p.id AS player, h.v FROM unnest($1::text[]) AS p(id)
+           CROSS JOIN LATERAL (
+             SELECT ${col} AS v FROM player_history
+              WHERE player = p.id AND at < $2 AND ${col} IS NOT NULL
+              ORDER BY at DESC LIMIT 1
+           ) h`,
+        [q.players, from],
+      )
+    ).rows;
+    for (const b of before) {
+      const line = byPlayer.get(b.player);
+      if (!line) continue;
+      if (!line.points.length || Date.parse(line.points[0].at) > from.getTime()) line.points.unshift({ at: from.toISOString(), v: Number(b.v) });
     }
     return finish([...byPlayer.values()]);
   }
