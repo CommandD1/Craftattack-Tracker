@@ -125,6 +125,21 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks };
 }
 
+/**
+ * Blockarten, die natürlich nur in einer Dimension vorkommen (0 Overworld, 1 Nether, 2 End): ihr Zuwachs geht nur an
+ * Positionen in dieser Dimension. Stand der Spieler in der Zeit nur woanders, fällt er weg (z. B. kein Netherquarzerz
+ * in der Overworld, wenn jemand kurz nach dem Abbau durchs Portal ging). Blöcke, die oft auch gebaut oder gefarmt
+ * werden (Seelensand, Magma, Netherwarze), bleiben ohne Einschränkung.
+ */
+const NETHER_ONLY = new Set(["nether_quartz_ore", "nether_gold_ore", "ancient_debris", "netherrack", "basalt", "blackstone", "crimson_nylium", "warped_nylium", "crimson_stem", "warped_stem", "nether_wart_block", "warped_wart_block", "soul_soil"]);
+const END_ONLY = new Set(["end_stone", "chorus_plant", "chorus_flower"]);
+export function dimOnly(b: string): 0 | 1 | 2 | null {
+  if (NETHER_ONLY.has(b)) return 1;
+  if (END_ONLY.has(b)) return 2;
+  if ((b.endsWith("_ore") && !b.startsWith("nether_")) || b === "deepslate" || b === "sculk" || b === "sculk_vein") return 0;
+  return null;
+}
+
 /** Abstand zweier Abfragen eines Online-Spielers (Top-10-Änderung stammt aus dieser Zeit davor) */
 const POLL_S = 400;
 /** Darunter nicht ausgeben (Blöcke je Blockart und Gebiet) */
@@ -170,11 +185,14 @@ async function topBlocks(
         for (const [b, n] of Object.entries(r.bb)) {
           const d = n - (cur[b] ?? floor);
           if (d <= 0) continue;
+          const only = dimOnly(b);
+          const pos: number[] = [];
+          for (let j = lo; j < hi; j++) if (only === null || dim[tr.i[j]] === only) pos.push(tr.i[j]);
+          if (!pos.length) continue;
           let bi = blockIdx.get(b);
           if (bi === undefined) blockIdx.set(b, (bi = blocks.push(b) - 1));
-          const share = d / (hi - lo);
-          for (let j = lo; j < hi; j++) {
-            const i = tr.i[j];
+          const share = d / pos.length;
+          for (const i of pos) {
             const key = `${dim[i]},${Math.floor(x[i] / MINE)},${Math.floor(z[i] / MINE)}`;
             const m = acc.get(key) ?? acc.set(key, new Map()).get(key)!;
             m.set(bi, (m.get(bi) ?? 0) + share);
