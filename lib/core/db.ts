@@ -247,6 +247,16 @@ async function migrate(db: Db) {
       value      integer NOT NULL,
       PRIMARY KEY (channel_id, at, mode)
     )`);
+  // Stream-Tags, Sprache, „ab 18“ der Spieler-Streams, nur Änderungen (lib/twitch/streamMeta.ts)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS twitch_stream_tags (
+      player   text NOT NULL,
+      at       timestamptz NOT NULL,
+      tags     text[] NOT NULL,
+      language text,
+      mature   boolean,
+      PRIMARY KEY (player, at)
+    )`);
   // Gelöschte Nachrichten im Zuschauerchat der Spieler-Kanäle (lib/twitch/chatDeletions.ts); nicht öffentlich
   await db.query(`
     CREATE TABLE IF NOT EXISTS twitch_chat_deleted (

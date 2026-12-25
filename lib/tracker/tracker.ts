@@ -6,6 +6,7 @@ import { getDb } from "../core/db";
 import { appendEvents, appendFeedItems, deathFeedMeta, enrichDeathEvents } from "../events/eventStore";
 import { getState, saveState } from "../core/store";
 import { recordPlayerPoints, recordTopSnapshots } from "../players/playerHistory";
+import { recordStreamMeta, type StreamMeta } from "../twitch/streamMeta";
 import { fetchFollowerCounts, fetchLiveStreams, TWITCH_ENABLED, type TwitchFollowerChannel, type TwitchStream } from "../twitch/twitch";
 import { fetchCraftAttack, getCraftAttackPauseMs, maxCraftAttackTimerDelay, USER_AGENT } from "./craftattackFetch";
 import { expireChatSessions, syncSharedChatFromApi } from "../twitch/sharedChat";
@@ -1421,6 +1422,14 @@ export async function pollOnce(): Promise<{ ok: boolean; events: number; error?:
       await loadKnownPlayers();
       const events = diffSnapshot(state, stats, feed, now, ext.players, twitch, ext.loginOf, ext.missing, followers);
       snapshotApplied = true;
+      if (twitch) {
+        const meta: StreamMeta[] = [];
+        for (const [id, login] of logins) {
+          const st = twitch.get(login.toLowerCase());
+          if (st) meta.push({ player: id, tags: st.tags ?? [], language: st.language ?? null, mature: st.mature ?? null });
+        }
+        void recordStreamMeta(meta, now.getTime()).catch((err: unknown) => console.warn("[tracker] Stream-Tags nicht gespeichert:", err instanceof Error ? err.message : err));
+      }
       // Geteilter Chat (Stream Together): mit Twitch-API je Session abfragen, sonst aus Chat erschlossene beenden.
       // Fehler hier sind nicht fatal.
       try {
