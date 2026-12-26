@@ -251,7 +251,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
     ),
     db.query<{ id: string; name: string; twitch_login: string | null; live: boolean }>(`SELECT id, name, twitch_login, live IS NOT NULL AS live FROM players`),
     voicePairDays(new Date(0)),
-    getCostreamSpans(),
+    getCostreamSpans(mode === "alle" ? "alle" : "ca"),
   ]);
   const known = (id: string) => Boolean(state.players[id]);
   // Je Tag zählen; mit Filter nur, wenn einer bzw. beide zu dem Zeitpunkt online waren

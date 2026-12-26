@@ -8,6 +8,8 @@ import { Head } from "@/components/Head";
 import { duration, num, time } from "@/lib/ui/format";
 import type { DayNav, TimelineRow } from "@/lib/stats/dayTimeline";
 import { getCostreamSpans } from "@/lib/twitch/costreamPairs";
+import { loadAllSessions } from "@/lib/players/sessions";
+import { caSpans, onlineIndex } from "@/lib/players/onlineSpans";
 import { findVodAt } from "@/lib/twitch/twitch";
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
@@ -25,6 +27,7 @@ function colorOf(ids: string[]): string {
 /**
  * Zeitstrahl, Ansicht „Gemeinsam live“: je Spieler die Zeit, in der er mit anderen über Twitch „Gemeinsam streamen“
  * live war (lib/twitch/costreamPairs.ts). Farbe = Runde, Tooltip = mit wem, Klick = VOD. Blass dahinter: live.
+ * `ca`: nur die Zeit, in der mindestens einer der beiden auf CraftAttack war (Schätzung nur aus solchen Clips); sonst alles.
  */
 export async function CostreamView({
   nav,
@@ -33,6 +36,7 @@ export async function CostreamView({
   names,
   logins,
   player,
+  ca,
 }: {
   nav: DayNav;
   now: number;
@@ -40,9 +44,12 @@ export async function CostreamView({
   names: Names;
   logins: Record<string, string | undefined>;
   player: string | null;
+  ca: boolean;
 }) {
   const to = Math.min(nav.to, now);
-  const spans = (await getCostreamSpans()).filter((s) => s.from < to && s.to > nav.from && names[s.a] && names[s.b]);
+  const all = (await getCostreamSpans(ca ? "ca" : "alle")).filter((s) => s.from < to && s.to > nav.from && names[s.a] && names[s.b]);
+  const idx = ca ? onlineIndex(await loadAllSessions(), now) : null;
+  const spans = idx ? all.flatMap((s) => caSpans(idx, "einer", s.a, s.b, s.from, s.to).map(([from, b]) => ({ ...s, from, to: b }))) : all;
   // Je Spieler: Abschnitte mit gleicher Runde zusammenlegen (Grenzen aller Paar-Abschnitte, dazwischen die Partner)
   const per = new Map<string, { from: number; to: number; o: string; est: boolean }[]>();
   for (const s of spans) {
@@ -104,7 +111,7 @@ export async function CostreamView({
         <li>
           <i className="legend__voice" /> gemeinsam live, Farbe = Runde
         </li>
-        <li title="Vor dem 13.11.: aus Clips geschätzt (wer in einem Clip mitstreamt; Wechsel in der Mitte zwischen zwei Clips; nur Clips, bei denen jemand auf CraftAttack online war)">
+        <li title={`Vor dem 13.11.: aus Clips geschätzt (wer in einem Clip mitstreamt; Wechsel in der Mitte zwischen zwei Clips${ca ? "; nur Clips, bei denen jemand auf CraftAttack online war" : ""})`}>
           <i className="legend__voice legend__est" /> aus Clips geschätzt
         </li>
         <li>

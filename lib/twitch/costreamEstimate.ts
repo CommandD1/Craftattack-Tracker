@@ -13,6 +13,7 @@ import { caSpans, onlineIndex, type CaMode } from "../players/onlineSpans";
  * denen einer der beiden ist (eigener Kanal oder als Gast); Zustand = beide in derselben Stream-Together-Runde.
  * Nur Clips, bei denen zum Zeitpunkt der Szene mindestens eine Person auf dem Clip auf CraftAttack online war (Nutzer
  * 19.12.); andere Clips gibt es für die Schätzung nicht. In Tracker-Lücken gilt niemand als online.
+ * Ausnahme Filter „Alles“ (Nutzer 26.12.): `scope = "alle"` nimmt alle Clips, wie die Live-Erfassung alle Spiele zählt.
  * - kein Clip im Zeitraum → nicht zusammen
  * - ein Clip → sein Zustand gilt für den ganzen Zeitraum
  * - mehrere: der erste gilt ab Beginn, der letzte bis zum Ende; zwischen zwei unterschiedlichen Zuständen liegt die
@@ -25,12 +26,13 @@ export type EstSpan = { a: string; b: string; from: number; to: number; clips: n
 export type CostreamEstimate = { spans: EstSpan[]; sessions: number; clips: number; liveFrom: number; offServer: number };
 
 const SEASON = "2026-10-10";
-const swr = createSwrCache("twitch/costreamEstimate", { maxEntries: 1 });
+const swr = createSwrCache("twitch/costreamEstimate", { maxEntries: 2 });
+export type EstScope = "ca" | "alle";
 
 type Clip = { id: number; t: number; with: string[] };
 
-export function getCostreamEstimate(): Promise<CostreamEstimate> {
-  return swr("all", 6 * 3600_000, async () => {
+export function getCostreamEstimate(scope: EstScope = "ca"): Promise<CostreamEstimate> {
+  return swr(scope, 6 * 3600_000, async () => {
     const live = await getLiveCostreamSpans();
     const liveFrom = live.length ? Math.min(...live.map((s) => s.from)) : Date.now();
     const db = await getDb();
@@ -72,7 +74,7 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
       // Clip zählt nur, wenn gerade jemand darauf CraftAttack spielte
       if (!w.some((p) => online.at(p, c.t))) {
         offServer++;
-        return;
+        if (scope === "ca") return;
       }
       const clip = { id, t: c.t, with: w };
       for (const p of w) (ofPlayer.get(p) ?? ofPlayer.set(p, []).get(p)!).push(clip);
@@ -144,7 +146,7 @@ const viewSwr = createSwrCache("twitch/costreamView", { maxEntries: 3 });
  */
 export function getCostreamView(mode: CaMode): Promise<CostreamView> {
   return viewSwr(mode, 6 * 3600_000, async () => {
-    const [est, gaps] = await Promise.all([getCostreamEstimate(), getTrackerGaps().catch(() => [])]);
+    const [est, gaps] = await Promise.all([getCostreamEstimate(mode === "alle" ? "alle" : "ca"), getTrackerGaps().catch(() => [])]);
     if (mode === "alle") return { ...est, mode, gaps };
     const online = onlineIndex(await loadAllSessions(), Date.now());
     const spans: EstSpan[] = [];
