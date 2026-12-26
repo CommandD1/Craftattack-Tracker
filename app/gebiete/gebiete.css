@@ -1,4 +1,4 @@
-/* Gebiete (/vorschau/<key>/gebiete) */
+/* Gebiete (/gebiete) */
 .gt-plan { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)) }
 .gt-plan h3 span { font-weight: 400; color: color-mix(in srgb, var(--ink) 55%, transparent) }
 .gt-plan ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px }

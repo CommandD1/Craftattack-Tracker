@@ -8,7 +8,7 @@ import { publicWorld } from "../world/worldMap";
 import { MINE } from "./buildSitesShared";
 
 /**
- * Baustellen-Karte (/vorschau/<key>/baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
+ * Baustellen-Karte (/baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
  * „Blöcke abgebaut“ je Messung (etwa alle 5 Minuten) wird auf die Positionen verteilt, an denen der Spieler in dieser
  * Zeit stand (Weltkarten-Punkte aus den Minimap-Koordinaten, ±60 s). Ohne Punkte – nicht live oder keine Koordinaten
  * im Bild – bleibt der Zuwachs ohne Ort (Anteil in `cover`). Raster CELL Blöcke, je Berliner Tag und Spieler.

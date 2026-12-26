@@ -1,4 +1,4 @@
-/* Baustellen-Karte (/vorschau/<key>/baustellen) */
+/* Baustellen-Karte (/baustellen) */
 .bs-sites ol { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin: 8px 0 0; padding: 0; list-style: none; counter-reset: bs }
 .bs-sites li { counter-increment: bs }
 .bs-sites button { display: grid; gap: 2px; width: 100%; padding: 8px 10px 8px 38px; position: relative; text-align: left; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums }

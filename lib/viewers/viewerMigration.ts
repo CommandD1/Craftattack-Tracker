@@ -1176,7 +1176,7 @@ export async function getStreamerSeason(id: string, caOnly = false): Promise<Str
   };
 }
 
-/** Zuschauer aller Streamer eines Tages in 5-Minuten-Abschnitten (für den Raid-Flussgraphen unter /vorschau/<key>/raidfluss) */
+/** Zuschauer aller Streamer eines Tages in 5-Minuten-Abschnitten (für den Raid-Flussgraphen unter /raids/fluss) */
 export async function getDayLanes(day: string): Promise<{ times: number[]; lanes: { id: string; values: number[]; hours: number }[] }> {
   const base = await getBase();
   const [a, b] = dayBounds(day);

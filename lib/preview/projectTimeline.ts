@@ -200,4 +200,5 @@ export const PROJECT_MILESTONES: ProjectMilestone[] = [
   { at: "2026-12-14T22:00", title: "Prognose", text: "Monte-Carlo-Simulation der Ranglisten (/prognose, Spielerprofil): vergangene Spieltage als Vorlage, neuere öfter, Wochentrend aller; Einstellungen täglich per Rückblick-Test gewählt.", area: "tracker" },
   { at: "2026-12-14T22:30", title: "Quiz (Vorschau)", text: "Quiz aus allen Daten (Ranglisten, Tode, Twitch, YouTube, Voicechat, Welt, Fortschritte): 12 Fragen leicht bis schwer, Zeit, Serie, 50:50-Joker.", area: "tracker" },
   { at: "2026-12-19T12:00", title: "Ingame-Präfixe (Vorschau)", text: "Präfixe vor den Namen im Ingame-Chat als feste Standards mit Minecraft-Farbe; verlesene Schreibweisen automatisch oder von Hand zugeordnet, Verlauf je Spieler über die ganze Staffel mit Zeiträumen von Hand.", area: "video" },
+  { at: "2026-12-26T12:00", title: "Fünf Vorschauseiten öffentlich", text: "Baustellen-Karte, Gebiete, Gruppen-Entwicklung, Raid-Fluss und Gemeinsam gestreamt (Clips) aus der Vorschau an ihre Plätze unter Server, Community und Twitch.", area: "tracker" },
 ];
