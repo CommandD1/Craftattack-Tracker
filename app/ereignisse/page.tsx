@@ -182,7 +182,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
                 <SegCaption caption="Datum" title="Zu einem Tag springen: nur Tage mit Treffern für die aktuellen Filter">
                 <DayPicker
                   hrefs={Object.fromEntries(listDays.map((d) => [d, `/ereignisse${qs({ ...q, tag: d })}`]))}
-                  day={tag && listDays.includes(tag) ? tag : (slice[0] ? dayOf(slice[0]) : listDays[0])}
+                  day={tagIndex >= 0 ? dayOf(list[tagIndex]) : slice[0] ? dayOf(slice[0]) : listDays[0]}
                   today={berlinDay(now)}
                   label="Zu Datum springen"
                 />
