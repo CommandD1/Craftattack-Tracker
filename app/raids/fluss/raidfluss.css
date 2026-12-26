@@ -1,4 +1,4 @@
-/* Raid-Fluss (Vorschau): Streams als Bänder, Raids als Bänder dazwischen */
+/* Raid-Fluss (/raids/fluss): Streams als Bänder, Raids als Bänder dazwischen */
 .rf { overflow-x: auto; margin-top: 12px; background: var(--white); box-shadow: var(--outline), var(--drop); margin: 12px calc(var(--px) * 2) calc(var(--px) * 2) var(--px); padding: 8px 0; }
 .rf__svg { width: 100%; min-width: 960px; height: auto; display: block; color: var(--ink); }
 .rf__tick line { stroke: currentColor; stroke-opacity: .12; }

@@ -12,6 +12,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "26.12.",
+    title: "Baustellen und Gebiete",
+    text: "Zwei neue Karten unter Server: wo gebaut und abgebaut wurde (je Feld und Tag, mit Sprung ins VOD) und wem welches Gebiet gehört, dazu die Bauplätze vom Start.",
+    href: "/baustellen",
+  },
+  {
+    date: "26.12.",
+    title: "Gruppen, Raid-Fluss und Gemeinsam gestreamt",
+    text: "Wie sich die Gruppen Woche für Woche verändert haben, alle Raids eines Tages als Fluss zwischen den Streams und wer laut Clips gemeinsam gestreamt hat.",
+    href: "/verbindungen/entwicklung",
+  },
+  {
     date: "21.12.",
     title: "Mehrere Spieler bei Fortschritten und Bestenlisten",
     text: "Bei Fortschritten lassen sich jetzt mehrere Spieler wählen: was alle haben, was nur einer hat, und wer was zuerst hatte. In den Bestenlisten werden gewählte Spieler markiert. Neu sind Listen zu YouTube-Likes und -Kommentaren, gesamt und je 1.000 Aufrufe.",

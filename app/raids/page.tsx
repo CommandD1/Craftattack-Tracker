@@ -114,6 +114,9 @@ async function Raids(props: PageProps<"/raids">) {
 
       <Section tone="paper" tight wrap="stack">
         <ul className="vs-rel" aria-label="Auffällig">
+          <li className="tag" data-tone="amethyst">
+            <Link href="/raids/fluss">Raid-Fluss je Tag →</Link>
+          </li>
           <li className="tag" data-tone="gold">
             Meiste Raids gegeben: {name(top((p) => p.given).id)} ({num(top((p) => p.given).given)})
           </li>

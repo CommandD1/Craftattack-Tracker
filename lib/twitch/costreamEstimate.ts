@@ -7,7 +7,7 @@ import { onlineIndex } from "../players/onlineSpans";
 
 /**
  * „Gemeinsam gestreamt“ aus Clips geschätzt, für die Zeit vor der Live-Erfassung (13.11.). Über getCostreamSpans
- * (estimated: true) auf Profil, Zeitstrahl und Verbindungen; Übersicht auf /vorschau/<key>/stream-together.
+ * (estimated: true) auf Profil, Zeitstrahl und Verbindungen; Übersicht auf /twitch/gemeinsam.
  *
  * Annahme (Nutzer 15.12.): Zeitraum = beide durchgehend live auf Twitch (VODs). Darin zählen alle geprüften Clips, auf
  * denen einer der beiden ist (eigener Kanal oder als Gast); Zustand = beide in derselben Stream-Together-Runde.

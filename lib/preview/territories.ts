@@ -5,7 +5,7 @@ import { REVIEW_DIR } from "../core/reviewDir";
 import { processShared } from "@/lib/core/processShared";
 
 /**
- * Gebiete der Spieler (/vorschau/<key>/gebiete) aus ~/craftattack-stats/scripts/orte/export-gebiete.py → REVIEW_DIR/gebiete.json.
+ * Gebiete der Spieler (/gebiete) aus ~/craftattack-stats/scripts/orte/export-gebiete.py → REVIEW_DIR/gebiete.json.
  * Gebiet = 64er-Felder, in denen ein Spieler an ≥ 2 Tagen verweilt (Minimap-Koordinaten, keine Durchreise) und die Mehrheit stellt.
  * Bauplätze = vor dem Start (10.10.) auf der Karte eingezeichnete Wunschgebiete, aus einem Stream-Bild auf Weltkoordinaten gelegt;
  * Umriss als Zeilen-Läufe im Bild (r = [v, u0, u1, …], Welt x = (u − ox)·s, z = (v − oy)·s), x0…z1 = umgebendes Rechteck.
