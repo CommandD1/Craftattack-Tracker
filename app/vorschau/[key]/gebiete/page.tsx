@@ -2,10 +2,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { previewGate } from "@/lib/preview/preview";
 
-/** Seit der Veröffentlichung unter /gebiete */
+/** Seit der Veröffentlichung unter /weltkarte?ebene=gebiete */
 async function Go({ params }: { params: Promise<{ key: string }> }) {
   await previewGate(params);
-  redirect("/gebiete");
+  redirect("/weltkarte?ebene=gebiete#karte");
   return null;
 }
 

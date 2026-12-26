@@ -15,6 +15,7 @@ import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
 import { getWorldMarks } from "@/lib/world/worldMarks";
 import type { MarkSel } from "./worldDraw";
+import { LAYER_KEYS, type LayerKey } from "./layers";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
@@ -23,7 +24,7 @@ import { currentPrefix, getPrefixHistory } from "@/lib/players/prefixHistory";
 
 export const metadata: Metadata = {
   title: "Weltkarte",
-  description: "Wo auf Craft Attack 14 gespielt wurde: Heatmap, Wege und Zeitraffer aus den Koordinaten in den Streams, für Oberwelt, Nether und End.",
+  description: "Wo auf Craft Attack 14 gespielt wurde: Heatmap, Wege und Zeitraffer aus den Koordinaten in den Streams, für Oberwelt, Nether und End – dazu Gebiete, Bauplätze und Baustellen.",
 };
 
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
@@ -59,6 +60,8 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
           ? { x: fx, z: fz, dim: [0, 1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : 0 }
           : undefined;
   // ?tag=YYYY-MM-DD: nur diesen Tag zeigen (Links von Zeitstrahl, Treffen, Ingame-Chat)
+  // ?ebene=gebiete,baustellen: Ebenen von Anfang an (Weiterleitung von /gebiete und /baustellen)
+  const layersOn = (one("ebene") ?? "").split(",").filter((k): k is LayerKey => (LAYER_KEYS as string[]).includes(k));
   const dayIdx = isValidDay(one("tag")) ? days.indexOf(dayStart(one("tag")!) / 1000) : -1;
   const pick = players
     .filter((p) => p.n > 0)
@@ -107,7 +110,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
             </dl>
           </Section>
           <Section tight anchor="karte">
-            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} />
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} />
           </Section>
         </>
       )}
