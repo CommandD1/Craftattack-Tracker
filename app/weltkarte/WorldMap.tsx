@@ -644,17 +644,19 @@ export function WorldMap({
         <div className="gb__seg wm-ov wm-ov--dim" role="group" aria-label="Dimension">
           {DIMS.map((d) => (
             <button key={d.key} type="button" aria-pressed={dim === d.key} onClick={() => setDim(d.key)} title={d.label} aria-label={d.label}>
-              <McIcon k={d.icon} name={d.label} size={20} />
+              <McIcon k={d.icon} name={d.label} size={24} />
             </button>
           ))}
+        </div>
+        <div className="gb__seg wm-ov wm-ov--full">
+          <button type="button" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen())}>
+            {full ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
+          </button>
         </div>
         <div className="gb__seg wm-ov wm-ov--zoom" role="group" aria-label="Zoom">
           <button type="button" aria-label="Größer" title="Größer (Strg + Mausrad)" onClick={() => zoom(1.6)}><Plus size={16} aria-hidden /></button>
           <button type="button" aria-label="Kleiner" title="Kleiner" onClick={() => zoom(1 / 1.6)}><Minus size={16} aria-hidden /></button>
           <button type="button" aria-label="Alles zeigen" title="Alles zeigen" onClick={() => fit(scene)}><Scan size={16} aria-hidden /></button>
-          <button type="button" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen())}>
-            {full ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
-          </button>
         </div>
       </div>
 

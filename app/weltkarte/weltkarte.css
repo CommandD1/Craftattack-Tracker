@@ -85,8 +85,8 @@
 @media (max-width: 640px) { .wm-bar .wm-lbl { display: none } }
 .wm-ov { position: absolute; z-index: 1; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35) }
 .wm-ov button { display: inline-grid; place-items: center; min-width: 38px; min-height: 38px; padding: 4px }
-.wm-ov--dim { top: 8px; right: 8px }
-.wm-ov--dim button[aria-pressed="false"] img { filter: grayscale(0.7) brightness(0.8) }
+.wm-ov--dim { top: 8px; right: 58px }
+.wm-ov--full { top: 8px; right: 8px }
 .wm-ov--zoom { right: 8px; bottom: 8px; display: grid }
 .wm-map.is-full, .wm-map:fullscreen { margin: 0; background: #14111c }
 .wm-map:fullscreen canvas { height: 100vh }
@@ -120,3 +120,9 @@
 .wm svg[aria-label="abgebaut"], .bs-side-b, .bs-catpick svg[aria-label="Abgebaut"] { color: hsl(195 95% 36%) }
 .bs-legend { gap: 0.5rem 1.1rem }
 .wm-area .bs-cell__who { grid-template-columns: auto minmax(80px, 420px) auto }
+/* Dimensionen: Block mittig und in voller Farbe, die gewählte mit kräftigem Rahmen statt Graufilter der anderen */
+.wm-ov.gb__seg button { display: inline-grid; place-items: center; padding: 0 }
+.wm-ov--dim.gb__seg button { min-width: 42px; min-height: 42px; background: var(--white) }
+.wm-ov--dim button img { display: block; margin: auto; image-rendering: pixelated }
+.wm-ov--dim.gb__seg button[aria-pressed="true"] { background: var(--gold); box-shadow: inset 0 0 0 3px var(--ink) }
+.wm-ov--full button { min-width: 42px; min-height: 42px }
