@@ -55,23 +55,35 @@ function hsl(h: number, sat: number, l: number) {
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
-export type BuildCat = { key: string; label: string; side: "p" | "b"; color: string; test?: (b: string) => boolean };
+export type BuildCat = { key: string; label: string; side: "p" | "b"; color: string; test?: (b: string) => boolean; /** Blöcke als Bild der Gruppe (Texturen unter /mc) */ icons?: string[] };
 const WOOD = /(oak|spruce|birch|jungle|acacia|mangrove|cherry|bamboo|crimson|warped|poplar)_|_(log|wood|stem|hyphae|planks)$|bookshelf|barrel|crafting_table|ladder|scaffolding|chest$/;
+const RES_ICONS: Record<string, string[]> = {
+  netherit: ["nether_quartz_ore"],
+  erz: ["deepslate_diamond_ore", "coal_ore"],
+  holz: ["oak_log"],
+  ernte: ["wheat", "carrots"],
+  sand: ["sand", "gravel"],
+  terrakotta: ["red_terracotta"],
+  eis: ["packed_ice", "snow_block"],
+  stein: ["stone", "deepslate"],
+  nether: ["netherrack", "basalt"],
+  erde: ["grass_block", "dirt"],
+};
 export const PLACED_CATS: BuildCat[] = [
-  { key: "p-glas", label: "Glas", side: "p", color: "#7fd8f0", test: (b) => b.includes("glass") },
-  { key: "p-licht", label: "Licht", side: "p", color: "#ffe066", test: (b) => /torch|lantern|lamp|glowstone|froglight|candle|shroomlight|end_rod|campfire/.test(b) },
-  { key: "p-technik", label: "Technik und Metall", side: "p", color: "#e8453c", test: (b) => /redstone|piston|observer|hopper|repeater|comparator|rail|dispenser|dropper|lever|button|pressure_plate|note_block|target|daylight|furnace|smoker|crafter|tnt|lectern|composter|iron_|gold_block|copper|chain|anvil|bell$/.test(b) },
-  { key: "p-farbe", label: "Beton, Wolle, Terrakotta", side: "p", color: "#e05bd0", test: (b) => /concrete|wool|carpet|terracotta|banner|bed$/.test(b) },
-  { key: "p-ernte", label: "Pflanzen und Farm", side: "p", color: "#7ccf3a", test: (b) => /sapling|propagule|flower|tulip|rose|daisy|orchid|allium|bluet|poppy|dandelion|lilac|peony|leaves|wheat|carrots|potatoes|beetroot|farmland|sugar_cane|kelp|melon|pumpkin|cactus|vine|lily|azalea|moss|seagrass|bush|nether_wart$|mushroom$|fern|dripleaf|spore/.test(b) },
-  { key: "p-holz", label: "Holz", side: "p", color: "#b07a3c", test: (b) => WOOD.test(b) },
-  { key: "p-erde", label: "Erde, Sand, Kies", side: "p", color: "#8a6a4a", test: (b) => /^(dirt|coarse_dirt|grass_block|podzol|mud|rooted_dirt|clay|sand|red_sand|gravel|dirt_path|mycelium|snow|snow_block|ice|packed_ice|blue_ice)$/.test(b) },
-  { key: "p-stein", label: "Stein und Ziegel", side: "p", color: "#8f96a8", test: (b) => /stone|brick|deepslate|tuff|andesite|diorite|granite|blackstone|quartz|prismarine|basalt|calcite|purpur|obsidian|cobble|sandstone|netherrack|end_stone|mud_bricks|dripstone|magma|sculk|sulfur|cinnabar/.test(b) },
-  { key: "p-sonst", label: "Sonstiges gebaut", side: "p", color: "#c9b48a" },
+  { key: "p-glas", label: "Glas", side: "p", color: "#7fd8f0", test: (b) => b.includes("glass"), icons: ["glass", "tinted_glass"] },
+  { key: "p-licht", label: "Licht", side: "p", color: "#ffe066", test: (b) => /torch|lantern|lamp|glowstone|froglight|candle|shroomlight|end_rod|campfire/.test(b), icons: ["lantern", "torch"] },
+  { key: "p-technik", label: "Technik und Metall", side: "p", color: "#e8453c", test: (b) => /redstone|piston|observer|hopper|repeater|comparator|rail|dispenser|dropper|lever|button|pressure_plate|note_block|target|daylight|furnace|smoker|crafter|tnt|lectern|composter|iron_|gold_block|copper|chain|anvil|bell$/.test(b), icons: ["redstone_lamp", "observer"] },
+  { key: "p-farbe", label: "Beton, Wolle, Terrakotta", side: "p", color: "#e05bd0", test: (b) => /concrete|wool|carpet|terracotta|banner|bed$/.test(b), icons: ["red_concrete", "white_wool"] },
+  { key: "p-ernte", label: "Pflanzen und Farm", side: "p", color: "#7ccf3a", test: (b) => /sapling|propagule|flower|tulip|rose|daisy|orchid|allium|bluet|poppy|dandelion|lilac|peony|leaves|wheat|carrots|potatoes|beetroot|farmland|sugar_cane|kelp|melon|pumpkin|cactus|vine|lily|azalea|moss|seagrass|bush|nether_wart$|mushroom$|fern|dripleaf|spore/.test(b), icons: ["oak_sapling", "wheat"] },
+  { key: "p-holz", label: "Holz", side: "p", color: "#b07a3c", test: (b) => WOOD.test(b), icons: ["oak_planks", "spruce_log"] },
+  { key: "p-erde", label: "Erde, Sand, Kies", side: "p", color: "#8a6a4a", test: (b) => /^(dirt|coarse_dirt|grass_block|podzol|mud|rooted_dirt|clay|sand|red_sand|gravel|dirt_path|mycelium|snow|snow_block|ice|packed_ice|blue_ice)$/.test(b), icons: ["dirt", "sand"] },
+  { key: "p-stein", label: "Stein und Ziegel", side: "p", color: "#8f96a8", test: (b) => /stone|brick|deepslate|tuff|andesite|diorite|granite|blackstone|quartz|prismarine|basalt|calcite|purpur|obsidian|cobble|sandstone|netherrack|end_stone|mud_bricks|dripstone|magma|sculk|sulfur|cinnabar/.test(b), icons: ["stone_bricks", "bricks"] },
+  { key: "p-sonst", label: "Sonstiges gebaut", side: "p", color: "#c9b48a", icons: ["chest"] },
   { key: "p-unbekannt", label: "Gebaut, Art unbekannt", side: "p", color: "#f2c14e" },
 ];
 export const BROKEN_CATS: BuildCat[] = [
-  ...RESOURCE.map((r) => ({ key: `b-${r.key}`, label: r.key === "erz" || r.key === "netherit" ? r.label : `${r.label} abgebaut`, side: "b" as const, color: hsl(r.hue, 80, 52), test: r.test as (b: string) => boolean })),
-  { key: "b-sonst", label: "Sonstiges abgebaut", side: "b", color: "#5a8fa8" },
+  ...RESOURCE.map((r) => ({ icons: RES_ICONS[r.key], key: `b-${r.key}`, label: r.key === "erz" || r.key === "netherit" ? r.label : `${r.label} abgebaut`, side: "b" as const, color: hsl(r.hue, 80, 52), test: r.test as (b: string) => boolean })),
+  { key: "b-sonst", label: "Sonstiges abgebaut", side: "b", color: "#5a8fa8", icons: ["chest"] },
   { key: "b-unbekannt", label: "Abgebaut, Art unbekannt", side: "b", color: "#3fa7d6" },
 ];
 export const BUILD_CATS: BuildCat[] = [...PLACED_CATS, ...BROKEN_CATS];

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Explain } from "@/components/Explain";
-import { Fig } from "@/components/Fig";
+import { House, MapPin, Skull } from "lucide-react";
 import { PageHead } from "@/components/PageHead";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
@@ -11,11 +11,10 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
 import { dayKey, dayStart, isValidDay, shiftDay } from "@/lib/core/days";
 import { dMonthFmt } from "@/lib/ui/dateFormats";
-import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
 import { getWorldMarks } from "@/lib/world/worldMarks";
 import { getWorldTravel } from "@/lib/world/worldTravel";
-import type { MarkSel } from "./worldDraw";
+import type { MarkSel, Mode } from "./worldDraw";
 import { LAYER_KEYS, type LayerKey } from "./layers";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { WorldMap } from "./WorldMap";
@@ -69,6 +68,9 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   // ?tag=YYYY-MM-DD: nur diesen Tag zeigen (Links von Zeitstrahl, Treffen, Ingame-Chat)
   // ?ebene=gebiete,baustellen: Ebenen von Anfang an (Weiterleitung von /gebiete und /baustellen)
   const layersOn = (one("ebene") ?? "").split(",").filter((k): k is LayerKey => (LAYER_KEYS as string[]).includes(k));
+  // ?ansicht=heat,ways,lapse (oder „keine“) und ?dim=1|2: von der Karte selbst in die Adresse geschrieben
+  const viewsOn = one("ansicht") ? (one("ansicht")!.split(",").filter((k) => ["heat", "ways", "lapse"].includes(k)) as Mode[]) : undefined;
+  const initialDim = [1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : undefined;
   const dayIdx = isValidDay(one("tag")) ? days.indexOf(dayStart(one("tag")!) / 1000) : -1;
   const pick = players
     .filter((p) => p.n > 0)
@@ -99,25 +101,20 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
             <div className="pick-row">
               <PlayerMultiNav players={pick} selected={sel} path="/weltkarte" />
               {initial && (
-                <p className="pick-row__links">
+                <p className="pick-row__links wm-picklinks">
                   {bases.some((b) => players[b.pl].id === initial) && (
-                    <>
-                      <Link href={`/weltkarte?spieler=${encodeURIComponent(initial)}&basis=${encodeURIComponent(initial)}`}>Basis zeigen</Link> ·{" "}
-                    </>
+                    <Link href={`/weltkarte?spieler=${encodeURIComponent(initial)}&basis=${encodeURIComponent(initial)}`} title="Basis auf der Karte zeigen" aria-label="Basis zeigen"><House size={18} aria-hidden /></Link>
                   )}
-                  <Link href={`/unterwegs?spieler=${encodeURIComponent(initial)}`}>Orte und Treffen</Link> · <Link href={`/tode?spieler=${encodeURIComponent(initial)}`}>Tode</Link>
+                  <Link href={`/unterwegs?spieler=${encodeURIComponent(initial)}`} title="Orte und Treffen" aria-label="Orte und Treffen"><MapPin size={18} aria-hidden /></Link>
+                  {deaths.some((d) => players[d.pl].id === initial) && (
+                    <Link href={`/tode?spieler=${encodeURIComponent(initial)}`} title="Tode" aria-label="Tode"><Skull size={18} aria-hidden /></Link>
+                  )}
                 </p>
               )}
             </div>
-            <dl className="grid st-figs">
-              <Fig tone="white" label="Positionen" href="#karte">{num(index.n)}</Fig>
-              <Fig tone="white" label="Spieler" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#spieler`}>{num(players.filter((p) => p.n > 0).length)}</Fig>
-              <Fig tone="white" label="Nether / End" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#spieler`} hint="Positionen im Nether bzw. im End">{`${num(index.perDim[1])} / ${num(index.perDim[2])}`}</Fig>
-              <Fig tone="white" label="Basen · Tode mit Ort" href={`/unterwegs${sel.length ? `?spieler=${encodeURIComponent(sel.join(","))}` : ""}#karte`} hint="Tode mit Ort: kurz vor dem Tod war die Position im Stream zu sehen">{`${num(bases.length)} · ${num(deaths.length)}`}</Fig>
-            </dl>
           </Section>
           <Section tight anchor="karte">
-            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} />
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} />
           </Section>
         </>
       )}
@@ -127,7 +124,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
 
 export default function Page(props: PageProps<"/weltkarte">) {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Server" title="Weltkarte" figs={4} />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Server" title="Weltkarte" figs={0} />}>
       <Inner {...props} />
     </Suspense>
   );

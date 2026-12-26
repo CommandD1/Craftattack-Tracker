@@ -2,39 +2,43 @@
 
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
-import { Flag, Footprints, Hammer, House, MapPinned, MousePointerClick, Move, Pause, Play, Skull, ZoomIn } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { ArrowUpDown, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Skull, Timer, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
-import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
+import { Head } from "@/components/Head";
+import { McIcon } from "@/components/McIcon";
+import { MomentLink } from "@/components/MomentLink";
+import { dayDmFmt, dayTimeFmt, hourFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import Link from "next/link";
 import { DayLinks } from "@/components/DayLinks";
 import { isoDayFmt } from "@/lib/ui/dateFormats";
-import { playerHref } from "@/lib/ui/playerHref";
 import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
-import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
+import { areaStats, draw, fitView, type WorldTiles, HEAD, hotspots, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 import { PrefixTag } from "@/components/PrefixTag";
 import { BUILD_CATS } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, drawBuild, drawTerritory, shownCells, territoryAt } from "./layers";
-import { CatLegend, CatPicker, CellPanel, SiteLists } from "./LayerPanels";
+import { type Area, AreaPanel, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
 /**
- * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
- * Ziehen verschiebt, Strg/⌘ + Mausrad und zwei Finger zoomen, ein Klick zeigt den Punkt mit Link zum VOD.
+ * Karte der gelesenen Koordinaten: Heatmap, Wege und Zeitraffer (kombinierbar), je Dimension, mit Spieler- und
+ * Zeitauswahl, dazu Tode, Basen und die Ebenen Gebiete und Baustellen. Ziehen verschiebt, Strg/⌘ + Mausrad und zwei
+ * Finger zoomen. Ein Klick: Markierung oder Baustellen-Feld, sonst ein Punkt (Wege, Zeitraffer) oder die Auswertung
+ * des Kreises um die Stelle (Heatmap). Ansicht und Dimension stehen in der Adresse (?ansicht=, ?dim=).
  */
 
 const DIMS = [
-  { key: "0", label: "Oberwelt" },
-  { key: "1", label: "Nether" },
-  { key: "2", label: "End" },
+  { key: 0, label: "Oberwelt", icon: "grass_block" },
+  { key: 1, label: "Nether", icon: "netherrack" },
+  { key: 2, label: "End", icon: "end_stone" },
 ] as const;
-const MODES: { key: Mode; label: string }[] = [
-  { key: "heat", label: "Heatmap" },
-  { key: "ways", label: "Wege" },
-  { key: "lapse", label: "Zeitraffer" },
+const VIEWS: { key: Mode; label: string; hint: string; Icon: typeof Flame }[] = [
+  { key: "heat", label: "Heatmap", hint: "Wo am meisten gespielt wurde. Klick in die Karte: Auswertung der Stelle", Icon: Flame },
+  { key: "ways", label: "Wege", hint: "Die Wege der Spieler. Klick auf einen Punkt: wer, wann, Aufnahme", Icon: Route },
+  { key: "lapse", label: "Zeitraffer", hint: "Spieler als Köpfe im Zeitverlauf", Icon: Timer },
 ];
 const SPEEDS = [
   { key: "60", label: "1 min/s" },
@@ -45,6 +49,18 @@ const DAY = 86_400;
 /** Tag (Beginn in s, Berlin) als JJJJ-MM-TT */
 const isoOf = (sec: number) => isoDayFmt.format((sec + DAY / 2) * 1000);
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
+/** Radius der Gebietsauswertung: 30 Bildpunkte, 16–512 Blöcke */
+const areaR = (k: number) => Math.round(Math.max(16, Math.min(512, 30 / k)));
+const dayOfSec = (t: number) => isoDayFmt.format(t * 1000);
+const hourOfSec = (t: number) => Number(hourFmt.format(t * 1000)) % 24;
+
+/** Adresse anpassen, ohne neu zu laden (Links und Neuladen behalten die Ansicht) */
+function setParam(k: string, v: string | null) {
+  const u = new URL(window.location.href);
+  if (v) u.searchParams.set(k, v);
+  else u.searchParams.delete(k);
+  window.history.replaceState(window.history.state, "", u);
+}
 
 export function WorldMap({
   endpoint,
@@ -62,6 +78,8 @@ export function WorldMap({
   deathsOn = false,
   initialDay,
   layersOn = [],
+  viewsOn,
+  initialDim,
 }: {
   endpoint: string;
   n: number;
@@ -74,7 +92,7 @@ export function WorldMap({
   /** Spieler-ID, vorgewählt (?spieler=) */
   initial?: string[];
   /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */
-  world?: { one: string[]; eight: string[]; waypoints?: Waypoint[]; base: string; under?: { x: number; z: number; s: number } | null } | null;
+  world?: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null;
   /** Tode (Ort kurz davor) und Basen */
   deaths?: DeathPin[];
   bases?: BasePin[];
@@ -84,10 +102,15 @@ export function WorldMap({
   deathsOn?: boolean;
   /** Index in `days`: nur diesen Tag zeigen (?tag=) */
   initialDay?: number;
-  /** Ebenen von Anfang an (?ebene=gebiete,baustellen); dann ohne Positionen */
+  /** Ebenen von Anfang an (?ebene=gebiete,baustellen) */
   layersOn?: LayerKey[];
+  /** Ansichten von Anfang an (?ansicht=heat,ways) */
+  viewsOn?: Mode[];
+  /** Dimension ohne Fokus (?dim=) */
+  initialDim?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const view = useRef<View>(focus ? { x: focus.x, z: focus.z, k: 1.2 } : { x: 0, z: 0, k: 0.15 });
   const focusPending = useRef(!!focus);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -95,13 +118,14 @@ export function WorldMap({
   const frame = useRef(0);
   const [points, setPoints] = useState<Points | null>(null);
   const [failed, setFailed] = useState(false);
-  const [dim, setDim] = useState(focus?.dim ?? 0);
+  const [dim, setDimState] = useState(focus?.dim ?? initialDim ?? 0);
   const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
   const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
   // Basen verdecken die Gebiete-Beschriftung: mit der Ebene Gebiete erst auf Wunsch
   const [showBases, setShowBases] = useState(!layersOn.includes("gebiete"));
   const [picked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (initial?.includes(p.id) ? [i] : []))));
-  const [mode, setMode] = useState<Mode>(initial?.length ? "ways" : "heat");
+  // Mit Ebenen ohne Positionen starten (sonst verdeckt die Heatmap sie), mit Spielerwahl die Wege
+  const [views, setViewsState] = useState<ReadonlySet<Mode>>(() => new Set(viewsOn ?? (layersOn.length ? [] : initial?.length ? ["ways"] : ["heat"])));
   const [d0, setD0] = useState(initialDay ?? 0);
   const [d1, setD1] = useState(initialDay ?? days.length - 1);
   const [now, setNow] = useState(days[0] ?? 0);
@@ -110,13 +134,11 @@ export function WorldMap({
   const [hover, setHover] = useState(-1);
   const [cursor, setCursor] = useState<{ x: number; z: number } | null>(null);
   const [sel, setSel] = useState(-1);
+  const [area, setArea] = useState<{ x: number; z: number; r: number } | null>(null);
+  const [full, setFull] = useState(false);
   const [showWorld, setShowWorld] = useState(true);
-  // Waypoints sind nur für einzelne Spieler aufschlussreich, über alle ein buntes Durcheinander: erst auf Wunsch
-  const [showWp, setShowWp] = useState(false);
-  const wps = useMemo(() => world?.waypoints ?? [], [world]);
   // Ebenen: Daten erst beim Einschalten laden (/weltkarte/ebene)
   const [layers, setLayers] = useState<ReadonlySet<LayerKey>>(() => new Set(layersOn));
-  const [showPoints, setShowPoints] = useState(layersOn.length === 0);
   const [terr, setTerr] = useState<TerritoryData | null>(null);
   const [build, setBuild] = useState<BuildLayer | null>(null);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
@@ -128,7 +150,7 @@ export function WorldMap({
   const [cellHover, setCellHover] = useState<{ x: number; z: number; v: number } | null>(null);
   const [cellPick, setCellPick] = useState<{ x: number; z: number } | null>(null);
   const [detail, setDetail] = useState<{ key: string; d: CellDetail | null } | null>(null);
-  const names = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
+  const people = useMemo<People>(() => Object.fromEntries(players.map((p) => [p.id, { name: p.name, uuid: p.uuid }])), [players]);
   const pickedIds = useMemo(() => (picked.size ? new Set([...picked].map((i) => players[i].id)) : null), [picked, players]);
   const tiles = useMemo<WorldTiles | null>(
     () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}`, under: world.under ? { ...world.under, src: `${world.base}/vorkarte` } : null } : null),
@@ -138,8 +160,8 @@ export function WorldMap({
   const from = days[d0] ?? 0;
   const until = ends?.[d1] ?? days[d1 + 1] ?? last + 1;
   const time = Math.max(from, Math.min(until - 1, now));
-  const scene = useMemo<Scene>(() => ({ mode, dim, picked, from, until, now: time }), [mode, dim, picked, from, until, time]);
-  const order = useMemo(() => players.map((p, i) => ({ ...p, i })).filter((p) => p.n > 0).sort((a, b) => b.n - a.n), [players]);
+  const heatOn = views.has("heat"), waysOn = views.has("ways"), lapseOn = views.has("lapse");
+  const scene = useMemo<Scene>(() => ({ heat: heatOn, ways: waysOn, lapse: lapseOn, dim, picked, from, until, now: time }), [heatOn, waysOn, lapseOn, dim, picked, from, until, time]);
 
   const onTerr = layers.has("gebiete") && !!terr && dim === 0;
   const onBuild = layers.has("baustellen") && !!build;
@@ -157,7 +179,7 @@ export function WorldMap({
   // Blöcke je Kategorie in der Ansicht (Legende, Auswahl)
   const catSum = useMemo(() => {
     const a = new Array<number>(BUILD_CATS.length).fill(0);
-    for (const c of raw.values()) c.v.forEach((n, i) => (a[i] += n));
+    for (const c of raw.values()) c.v.forEach((v, i) => (a[i] += v));
     return a;
   }, [raw]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“), für einen einzelnen Tag niedriger
@@ -171,6 +193,34 @@ export function WorldMap({
   const claimMark = terrHover?.startsWith("c:") ? terrHover.slice(2) : null;
   const claimImg = useMemo<ClaimImage | null>(() => (onTerr && showClaims && typeof document !== "undefined" ? claimImage(terr.claims, claimMark) : null), [onTerr, showClaims, terr, claimMark]);
   const pickKey = cellPick ? `${dim},${cellPick.x},${cellPick.z},${b0},${b1}` : "";
+
+  // Auswertung des Kreises (Heatmap-Klick) und meistbesuchte Orte der Ansicht
+  const areaInfo = useMemo<Area | null>(() => {
+    if (!points || !area) return null;
+    const st = areaStats(points, scene, area.x, area.z, area.r, dayOfSec, hourOfSec);
+    if (!st) return null;
+    const href = (i: number) => {
+      const [vod, t0] = vods[points.vod[i]], id = players[points.player[i]].id;
+      return String(vod).startsWith("live-") ? momentHrefAt(id, points.t[i] * 1000) : momentHref(String(vod), Math.max(0, points.t[i] - t0));
+    };
+    return {
+      ...area,
+      sec: st.sec,
+      who: st.who.map(([pl, s]) => [players[pl].id, s]),
+      days: st.days,
+      hours: st.hours,
+      visits: st.visits.map(([pl, a, b]) => [players[pl].id, points.t[a] * 1000, points.t[b] * 1000, href(a)]),
+      first: st.first,
+      last: st.last,
+    };
+    // `scene.now` ist für die Auswertung egal: nicht bei jedem Bild des Zeitraffers neu rechnen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, area, scene.dim, scene.from, scene.until, scene.picked, vods, players]);
+  const spots = useMemo(() => {
+    if (!points || !heatOn) return [];
+    return hotspots(points, { ...scene, now: 0 }, 128, 9).map((h) => ({ ...h, who: h.who.map(([pl, s]) => [players[pl].id, s] as [string, number]) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, heatOn, scene.dim, scene.from, scene.until, scene.picked, players]);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -203,6 +253,13 @@ export function WorldMap({
       .catch(() => {});
     return () => ctl.abort();
   }, [cellPick, pickKey, build, dim, b0, b1, initial]);
+
+  // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
+  const reset = () => {
+    setSel(-1);
+    setHover(-1);
+    setMark(null);
+  };
   const toggleLayer = (k: LayerKey) => {
     const next = new Set(layers);
     if (next.has(k)) next.delete(k);
@@ -212,13 +269,25 @@ export function WorldMap({
     setCellPick(null);
     setCellHover(null);
     setTerrHover(null);
-    if (!next.size) setShowPoints(true);
     if (k === "gebiete") setShowBases(!next.has("gebiete"));
-    // Ebenen in der Adresse, damit Links und Neuladen sie behalten
-    const u = new URL(window.location.href);
-    if (next.size) u.searchParams.set("ebene", [...next].join(","));
-    else u.searchParams.delete("ebene");
-    window.history.replaceState(window.history.state, "", u);
+    setParam("ebene", next.size ? [...next].join(",") : null);
+  };
+  const toggleView = (k: Mode) => {
+    const next = new Set(views);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    setViewsState(next);
+    reset();
+    if (k === "lapse") setPlaying(next.has("lapse"));
+    if (!next.has("heat")) setArea(null);
+    setParam("ansicht", VIEWS.filter((v) => next.has(v.key)).map((v) => v.key).join(",") || "keine");
+  };
+  const setDim = (k: number) => {
+    setDimState(k);
+    reset();
+    setArea(null);
+    setCellPick(null);
+    setParam("dim", k ? String(k) : null);
   };
 
   const paintRef = useRef<() => void>(() => {});
@@ -241,11 +310,11 @@ export function WorldMap({
     const under =
       onTerr || onBuild
         ? () => {
-            if (onTerr) drawTerritory(g, terr, v, w, h, { only: pickedIds, hover: terrHover, claims: claimImg, name: (id) => names[id] ?? id });
+            if (onTerr) drawTerritory(g, terr, v, w, h, { only: pickedIds, hover: terrHover, claims: claimImg, name: (id) => people[id]?.name ?? id });
             if (onBuild) drawBuild(g, build, cells, v, w, h, { top, hover: cellHover, pick: cellPick });
           }
         : undefined;
-    draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null, { under, noPoints: !showPoints });
+    draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, area: areaInfo ? area : null });
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
@@ -260,7 +329,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps, mark, showDeaths, showBases, showPoints, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -303,16 +372,20 @@ export function WorldMap({
     const c = canvas.current;
     if (!c) return;
     const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
+      // im Vollbild zoomt das Rad auch ohne Strg (die Seite scrollt dort nicht)
+      if (!e.ctrlKey && !e.metaKey && !document.fullscreenElement) return;
       e.preventDefault();
       zoom(Math.exp(-e.deltaY * 0.004), e.offsetX, e.offsetY);
     };
     c.addEventListener("wheel", wheel, { passive: false });
     const size = new ResizeObserver(repaint);
     size.observe(c);
+    const fs = () => setFull(document.fullscreenElement === box.current);
+    document.addEventListener("fullscreenchange", fs);
     return () => {
       c.removeEventListener("wheel", wheel);
       size.disconnect();
+      document.removeEventListener("fullscreenchange", fs);
     };
   }, [repaint, zoom]);
 
@@ -323,7 +396,7 @@ export function WorldMap({
     if (t >= until) setPlaying(false);
     else setNow(t);
   });
-  const running = playing && mode === "lapse";
+  const running = playing && lapseOn;
   useEffect(() => {
     if (!running) return;
     let prev = performance.now(), id = 0;
@@ -354,7 +427,7 @@ export function WorldMap({
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   };
   const block = (p: { x: number; y: number }, c: HTMLCanvasElement) => ({ x: view.current.x + (p.x - c.clientWidth / 2) / view.current.k, z: view.current.z + (p.y - c.clientHeight / 2) / view.current.k });
-  const find = (b: { x: number; z: number }) => (points && showPoints ? nearest(points, scene, b.x, b.z, (mode === "lapse" ? HEAD : 10) / view.current.k) : -1);
+  const find = (b: { x: number; z: number }) => (points ? nearest(points, scene, b.x, b.z, (lapseOn ? HEAD : 10) / view.current.k) : -1);
   const cellOf = (b: { x: number; z: number }) => (build ? { x: Math.floor(b.x / build.cell), z: Math.floor(b.z / build.cell) } : null);
 
   const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -392,30 +465,35 @@ export function WorldMap({
     const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
     setMark(m);
     const b = block(p, c), cl = !m && onBuild ? cellOf(b) : null;
-    // Feld der Baustellen anklicken (leeres Feld oder dasselbe nochmal: abwählen)
+    // Feld der Baustellen anklicken (dasselbe nochmal: abwählen)
     if (cl && cells.has(`${cl.x},${cl.z}`)) {
       setCellPick(cellPick?.x === cl.x && cellPick?.z === cl.z ? null : cl);
       setSel(-1);
+      setArea(null);
       return;
     }
     setCellPick(null);
-    setSel(m ? -1 : find(b));
+    const pt = m ? -1 : find(b);
+    setSel(pt);
+    // sonst: Auswertung der Stelle (Heatmap)
+    setArea(!m && pt < 0 && heatOn ? { x: Math.round(b.x), z: Math.round(b.z), r: areaR(view.current.k) } : null);
   };
 
-  // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
-  const reset = () => {
-    setSel(-1);
-    setHover(-1);
-    setMark(null);
-  };
   const goTo = (x: number, z: number, m: MarkSel) => {
     view.current = { x, z, k: Math.max(view.current.k, 1) };
     setSel(-1);
     setMark(m);
     repaint();
   };
+  const goArea = (x: number, z: number) => {
+    view.current = { x, z, k: Math.max(view.current.k, 0.6) };
+    reset();
+    setArea({ x, z, r: 64 });
+    repaint();
+    box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   const here = useMemo(() => {
-    if (!points || mode !== "lapse") return null;
+    if (!points || !lapseOn) return null;
     let on = 0, away = 0;
     players.forEach((_, i) => {
       if (picked.size && !picked.has(i)) return;
@@ -423,288 +501,258 @@ export function WorldMap({
       if (q) if (points.dim[q.i] === dim) on++; else away++;
     });
     return { on, away };
-  }, [points, mode, picked, players, time, dim]);
+  }, [points, lapseOn, picked, players, time, dim]);
 
   const info = (i: number) => {
     if (!points || i < 0) return null;
     const p = players[points.player[i]], [vod, t0] = vods[points.vod[i]];
-    return { p, vod, off: Math.max(0, points.t[i] - t0), at: points.t[i] * 1000, when: dayTimeFmt.format(points.t[i] * 1000), pos: `${points.x[i]}, ${points.y[i]}, ${points.z[i]}` };
+    return { p, vod, off: Math.max(0, points.t[i] - t0), at: points.t[i] * 1000, when: dayTimeFmt.format(points.t[i] * 1000), x: points.x[i], y: points.y[i], z: points.z[i] };
   };
   const hovered = info(hover), selected = info(sel);
   const hoverClaim = terr && terrHover?.startsWith("c:") ? terr.claims.find((c) => `c:${c.n}` === terrHover) : undefined;
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
-  const nm = (id: string) => names[id] ?? id;
-  const layerRead = cellHover && build
-    ? (() => {
-        const c = raw.get(`${cellHover.x},${cellHover.z}`)!;
-        const cats = c.v.map((n, i) => [i, n] as const).filter(([i, n]) => n >= 1 && !off.has(i)).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        const tot = cats.reduce((a, [, n]) => a + n, 0) || 1;
-        return [
-          `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1}`,
-          `${num(c.p)} gebaut${c.yp !== null ? ` (Y ${c.yp})` : ""} · ${num(c.b)} abgebaut${c.yb !== null ? ` (Y ${c.yb})` : ""}`,
-          cats.map(([i, n]) => `${BUILD_CATS[i].label} ${Math.round((n / tot) * 100)} %`).join(", "),
-        ].filter(Boolean).join(" · ");
-      })()
-    : hoverClaim
-      ? `Geplant: ${hoverClaim.n}${hoverClaim.real.length ? ` · tatsächlich: ${hoverClaim.real.slice(0, 3).map(([id]) => nm(id)).join(", ")}` : " · blieb leer"}`
-      : hoverRegion
-        ? `Gebiet von ${nm(hoverRegion.p)} · ${hoverRegion.days} Tage${hoverRegion.w.length ? ` · mit ${hoverRegion.w.map(([id]) => nm(id)).join(", ")}` : ""}`
-        : null;
+  const face = (id: string, size = 18) => <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={size} src={32} />;
+  // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
+  const readout: ReactNode = hovered ? (
+    <>
+      {face(hovered.p.id)} {hovered.p.name} · {hovered.when} · {hovered.x}, {hovered.y}, {hovered.z}
+    </>
+  ) : cellHover && build ? (
+    (() => {
+      const c = raw.get(`${cellHover.x},${cellHover.z}`)!;
+      const cats = c.v.map((v, i) => [i, v] as const).filter(([i, v]) => v >= 1 && !off.has(i)).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const tot = cats.reduce((a, [, v]) => a + v, 0) || 1;
+      return (
+        <>
+          <Hammer size={13} aria-label="gebaut" /> {num(c.p)}{c.yp !== null && <small> <ArrowUpDown size={11} aria-hidden />{c.yp}</small>} · <Pickaxe size={13} aria-label="abgebaut" /> {num(c.b)}{c.yb !== null && <small> <ArrowUpDown size={11} aria-hidden />{c.yb}</small>}
+          {cats.map(([i, v]) => (
+            <span key={i}> · <CatIcon ci={i} size={14} /> {Math.round((v / tot) * 100)} %</span>
+          ))}
+        </>
+      );
+    })()
+  ) : hoverClaim ? (
+    <>
+      <MapPinned size={13} aria-hidden /> {hoverClaim.n} {hoverClaim.real.length ? <>→ {hoverClaim.real.slice(0, 4).map(([id]) => <span key={id}>{face(id, 16)}</span>)}</> : "· blieb leer"}
+    </>
+  ) : hoverRegion ? (
+    <>
+      <Flag size={13} aria-hidden /> {face(hoverRegion.p)} {people[hoverRegion.p]?.name ?? hoverRegion.p} · {hoverRegion.days} Tage
+      {hoverRegion.w.length > 0 && <> · {hoverRegion.w.map(([id]) => <span key={id}>{face(id, 16)}</span>)}</>}
+    </>
+  ) : cursor ? (
+    `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}`
+  ) : (
+    "Norden ist oben"
+  );
   const siteLists: [string, Site[]][] = onBuild
-    ? [
-        ...([
-          ["Größte Baustellen", BUILD_CATS.some((c, i) => c.side === "p" && !off.has(i)) ? build.sites : []],
-          ["Abbaugebiete", BUILD_CATS.some((c, i) => c.side === "b" && !off.has(i)) ? build.mines : []],
-          ["Fundorte je Ressource", build.sources.filter((x) => x.cat === undefined || !off.has(x.cat))],
-        ] as [string, Site[]][])
-          .map(([t, l]) => [t, l.filter((x) => x.dim === dim)] as [string, Site[]])
-          .filter(([, l]) => l.length > 0),
-      ]
+    ? ([
+        ["Größte Baustellen", BUILD_CATS.some((c, i) => c.side === "p" && !off.has(i)) ? build.sites : []],
+        ["Abbaugebiete", BUILD_CATS.some((c, i) => c.side === "b" && !off.has(i)) ? build.mines : []],
+        ["Fundorte je Ressource", build.sources.filter((x) => x.cat === undefined || !off.has(x.cat))],
+      ] as [string, Site[]][])
+        .map(([t, l]) => [t, l.filter((x) => x.dim === dim)] as [string, Site[]])
+        .filter(([, l]) => l.length > 0)
     : [];
   const goToSite = (st: Site) => {
     setDim(st.dim);
-    reset();
     requestAnimationFrame(() => {
       view.current = { x: st.x, z: st.z, k: 1.5 };
       repaint();
     });
   };
   const spanLabel = d0 === d1 ? dayDmFmt.format((days[d0] + DAY / 2) * 1000) : `${dayDmFmt.format((days[d0] + DAY / 2) * 1000)}–${dayDmFmt.format((days[d1] + DAY / 2) * 1000)}`;
+  const toggle = (on: boolean, set: () => void, Icon: typeof Flame, label: string, hint: string, show = true) =>
+    show && (
+      <button type="button" aria-pressed={on} onClick={set} title={hint}>
+        <Icon size={15} aria-hidden /> <span className="wm-lbl">{label}</span>
+      </button>
+    );
 
   return (
     <div className="wm">
+      {/* Was die Karte zeigt: Ansichten, Markierungen, Ebenen (alles kombinierbar) */}
       <div className="wm-bar">
-        <Seg label="Ansicht" caption="Ansicht" items={MODES} value={mode} onPick={(m) => { setMode(m); reset(); if (m !== "lapse") setPlaying(false); }} />
-        <Seg label="Dimension" caption="Dimension" items={DIMS} value={String(dim) as "0" | "1" | "2"} onPick={(k) => { setDim(Number(k)); reset(); }} />
-        <div className="gb__seg" role="group" aria-label="Zoom">
-          <button type="button" aria-label="Kleiner" onClick={() => zoom(1 / 1.6)}>−</button>
-          <button type="button" aria-label="Größer" onClick={() => zoom(1.6)}>+</button>
-          <button type="button" onClick={() => fit(scene)}>Alles zeigen</button>
+        <div className="gb__seg" role="group" aria-label="Ansicht">
+          {VIEWS.map((v) => toggle(views.has(v.key), () => toggleView(v.key), v.Icon, v.label, v.hint))}
         </div>
-        {tiles && dim === 0 && (
-          <div className="gb__seg" role="group" aria-label="Hintergrund">
-            <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)} title="Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams">
-              Landschaft
-            </button>
-          </div>
-        )}
-        {(deaths.length > 0 || bases.length > 0) && (
-          <div className="gb__seg" role="group" aria-label="Markierungen">
-            {deaths.length > 0 && (
-              <button type="button" aria-pressed={showDeaths} onClick={() => { setShowDeaths(!showDeaths); setMark(null); }} title="Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod">
-                <Skull size={14} aria-hidden /> Tode
-              </button>
-            )}
-            {bases.length > 0 && dim === 0 && (
-              <button type="button" aria-pressed={showBases} onClick={() => { setShowBases(!showBases); setMark(null); }} title="Basis: der Ort, an dem ein Spieler an den meisten Tagen war (ohne Spawn und andere gemeinsame Orte)">
-                <House size={14} aria-hidden /> Basen
-              </button>
-            )}
-          </div>
-        )}
-        {wps.length > 0 && dim === 0 && (
-          <div className="gb__seg" role="group" aria-label="Waypoints">
-            <button type="button" aria-pressed={showWp} onClick={() => setShowWp(!showWp)} title="Waypoints der Spieler, erkannt auf ihren Minimaps">
-              Waypoints
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="wm-bar wm-layers">
+        <div className="gb__seg" role="group" aria-label="Markierungen">
+          {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
+          {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: der Ort, an dem ein Spieler an den meisten Tagen war (ohne Spawn und andere gemeinsame Orte)", bases.length > 0 && dim === 0)}
+        </div>
         <div className="gb__seg" role="group" aria-label="Ebenen">
-          <button type="button" aria-pressed={showPoints} onClick={() => { setShowPoints(!showPoints); reset(); }} title="Positionen aus den Minimap-Koordinaten (Heatmap, Wege, Zeitraffer)">
-            <Footprints size={14} aria-hidden /> Positionen
-          </button>
-          <button type="button" aria-pressed={layers.has("gebiete")} onClick={() => toggleLayer("gebiete")} title="Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)">
-            <Flag size={14} aria-hidden /> Gebiete
-          </button>
-          <button type="button" aria-pressed={layers.has("baustellen")} onClick={() => toggleLayer("baustellen")} title="Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)">
-            <Hammer size={14} aria-hidden /> Baustellen
-          </button>
+          {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
+          {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
+          {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams", !!tiles && dim === 0)}
         </div>
-        {layers.has("gebiete") && dim === 0 && (
-          <div className="gb__seg" role="group" aria-label="Bauplätze">
-            <button type="button" aria-pressed={showClaims} onClick={() => setShowClaims(!showClaims)} title="Vor dem Start (10.10.) eingezeichnete Bauplätze">
-              <MapPinned size={14} aria-hidden /> Geplant 10.10.
-            </button>
-          </div>
-        )}
-        {layers.has("baustellen") && (
-          <>
-            <div className="gb__seg">
-              <button type="button" aria-pressed={growing} title="Baustellen Tag für Tag wachsen lassen" onClick={() => { if (!growing) { setD0(0); if (d1 >= days.length - 1) setD1(0); } setGrowing(!growing); }}>
-                {growing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />} {growing ? "Pause" : "Abspielen"}
-              </button>
-            </div>
-          </>
-        )}
         {(wantTerr || wantBuild) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
       </div>
-      {onBuild && <CatPicker off={off} setOff={(x) => { setOff(x); setCellPick(null); }} amount={catSum} />}
 
-      <div className="wm-days">
-        <label>
-          Von <b>{dayDmFmt.format((from + DAY / 2) * 1000)}</b>
-          <input type="range" min={0} max={days.length - 1} value={d0} onChange={(e) => { const k = Number(e.target.value); setD0(k); setD1(Math.max(d1, k)); reset(); }} />
-        </label>
-        <label>
-          Bis <b>{dayDmFmt.format((days[d1] + DAY / 2) * 1000)}</b>
-          <input type="range" min={0} max={days.length - 1} value={d1} onChange={(e) => { const k = Number(e.target.value); setD1(k); setD0(Math.min(d0, k)); reset(); }} />
-        </label>
+      {/* Wann: Zeitraum, dazu der Zeitraffer */}
+      <div className="wm-time">
+        <div className="wm-days">
+          <label>
+            <span>Von <b>{dayDmFmt.format((from + DAY / 2) * 1000)}</b></span>
+            <input type="range" min={0} max={days.length - 1} value={d0} onChange={(e) => { const k = Number(e.target.value); setD0(k); setD1(Math.max(d1, k)); reset(); }} />
+          </label>
+          <label>
+            <span>Bis <b>{dayDmFmt.format((days[d1] + DAY / 2) * 1000)}</b></span>
+            <input type="range" min={0} max={days.length - 1} value={d1} onChange={(e) => { const k = Number(e.target.value); setD1(k); setD0(Math.min(d0, k)); reset(); }} />
+          </label>
+        </div>
+        {lapseOn && (
+          <div className="wm-lapse">
+            <div className="gb__seg">
+              <button type="button" aria-pressed={playing} disabled={!points} aria-label={playing ? "Pause" : "Abspielen"} title={playing ? "Pause" : "Abspielen"} onClick={() => { if (!playing && points && nextTime(points, scene, time + 60) >= until) setNow(from); setPlaying(!playing); }}>
+                {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
+              </button>
+            </div>
+            <Seg label="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
+            <label className="wm-lapse__time">
+              <b>{dayTimeFmt.format(time * 1000)}</b>
+              <input type="range" min={from} max={until - 1} step={60} value={time} onChange={(e) => setNow(Number(e.target.value))} />
+            </label>
+          </div>
+        )}
       </div>
 
-      {mode === "lapse" && (
-        <div className="wm-lapse">
+      {onBuild && (
+        <div className="wm-bar">
+          <CatPicker off={off} setOff={(x) => { setOff(x); setCellPick(null); }} amount={catSum} />
           <div className="gb__seg">
-            <button type="button" aria-pressed={playing} disabled={!points} onClick={() => { if (!playing && points && nextTime(points, scene, time + 60) >= until) setNow(from); setPlaying(!playing); }}>
-              {playing ? "Pause" : "Start"}
+            <button type="button" aria-pressed={growing} title="Baustellen Tag für Tag wachsen lassen" onClick={() => { if (!growing) { setD0(0); if (d1 >= days.length - 1) setD1(0); } setGrowing(!growing); }}>
+              {growing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />} <span className="wm-lbl">{growing ? "Pause" : "Wachsen"}</span>
             </button>
           </div>
-          <Seg label="Tempo" caption="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
-          <label className="wm-lapse__time">
-            <b>{dayTimeFmt.format(time * 1000)}</b>
-            <input type="range" min={from} max={until - 1} step={60} value={time} onChange={(e) => setNow(Number(e.target.value))} />
-          </label>
+        </div>
+      )}
+      {layers.has("gebiete") && dim === 0 && (
+        <div className="wm-bar">
+          <div className="gb__seg">
+            <button type="button" aria-pressed={showClaims} onClick={() => setShowClaims(!showClaims)} title="Vor dem Start (10.10.) eingezeichnete Bauplätze">
+              <MapPinned size={15} aria-hidden /> <span className="wm-lbl">Geplant 10.10.</span>
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="wm-map">
+      <div className={`wm-map${full ? " is-full" : ""}`} ref={box}>
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && <p className="wm-note">{failed ? "Die Karte konnte nicht geladen werden." : "Karte wird geladen …"}</p>}
-        <p className="wm-read" aria-hidden="true">
-          {hovered ? `${hovered.p.name} · ${hovered.when} · ${hovered.pos}` : layerRead ? layerRead : cursor ? `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}` : "Norden ist oben"}
-        </p>
+        <p className="wm-read" aria-hidden="true">{readout}</p>
+        <div className="gb__seg wm-ov wm-ov--dim" role="group" aria-label="Dimension">
+          {DIMS.map((d) => (
+            <button key={d.key} type="button" aria-pressed={dim === d.key} onClick={() => setDim(d.key)} title={d.label} aria-label={d.label}>
+              <McIcon k={d.icon} name={d.label} size={20} />
+            </button>
+          ))}
+        </div>
+        <div className="gb__seg wm-ov wm-ov--zoom" role="group" aria-label="Zoom">
+          <button type="button" aria-label="Größer" title="Größer (Strg + Mausrad)" onClick={() => zoom(1.6)}><Plus size={16} aria-hidden /></button>
+          <button type="button" aria-label="Kleiner" title="Kleiner" onClick={() => zoom(1 / 1.6)}><Minus size={16} aria-hidden /></button>
+          <button type="button" aria-label="Alles zeigen" title="Alles zeigen" onClick={() => fit(scene)}><Scan size={16} aria-hidden /></button>
+          <button type="button" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen())}>
+            {full ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
+          </button>
+        </div>
       </div>
-      <p className="wm-status" aria-live={running ? "off" : "polite"}>
+
+      <div className="wm-status" aria-live={running ? "off" : "polite"}>
         {mark?.kind === "tod" && deaths[mark.i] ? (
-          <DeathInfo d={deaths[mark.i]} p={players[deaths[mark.i].pl]} />
+          <DeathInfo d={deaths[mark.i]} p={players[deaths[mark.i].pl]} people={people} />
         ) : mark?.kind === "basis" && bases[mark.i] ? (
-          <BaseInfo b={bases[mark.i]} p={players[bases[mark.i].pl]} />
+          <BaseInfo b={bases[mark.i]} p={players[bases[mark.i].pl]} people={people} />
         ) : selected ? (
-          <>
-            <Link href={playerHref(selected.p.id)}><b>{selected.p.name}</b></Link> · {selected.when} · {selected.pos}
+          <span className="wm-row">
+            <PHead id={selected.p.id} people={people} size={24} />
+            <span title="Zeitpunkt">{selected.when}</span>
+            <span title="Position x, y, z"><MapPin size={14} aria-hidden /> {selected.x}, {selected.y}, {selected.z}</span>
             {/* Über /moment: VOD, sonst YouTube oder Clip; Live-Mitschnitte (Kanäle ohne VOD, ID live-…) nur über Spieler + Zeit */}
-            <>
-                {" · "}
-                <a
-                  href={String(selected.vod).startsWith("live-") ? momentHrefAt(selected.p.id, selected.at) : momentHref(String(selected.vod), selected.off)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Twitch-VOD, sonst YouTube oder Clip"
-                >
-                  Ansehen
-                </a>
-                {" · "}
-                <DayLinks day={isoDayFmt.format(selected.at)} players={[selected.p.id]} kinds={["zeitstrahl", "chat"]} />
-              </>
-          </>
+            <MomentLink href={String(selected.vod).startsWith("live-") ? momentHrefAt(selected.p.id, selected.at) : momentHref(String(selected.vod), selected.off)}>Ansehen</MomentLink>
+            <DayLinks day={isoDayFmt.format(selected.at)} players={[selected.p.id]} kinds={["zeitstrahl"]} labels={false} />
+          </span>
         ) : here ? (
-          <>
-            {here.on} Spieler hier{here.away > 0 && `, ${here.away} in einer anderen Dimension`}
-          </>
+          <span className="wm-row" title="Spieler mit Position zu diesem Zeitpunkt">
+            <Timer size={14} aria-hidden /> {here.on} hier{here.away > 0 && `, ${here.away} in einer anderen Dimension`}
+          </span>
         ) : (
           <span className="wm-hints">
             <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
             <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
-            <span title="Ein Klick auf einen Punkt zeigt, wer wann dort war"><MousePointerClick size={16} aria-hidden /> Punkt = wer, wann</span>
+            <span title={heatOn ? "Klick in die Heatmap: wer, wann und wie lange an dieser Stelle" : "Klick auf einen Punkt: wer, wann, Aufnahme"}><MousePointerClick size={16} aria-hidden /> {heatOn ? "Klick = Auswertung" : "Klick = wer, wann"}</span>
           </span>
         )}
-      </p>
+      </div>
 
+      {areaInfo && <AreaPanel a={areaInfo} people={people} dim={dim} onClose={() => setArea(null)} />}
       {cellPick && build && (
-        <CellPanel cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
+        <CellPanel cell={build.cell} x={cellPick.x} z={cellPick.z} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} people={people} onClose={() => setCellPick(null)} />
       )}
       {onBuild && <CatLegend off={off} setOff={setOff} amount={catSum} />}
 
-      {showWp && dim === 0 && picked.size > 0 && picked.size <= 3 && (
-        <WaypointList list={wps.filter((w) => order.some((p) => picked.has(p.i) && p.id === w.p))} players={players} onPick={(w) => { view.current = { x: w.x, z: w.z, k: Math.max(view.current.k, 1) }; repaint(); }} />
-      )}
-
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
-        <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
+        <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} people={people} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
-      {siteLists.length > 0 && <SiteLists lists={siteLists} names={names} onPick={goToSite} />}
-
+      {heatOn && <HotspotList list={spots} people={people} onPick={goArea} />}
+      {siteLists.length > 0 && <SiteLists lists={siteLists} people={people} onPick={goToSite} />}
     </div>
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
-/** Waypoints der gewählten Spieler; ein Klick zeigt die Stelle auf der Karte */
-function WaypointList({ list, players, onPick }: { list: Waypoint[]; players: MapPlayer[]; onPick: (w: Waypoint) => void }) {
-  if (!list.length) return <p className="wm-wps__none">Für diese Spieler sind keine Waypoints erkannt.</p>;
-  const name = new Map(players.map((p) => [p.id, p.name]));
-  const day = (d: string) => dayFmt.format(new Date(`${d}T12:00:00Z`));
-  return (
-    <div className="wm-wps">
-      <h3 className="wm-wps__h">Waypoints</h3>
-      <ul>
-        {list.map((w) => (
-          <li key={`${w.p}${w.x},${w.z}`}>
-            <button type="button" onClick={() => onPick(w)}>
-              <span className="wm-wps__dot" style={{ background: w.c }} aria-hidden />
-              {name.get(w.p) ?? w.p}: x {w.x}, z {w.z}
-              <span className="wm-wps__when">{w.from === w.to ? `gesehen am ${day(w.from)}` : `gesehen ${day(w.from)} bis ${day(w.to)}`}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-const pos = (x: number, z: number, y?: number) => (y === undefined ? `x ${x}, z ${z}` : `x ${x}, y ${y}, z ${z}`);
 const DIM_NAME = ["Oberwelt", "Nether", "End"];
 
-function DeathInfo({ d, p }: { d: DeathPin; p: MapPlayer }) {
+function DeathInfo({ d, p, people }: { d: DeathPin; p: MapPlayer; people: People }) {
   return (
-    <>
-      <Skull size={14} aria-hidden /> <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {d.text || "gestorben"} · {dayTimeFmt.format(d.t * 1000)} · {pos(d.x, d.z, d.y)}
-      {d.dim ? ` (${DIM_NAME[d.dim]})` : ""} · <Link href={`/ereignis/${encodeURIComponent(d.id)}`}>Ereignis</Link> ·{" "}
-      <a href={momentHrefAt(p.id, d.t * 1000)} target="_blank" rel="noopener noreferrer" title="Twitch-VOD, sonst YouTube oder Clip">
-        Ansehen
-      </a>{" "}
-      · <DayLinks day={isoDayFmt.format(d.t * 1000)} players={[p.id]} kinds={["zeitstrahl", "chat"]} />
-    </>
+    <span className="wm-row">
+      <Skull size={15} aria-label="Tod" /> <PHead id={p.id} people={people} size={24} />
+      <span>{d.text || "gestorben"}</span>
+      <span title="Zeitpunkt">{dayTimeFmt.format(d.t * 1000)}</span>
+      <span title={`Position x, y, z${d.dim ? ` (${DIM_NAME[d.dim]})` : ""}`}><MapPin size={14} aria-hidden /> {d.x}, {d.y}, {d.z}</span>
+      <Link href={`/ereignis/${encodeURIComponent(d.id)}`} title="Ereignis">Ereignis</Link>
+      <MomentLink href={momentHrefAt(p.id, d.t * 1000)}>Ansehen</MomentLink>
+      <DayLinks day={isoDayFmt.format(d.t * 1000)} players={[p.id]} kinds={["zeitstrahl"]} labels={false} />
+    </span>
   );
 }
 
-function BaseInfo({ b, p }: { b: BasePin; p: MapPlayer }) {
+function BaseInfo({ b, p, people }: { b: BasePin; p: MapPlayer; people: People }) {
   return (
-    <>
-      <House size={14} aria-hidden /> Basis von{" "}
+    <span className="wm-row">
+      <House size={15} aria-label="Basis" />
       {b.pf && (
-        <>
-          <Link href="/praefixe" style={{ textDecoration: "none" }}>
-            <PrefixTag p={b.pf} title="Zuletzt getragenes Präfix im Ingame-Chat" />
-          </Link>{" "}
-        </>
+        <Link href="/praefixe" style={{ textDecoration: "none" }}>
+          <PrefixTag p={b.pf} title="Zuletzt getragenes Präfix im Ingame-Chat" />
+        </Link>
       )}
-      <Link href={playerHref(p.id)}><b>{p.name}</b></Link> · {pos(b.x, b.z)} · <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h an {num(b.days)} Tagen</span> ·{" "}
-      <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`}>Orte und Treffen</Link>
-    </>
+      <PHead id={p.id} people={people} size={24} />
+      <span title="Position"><MapPin size={14} aria-hidden /> {b.x}, {b.z}</span>
+      <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h · {num(b.days)} Tage</span>
+      <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} title="Orte und Treffen"><MapPin size={14} aria-hidden /> Unterwegs</Link>
+    </span>
   );
 }
 
 /** Tode der gewählten Spieler im Zeitraum */
-function DeathList({ list, players, sel, onPick }: { list: { d: DeathPin; i: number }[]; players: MapPlayer[]; sel: number; onPick: (i: number) => void }) {
-  if (!list.length) return <p className="wm-wps__none">Keine Tode mit bekannter Position in diesem Zeitraum und dieser Dimension.</p>;
+function DeathList({ list, players, people, sel, onPick }: { list: { d: DeathPin; i: number }[]; players: MapPlayer[]; people: People; sel: number; onPick: (i: number) => void }) {
+  if (!list.length) return <p className="wm-wps__none"><Skull size={14} aria-hidden /> Keine Tode mit bekannter Position in diesem Zeitraum und dieser Dimension.</p>;
   return (
     <div className="wm-wps">
       <h3 className="wm-wps__h"><Skull size={16} aria-hidden /> Tode</h3>
       <ul>
-        {list.map(({ d, i }) => (
-          <li key={d.id}>
-            <button type="button" aria-pressed={sel === i} onClick={() => onPick(i)} title="Auf der Karte zeigen">
-              <span className="wm-wps__dot" style={{ background: playerColor(d.pl) }} aria-hidden />
-              {d.text || players[d.pl].name}
-              <span className="wm-wps__when">{dayTimeFmt.format(d.t * 1000)}</span>
-            </button>
-            <Link href={`/ereignis/${encodeURIComponent(d.id)}`} className="wm-wps__link">Ereignis</Link>
-          </li>
-        ))}
+        {list.map(({ d, i }) => {
+          const p = players[d.pl];
+          return (
+            <li key={d.id}>
+              <button type="button" aria-pressed={sel === i} onClick={() => onPick(i)} title={`${p.name}: auf der Karte zeigen`} style={{ borderLeftColor: playerColor(d.pl) }}>
+                <Head id={p.id} uuid={people[p.id]?.uuid} name={p.name} size={20} src={32} decorative />
+                {d.text || p.name}
+                <span className="wm-wps__when">{dayTimeFmt.format(d.t * 1000)}</span>
+              </button>
+              <Link href={`/ereignis/${encodeURIComponent(d.id)}`} className="wm-wps__link">Ereignis</Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

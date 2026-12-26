@@ -28,9 +28,12 @@ export interface View {
   z: number;
   k: number;
 }
+/** Ansichten, kombinierbar */
 export type Mode = "heat" | "ways" | "lapse";
 export interface Scene {
-  mode: Mode;
+  heat: boolean;
+  ways: boolean;
+  lapse: boolean;
   dim: number;
   /** ausgewählte Spieler, leer = alle */
   picked: ReadonlySet<number>;
@@ -116,13 +119,14 @@ export function nearest(p: Points, s: Scene, x: number, z: number, reach: number
     const e = (px - x) ** 2 + (pz - z) ** 2;
     if (e < d) { d = e; best = i; }
   };
-  if (s.mode === "lapse") {
+  if (s.lapse) {
     for (let pl = 0; pl + 1 < p.start.length; pl++) {
       const at = shown(s, pl) ? placeAt(p, pl, s.now) : null;
       if (at && p.dim[at.i] === s.dim) test(at.i, at.x, at.z);
     }
-    return best;
+    if (best >= 0 || !s.ways) return best;
   }
+  if (!s.ways) return -1;
   for (let i = 0; i < p.n; i++) if (p.dim[i] === s.dim && p.t[i] >= s.from && p.t[i] < s.until && shown(s, p.player[i])) test(i, p.x[i], p.z[i]);
   return best;
 }
@@ -215,16 +219,6 @@ export interface WorldTiles {
   /** Karte vom Start als Grund (linke obere Ecke x/z, s Blöcke je Bildpunkt) */
   under?: { src: string; x: number; z: number; s: number } | null;
 }
-/** Waypoint eines Spielers, aus den Minimap-Bildern erkannt (Farbe des Kästchens, erste und letzte Sichtung) */
-export interface Waypoint {
-  p: string;
-  x: number;
-  z: number;
-  n: number;
-  c: string;
-  from: string;
-  to: string;
-}
 const TILE = 512;
 const tileCache = new Map<string, HTMLImageElement>();
 function tileImage(src: string, onLoad: () => void): HTMLImageElement | null {
@@ -267,31 +261,8 @@ export function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: nu
     }
 }
 
-function waypoints(g: CanvasRenderingContext2D, list: readonly Waypoint[], players: MapPlayer[], s: Scene, v: View, w: number, h: number) {
-  const idx = new Map(players.map((pl, i) => [pl.id, i]));
-  const named = v.k >= 0.6;
-  g.font = "11px ui-monospace, monospace";
-  for (const wp of list) {
-    const pl = idx.get(wp.p);
-    if (pl === undefined || !shown(s, pl)) continue;
-    const x = Math.round((wp.x - v.x) * v.k + w / 2), z = Math.round((wp.z - v.z) * v.k + h / 2);
-    if (x < -20 || z < -20 || x > w + 20 || z > h + 20) continue;
-    g.fillStyle = playerColor(pl);
-    g.fillRect(x - 7, z - 7, 14, 14);
-    g.fillStyle = wp.c;
-    g.fillRect(x - 5, z - 5, 10, 10);
-    if (named) {
-      const t = players[pl].name;
-      g.fillStyle = "rgb(0 0 0 / 0.7)";
-      g.fillRect(x + 9, z - 8, g.measureText(t).width + 6, 16);
-      g.fillStyle = "#fff";
-      g.fillText(t, x + 12, z + 4);
-    }
-  }
-}
-
-/** `opt.under`: zeichnet Ebenen über der Landschaft und unter den Positionen; `opt.noPoints`: Positionen aus (nur Ebenen) */
-export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, wps?: readonly Waypoint[] | null, opt?: { under?: () => void; noPoints?: boolean }) {
+/** `opt.under`: zeichnet Ebenen über der Landschaft und unter den Positionen; `opt.area`: markierter Kreis der Gebietsauswertung */
+export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, opt?: { under?: () => void; area?: { x: number; z: number; r: number } | null }) {
   g.fillStyle = "#14111c";
   g.fillRect(0, 0, w, h);
   const bg = !!tiles && s.dim === 0;
@@ -303,8 +274,7 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
     }
     opt.under();
   }
-  const pts = !opt?.noPoints;
-  if (pts && s.mode === "heat") {
+  if (s.heat) {
     g.globalAlpha = bg ? 0.6 : 1;
     heat(g, p, s, v, w, h);
     g.globalAlpha = 1;
@@ -312,16 +282,17 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
   grid(g, v, w, h);
   const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
 
-  if (pts && s.mode !== "heat") {
-    const lapse = s.mode === "lapse";
+  const few = s.picked.size > 0 && s.picked.size <= 6;
+  // Wege über den ganzen Zeitraum (blasser, wenn der Zeitraffer darüber läuft), dann die Spur des Zeitraffers
+  for (const lapse of [false, true]) {
+    if (lapse ? !s.lapse : !s.ways) continue;
     const from = lapse ? s.now - TAIL : s.from, until = lapse ? s.now : s.until;
-    const few = s.picked.size > 0 && s.picked.size <= 6;
     g.lineWidth = lapse ? 2 : 1.25;
     g.lineJoin = "round";
     for (let pl = 0; pl < players.length; pl++) {
       if (!shown(s, pl)) continue;
       g.strokeStyle = g.fillStyle = playerColor(pl);
-      g.globalAlpha = lapse ? 0.7 : few ? 0.6 : 0.25;
+      g.globalAlpha = lapse ? 0.75 : (few ? 0.6 : 0.25) * (s.lapse ? 0.5 : 1);
       g.beginPath();
       const dots = new Path2D();
       let pen = false;
@@ -339,7 +310,8 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
       g.fill(dots);
     }
     g.globalAlpha = 1;
-    if (lapse)
+  }
+  if (s.lapse)
       for (let pl = 0; pl < players.length; pl++) {
         const at = shown(s, pl) ? placeAt(p, pl, s.now) : null;
         if (!at || p.dim[at.i] !== s.dim) continue;
@@ -350,9 +322,16 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
         const im = headImage(players[pl], redraw);
         if (im) g.drawImage(im, x, z, HEAD, HEAD);
       }
+  if (opt?.area) {
+    g.strokeStyle = "#ffd23f";
+    g.lineWidth = 2;
+    g.setLineDash([6, 4]);
+    g.beginPath();
+    g.arc(X(opt.area.x), Z(opt.area.z), Math.max(6, opt.area.r * v.k), 0, 7);
+    g.stroke();
+    g.setLineDash([]);
   }
-  if (wps?.length && s.dim === 0) waypoints(g, wps, players, s, v, w, h);
-  if (pts && hover >= 0 && s.mode !== "lapse") {
+  if (hover >= 0) {
     g.strokeStyle = "#fff";
     g.lineWidth = 2;
     g.beginPath();
@@ -460,4 +439,64 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       }
     });
   }
+}
+
+/** Gewicht eines Punkts in Sekunden: Abstand zum nächsten Punkt desselben Wegs (höchstens 2 min), sonst 30 s */
+const weight = (p: Points, i: number) => (i + 1 < p.n && p.linked[i + 1] && p.player[i + 1] === p.player[i] ? Math.min(120, p.t[i + 1] - p.t[i]) : 30);
+const inScene = (p: Points, s: Scene, i: number) => p.dim[i] === s.dim && p.t[i] >= s.from && p.t[i] < s.until && shown(s, p.player[i]);
+
+/** Auswertung eines Kreises (Klick in die Heatmap): Zeit je Spieler, Tag und Stunde, längste Aufenthalte */
+export interface AreaStats {
+  sec: number;
+  /** [Spieler-Index, Sekunden], meiste zuerst */
+  who: [number, number][];
+  /** [Tag JJJJ-MM-TT (Berlin), Sekunden] nach Datum */
+  days: [string, number][];
+  /** Sekunden je Stunde (Berlin) */
+  hours: number[];
+  /** längste Aufenthalte: [Spieler-Index, erster Punkt, letzter Punkt] */
+  visits: [number, number, number][];
+  first: number;
+  last: number;
+}
+const VISIT_GAP = 600;
+export function areaStats(p: Points, s: Scene, x: number, z: number, r: number, dayOf: (t: number) => string, hourOf: (t: number) => number): AreaStats | null {
+  const who = new Map<number, number>(), days = new Map<string, number>(), hours = new Array<number>(24).fill(0), visits: [number, number, number][] = [];
+  let sec = 0, first = Infinity, last = 0, open: [number, number, number] | null = null;
+  const r2 = r * r;
+  for (let i = 0; i < p.n; i++) {
+    if (!inScene(p, s, i) || (p.x[i] - x) ** 2 + (p.z[i] - z) ** 2 > r2) continue;
+    const w = weight(p, i), pl = p.player[i];
+    sec += w;
+    who.set(pl, (who.get(pl) ?? 0) + w);
+    const d = dayOf(p.t[i]);
+    days.set(d, (days.get(d) ?? 0) + w);
+    hours[hourOf(p.t[i])] += w;
+    first = Math.min(first, p.t[i]);
+    last = Math.max(last, p.t[i]);
+    if (open && open[0] === pl && p.t[i] - p.t[open[2]] <= VISIT_GAP) open[2] = i;
+    else visits.push((open = [pl, i, i]));
+  }
+  if (!sec) return null;
+  visits.sort((a, b) => p.t[b[2]] - p.t[b[1]] - (p.t[a[2]] - p.t[a[1]]));
+  return { sec, who: [...who].sort((a, b) => b[1] - a[1]), days: [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1)), hours, visits: visits.slice(0, 8), first, last };
+}
+
+/** Meistbesuchte Orte der Ansicht: Felder `cell` × `cell` Blöcke nach Zeit, je mit den Spielern am längsten dort */
+export function hotspots(p: Points, s: Scene, cell: number, k: number): { x: number; z: number; sec: number; who: [number, number][] }[] {
+  const m = new Map<number, { sec: number; sx: number; sz: number; who: Map<number, number> }>();
+  for (let i = 0; i < p.n; i++) {
+    if (!inScene(p, s, i)) continue;
+    const key = Math.floor(p.x[i] / cell) * 100_003 + Math.floor(p.z[i] / cell);
+    const e = m.get(key) ?? m.set(key, { sec: 0, sx: 0, sz: 0, who: new Map() }).get(key)!;
+    const w = weight(p, i);
+    e.sec += w;
+    e.sx += p.x[i] * w;
+    e.sz += p.z[i] * w;
+    e.who.set(p.player[i], (e.who.get(p.player[i]) ?? 0) + w);
+  }
+  return [...m.values()]
+    .sort((a, b) => b.sec - a.sec)
+    .slice(0, k)
+    .map((e) => ({ x: Math.round(e.sx / e.sec), z: Math.round(e.sz / e.sec), sec: e.sec, who: [...e.who].sort((a, b) => b[1] - a[1]).slice(0, 5) }));
 }
