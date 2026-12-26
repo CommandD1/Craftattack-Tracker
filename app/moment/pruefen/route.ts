@@ -15,6 +15,8 @@ export async function POST(req: Request) {
   const spots = Array.isArray(body?.spots) ? body.spots.slice(0, MAX) : [];
   const out = await Promise.all(
     spots.map(async (s) => {
+      // Vom VOD-Scan gelesenes YouTube-Video (yt-…): /moment leitet direkt dorthin
+      if (typeof s?.v === "string" && /^yt-[\w-]{11}$/.test(s.v)) return { kind: "yt-vod", label: "YouTube-Video" };
       const m =
         typeof s?.v === "string" && /^\d+$/.test(s.v)
           ? await resolveVodMoment(s.v, Math.max(0, Number(s.t) || 0))
