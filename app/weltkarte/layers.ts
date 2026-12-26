@@ -1,14 +1,15 @@
 import { BUILD_CATS, CAT_UNKNOWN, MINE } from "@/lib/preview/buildSitesShared";
 import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
+import type { ClipPin } from "@/lib/world/worldClips";
 import type { View } from "./worldDraw";
 
 /**
  * Zuschaltbare Ebenen der Weltkarte (?ebene=gebiete,baustellen): Gebiete der Spieler mit den Bauplätzen vom 10.10.
  * (früher /gebiete) und Baustellen (früher /baustellen). Nur Rechnen und Zeichnen; Daten kommen über /weltkarte/ebene.
  */
-export type LayerKey = "gebiete" | "baustellen";
-export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen"];
+export type LayerKey = "gebiete" | "baustellen" | "clips";
+export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips"];
 
 /* ---------- Gebiete ---------- */
 
@@ -226,4 +227,66 @@ export function drawBuild(
     g.lineWidth = lw;
     g.strokeRect(X(c.x), Z(c.z), s, s);
   }
+}
+
+/* ---------- Clips ---------- */
+
+/** Clips in Dimension, Zeitraum und Spielerauswahl, wenig gesehene zuerst (die meistgesehenen liegen oben) */
+export function shownClips(clips: ClipPin[], dim: number, from: number, until: number, only: ReadonlySet<string> | null): number[] {
+  const out: number[] = [];
+  clips.forEach((c, i) => {
+    if (c[5] === dim && c[2] >= from && c[2] < until && (!only || only.has(c[1]))) out.push(i);
+  });
+  return out.sort((a, b) => clips[a][7] - clips[b][7]);
+}
+/** Kantenlänge in Bildpunkten nach Aufrufen: 8 … 18 */
+export const clipSize = (views: number) => Math.min(18, 8 + 2.5 * Math.log10(views + 1));
+
+/** Clips als kleine Filmklappen in der Farbe des Spielers; markierter Clip mit Unsicherheitskreis */
+export function drawClips(g: CanvasRenderingContext2D, clips: ClipPin[], shown: number[], v: View, w: number, h: number, color: (id: string) => string, mark: number) {
+  const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
+  const one = (i: number, hi: boolean) => {
+    const c = clips[i], px = X(c[3]), pz = Z(c[4]), s = clipSize(c[7]) * (hi ? 1.3 : 1);
+    if (px < -s || pz < -s || px > w + s || pz > h + s) return;
+    g.fillStyle = color(c[1]);
+    g.strokeStyle = hi ? "#ffd23f" : "#fff";
+    g.lineWidth = hi ? 3 : 1.5;
+    g.beginPath();
+    g.roundRect(px - s / 2, pz - s / 2, s, s, 2);
+    g.fill();
+    g.stroke();
+    // Abspielzeichen
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.moveTo(px - s * 0.18, pz - s * 0.24);
+    g.lineTo(px + s * 0.26, pz);
+    g.lineTo(px - s * 0.18, pz + s * 0.24);
+    g.closePath();
+    g.fill();
+  };
+  for (const i of shown) if (i !== mark) one(i, false);
+  if (mark >= 0) {
+    const c = clips[mark];
+    if (c[6] > 0) {
+      g.save();
+      g.setLineDash([4, 4]);
+      g.strokeStyle = "#ffd23f";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(X(c[3]), Z(c[4]), Math.max(6, c[6] * v.k), 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+    one(mark, true);
+  }
+}
+
+/** Clip unter dem Mauszeiger (Bildpunkte), der meistgesehene bei Überlappung */
+export function clipAt(clips: ClipPin[], shown: number[], v: View, w: number, h: number, px: number, py: number): number {
+  let best = -1;
+  for (const i of shown) {
+    const c = clips[i], s = clipSize(c[7]) / 2 + 3;
+    if (Math.abs((c[3] - v.x) * v.k + w / 2 - px) <= s && Math.abs((c[4] - v.z) * v.k + h / 2 - py) <= s) best = i;
+  }
+  return best;
 }

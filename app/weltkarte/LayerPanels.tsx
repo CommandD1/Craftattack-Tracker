@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useState } from "react";
 import Link from "next/link";
-import { ArrowUpDown, CalendarDays, Clock, Filter, Hammer, MapPin, Pickaxe, Users, X } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clapperboard, Clock, Eye, Filter, Hammer, MapPin, Pickaxe, Users, X } from "lucide-react";
 import { momentHrefAt } from "@/lib/media/momentHref";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
@@ -13,6 +13,7 @@ import { MomentLink } from "@/components/MomentLink";
 import { BUILD_CATS, MINE } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { Site } from "@/lib/world/buildLayer";
+import type { ClipPin } from "@/lib/world/worldClips";
 
 /**
  * Tafeln unter der Weltkarte: Gebietsauswertung (Klick in die Heatmap), meistbesuchte Orte, Baustellen (angeklicktes
@@ -155,6 +156,33 @@ export function HotspotList({ list, people, onPick }: { list: { x: number; z: nu
                     <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={22} src={32} decorative />
                   </span>
                 ))}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Meistgesehene Clips in Auswahl, Zeitraum und Dimension; ein Klick zeigt den Clip auf der Karte */
+export function ClipList({ list, people, onPick }: { list: ClipPin[]; people: People; onPick: (c: ClipPin) => void }) {
+  if (!list.length) return null;
+  return (
+    <div className="bs-sites">
+      <h3 className="t-3"><Clapperboard size={18} aria-hidden /> Meistgesehene Clips</h3>
+      <ol>
+        {list.map((c) => (
+          <li key={c[0]}>
+            <button type="button" onClick={() => onPick(c)} title="Auf der Karte zeigen">
+              <span className="wm-row">
+                <span title={people[c[1]]?.name ?? c[1]}><Head id={c[1]} uuid={people[c[1]]?.uuid} name={people[c[1]]?.name ?? c[1]} size={22} src={32} decorative /></span>
+                <span title="Aufrufe"><Eye size={14} aria-hidden /> <b>{num(c[7])}</b></span>
+              </span>
+              <span className="wm-clip__title">„{c[8]}“</span>
+              <span className="bs-sites__when wm-row">
+                <span title={c[6] ? `geschätzt, ± ${c[6]} Blöcke` : "im Clip abgelesen"}><MapPin size={13} aria-hidden /> {c[3]}, {c[4]}{c[6] ? ` ± ${c[6]}` : ""}</span>
+                <span><CalendarDays size={13} aria-hidden /> {timeFmt.format(c[2] * 1000)}</span>
               </span>
             </button>
           </li>
