@@ -4,6 +4,7 @@ import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { DayPicker } from "@/components/DayPicker";
+import { getEventDays } from "@/lib/players/activeDays";
 import { loadTracker } from "@/lib/core/data";
 import { getDb } from "@/lib/core/db";
 import { connection } from "next/server";
@@ -46,7 +47,11 @@ async function loadRaids(a: number, b: number): Promise<Raid[]> {
 async function Inner(props: PageProps<"/raids/fluss">) {
   await connection();
   const [sp, { state }] = await Promise.all([props.searchParams, loadTracker()]);
-  const days = [...(await getDays())].sort();
+  // Nur Tage mit Raids
+  const raidDays = new Set((await getEventDays(["raid"])).all);
+  const viewerDays = [...(await getDays())].sort();
+  const withRaids = viewerDays.filter((d) => raidDays.has(d));
+  const days = withRaids.length ? withRaids : viewerDays;
   const want = typeof sp.tag === "string" && days.includes(sp.tag) ? sp.tag : null;
   // ohne Wahl: der Tag mit den meisten Raids unter Teilnehmern
   let day = want;

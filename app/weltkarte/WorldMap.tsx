@@ -56,6 +56,7 @@ export function WorldMap({
   endpoint,
   n,
   days,
+  ends,
   until: last,
   vods,
   players,
@@ -71,6 +72,8 @@ export function WorldMap({
   endpoint: string;
   n: number;
   days: number[];
+  /** Ende je Tag in `days` (Sekunden), falls `days` Lücken hat (nur Tage der gewählten Spieler) */
+  ends?: number[];
   until: number;
   vods: [string, number][];
   players: MapPlayer[];
@@ -138,7 +141,7 @@ export function WorldMap({
   );
 
   const from = days[d0] ?? 0;
-  const until = days[d1 + 1] ?? last + 1;
+  const until = ends?.[d1] ?? days[d1 + 1] ?? last + 1;
   const time = Math.max(from, Math.min(until - 1, now));
   const scene = useMemo<Scene>(() => ({ mode, dim, picked, from, until, now: time }), [mode, dim, picked, from, until, time]);
   const order = useMemo(() => players.map((p, i) => ({ ...p, i })).filter((p) => p.n > 0).sort((a, b) => b.n - a.n), [players]);

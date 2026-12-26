@@ -13,7 +13,7 @@ import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { loadTracker } from "@/lib/core/data";
 import { ADVANCEMENTS } from "@/lib/players/advancements";
-import { loadChatIndex, vodLinks } from "@/lib/chat/ingameChat";
+import { chatPlayerDays, loadChatIndex, vodLinks } from "@/lib/chat/ingameChat";
 import { dayShortFmt, dmTimeFmt, timeFmt } from "@/lib/ui/dateFormats";
 import { num, percentText } from "@/lib/ui/format";
 import { ChatDay } from "./ChatDay";
@@ -54,7 +54,9 @@ async function Inner(props: PageProps<"/ingame-chat">) {
   const head = (id: string, size = 24) => <Head id={id} uuid={people[id]?.uuid} name={name(id)} size={size} src={48} decorative />;
   // Ein oder mehrere Spieler: `spieler=a,b`
   const who = (typeof sp.spieler === "string" ? sp.spieler.split(",") : []).filter((id) => people[id]);
-  const hrefs = Object.fromEntries(days.map((d) => [d.day, `/ingame-chat?tag=${d.day}${who.length ? `&spieler=${who.map(encodeURIComponent).join(",")}` : ""}#chat`]));
+  // Tagesauswahl: mit Spielern nur Tage, an denen einer von ihnen im Chat steht
+  const mine = who.length ? new Set(Object.entries(await chatPlayerDays()).flatMap(([p, ds]) => (who.includes(p) ? ds : []))) : null;
+  const hrefs = Object.fromEntries(days.filter((d) => !mine || mine.has(d.day) || d.day === day.day).map((d) => [d.day, `/ingame-chat?tag=${d.day}${who.length ? `&spieler=${who.map(encodeURIComponent).join(",")}` : ""}#chat`]));
   const waveLinks = await vodLinks(l.biggest.map((w) => w.v));
 
   const dayBars = l.byDay.filter((d) => d.all >= 50);

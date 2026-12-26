@@ -14,6 +14,7 @@ import { dMonthFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
 import { getWorldMarks } from "@/lib/world/worldMarks";
+import { getWorldTravel } from "@/lib/world/worldTravel";
 import type { MarkSel } from "./worldDraw";
 import { LAYER_KEYS, type LayerKey } from "./layers";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
@@ -30,13 +31,19 @@ export const metadata: Metadata = {
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   const [w, { state }, sp, tiles, marks] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles(), getWorldMarks()]);
   const index = w?.index;
-  const days: number[] = [];
-  if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) days.push(dayStart(d) / 1000);
+  const dayKeys: string[] = [];
+  if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) dayKeys.push(d);
   const players = (index?.players ?? []).map((p) => ({ ...p, name: state.players[p.id]?.name ?? p.id, uuid: state.players[p.id]?.uuid ?? null }));
   // Mehrere Spieler: `spieler=a,b`
   const chosen = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))] : [];
   const sel = chosen.filter((id) => players.some((p) => p.id === id && p.n > 0));
   const initial = sel.length === 1 ? sel[0] : undefined;
+  // Tagesregler: mit Spielerwahl nur Tage, an denen einer der Gewählten Positionen hat (und ein per ?tag= gewählter Tag)
+  const want = typeof sp.tag === "string" ? sp.tag : null;
+  const mine = sel.length ? new Set(((await getWorldTravel())?.players ?? []).filter((p) => sel.includes(p.id)).flatMap((p) => p.berlinDays)) : null;
+  const shownKeys = mine && mine.size ? dayKeys.filter((d) => mine.has(d) || d === want) : dayKeys;
+  const days = shownKeys.map((d) => dayStart(d) / 1000);
+  const ends = mine && mine.size ? shownKeys.map((d) => dayStart(shiftDay(d, 1)) / 1000) : undefined;
   // Tode und Basen mit dem Index des Spielers in `players`
   const idx = new Map(players.map((p, i) => [p.id, i]));
   const deaths = (marks?.deaths ?? []).flatMap((d) => (idx.has(d.p) ? [{ id: d.id, pl: idx.get(d.p)!, x: d.x, y: d.y, z: d.z, dim: d.dim, t: d.t, text: d.text }] : []));
@@ -110,7 +117,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
             </dl>
           </Section>
           <Section tight anchor="karte">
-            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} />
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint="/weltkarte/daten" n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} />
           </Section>
         </>
       )}

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import type { Metadata } from "next";
 import { craftFilter, loadTracker } from "@/lib/core/data";
-import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, LEGACY_EVENT_GROUP, TIME_RANGES, eventPlayers, typesForGroup } from "@/lib/events/events";
+import { EVENT_GROUPS, EVENT_META, EVENT_TYPES, LEGACY_EVENT_GROUP, eventPlayers, typesForGroup } from "@/lib/events/events";
 import { TopicLabel } from "@/components/TopicLabel";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { BOARD_KEYS, type BoardKey, type EventType } from "@/lib/core/types";
@@ -18,7 +18,10 @@ import { EVENT_ICON, Icon } from "@/components/Icons";
 import { getAllSessions } from "@/lib/players/sessions";
 import { getPlayerEventTimeState } from "@/lib/events/playerEventStatus";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
-import { SegLinks } from "@/components/Seg";
+import { SegCaption, SegLinks } from "@/components/Seg";
+import { DayPicker } from "@/components/DayPicker";
+import { berlinDay } from "@/lib/core/berlin";
+import { isValidDay } from "@/lib/core/days";
 import { ScrollToHighlight } from "@/app/ereignisse/ScrollToHighlight";
 import { PresenceLegend } from "@/components/HowLink";
 import { SCOPE_HINT, SCOPE_LABEL, scopeOf, type Scope } from "@/lib/players/craftScope";
@@ -40,7 +43,7 @@ export default function Page(props: PageProps<"/ereignisse">) {
   );
 }
 
-type Query = { g?: string; t?: string; wo?: string; spieler?: string; zeit?: string; seite?: string; ev?: string };
+type Query = { g?: string; t?: string; wo?: string; spieler?: string; seite?: string; ev?: string; tag?: string };
 
 function qs(o: Query) {
   const p = new URLSearchParams();
@@ -62,7 +65,8 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   // Standard CraftAttack: Twitch-Ereignisse nur aus Streams auf dem Server (lib/players/craftScope.ts)
   const scope: Scope = scopeOf(str(sp.wo));
   const where = scope === "alles" ? "alles" : undefined;
-  const zeit = TIME_RANGES.some((r) => r.key === str(sp.zeit)) ? str(sp.zeit) : undefined;
+  // Sprung zu einem Datum (früher Zeitraum `zeit`, der entfällt): Seite mit dem neuesten Ereignis dieses Tages
+  const tag = isValidDay(str(sp.tag)) ? str(sp.tag) : undefined;
   // Hervorgehobenes Ereignis (Klick auf eine Kachel): seine Seite wird gezeigt
   const ev = str(sp.ev);
 
@@ -70,14 +74,11 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   // Mehrere Spieler: `spieler=a,b`; ein Ereignis zählt, wenn irgendein gewählter Spieler beteiligt ist
   const players = [...new Set((str(sp.spieler) ?? "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => x && state.players[x]))];
   const player = players.length === 1 ? players[0] : undefined;
-  const q: Query = { g, t, wo: where, spieler: players.join(",") || undefined, zeit };
+  const q: Query = { g, t, wo: where, spieler: players.join(",") || undefined };
 
   // Basisfilter (ohne Kategorie), damit die Zusammenfassung pro Kategorie stimmt
-  const range = TIME_RANGES.find((r) => r.key === zeit)?.ms ?? null;
-  const since = range ? now - range : 0;
   const isShown = await getFeedFilter();
   let base = [...events].reverse().filter(isShown);
-  if (since) base = base.filter((e) => Date.parse(e.at) >= since);
   if (scope === "ca") {
     const inCa = await craftFilter(events, state, now);
     base = base.filter(inCa);
@@ -89,7 +90,12 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
 
   const total = list.length;
   const pages = Math.max(1, Math.ceil(total / PAGE));
-  const evIndex = ev ? list.findIndex((e) => e.id === ev) : -1;
+  // Tage mit Treffern für die Datumsauswahl (Liste ist neueste zuerst)
+  const dayOf = (e: (typeof list)[number]) => berlinDay(Date.parse(e.at));
+  const listDays = [...new Set(list.map(dayOf))];
+  const tagIndex = !ev && tag ? list.findIndex((e) => dayOf(e) <= tag) : -1;
+  const focusId = ev ?? (tagIndex >= 0 ? list[tagIndex].id : undefined);
+  const evIndex = ev ? list.findIndex((e) => e.id === ev) : tagIndex;
   const page = evIndex >= 0 ? Math.floor(evIndex / PAGE) + 1 : Math.min(pages, Math.max(1, Number(sp.seite ?? 1) || 1));
   const slice = list.slice((page - 1) * PAGE, page * PAGE);
   const getTimeState = player
@@ -171,15 +177,24 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
 
           {/* Gleiche Bausteine wie auf den übrigen Seiten: Schalter (SegLinks) und Spielerauswahl */}
           <div className="ev-segs">
-            <div className="ca-filter">
-              <SegLinks caption="Zeitraum" label="Zeitraum" items={TIME_RANGES.map((r) => ({ key: r.key, label: r.label }))} value={zeit ?? "alle"} href={(k) => `/ereignisse${qs({ ...q, zeit: k === "alle" ? undefined : k })}`} scroll={false} />
-            </div>
+            {listDays.length > 0 && (
+              <div className="ca-filter ev-jump">
+                <SegCaption caption="Datum" title="Zu einem Tag springen: nur Tage mit Treffern für die aktuellen Filter">
+                <DayPicker
+                  hrefs={Object.fromEntries(listDays.map((d) => [d, `/ereignisse${qs({ ...q, tag: d })}`]))}
+                  day={tag && listDays.includes(tag) ? tag : (slice[0] ? dayOf(slice[0]) : listDays[0])}
+                  today={berlinDay(now)}
+                  label="Zu Datum springen"
+                />
+                </SegCaption>
+              </div>
+            )}
             <div className="ca-filter">
               <SegLinks caption="Daten" label="Daten" items={(["ca", "alles"] as const).map((sc) => ({ key: sc, label: SCOPE_LABEL[sc], hint: SCOPE_HINT[sc] }))} value={scope} href={(k) => `/ereignisse${qs({ ...q, wo: k === "alles" ? "alles" : undefined })}`} scroll={false} />
             </div>
           </div>
           <div className="pick-row">
-            <PlayerMultiNav players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where, zeit }} />
+            <PlayerMultiNav players={playerOptions} selected={players} path="/ereignisse" query={{ g, t, wo: where }} />
             {/* Gleiche Links wie neben der Auswahl auf /bestenlisten und /graph */}
             {(players.length > 0 || boardKey) && (
               <p className="pick-row__links">
@@ -212,15 +227,15 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
             {num(total)} Treffer
             {pages > 1 ? ` · Seite ${page} von ${pages}` : ""}
           </p>
-          {(g || t || where || players.length > 0 || zeit) && (
+          {(g || t || where || players.length > 0) && (
             <Link className="btn btn--small" data-tone="white" href="/ereignisse">
               Filter zurücksetzen
             </Link>
           )}
         </div>
 
-        <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? ev : undefined} getTimeState={getTimeState} isShown={isShown} />
-        {evIndex >= 0 && <ScrollToHighlight id={`ev-${ev}`} />}
+        <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? focusId : undefined} getTimeState={getTimeState} isShown={isShown} />
+        {evIndex >= 0 && <ScrollToHighlight id={`ev-${focusId}`} />}
         {player && (
           <PresenceLegend />
         )}

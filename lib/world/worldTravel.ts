@@ -40,10 +40,8 @@ export const Y_BINS = 48;
 /** Entfernung von der Basis (Oberwelt, Blöcke): Obergrenzen der Stufen, die letzte ist offen */
 export const FAR_STEPS = [64, 250, 500, 1000, 2500, 5000] as const;
 /** Stunde in Berlin (Sommerzeit bis 25.10.2026, ab 28.3.2027) für Sekunden seit 1970 */
-const berlinHour = (sec: number) => {
-  const off = sec < 1_792_890_000 || sec >= 1_806_195_600 ? 7200 : 3600;
-  return Math.floor(((sec + off) % 86_400) / 3600);
-};
+const berlinOff = (sec: number) => (sec < 1_792_890_000 || sec >= 1_806_195_600 ? 7200 : 3600);
+const berlinHour = (sec: number) => Math.floor(((sec + berlinOff(sec)) % 86_400) / 3600);
 const band = (y: number) => (y < 0 ? 0 : y < 50 ? 1 : y < 100 ? 2 : 3);
 
 export interface Place {
@@ -78,6 +76,8 @@ export interface TravelPlayer {
   dayDims: number[];
   /** Oberwelt: Stunden je Entfernung von der Basis (FAR_STEPS, dazu „weiter“) */
   far: number[];
+  /** Tage (Berlin, YYYY-MM-DD) mit Punkten, für die Tagesauswahl der Weltkarte */
+  berlinDays: string[];
 }
 
 export interface Meet {
@@ -164,6 +164,7 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
     yHist: new Float64Array(Y_BINS),
     hourDims: new Float64Array(72),
     dayDims: new Map<number, [number, number, number]>(),
+    bdays: new Set<number>(),
   }));
   for (let k = 0; k < order.length; k++) {
     const i = order[k], j = k ? order[k - 1] : -1, p = acc[pl[i]];
@@ -175,6 +176,7 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
     p.dims[dim[i]] += dt[i];
     p.days.add(day);
     p.hourDims[berlinHour(t[i]) * 3 + dim[i]] += dt[i];
+    p.bdays.add(Math.floor((t[i] + berlinOff(t[i])) / 86_400));
     const dd = p.dayDims.get(day) ?? p.dayDims.set(day, [0, 0, 0]).get(day)!;
     dd[dim[i]] += dt[i];
     if (gap <= MAX_STEP && gap > 0 && dim[j] === dim[i]) {
@@ -229,6 +231,7 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
         hourDims: [...p.hourDims].map((v) => v / 3600),
         dayDims: Array.from({ length: nDays * 3 }, (_, k) => (p.dayDims.get(day0 + Math.floor(k / 3))?.[k % 3] ?? 0) / 3600),
         far: new Array<number>(FAR_STEPS.length + 1).fill(0),
+        berlinDays: [...p.bdays].sort((a, b) => a - b).map((d) => new Date(d * 86_400_000).toISOString().slice(0, 10)),
       };
     })
     .filter((p) => p.hours > 0)
