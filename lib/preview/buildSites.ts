@@ -8,7 +8,7 @@ import { publicWorld } from "../world/worldMap";
 import { MINE } from "./buildSitesShared";
 
 /**
- * Baustellen-Karte (/baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
+ * Baustellen (Ebene der Weltkarte, /weltkarte?ebene=baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
  * „Blöcke abgebaut“ je Messung (etwa alle 5 Minuten) wird auf die Positionen verteilt, an denen der Spieler in dieser
  * Zeit stand (Weltkarten-Punkte aus den Minimap-Koordinaten, ±60 s). Ohne Punkte – nicht live oder keine Koordinaten
  * im Bild – bleibt der Zuwachs ohne Ort (Anteil in `cover`). Raster CELL Blöcke, je Berliner Tag und Spieler.
@@ -210,7 +210,7 @@ async function topBlocks(
   return { blocks, blockNames, mineBlocks };
 }
 
-/** Ein angeklicktes Feld der Baustellen-Karte (Route …/baustellen/feld) */
+/** Ein angeklicktes Feld der Ebene „Baustellen“ der Weltkarte (Route /weltkarte/feld) */
 export interface CellDetail {
   placed: number;
   broken: number;
@@ -229,8 +229,8 @@ export interface CellDetail {
 const VISIT_GAP_S = 10 * 60;
 const VISITS = 8;
 
-/** Daten eines Feldes (CELL × CELL) bis einschließlich Tag `upTo` (oder nur dieser Tag), optional nur bestimmte Spieler */
-export async function getCellDetail(dim: number, cx: number, cz: number, upTo: number, only: boolean, players: string[] | null): Promise<CellDetail | null> {
+/** Daten eines Feldes (CELL × CELL) von Tag `from` bis einschließlich `upTo` (Index in `days`), optional nur bestimmte Spieler */
+export async function getCellDetail(dim: number, cx: number, cz: number, from: number, upTo: number, players: string[] | null): Promise<CellDetail | null> {
   const data = await getBuildSites();
   if (!data) return null;
   const want = players?.length ? new Set(players.map((id) => data.players.indexOf(id)).filter((i) => i >= 0)) : null;
@@ -238,7 +238,7 @@ export async function getCellDetail(dim: number, cx: number, cz: number, upTo: n
   let placed = 0, broken = 0, yb = 0;
   const c = data.cells;
   for (let i = 0; i < c.length; i += 8) {
-    if (c[i + 1] !== dim || c[i + 2] !== cx || c[i + 3] !== cz || c[i] > upTo || (only && c[i] !== upTo)) continue;
+    if (c[i + 1] !== dim || c[i + 2] !== cx || c[i + 3] !== cz || c[i] > upTo || c[i] < from) continue;
     if (want && !want.has(c[i + 4])) continue;
     const [p, b] = [c[i + 5], c[i + 6]];
     placed += p;
@@ -263,7 +263,7 @@ export async function getCellDetail(dim: number, cx: number, cz: number, upTo: n
     const t = new Uint32Array(ab, 0, n), x = new Int32Array(ab, 4 * n, n), z = new Int32Array(ab, 8 * n, n);
     const pl = new Uint8Array(ab, 16 * n, n), dm = new Uint8Array(ab, 17 * n, n);
     const lastDay = data.days[upTo];
-    const firstDay = only ? lastDay : "";
+    const firstDay = data.days[from] ?? "";
     const wantIds = players?.length ? new Set(players) : null;
     const per = new Map<number, number[]>();
     for (let i = 0; i < n; i++) {

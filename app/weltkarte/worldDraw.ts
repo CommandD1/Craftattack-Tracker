@@ -290,12 +290,21 @@ function waypoints(g: CanvasRenderingContext2D, list: readonly Waypoint[], playe
   }
 }
 
-export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, wps?: readonly Waypoint[] | null) {
+/** `opt.under`: zeichnet Ebenen über der Landschaft und unter den Positionen; `opt.noPoints`: Positionen aus (nur Ebenen) */
+export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, wps?: readonly Waypoint[] | null, opt?: { under?: () => void; noPoints?: boolean }) {
   g.fillStyle = "#14111c";
   g.fillRect(0, 0, w, h);
   const bg = !!tiles && s.dim === 0;
   if (bg) world(g, tiles, v, w, h, redraw);
-  if (s.mode === "heat") {
+  if (opt?.under) {
+    if (bg) {
+      g.fillStyle = "rgb(20 17 28 / 0.4)";
+      g.fillRect(0, 0, w, h);
+    }
+    opt.under();
+  }
+  const pts = !opt?.noPoints;
+  if (pts && s.mode === "heat") {
     g.globalAlpha = bg ? 0.6 : 1;
     heat(g, p, s, v, w, h);
     g.globalAlpha = 1;
@@ -303,7 +312,7 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
   grid(g, v, w, h);
   const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
 
-  if (s.mode !== "heat") {
+  if (pts && s.mode !== "heat") {
     const lapse = s.mode === "lapse";
     const from = lapse ? s.now - TAIL : s.from, until = lapse ? s.now : s.until;
     const few = s.picked.size > 0 && s.picked.size <= 6;
@@ -343,7 +352,7 @@ export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[
       }
   }
   if (wps?.length && s.dim === 0) waypoints(g, wps, players, s, v, w, h);
-  if (hover >= 0 && s.mode !== "lapse") {
+  if (pts && hover >= 0 && s.mode !== "lapse") {
     g.strokeStyle = "#fff";
     g.lineWidth = 2;
     g.beginPath();

@@ -13,9 +13,15 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "26.12.",
+    title: "Weltkarte mit Ebenen",
+    text: "Gebiete, Bauplätze vom Start und Baustellen sind jetzt Ebenen der Weltkarte: zuschaltbar über den Positionen, mit demselben Zeitraum und Spielerfilter.",
+    href: "/weltkarte?ebene=gebiete,baustellen",
+  },
+  {
+    date: "26.12.",
     title: "Baustellen und Gebiete",
     text: "Zwei neue Karten unter Server: wo gebaut und abgebaut wurde (je Feld und Tag, mit Sprung ins VOD) und wem welches Gebiet gehört, dazu die Bauplätze vom Start.",
-    href: "/baustellen",
+    href: "/weltkarte?ebene=baustellen",
   },
   {
     date: "26.12.",

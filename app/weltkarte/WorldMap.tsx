@@ -3,7 +3,7 @@
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
-import { House, MousePointerClick, Move, Skull, ZoomIn } from "lucide-react";
+import { Flag, Footprints, Hammer, House, MapPinned, MousePointerClick, Move, Pause, Play, Skull, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
@@ -14,6 +14,12 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
 import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 import { PrefixTag } from "@/components/PrefixTag";
+import { RESOURCE } from "@/lib/preview/buildSitesShared";
+import type { CellDetail } from "@/lib/preview/buildSites";
+import type { TerritoryData } from "@/lib/preview/territories";
+import type { BuildLayer, Site } from "@/lib/world/buildLayer";
+import { type BuildWhat, type ClaimImage, type LayerKey, buildCells, claimImage, drawBuild, drawTerritory, kindAt, territoryAt } from "./layers";
+import { CellPanel, ResourceLegend, SiteLists } from "./LayerPanels";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
@@ -36,6 +42,14 @@ const SPEEDS = [
   { key: "3600", label: "1 h/s" },
 ] as const;
 const DAY = 86_400;
+const WHAT: { key: BuildWhat; label: string; hint: string }[] = [
+  { key: "p", label: "Gebaut", hint: "Platzierte Blöcke" },
+  { key: "b", label: "Abgebaut", hint: "Abgebaute Blöcke" },
+  { key: "m", label: "Nur Abbau", hint: "Felder, in denen fast nur abgebaut wird: Farmen und Rohstoffe" },
+];
+const NOUN: Record<BuildWhat, string> = { p: "gebaut", b: "abgebaut", m: "abgebaut, kaum gebaut" };
+/** Tag (Beginn in s, Berlin) als JJJJ-MM-TT */
+const isoOf = (sec: number) => isoDayFmt.format((sec + DAY / 2) * 1000);
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 
 export function WorldMap({
@@ -52,6 +66,7 @@ export function WorldMap({
   focus,
   deathsOn = false,
   initialDay,
+  layersOn = [],
 }: {
   endpoint: string;
   n: number;
@@ -72,6 +87,8 @@ export function WorldMap({
   deathsOn?: boolean;
   /** Index in `days`: nur diesen Tag zeigen (?tag=) */
   initialDay?: number;
+  /** Ebenen von Anfang an (?ebene=gebiete,baustellen); dann ohne Positionen */
+  layersOn?: LayerKey[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>(focus ? { x: focus.x, z: focus.z, k: 1.2 } : { x: 0, z: 0, k: 0.15 });
@@ -99,6 +116,21 @@ export function WorldMap({
   // Waypoints sind nur für einzelne Spieler aufschlussreich, über alle ein buntes Durcheinander: erst auf Wunsch
   const [showWp, setShowWp] = useState(false);
   const wps = useMemo(() => world?.waypoints ?? [], [world]);
+  // Ebenen: Daten erst beim Einschalten laden (/weltkarte/ebene)
+  const [layers, setLayers] = useState<ReadonlySet<LayerKey>>(() => new Set(layersOn));
+  const [showPoints, setShowPoints] = useState(layersOn.length === 0);
+  const [terr, setTerr] = useState<TerritoryData | null>(null);
+  const [build, setBuild] = useState<BuildLayer | null>(null);
+  const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
+  const [showClaims, setShowClaims] = useState(false);
+  const [what, setWhat] = useState<BuildWhat>("p");
+  const [growing, setGrowing] = useState(false);
+  const [terrHover, setTerrHover] = useState<string | null>(null);
+  const [cellHover, setCellHover] = useState<{ x: number; z: number; v: number } | null>(null);
+  const [cellPick, setCellPick] = useState<{ x: number; z: number } | null>(null);
+  const [detail, setDetail] = useState<{ key: string; d: CellDetail | null } | null>(null);
+  const names = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
+  const pickedIds = useMemo(() => (picked.size ? new Set([...picked].map((i) => players[i].id)) : null), [picked, players]);
   const tiles = useMemo<WorldTiles | null>(
     () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}`, under: world.under ? { ...world.under, src: `${world.base}/vorkarte` } : null } : null),
     [world],
@@ -110,6 +142,29 @@ export function WorldMap({
   const scene = useMemo<Scene>(() => ({ mode, dim, picked, from, until, now: time }), [mode, dim, picked, from, until, time]);
   const order = useMemo(() => players.map((p, i) => ({ ...p, i })).filter((p) => p.n > 0).sort((a, b) => b.n - a.n), [players]);
 
+  const onTerr = layers.has("gebiete") && !!terr && dim === 0;
+  const onBuild = layers.has("baustellen") && !!build;
+  // Zeitraum der Weltkarte als Tages-Index der Baustellen
+  const [b0, b1] = useMemo(() => {
+    if (!build) return [0, -1];
+    const lo = isoOf(days[d0] ?? 0), hi = isoOf(days[d1] ?? 0);
+    let a = build.days.findIndex((d) => d >= lo), z = -1;
+    build.days.forEach((d, i) => { if (d <= hi) z = i; });
+    if (a < 0) a = build.days.length;
+    return [a, z];
+  }, [build, days, d0, d1]);
+  const cells = useMemo(() => (onBuild ? buildCells(build, dim, what, b0, b1) : new Map<string, number>()), [onBuild, build, dim, what, b0, b1]);
+  // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“), für einen einzelnen Tag niedriger
+  const top = useMemo(() => {
+    if (!onBuild) return 1;
+    const all = Math.max(1, ...buildCells(build, dim, what, 0, build.days.length - 1).values());
+    return d0 === d1 ? all / 8 : all;
+  }, [onBuild, build, dim, what, d0, d1]);
+  const owner = useMemo(() => new Map((terr?.cells ?? []).map(([x, z, p]) => [`${x},${z}`, p])), [terr]);
+  const claimMark = terrHover?.startsWith("c:") ? terrHover.slice(2) : null;
+  const claimImg = useMemo<ClaimImage | null>(() => (onTerr && showClaims && typeof document !== "undefined" ? claimImage(terr.claims, claimMark) : null), [onTerr, showClaims, terr, claimMark]);
+  const pickKey = cellPick ? `${dim},${cellPick.x},${cellPick.z},${b0},${b1}` : "";
+
   useEffect(() => {
     const stop = new AbortController();
     fetch(endpoint, { signal: stop.signal })
@@ -118,6 +173,45 @@ export function WorldMap({
       .catch(() => { if (!stop.signal.aborted) setFailed(true); });
     return () => stop.abort();
   }, [endpoint, n, players.length]);
+
+  const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build;
+  useEffect(() => {
+    const stop = new AbortController();
+    const load = <T,>(ebene: LayerKey, set: (d: T) => void) =>
+      fetch("/weltkarte/ebene", { method: "POST", headers: { "content-type": "application/json" }, signal: stop.signal, body: JSON.stringify({ ebene, spieler: initial ?? [] }) })
+        .then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(new Error(String(r.status)))))
+        .then(set)
+        .catch(() => { if (!stop.signal.aborted) setLayerFail(ebene); });
+    if (wantTerr) void load<TerritoryData>("gebiete", setTerr);
+    if (wantBuild) void load<BuildLayer>("baustellen", setBuild);
+    return () => stop.abort();
+  }, [wantTerr, wantBuild, initial]);
+  // Einzelheiten zum angeklickten Feld der Baustellen
+  useEffect(() => {
+    if (!cellPick || !build || b1 < b0) return;
+    const key = pickKey, ctl = new AbortController();
+    fetch("/weltkarte/feld", { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal, body: JSON.stringify({ dim, cx: cellPick.x, cz: cellPick.z, from: b0, upTo: b1, players: initial ?? [] }) })
+      .then((r) => (r.ok ? (r.json() as Promise<CellDetail>) : null))
+      .then((d) => setDetail({ key, d }))
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [cellPick, pickKey, build, dim, b0, b1, initial]);
+  const toggleLayer = (k: LayerKey) => {
+    const next = new Set(layers);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    setLayers(next);
+    setLayerFail(null);
+    setCellPick(null);
+    setCellHover(null);
+    setTerrHover(null);
+    if (!next.size) setShowPoints(true);
+    // Ebenen in der Adresse, damit Links und Neuladen sie behalten
+    const u = new URL(window.location.href);
+    if (next.size) u.searchParams.set("ebene", [...next].join(","));
+    else u.searchParams.delete("ebene");
+    window.history.replaceState(window.history.state, "", u);
+  };
 
   const paintRef = useRef<() => void>(() => {});
   const repaint = useCallback(() => {
@@ -135,7 +229,15 @@ export function WorldMap({
     const g = c.getContext("2d");
     if (!g) return;
     g.setTransform(r, 0, 0, r, 0, 0);
-    draw(g, points, players, scene, view.current, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null);
+    const v = view.current;
+    const under =
+      onTerr || onBuild
+        ? () => {
+            if (onTerr) drawTerritory(g, terr, v, w, h, { only: pickedIds, hover: terrHover, claims: claimImg, name: (id) => names[id] ?? id });
+            if (onBuild) drawBuild(g, build, cells, v, w, h, { what, dim, top, hover: cellHover, pick: cellPick });
+          }
+        : undefined;
+    draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null, { under, noPoints: !showPoints });
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
@@ -150,7 +252,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps, mark, showDeaths, showBases]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, showWp, wps, mark, showDeaths, showBases, showPoints, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -217,12 +319,24 @@ export function WorldMap({
     return () => cancelAnimationFrame(id);
   }, [running]);
 
+  // Baustellen abspielen: ab dem ersten Tag jeden Tag einen weiter (0,6 s)
+  const grow = useEffectEvent(() => {
+    if (d1 >= days.length - 1) setGrowing(false);
+    else setD1(d1 + 1);
+  });
+  useEffect(() => {
+    if (!growing) return;
+    const id = setInterval(() => grow(), 600);
+    return () => clearInterval(id);
+  }, [growing]);
+
   const at = (e: PointerEvent<HTMLCanvasElement>) => {
     const b = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   };
   const block = (p: { x: number; y: number }, c: HTMLCanvasElement) => ({ x: view.current.x + (p.x - c.clientWidth / 2) / view.current.k, z: view.current.z + (p.y - c.clientHeight / 2) / view.current.k });
-  const find = (b: { x: number; z: number }) => (points ? nearest(points, scene, b.x, b.z, (mode === "lapse" ? HEAD : 10) / view.current.k) : -1);
+  const find = (b: { x: number; z: number }) => (points && showPoints ? nearest(points, scene, b.x, b.z, (mode === "lapse" ? HEAD : 10) / view.current.k) : -1);
+  const cellOf = (b: { x: number; z: number }) => (build ? { x: Math.floor(b.x / build.cell), z: Math.floor(b.z / build.cell) } : null);
 
   const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -235,6 +349,9 @@ export function WorldMap({
       const b = block(p, e.currentTarget);
       setCursor(b);
       setHover(find(b));
+      const c = onBuild ? cellOf(b) : null, cv = c ? (cells.get(`${c.x},${c.z}`) ?? 0) : 0;
+      setCellHover(c && cv ? { ...c, v: cv } : null);
+      setTerrHover(onTerr ? territoryAt(terr, owner, b.x, b.z, showClaims, pickedIds) : null);
       return;
     }
     if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
@@ -255,7 +372,15 @@ export function WorldMap({
     const c = e.currentTarget, p = at(e);
     const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
     setMark(m);
-    setSel(m ? -1 : find(block(p, c)));
+    const b = block(p, c), cl = !m && onBuild ? cellOf(b) : null;
+    // Feld der Baustellen anklicken (leeres Feld oder dasselbe nochmal: abwählen)
+    if (cl && cells.has(`${cl.x},${cl.z}`)) {
+      setCellPick(cellPick?.x === cl.x && cellPick?.z === cl.z ? null : cl);
+      setSel(-1);
+      return;
+    }
+    setCellPick(null);
+    setSel(m ? -1 : find(b));
   };
 
   // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
@@ -287,6 +412,40 @@ export function WorldMap({
     return { p, vod, off: Math.max(0, points.t[i] - t0), at: points.t[i] * 1000, when: dayTimeFmt.format(points.t[i] * 1000), pos: `${points.x[i]}, ${points.y[i]}, ${points.z[i]}` };
   };
   const hovered = info(hover), selected = info(sel);
+  const hoverClaim = terr && terrHover?.startsWith("c:") ? terr.claims.find((c) => `c:${c.n}` === terrHover) : undefined;
+  const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
+  const nm = (id: string) => names[id] ?? id;
+  const layerRead = cellHover && build
+    ? `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1} · ${num(cellHover.v)} ${NOUN[what]}${what === "m" && kindAt(build, dim, cellHover.x, cellHover.z) !== undefined ? ` · ${RESOURCE[kindAt(build, dim, cellHover.x, cellHover.z)!].label}` : ""}`
+    : hoverClaim
+      ? `Geplant: ${hoverClaim.n}${hoverClaim.real.length ? ` · tatsächlich: ${hoverClaim.real.slice(0, 3).map(([id]) => nm(id)).join(", ")}` : " · blieb leer"}`
+      : hoverRegion
+        ? `Gebiet von ${nm(hoverRegion.p)} · ${hoverRegion.days} Tage${hoverRegion.w.length ? ` · mit ${hoverRegion.w.map(([id]) => nm(id)).join(", ")}` : ""}`
+        : null;
+  const legend = useMemo(() => {
+    if (!onBuild || what !== "m") return [];
+    const seen = new Set<number>();
+    for (const key of cells.keys()) {
+      const [cx, cz] = key.split(",").map(Number), k = kindAt(build, dim, cx, cz);
+      if (k !== undefined) seen.add(k);
+    }
+    return [...seen].sort((a, b) => a - b);
+  }, [onBuild, build, what, cells, dim]);
+  const siteLists: [string, Site[]][] = onBuild
+    ? [
+        ...(what === "m" && build.sources.some((x) => x.dim === dim) ? [["Fundorte je Ressource", build.sources.filter((x) => x.dim === dim)] as [string, Site[]]] : []),
+        ...((what === "m" ? build.mines : build.sites).some((x) => x.dim === dim) ? [[what === "m" ? "Abbaugebiete" : "Größte Baustellen", (what === "m" ? build.mines : build.sites).filter((x) => x.dim === dim)] as [string, Site[]]] : []),
+      ]
+    : [];
+  const goToSite = (st: Site) => {
+    setDim(st.dim);
+    reset();
+    requestAnimationFrame(() => {
+      view.current = { x: st.x, z: st.z, k: 1.5 };
+      repaint();
+    });
+  };
+  const spanLabel = d0 === d1 ? dayDmFmt.format((days[d0] + DAY / 2) * 1000) : `${dayDmFmt.format((days[d0] + DAY / 2) * 1000)}–${dayDmFmt.format((days[d1] + DAY / 2) * 1000)}`;
 
   return (
     <div className="wm">
@@ -328,6 +487,39 @@ export function WorldMap({
         )}
       </div>
 
+      <div className="wm-bar wm-layers">
+        <div className="gb__seg" role="group" aria-label="Ebenen">
+          <button type="button" aria-pressed={showPoints} onClick={() => { setShowPoints(!showPoints); reset(); }} title="Positionen aus den Minimap-Koordinaten (Heatmap, Wege, Zeitraffer)">
+            <Footprints size={14} aria-hidden /> Positionen
+          </button>
+          <button type="button" aria-pressed={layers.has("gebiete")} onClick={() => toggleLayer("gebiete")} title="Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)">
+            <Flag size={14} aria-hidden /> Gebiete
+          </button>
+          <button type="button" aria-pressed={layers.has("baustellen")} onClick={() => toggleLayer("baustellen")} title="Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)">
+            <Hammer size={14} aria-hidden /> Baustellen
+          </button>
+        </div>
+        {layers.has("gebiete") && dim === 0 && (
+          <div className="gb__seg" role="group" aria-label="Bauplätze">
+            <button type="button" aria-pressed={showClaims} onClick={() => setShowClaims(!showClaims)} title="Vor dem Start (10.10.) eingezeichnete Bauplätze">
+              <MapPinned size={14} aria-hidden /> Geplant 10.10.
+            </button>
+          </div>
+        )}
+        {layers.has("baustellen") && (
+          <>
+            <Seg label="Baustellen" caption="Blöcke" items={WHAT} value={what} onPick={(k) => { setWhat(k); setCellPick(null); }} />
+            <div className="gb__seg">
+              <button type="button" aria-pressed={growing} title="Baustellen Tag für Tag wachsen lassen" onClick={() => { if (!growing) { setD0(0); if (d1 >= days.length - 1) setD1(0); } setGrowing(!growing); }}>
+                {growing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />} {growing ? "Pause" : "Abspielen"}
+              </button>
+            </div>
+          </>
+        )}
+        {(wantTerr || wantBuild) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
+        {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
+      </div>
+
       <div className="wm-days">
         <label>
           Von <b>{dayDmFmt.format((from + DAY / 2) * 1000)}</b>
@@ -358,7 +550,7 @@ export function WorldMap({
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && <p className="wm-note">{failed ? "Die Karte konnte nicht geladen werden." : "Karte wird geladen …"}</p>}
         <p className="wm-read" aria-hidden="true">
-          {hovered ? `${hovered.p.name} · ${hovered.when} · ${hovered.pos}` : cursor ? `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}` : "Norden ist oben"}
+          {hovered ? `${hovered.p.name} · ${hovered.when} · ${hovered.pos}` : layerRead ? layerRead : cursor ? `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}` : "Norden ist oben"}
         </p>
       </div>
       <p className="wm-status" aria-live={running ? "off" : "polite"}>
@@ -397,6 +589,11 @@ export function WorldMap({
         )}
       </p>
 
+      {cellPick && build && (
+        <CellPanel cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
+      )}
+      {legend.length > 0 && <ResourceLegend kinds={legend} />}
+
       {showWp && dim === 0 && picked.size > 0 && picked.size <= 3 && (
         <WaypointList list={wps.filter((w) => order.some((p) => picked.has(p.i) && p.id === w.p))} players={players} onPick={(w) => { view.current = { x: w.x, z: w.z, k: Math.max(view.current.k, 1) }; repaint(); }} />
       )}
@@ -404,6 +601,7 @@ export function WorldMap({
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
         <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
+      {siteLists.length > 0 && <SiteLists lists={siteLists} names={names} onPick={goToSite} />}
 
     </div>
   );
