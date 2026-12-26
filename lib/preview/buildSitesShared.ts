@@ -40,3 +40,45 @@ export function resourceOf(blocks: [string, number][]): number {
   for (let g = 2; g < sum.length; g++) if (sum[g] > 0 && (best < 0 || sum[g] > sum[best])) best = g;
   return best;
 }
+
+/**
+ * Kategorien der Ebene „Baustellen“ (gebaut und abgebaut in einer Ansicht, Nutzer 26.12.): Blockart → Gruppe mit Farbe.
+ * Gebaut aus den Top 10 „platziert“, abgebaut aus RESOURCE; die erste passende Gruppe gewinnt. „Sonstiges“ = bekannte
+ * Blockart ohne Gruppe, „Art unbekannt“ = Gebiet ohne genug bekannte Blockarten (Top 10 erst seit 21.10.).
+ */
+/** HSL → #rrggbb (zum Mischen der Farben) */
+function hsl(h: number, sat: number, l: number) {
+  const a = (sat / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+export type BuildCat = { key: string; label: string; side: "p" | "b"; color: string; test?: (b: string) => boolean };
+const WOOD = /(oak|spruce|birch|jungle|acacia|mangrove|cherry|bamboo|crimson|warped|poplar)_|_(log|wood|stem|hyphae|planks)$|bookshelf|barrel|crafting_table|ladder|scaffolding|chest$/;
+export const PLACED_CATS: BuildCat[] = [
+  { key: "p-glas", label: "Glas", side: "p", color: "#7fd8f0", test: (b) => b.includes("glass") },
+  { key: "p-licht", label: "Licht", side: "p", color: "#ffe066", test: (b) => /torch|lantern|lamp|glowstone|froglight|candle|shroomlight|end_rod|campfire/.test(b) },
+  { key: "p-technik", label: "Technik und Metall", side: "p", color: "#e8453c", test: (b) => /redstone|piston|observer|hopper|repeater|comparator|rail|dispenser|dropper|lever|button|pressure_plate|note_block|target|daylight|furnace|smoker|crafter|tnt|lectern|composter|iron_|gold_block|copper|chain|anvil|bell$/.test(b) },
+  { key: "p-farbe", label: "Beton, Wolle, Terrakotta", side: "p", color: "#e05bd0", test: (b) => /concrete|wool|carpet|terracotta|banner|bed$/.test(b) },
+  { key: "p-ernte", label: "Pflanzen und Farm", side: "p", color: "#7ccf3a", test: (b) => /sapling|propagule|flower|tulip|rose|daisy|orchid|allium|bluet|poppy|dandelion|lilac|peony|leaves|wheat|carrots|potatoes|beetroot|farmland|sugar_cane|kelp|melon|pumpkin|cactus|vine|lily|azalea|moss|seagrass|bush|nether_wart$|mushroom$|fern|dripleaf|spore/.test(b) },
+  { key: "p-holz", label: "Holz", side: "p", color: "#b07a3c", test: (b) => WOOD.test(b) },
+  { key: "p-erde", label: "Erde, Sand, Kies", side: "p", color: "#8a6a4a", test: (b) => /^(dirt|coarse_dirt|grass_block|podzol|mud|rooted_dirt|clay|sand|red_sand|gravel|dirt_path|mycelium|snow|snow_block|ice|packed_ice|blue_ice)$/.test(b) },
+  { key: "p-stein", label: "Stein und Ziegel", side: "p", color: "#8f96a8", test: (b) => /stone|brick|deepslate|tuff|andesite|diorite|granite|blackstone|quartz|prismarine|basalt|calcite|purpur|obsidian|cobble|sandstone|netherrack|end_stone|mud_bricks|dripstone|magma|sculk|sulfur|cinnabar/.test(b) },
+  { key: "p-sonst", label: "Sonstiges gebaut", side: "p", color: "#c9b48a" },
+  { key: "p-unbekannt", label: "Gebaut, Art unbekannt", side: "p", color: "#f2c14e" },
+];
+export const BROKEN_CATS: BuildCat[] = [
+  ...RESOURCE.map((r) => ({ key: `b-${r.key}`, label: r.key === "erz" || r.key === "netherit" ? r.label : `${r.label} abgebaut`, side: "b" as const, color: hsl(r.hue, 80, 52), test: r.test as (b: string) => boolean })),
+  { key: "b-sonst", label: "Sonstiges abgebaut", side: "b", color: "#5a8fa8" },
+  { key: "b-unbekannt", label: "Abgebaut, Art unbekannt", side: "b", color: "#3fa7d6" },
+];
+export const BUILD_CATS: BuildCat[] = [...PLACED_CATS, ...BROKEN_CATS];
+export const CAT_UNKNOWN = { p: BUILD_CATS.findIndex((c) => c.key === "p-unbekannt"), b: BUILD_CATS.findIndex((c) => c.key === "b-unbekannt") };
+const CAT_OTHER = { p: BUILD_CATS.findIndex((c) => c.key === "p-sonst"), b: BUILD_CATS.findIndex((c) => c.key === "b-sonst") };
+/** Kategorie-Index (BUILD_CATS) einer Blockart */
+export function catOf(side: "p" | "b", block: string): number {
+  const i = BUILD_CATS.findIndex((c) => c.side === side && c.test?.(block));
+  return i >= 0 ? i : CAT_OTHER[side];
+}

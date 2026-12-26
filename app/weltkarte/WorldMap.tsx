@@ -14,12 +14,12 @@ import { playerHref } from "@/lib/ui/playerHref";
 import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
 import { draw, fitView, type Waypoint, type WorldTiles, HEAD, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 import { PrefixTag } from "@/components/PrefixTag";
-import { RESOURCE } from "@/lib/preview/buildSitesShared";
+import { BUILD_CATS } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
-import { type BuildWhat, type ClaimImage, type LayerKey, buildCells, buildHeights, claimImage, drawBuild, drawTerritory, kindAt, territoryAt } from "./layers";
-import { CellPanel, ResourceLegend, SiteLists } from "./LayerPanels";
+import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, drawBuild, drawTerritory, shownCells, territoryAt } from "./layers";
+import { CatLegend, CatPicker, CellPanel, SiteLists } from "./LayerPanels";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege oder Zeitraffer, je Dimension, mit Spieler- und Zeitauswahl.
@@ -42,12 +42,6 @@ const SPEEDS = [
   { key: "3600", label: "1 h/s" },
 ] as const;
 const DAY = 86_400;
-const WHAT: { key: BuildWhat; label: string; hint: string }[] = [
-  { key: "p", label: "Gebaut", hint: "Platzierte Blöcke" },
-  { key: "b", label: "Abgebaut", hint: "Abgebaute Blöcke" },
-  { key: "m", label: "Nur Abbau", hint: "Felder, in denen fast nur abgebaut wird: Farmen und Rohstoffe" },
-];
-const NOUN: Record<BuildWhat, string> = { p: "gebaut", b: "abgebaut", m: "abgebaut, kaum gebaut" };
 /** Tag (Beginn in s, Berlin) als JJJJ-MM-TT */
 const isoOf = (sec: number) => isoDayFmt.format((sec + DAY / 2) * 1000);
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
@@ -127,7 +121,8 @@ export function WorldMap({
   const [build, setBuild] = useState<BuildLayer | null>(null);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
   const [showClaims, setShowClaims] = useState(false);
-  const [what, setWhat] = useState<BuildWhat>("p");
+  // abgewählte Kategorien der Baustellen (leer = alle)
+  const [off, setOff] = useState<ReadonlySet<number>>(() => new Set());
   const [growing, setGrowing] = useState(false);
   const [terrHover, setTerrHover] = useState<string | null>(null);
   const [cellHover, setCellHover] = useState<{ x: number; z: number; v: number } | null>(null);
@@ -157,14 +152,21 @@ export function WorldMap({
     if (a < 0) a = build.days.length;
     return [a, z];
   }, [build, days, d0, d1]);
-  const cells = useMemo(() => (onBuild ? buildCells(build, dim, what, b0, b1) : new Map<string, number>()), [onBuild, build, dim, what, b0, b1]);
-  const heights = useMemo(() => (onBuild ? buildHeights(build, dim, what, b0, b1) : new Map<string, number>()), [onBuild, build, dim, what, b0, b1]);
+  const raw = useMemo(() => (onBuild ? buildCells(build, dim, b0, b1) : new Map<string, BuildCell>()), [onBuild, build, dim, b0, b1]);
+  const cells = useMemo(() => shownCells(raw, off), [raw, off]);
+  // Blöcke je Kategorie in der Ansicht (Legende, Auswahl)
+  const catSum = useMemo(() => {
+    const a = new Array<number>(BUILD_CATS.length).fill(0);
+    for (const c of raw.values()) c.v.forEach((n, i) => (a[i] += n));
+    return a;
+  }, [raw]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“), für einen einzelnen Tag niedriger
   const top = useMemo(() => {
     if (!onBuild) return 1;
-    const all = Math.max(1, ...buildCells(build, dim, what, 0, build.days.length - 1).values());
+    let all = 1;
+    for (const c of shownCells(buildCells(build, dim, 0, build.days.length - 1), off).values()) all = Math.max(all, c.val);
     return d0 === d1 ? all / 8 : all;
-  }, [onBuild, build, dim, what, d0, d1]);
+  }, [onBuild, build, dim, off, d0, d1]);
   const owner = useMemo(() => new Map((terr?.cells ?? []).map(([x, z, p]) => [`${x},${z}`, p])), [terr]);
   const claimMark = terrHover?.startsWith("c:") ? terrHover.slice(2) : null;
   const claimImg = useMemo<ClaimImage | null>(() => (onTerr && showClaims && typeof document !== "undefined" ? claimImage(terr.claims, claimMark) : null), [onTerr, showClaims, terr, claimMark]);
@@ -240,7 +242,7 @@ export function WorldMap({
       onTerr || onBuild
         ? () => {
             if (onTerr) drawTerritory(g, terr, v, w, h, { only: pickedIds, hover: terrHover, claims: claimImg, name: (id) => names[id] ?? id });
-            if (onBuild) drawBuild(g, build, cells, v, w, h, { what, dim, top, hover: cellHover, pick: cellPick });
+            if (onBuild) drawBuild(g, build, cells, v, w, h, { top, hover: cellHover, pick: cellPick });
           }
         : undefined;
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, showWp ? wps : null, { under, noPoints: !showPoints });
@@ -366,7 +368,7 @@ export function WorldMap({
       const b = block(p, e.currentTarget);
       setCursor(b);
       setHover(find(b));
-      const c = onBuild ? cellOf(b) : null, cv = c ? (cells.get(`${c.x},${c.z}`) ?? 0) : 0;
+      const c = onBuild ? cellOf(b) : null, cv = c ? (cells.get(`${c.x},${c.z}`)?.val ?? 0) : 0;
       setCellHover(c && cv ? { ...c, v: cv } : null);
       setTerrHover(onTerr ? territoryAt(terr, owner, b.x, b.z, showClaims, pickedIds) : null);
       return;
@@ -433,27 +435,30 @@ export function WorldMap({
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
   const nm = (id: string) => names[id] ?? id;
   const layerRead = cellHover && build
-    ? `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1} · ${num(cellHover.v)} ${NOUN[what]}${heights.has(`${cellHover.x},${cellHover.z}`) ? ` · Höhe ${heights.get(`${cellHover.x},${cellHover.z}`)}` : ""}${what === "m" && kindAt(build, dim, cellHover.x, cellHover.z) !== undefined ? ` · ${RESOURCE[kindAt(build, dim, cellHover.x, cellHover.z)!].label}` : ""}`
+    ? (() => {
+        const c = raw.get(`${cellHover.x},${cellHover.z}`)!;
+        const cats = c.v.map((n, i) => [i, n] as const).filter(([i, n]) => n >= 1 && !off.has(i)).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const tot = cats.reduce((a, [, n]) => a + n, 0) || 1;
+        return [
+          `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1}`,
+          `${num(c.p)} gebaut${c.yp !== null ? ` (Y ${c.yp})` : ""} · ${num(c.b)} abgebaut${c.yb !== null ? ` (Y ${c.yb})` : ""}`,
+          cats.map(([i, n]) => `${BUILD_CATS[i].label} ${Math.round((n / tot) * 100)} %`).join(", "),
+        ].filter(Boolean).join(" · ");
+      })()
     : hoverClaim
       ? `Geplant: ${hoverClaim.n}${hoverClaim.real.length ? ` · tatsächlich: ${hoverClaim.real.slice(0, 3).map(([id]) => nm(id)).join(", ")}` : " · blieb leer"}`
       : hoverRegion
         ? `Gebiet von ${nm(hoverRegion.p)} · ${hoverRegion.days} Tage${hoverRegion.w.length ? ` · mit ${hoverRegion.w.map(([id]) => nm(id)).join(", ")}` : ""}`
         : null;
-  const legend = useMemo(() => {
-    if (!onBuild || what !== "m") return [];
-    const seen = new Set<number>();
-    for (const key of cells.keys()) {
-      const [cx, cz] = key.split(",").map(Number), k = kindAt(build, dim, cx, cz);
-      if (k !== undefined) seen.add(k);
-    }
-    return [...seen].sort((a, b) => a - b);
-  }, [onBuild, build, what, cells, dim]);
   const siteLists: [string, Site[]][] = onBuild
     ? [
-        ...(what === "m" && build.sources.some((x) => x.dim === dim) ? [["Fundorte je Ressource", build.sources.filter((x) => x.dim === dim)] as [string, Site[]]] : []),
-        ...((what === "m" ? build.mines : what === "b" ? build.dug : build.sites).some((x) => x.dim === dim)
-          ? [[what === "m" ? "Abbaugebiete" : what === "b" ? "Meiste abgebaut" : "Größte Baustellen", (what === "m" ? build.mines : what === "b" ? build.dug : build.sites).filter((x) => x.dim === dim)] as [string, Site[]]]
-          : []),
+        ...([
+          ["Größte Baustellen", BUILD_CATS.some((c, i) => c.side === "p" && !off.has(i)) ? build.sites : []],
+          ["Abbaugebiete", BUILD_CATS.some((c, i) => c.side === "b" && !off.has(i)) ? build.mines : []],
+          ["Fundorte je Ressource", build.sources.filter((x) => x.cat === undefined || !off.has(x.cat))],
+        ] as [string, Site[]][])
+          .map(([t, l]) => [t, l.filter((x) => x.dim === dim)] as [string, Site[]])
+          .filter(([, l]) => l.length > 0),
       ]
     : [];
   const goToSite = (st: Site) => {
@@ -527,7 +532,6 @@ export function WorldMap({
         )}
         {layers.has("baustellen") && (
           <>
-            <Seg label="Baustellen" caption="Blöcke" items={WHAT} value={what} onPick={(k) => { setWhat(k); setCellPick(null); }} />
             <div className="gb__seg">
               <button type="button" aria-pressed={growing} title="Baustellen Tag für Tag wachsen lassen" onClick={() => { if (!growing) { setD0(0); if (d1 >= days.length - 1) setD1(0); } setGrowing(!growing); }}>
                 {growing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />} {growing ? "Pause" : "Abspielen"}
@@ -538,6 +542,7 @@ export function WorldMap({
         {(wantTerr || wantBuild) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
       </div>
+      {onBuild && <CatPicker off={off} setOff={(x) => { setOff(x); setCellPick(null); }} amount={catSum} />}
 
       <div className="wm-days">
         <label>
@@ -609,9 +614,9 @@ export function WorldMap({
       </p>
 
       {cellPick && build && (
-        <CellPanel what={what} cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
+        <CellPanel cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
       )}
-      {legend.length > 0 && <ResourceLegend kinds={legend} />}
+      {onBuild && <CatLegend off={off} setOff={setOff} amount={catSum} />}
 
       {showWp && dim === 0 && picked.size > 0 && picked.size <= 3 && (
         <WaypointList list={wps.filter((w) => order.some((p) => picked.has(p.i) && p.id === w.p))} players={players} onPick={(w) => { view.current = { x: w.x, z: w.z, k: Math.max(view.current.k, 1) }; repaint(); }} />
@@ -620,7 +625,7 @@ export function WorldMap({
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
         <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
-      {siteLists.length > 0 && <SiteLists what={what} lists={siteLists} names={names} onPick={goToSite} />}
+      {siteLists.length > 0 && <SiteLists lists={siteLists} names={names} onPick={goToSite} />}
 
     </div>
   );

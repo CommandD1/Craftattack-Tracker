@@ -46,8 +46,14 @@
 .bs-sites__blocks { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; font-size: 0.85rem }
 .bs-sites__blocks > span { display: inline-flex; align-items: center; gap: 0.3rem }
 .bs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem }
-.bs-legend li { display: inline-flex; align-items: center; gap: 0.4rem }
-.bs-legend li::before { content: ""; width: 0.8rem; height: 0.8rem; background: var(--c) }
+.bs-legend li { display: inline-flex }
+.bs-legend button { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; padding: 2px 0; font: inherit; color: var(--ink); cursor: pointer }
+.bs-legend button::before { content: ""; width: 0.8rem; height: 0.8rem; background: var(--c); outline: 1px solid rgb(0 0 0 / 0.25) }
+.bs-legend button[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through }
+.bs-cat { display: inline-flex; align-items: center; gap: 0.35rem }
+.bs-cat::before { content: ""; width: 0.75rem; height: 0.75rem; background: var(--c); outline: 1px solid rgb(0 0 0 / 0.25); flex: none }
+.bs-catpick { margin: 0.4rem 0 }
+.bs-catpick .gb__chip svg { margin-right: 4px }
 .bs-cell { margin: 10px 0; padding: 10px 12px; border: 2px solid var(--ink); background: var(--white); display: grid; gap: 8px; font-variant-numeric: tabular-nums }
 .bs-cell__head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .bs-cell__head span { font-size: 0.85rem; opacity: 0.7 }
