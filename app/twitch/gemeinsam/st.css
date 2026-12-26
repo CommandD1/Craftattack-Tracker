@@ -1,29 +1,64 @@
-.stt-legend { display: flex; gap: 18px; list-style: none; padding: 0; margin: 0 0 10px; font-size: .9rem }
-.stt-legend i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px }
+/* Gemeinsam gestreamt (/twitch/gemeinsam) */
+.stt-legend { display: flex; flex-wrap: wrap; gap: 18px; list-style: none; padding: 0; margin: 0 0 10px; font-size: .9rem }
+.stt-legend i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; border-radius: 3px }
+.stt-legend .is-gap { background: color-mix(in srgb, currentColor 14%, transparent) }
 .is-live { background: var(--twitch, #9146ff) }
-.is-clip { background: repeating-linear-gradient(45deg, var(--amethyst, #a46be0) 0 4px, color-mix(in srgb, var(--amethyst, #a46be0) 35%, transparent) 4px 8px) }
-.stt-days { width: 100%; height: auto; display: block }
+.is-clip { background: repeating-linear-gradient(45deg, var(--amethyst, #a46be0) 0 3px, color-mix(in srgb, var(--amethyst, #a46be0) 30%, transparent) 3px 6px) }
+.stt-days { width: 100%; height: auto; display: block; overflow: visible }
+.stt-grid line { stroke: currentColor; opacity: .12 }
+.stt-grid text, .stt-tick { font-size: 11px; fill: currentColor; opacity: .65 }
 .stt-hit { fill: transparent }
-.stt-hit.is-pick { fill: color-mix(in srgb, var(--gold, #db3) 30%, transparent) }
+.stt-hit:hover { fill: color-mix(in srgb, currentColor 6%, transparent) }
+.stt-hit.is-pick { fill: color-mix(in srgb, var(--gold, #db3) 28%, transparent) }
+.stt-gap { fill: color-mix(in srgb, currentColor 10%, transparent) }
 .stt-bar.is-live { fill: var(--twitch, #9146ff) }
-.stt-bar.is-clip { fill: var(--amethyst, #a46be0); opacity: .75 }
-.stt-tick { font-size: 11px; fill: currentColor; opacity: .7 }
-.stt-livefrom { stroke: var(--redstone, #c33); stroke-width: 2; stroke-dasharray: 4 3 }
+.stt-bar.is-clip { fill: url(#stt-hatch) }
+.stt-hatch-bg { fill: color-mix(in srgb, var(--amethyst, #a46be0) 30%, transparent) }
+.stt-hatch-fg { fill: var(--amethyst, #a46be0) }
+.stt-livefrom line { stroke: var(--redstone, #c33); stroke-width: 2; stroke-dasharray: 4 3 }
+.stt-livefrom text { font-size: 11px; font-weight: 700; fill: var(--redstone, #c33) }
+.stt-head { image-rendering: pixelated; border-radius: 3px; vertical-align: middle }
+
+/* Meiste gemeinsame Zeit */
+.stt-pairs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px }
+.stt-pairs li { display: grid; grid-template-columns: minmax(200px, 300px) 1fr 70px; align-items: center; gap: 14px }
+.stt-duo { display: flex; align-items: center; gap: 4px; min-width: 0 }
+.stt-duo a + a { margin-left: -8px }
+.stt-duo a:last-of-type .stt-head { box-shadow: -2px 0 0 var(--paper, #fff6e0) }
+.stt-duo__names { margin-left: 8px; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.stt-meter { display: flex; gap: 2px; height: 14px }
+.stt-meter i { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 3px }
+.stt-meter i:first-child:not(:last-child) { border-radius: 0 }
+.stt-val { text-align: right; font-variant-numeric: tabular-nums }
+
+/* Mit den meisten Partnern */
+.stt-social { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px }
+.stt-social li { border: 2px solid currentColor; padding: 8px 10px; display: grid; gap: 6px; background: var(--white, #fff) }
+.stt-social a { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit }
+.stt-social__name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.stt-social b { font-size: 1.4rem; font-variant-numeric: tabular-nums }
+.stt-social__partners { display: flex; flex-wrap: wrap; gap: 3px; min-height: 14px }
+
+/* Gewählter Tag */
+.stt-daynav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; font-size: .9rem }
+.stt-daynav span { opacity: .75 }
 .stt-day { position: relative; padding-top: 22px }
 .stt-axis { position: absolute; top: 0; left: 260px; right: 0; height: 18px; font-size: 11px; opacity: .7 }
 .stt-axis span { position: absolute; transform: translateX(-50%) }
-.stt-row { display: grid; grid-template-columns: 260px 1fr; align-items: center; gap: 0; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); min-height: 30px }
+.stt-row { display: grid; grid-template-columns: 260px 1fr; align-items: center; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); min-height: 30px }
 .stt-pair { display: flex; gap: 10px; font-size: .85rem; overflow: hidden; white-space: nowrap }
 .stt-pair a { display: inline-flex; align-items: center; gap: 4px }
-.stt-pair img { image-rendering: pixelated }
 .stt-track { position: relative; height: 16px; background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 8%, transparent) 0 1px, transparent 1px 12.5%) }
-.stt-span { position: absolute; top: 0; bottom: 0; min-width: 3px }
+.stt-span { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 3px }
+
 .stt-table { width: 100%; border-collapse: collapse; font-size: .9rem }
 .stt-table th, .stt-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent) }
-.stt-table td:nth-child(n+2), .stt-table th:nth-child(n+2) { text-align: right }
+.stt-table td:nth-child(n+2), .stt-table th:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums }
 .stt-table tr.is-new td:first-child::after { content: " neu"; font-size: .75rem; color: var(--amethyst, #a46be0); font-weight: 700 }
 @media (max-width: 700px) {
   .stt-row { grid-template-columns: 1fr }
   .stt-axis { left: 0 }
   .stt-pair { padding-top: 4px }
+  .stt-pairs li { grid-template-columns: 1fr 60px }
+  .stt-meter { grid-column: 1 / -1; order: 3 }
 }

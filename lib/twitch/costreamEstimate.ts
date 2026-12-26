@@ -2,8 +2,8 @@ import "server-only";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 import { getLiveCostreamSpans, intersect, merge, type Iv } from "./costreamPairs";
-import { loadAllSessions } from "../players/sessions";
-import { onlineIndex } from "../players/onlineSpans";
+import { getTrackerGaps, loadAllSessions } from "../players/sessions";
+import { caSpans, onlineIndex, type CaMode } from "../players/onlineSpans";
 
 /**
  * „Gemeinsam gestreamt“ aus Clips geschätzt, für die Zeit vor der Live-Erfassung (13.11.). Über getCostreamSpans
@@ -130,5 +130,25 @@ export function getCostreamEstimate(): Promise<CostreamEstimate> {
     }
     spans.sort((x, y) => x.from - y.from);
     return { spans, sessions: sessions.size, clips: withGuests, liveFrom, offServer };
+  });
+}
+
+export type CostreamView = CostreamEstimate & { mode: CaMode; gaps: { from: number; to: number }[] };
+const viewSwr = createSwrCache("twitch/costreamView", { maxEntries: 3 });
+
+/**
+ * Übersicht /twitch/gemeinsam im Filter „CraftAttack / Alles“: Bei `einer`/`beide` werden live erfasste UND geschätzte
+ * Abschnitte auf die Zeit zugeschnitten, in der einer bzw. beide auf CraftAttack online waren (wie auf /verbindungen),
+ * sonst wären live (alle Spiele) und Schätzung (nur Clips von CraftAttack) nicht vergleichbar. `gaps` = Tracker-Lücken:
+ * dort gilt niemand als online.
+ */
+export function getCostreamView(mode: CaMode): Promise<CostreamView> {
+  return viewSwr(mode, 6 * 3600_000, async () => {
+    const [est, gaps] = await Promise.all([getCostreamEstimate(), getTrackerGaps().catch(() => [])]);
+    if (mode === "alle") return { ...est, mode, gaps };
+    const online = onlineIndex(await loadAllSessions(), Date.now());
+    const spans: EstSpan[] = [];
+    for (const s of est.spans) for (const [from, to] of caSpans(online, mode, s.a, s.b, s.from, s.to)) if (to - from >= 60_000) spans.push({ ...s, from, to });
+    return { ...est, spans, mode, gaps };
   });
 }
