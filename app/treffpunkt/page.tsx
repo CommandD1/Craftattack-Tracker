@@ -7,6 +7,7 @@ import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
 import { DayPicker } from "@/components/DayPicker";
+import { getOnlineDays } from "@/lib/players/activeDays";
 import { HowLink } from "@/components/HowLink";
 import { loadTracker } from "@/lib/core/data";
 import { loadVoicePublicIndex } from "@/lib/voice/voiceSummary";
@@ -34,7 +35,9 @@ async function Inner(props: PageProps<"/treffpunkt">) {
   const data = day ? await loadTreffpunktDay(day, next) : null;
   const spieler = typeof sp.spieler === "string" ? sp.spieler : undefined;
   const zeit = typeof sp.zeit === "string" ? sp.zeit : undefined;
-  const hrefs = Object.fromEntries(days.map((d) => [d.day, `/treffpunkt?tag=${d.day}${spieler ? `&spieler=${encodeURIComponent(spieler)}` : ""}`]));
+  // Tagesauswahl: mit Spieler nur Tage, an denen er online war
+  const mine = spieler ? new Set((await getOnlineDays()).by[spieler.toLowerCase()] ?? []) : null;
+  const hrefs = Object.fromEntries(days.filter((d) => !mine || mine.has(d.day) || d.day === day).map((d) => [d.day, `/treffpunkt?tag=${d.day}${spieler ? `&spieler=${encodeURIComponent(spieler)}` : ""}`]));
 
   return (
     <>

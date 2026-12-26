@@ -66,7 +66,23 @@ const read = async <T>(file: string): Promise<T | null> => {
 // Ein Eintrag, neu gelesen, wenn sich die Datei ändert (Spielerseiten fragen oft)
 const M = processShared("chat/ingameChat", () => ({
   index: null as { mtime: number; data: ChatIndex | null } | null,
+  playerDays: null as { mtime: number; data: Record<string, string[]> } | null,
 }));
+
+/** Je Spieler die Tage, an denen er im Chat steht (Nachricht, Tod oder Fortschritt), für die Tagesauswahl; einmal je Stand des Index */
+export async function chatPlayerDays(): Promise<Record<string, string[]>> {
+  const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
+  if (M.playerDays?.mtime === mtime) return M.playerDays.data;
+  const index = await loadChatIndex();
+  const by = new Map<string, Set<string>>();
+  for (const { day } of index?.days ?? []) {
+    const raw = await read<RawEntry[]>(`${day}.json`);
+    for (const e of raw ?? []) (by.get(e.p) ?? by.set(e.p, new Set()).get(e.p)!).add(day);
+  }
+  const data = Object.fromEntries([...by].map(([p, s]) => [p, [...s].sort()]));
+  M.playerDays = { mtime, data };
+  return data;
+}
 export async function loadChatIndex(): Promise<ChatIndex | null> {
   const mtime = await stat(join(DIR, "index.json")).then((s) => s.mtimeMs, () => 0);
   if (M.index?.mtime !== mtime) M.index = { mtime, data: await read<ChatIndex>("index.json") };

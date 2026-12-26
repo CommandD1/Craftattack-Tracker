@@ -13,7 +13,10 @@ import { loadTracker } from "@/lib/core/data";
 import { getDayTimeline, getTimelapse } from "@/lib/stats/dayTimeline";
 import { duration, num, time } from "@/lib/ui/format";
 import { DayPicker } from "@/components/DayPicker";
-import { dayRange } from "@/lib/core/dayRange";
+import { daysFor, getEventDays, getOnlineDays, spanDays, type DaySets } from "@/lib/players/activeDays";
+import { getCostreamSpans } from "@/lib/twitch/costreamPairs";
+import { loadAllSessions } from "@/lib/players/sessions";
+import { caSpans, onlineIndex } from "@/lib/players/onlineSpans";
 import { Timelapse } from "@/components/Timelapse";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
 import { findVodAt } from "@/lib/twitch/twitch";
@@ -53,6 +56,20 @@ const sortValue = (r: { seconds: number; afkSeconds: number; afkMobsSeconds: num
 const AFK_TIP: Record<string, string> = { mobs: "AFK, farmt Mobs", blocks: "AFK, baut Blöcke ab" };
 
 /** Ansichten (?ansicht=…): Standard = auf dem Server und live, dazu die Voicechat-Gruppen */
+const nowMs = () => Date.now();
+const mergeSets = (a: DaySets, b: DaySets): DaySets => {
+  const by: Record<string, string[]> = { ...a.by };
+  for (const [p, d] of Object.entries(b.by)) by[p] = [...new Set([...(by[p] ?? []), ...d])];
+  return { all: [...new Set([...a.all, ...b.all])], by };
+};
+
+/** Tage mit gemeinsamem Stream; bei CraftAttack nur Zeit, in der einer der beiden auf dem Server war (wie CostreamView) */
+async function costreamDays(mode: "einer" | "alle"): Promise<DaySets> {
+  const spans = await getCostreamSpans(mode === "alle" ? "alle" : "ca");
+  const idx = mode === "alle" ? null : onlineIndex(await loadAllSessions(), nowMs());
+  return spanDays(spans.flatMap((s) => (idx ? caSpans(idx, "einer", s.a, s.b, s.from, s.to) : [[s.from, s.to]]).map(([from, to]) => ({ from, to, who: [s.a, s.b] }))));
+}
+
 const VIEWS = [
   { key: "online", label: "Online & Live", hint: "Wer wann auf dem Server, AFK und live war, mit Zeitraffer" },
   { key: "voicechat", label: "Voicechat", hint: "Wer mit wem in einer Gruppe von Simple Voice Chat war" },
@@ -145,7 +162,18 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
   };
   const sortHref = (key: SortKey) => `${href({ sortieren: key === "spielzeit" ? null : key })}#balken`;
   // Tag wechseln, Ansicht, Sortierung und Spieler behalten
-  const dayHrefs = Object.fromEntries(dayRange(nav.firstDay, nav.today).map((d) => [d, href({ tag: d === nav.today ? null : d })]));
+  // Nur Tage mit Daten für Ansicht und Auswahl (ohne Spieler: irgendwer)
+  const daySets =
+    view === "voicechat"
+      ? await getEventDays(["voice_session"])
+      : view === "gemeinsam"
+        ? await costreamDays(caMode)
+        : mergeSets(await getOnlineDays(), await getEventDays(["stream_start"]));
+  const dayHrefs = Object.fromEntries(
+    daysFor(daySets, sels, nav.day)
+      .filter((d) => d >= nav.firstDay && d <= nav.today)
+      .map((d) => [d, href({ tag: d === nav.today ? null : d })]),
+  );
   const pick = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid }));
   const names = Object.fromEntries(pick.map((p) => [p.id, { name: p.name, uuid: p.uuid ?? "" }]));
   const span = nav.to - nav.from;

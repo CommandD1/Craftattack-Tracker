@@ -122,7 +122,7 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
     r.ms += p.to - p.from;
   }
   const rowList = [...rows.values()].sort((x, y) => x.bars[0].from - y.bars[0].from);
-  const pickI = all.indexOf(pick);
+  const pickI = dayList.indexOf(pick);
 
   const W = 960, H = 170, L = 34, bw = (W - L) / Math.max(1, all.length);
   const y = (h: number) => H - (h / top) * H;
@@ -199,7 +199,7 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
             const hl = (v.live / 3600_000 / top) * H, hc = (v.clip / 3600_000 / top) * H;
             const x = L + i * bw + 1, w = Math.max(1, bw - 2);
             return (
-              <a key={d} href={`${q({ tag: d })}#tag`}>
+              <a key={d} href={days.has(d) ? `${q({ tag: d })}#tag` : undefined}>
                 <title>{`${dayLabel(d)}: ${hrs(v.live + v.clip)} h${v.clip ? ` (geschätzt)` : ""}`}</title>
                 <rect x={L + i * bw} y={0} width={bw} height={H} className={`stt-hit${d === pick ? " is-pick" : ""}`} />
                 {hc > 0 && <rect x={x} y={H - hl - hc} width={w} height={hc} className="stt-bar is-clip" rx={Math.min(2, w / 2)} />}
@@ -266,9 +266,9 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
 
       <Section title={`${dayLabel(pick)}: wer mit wem`} id="tag" tone="paper">
         <nav className="stt-daynav" aria-label="Tag wechseln">
-          {pickI > 0 && <Link href={`${q({ tag: all[pickI - 1] })}#tag`} scroll={false}>← {shortDay(all[pickI - 1])}</Link>}
+          {pickI > 0 && <Link href={`${q({ tag: dayList[pickI - 1] })}#tag`} scroll={false}>← {shortDay(dayList[pickI - 1])}</Link>}
           <span>{rowList.length ? `${num(rowList.length)} Paare · ${hrs(rowList.reduce((t, r) => t + r.ms, 0))} h` : "nichts"}</span>
-          {pickI >= 0 && pickI < all.length - 1 && <Link href={`${q({ tag: all[pickI + 1] })}#tag`} scroll={false}>{shortDay(all[pickI + 1])} →</Link>}
+          {pickI >= 0 && pickI < dayList.length - 1 && <Link href={`${q({ tag: dayList[pickI + 1] })}#tag`} scroll={false}>{shortDay(dayList[pickI + 1])} →</Link>}
         </nav>
         <div className="stt-day">
           <div className="stt-axis" aria-hidden>
