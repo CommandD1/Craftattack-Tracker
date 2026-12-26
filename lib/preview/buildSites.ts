@@ -28,11 +28,13 @@ export interface BuildSites {
   blockNames: Record<string, string>;
   /** je Eintrag 5 Zahlen: Dimension, Gebiet x, Gebiet z (MINE Blöcke), Blockart-Index, abgebaut (aus den Top 10) */
   mineBlocks: number[];
+  /** wie mineBlocks, aber platziert (Top 10 „platziert“) */
+  placeBlocks: number[];
   /** [insgesamt, davon mit Ort] */
   cover: { placed: [number, number]; broken: [number, number] };
 }
 
-const swr = createSwrCache("preview/buildSites4", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const swr = createSwrCache("preview/buildSites5", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 interface Track {
   t: number[];
@@ -121,8 +123,17 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
     const rp = Math.round(p), rb = Math.round(b);
     if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb, b > 0 ? Math.round(yb / b) : 0, p > 0 ? Math.round(yp / p) : 0);
   }
-  const { blocks, blockNames, mineBlocks } = await topBlocks(db, tracks, lower, t, x, z, dim);
-  return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks };
+  const blocks: string[] = [];
+  const blockIdx = new Map<string, number>();
+  const [mineBlocks, placeBlocks, names] = await Promise.all([
+    topBlocks(db, "blocksBroken", blocks, blockIdx, tracks, lower, t, x, z, dim),
+    topBlocks(db, "blocksPlaced", blocks, blockIdx, tracks, lower, t, x, z, dim),
+    db.query<{ k: string; n: string }>(
+      `SELECT DISTINCT e->>'key' AS k, e->>'name' AS n FROM players, jsonb_each(detail->'tops') l, jsonb_array_elements(l.value) e WHERE l.key IN ('blocksBroken', 'blocksPlaced')`,
+    ),
+  ]);
+  const blockNames = Object.fromEntries(names.rows.filter((r) => blockIdx.has(r.k)).map((r) => [r.k, r.n]));
+  return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks, placeBlocks };
 }
 
 /**
@@ -146,12 +157,15 @@ const POLL_S = 400;
 const MIN_BLOCKS = 10;
 
 /**
- * Welche Blockarten wo abgebaut wurden: Die Top 10 „abgebaut“ jedes Spielers (player_top_history, seit 21.10.) steigen
+ * Welche Blockarten wo abgebaut (bzw. platziert) wurden: Die Top 10 „abgebaut“ / „platziert“ jedes Spielers (player_top_history, seit 21.10.) steigen
  * je Blockart; der Zuwachs wird wie oben auf die Positionen kurz davor verteilt. Nur Blockarten in den Top 10 des
  * Spielers; rückt eine neu hinein, zählt nur der Teil über dem bisherigen Letzten der Liste.
  */
 async function topBlocks(
   db: Awaited<ReturnType<typeof getDb>>,
+  list: "blocksBroken" | "blocksPlaced",
+  blocks: string[],
+  blockIdx: Map<string, number>,
   tracks: Map<string, Track>,
   lower: (a: number[], v: number) => number,
   t: Uint32Array,
@@ -159,17 +173,11 @@ async function topBlocks(
   z: Int32Array,
   dim: Uint8Array,
 ) {
-  const [rows, names] = await Promise.all([
-    db.query<{ player: string; at: number; bb: Record<string, number> | null; anchor: boolean }>(
-      `SELECT player, extract(epoch FROM at)::int AS at, tops->'blocksBroken' AS bb, anchor FROM player_top_history
-        WHERE anchor OR tops ? 'blocksBroken' ORDER BY player, at`,
-    ),
-    db.query<{ k: string; n: string }>(
-      `SELECT DISTINCT e->>'key' AS k, e->>'name' AS n FROM players, jsonb_each(detail->'tops') l, jsonb_array_elements(l.value) e WHERE l.key = 'blocksBroken'`,
-    ),
-  ]);
-  const blocks: string[] = [];
-  const blockIdx = new Map<string, number>();
+  const rows = await db.query<{ player: string; at: number; bb: Record<string, number> | null; anchor: boolean }>(
+    `SELECT player, extract(epoch FROM at)::int AS at, tops->$1 AS bb, anchor FROM player_top_history
+      WHERE anchor OR tops ? $1 ORDER BY player, at`,
+    [list],
+  );
   const acc = new Map<string, Map<number, number>>();
   let player = "", prevAt = 0;
   let cur = null as Record<string, number> | null;
@@ -185,7 +193,8 @@ async function topBlocks(
         for (const [b, n] of Object.entries(r.bb)) {
           const d = n - (cur[b] ?? floor);
           if (d <= 0) continue;
-          const only = dimOnly(b);
+          // platzieren kann man alles überall
+          const only = list === "blocksBroken" ? dimOnly(b) : null;
           const pos: number[] = [];
           for (let j = lo; j < hi; j++) if (only === null || dim[tr.i[j]] === only) pos.push(tr.i[j]);
           if (!pos.length) continue;
@@ -206,8 +215,7 @@ async function topBlocks(
     const [dm, mx, mz] = key.split(",").map(Number);
     for (const [bi, v] of m) if (v >= MIN_BLOCKS) mineBlocks.push(dm, mx, mz, bi, Math.round(v));
   }
-  const blockNames = Object.fromEntries(names.rows.filter((r) => blockIdx.has(r.k)).map((r) => [r.k, r.n]));
-  return { blocks, blockNames, mineBlocks };
+  return mineBlocks;
 }
 
 /** Ein angeklicktes Feld der Ebene „Baustellen“ der Weltkarte (Route /weltkarte/feld) */
@@ -224,6 +232,8 @@ export interface CellDetail {
   days: [string, number, number][];
   /** Blockarten im umgebenden Gebiet (MINE × MINE Blöcke, aus den Top 10): [Schlüssel, Name, abgebaut] */
   blocks: [string, string, number][];
+  /** dasselbe für platzierte Blöcke */
+  placedBlocks: [string, string, number][];
   /** Aufenthalte im Feld laut Weltkarte (Stream-Stellen): [Spieler, von ms, bis ms], die längsten zuerst */
   visits: [string, number, number][];
 }
@@ -254,10 +264,13 @@ export async function getCellDetail(dim: number, cx: number, cz: number, from: n
     d[0] += p;
     d[1] += b;
   }
-  const mx = Math.floor((cx * CELL) / MINE), mz = Math.floor((cz * CELL) / MINE), mb = data.mineBlocks;
-  const blocks: [string, string, number][] = [];
-  for (let i = 0; i < mb.length; i += 5)
-    if (mb[i] === dim && mb[i + 1] === mx && mb[i + 2] === mz) blocks.push([data.blocks[mb[i + 3]], data.blockNames[data.blocks[mb[i + 3]]] ?? data.blocks[mb[i + 3]], mb[i + 4]]);
+  const mx = Math.floor((cx * CELL) / MINE), mz = Math.floor((cz * CELL) / MINE);
+  const near = (mb: number[]) => {
+    const out: [string, string, number][] = [];
+    for (let i = 0; i < mb.length; i += 5)
+      if (mb[i] === dim && mb[i + 1] === mx && mb[i + 2] === mz) out.push([data.blocks[mb[i + 3]], data.blockNames[data.blocks[mb[i + 3]]] ?? data.blocks[mb[i + 3]], mb[i + 4]]);
+    return out.sort((a, b) => b[2] - a[2]).slice(0, 10);
+  };
   // Aufenthalte aus den Weltkarten-Punkten (dieselben Punkte wie oben, ±Zeitraum der Ansicht)
   const visits: [string, number, number][] = [];
   const w = await publicWorld();
@@ -300,6 +313,7 @@ export async function getCellDetail(dim: number, cx: number, cz: number, from: n
     yPlaced: placed > 0 ? Math.round(yp / placed) : null,
     who: [...who].map(([pi, [p, b]]) => [data.players[pi], p, b] as [string, number, number]).sort((a, b) => b[1] + b[2] - a[1] - a[2]),
     days: [...days].sort((a, b) => a[0] - b[0]).map(([d, [p, b]]) => [data.days[d], p, b]),
-    blocks: blocks.sort((a, b) => b[2] - a[2]).slice(0, 10),
+    blocks: near(data.mineBlocks),
+    placedBlocks: near(data.placeBlocks),
   };
 }

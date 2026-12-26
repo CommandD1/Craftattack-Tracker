@@ -1,13 +1,13 @@
 import "server-only";
 import { CELL, getBuildSites } from "../preview/buildSites";
-import { MINE, MINE_RATIO, RESOURCE, resourceOf } from "../preview/buildSitesShared";
+import { BUILD_CATS, MINE, MINE_RATIO, RESOURCE, catOf, resourceOf } from "../preview/buildSitesShared";
 
 /**
  * Ebene „Baustellen“ der Weltkarte (/weltkarte?ebene=baustellen, früher eigene Seite /baustellen): aus den Zellen
  * von lib/preview/buildSites.ts je Ansicht zusammengefasst (Tag, Dimension, Zelle), dazu größte Baustellen,
  * Abbaugebiete und Fundorte je Ressource. Wird erst geladen, wenn die Ebene eingeschaltet wird (Route /weltkarte/ebene).
  */
-export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string; kind?: string; days?: number; y?: number; blocks?: [string, string, number][] };
+export type Site = { x: number; z: number; dim: number; placed: number; broken: number; who: [string, number][]; from: string; to: string; kind?: string; days?: number; y?: number; blocks?: [string, string, number][]; cat?: number };
 export interface BuildLayer {
   cell: number;
   days: string[];
@@ -15,12 +15,13 @@ export interface BuildLayer {
   cells: number[];
   /** größte Baustellen (meiste gebaut, Höhe beim Bauen) */
   sites: Site[];
-  /** meiste abgebaut je Fläche (Höhe beim Abbau) */
-  dug: Site[];
   mines: Site[];
   sources: Site[];
-  /** Ressource je Gebiet „dim,mx,mz“ (Index in RESOURCE) */
-  kinds: Record<string, number>;
+  /**
+   * Anteile der Kategorien (BUILD_CATS) je Gebiet „dim,mx,mz“ (MINE Blöcke) aus den Top 10: Paare [Kategorie, Anteil
+   * in Promille], gebaut und abgebaut je für sich 1000. Fehlt eine Seite, ist ihre Art unbekannt.
+   */
+  cats: Record<string, number[]>;
   /** gebaut / abgebaut mit Ort über alle (gewählten) Spieler */
   sum: [number, number];
 }
@@ -110,30 +111,29 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
       to: data.days[a.d1],
       y: Math.round(a.yp / a.placed),
     }));
-  const dugAll: Site[] = [...area.values()]
-    .filter((a) => a.broken > 0)
-    .sort((x, y) => y.broken - x.broken)
-    .slice(0, SITES * 3)
-    .map((a) => ({
-      x: Math.round(a.bx / a.broken),
-      z: Math.round(a.bz / a.broken),
-      dim: a.dim,
-      placed: Math.round(a.placed),
-      broken: Math.round(a.broken),
-      who: [...a.whoB].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([pi, v]) => [data.players[pi], Math.round(v)] as [string, number]),
-      from: data.days[a.b0],
-      to: data.days[a.b1],
-      y: Math.round(a.yb / a.broken),
-    }));
-  const dug = [0, 1, 2].flatMap((dm) => dugAll.filter((s) => s.dim === dm).slice(0, SITES));
   // je Dimension höchstens SITES
   const shownSites = [0, 1, 2].flatMap((dm) => sites.filter((s) => s.dim === dm).slice(0, SITES));
   // Blockarten je Gebiet (aus den Top 10) und daraus die Art der Ressource
-  const areaBlocks = new Map<string, [string, number][]>();
-  for (let i = 0; i < data.mineBlocks.length; i += 5) {
-    const mb = data.mineBlocks, key = `${mb[i]},${mb[i + 1]},${mb[i + 2]}`;
-    (areaBlocks.get(key) ?? areaBlocks.set(key, []).get(key)!).push([data.blocks[mb[i + 3]], mb[i + 4]]);
-  }
+  const byArea = (mb: number[]) => {
+    const m = new Map<string, [string, number][]>();
+    for (let i = 0; i < mb.length; i += 5) {
+      const key = `${mb[i]},${mb[i + 1]},${mb[i + 2]}`;
+      (m.get(key) ?? m.set(key, []).get(key)!).push([data.blocks[mb[i + 3]], mb[i + 4]]);
+    }
+    return m;
+  };
+  const areaBlocks = byArea(data.mineBlocks), areaPlaced = byArea(data.placeBlocks);
+  // Kategorien je Gebiet: nur wenn genug Blöcke bekannt sind (Top 10 erst seit 21.10., sonst „Art unbekannt“)
+  const cats: Record<string, number[]> = {};
+  for (const [side, src] of [["p", areaPlaced], ["b", areaBlocks]] as const)
+    for (const [key, bl] of src) {
+      const known = bl.reduce((a, [, n]) => a + n, 0), m = mine.get(key);
+      if (!m || known < KNOWN_MIN || known < (side === "p" ? m.placed : m.broken) * KNOWN_SHARE) continue;
+      const sum = new Map<number, number>();
+      for (const [b, n] of bl) sum.set(catOf(side, b), (sum.get(catOf(side, b)) ?? 0) + n);
+      const out = (cats[key] ??= []);
+      for (const [ci, n] of sum) if (n * 1000 >= known) out.push(ci, Math.round((n / known) * 1000));
+    }
   const kinds: Record<string, number> = {};
   for (const [key, bl] of areaBlocks) {
     bl.sort((a, b) => b[1] - a[1]);
@@ -206,6 +206,7 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
             from: data.days[dayList[0] ?? 0],
             to: data.days[dayList.at(-1) ?? 0],
             kind: r.label,
+            cat: BUILD_CATS.findIndex((c) => c.key === `b-${r.key}`),
             y: at ? Math.round(m.yb / m.broken) : undefined,
             blocks: bl.slice(0, 4).map(([k, v]) => [k, data.blockNames[k] ?? k, v] as [string, string, number]),
           };
@@ -213,5 +214,5 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
     ),
   );
   const sum = [...perPlayer.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]) as [number, number];
-  return { cell: CELL, days: data.days, cells, sites: shownSites, dug, mines, sources, kinds, sum };
+  return { cell: CELL, days: data.days, cells, sites: shownSites, mines, sources, cats, sum };
 }

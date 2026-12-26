@@ -1,4 +1,4 @@
-import { MINE, MINE_RATIO, RESOURCE } from "@/lib/preview/buildSitesShared";
+import { BUILD_CATS, CAT_UNKNOWN, MINE } from "@/lib/preview/buildSitesShared";
 import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
 import type { View } from "./worldDraw";
@@ -9,9 +9,6 @@ import type { View } from "./worldDraw";
  */
 export type LayerKey = "gebiete" | "baustellen";
 export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen"];
-export type BuildWhat = "p" | "b" | "m";
-/** „Nur Abbau“: je Feld mindestens so viel abgebaut */
-const MINE_MIN = 150;
 
 /* ---------- Gebiete ---------- */
 
@@ -132,62 +129,79 @@ export function territoryAt(d: TerritoryData, owner: Map<string, string>, x: num
 
 /* ---------- Baustellen ---------- */
 
-/** Zellen der Ansicht: „cx,cz“ → Wert (gebaut, abgebaut oder bei „Nur Abbau“ abgebaut, wo kaum gebaut wurde); Tage als Index in `b.days` */
-export function buildCells(b: BuildLayer, dim: number, what: BuildWhat, d0: number, d1: number): Map<string, number> {
-  const m = new Map<string, [number, number]>();
+/** Eine Zelle der Ansicht: gebaut/abgebaut, mittlere Höhe beim Bauen/Abbau, Blöcke je Kategorie (Index in BUILD_CATS) */
+export type BuildCell = { p: number; b: number; yp: number | null; yb: number | null; v: number[] };
+/** Zellen der Ansicht „cx,cz“; Tage als Index in `b.days`. Gebaut und abgebaut werden nach den Anteilen der Blockarten im Gebiet (MINE) auf die Kategorien verteilt. */
+export function buildCells(b: BuildLayer, dim: number, d0: number, d1: number): Map<string, BuildCell> {
+  const m = new Map<string, [number, number, number, number]>();
   const c = b.cells;
   for (let i = 0; i < c.length; i += 8) {
     if (c[i + 1] !== dim || c[i] < d0 || c[i] > d1) continue;
     const key = `${c[i + 2]},${c[i + 3]}`;
-    const e = m.get(key) ?? m.set(key, [0, 0]).get(key)!;
+    const e = m.get(key) ?? m.set(key, [0, 0, 0, 0]).get(key)!;
     e[0] += c[i + 4];
     e[1] += c[i + 5];
+    e[2] += c[i + 4] * c[i + 6];
+    e[3] += c[i + 5] * c[i + 7];
   }
-  const out = new Map<string, number>();
-  for (const [key, [p, br]] of m) {
-    const val = what === "p" ? p : what === "b" ? br : br >= MINE_MIN && p <= br * MINE_RATIO ? br : 0;
-    if (val) out.set(key, val);
+  const out = new Map<string, BuildCell>();
+  for (const [key, [p, br, yp, yb]] of m) {
+    if (!p && !br) continue;
+    const [cx, cz] = key.split(",").map(Number);
+    const share = b.cats[`${dim},${Math.floor((cx * b.cell) / MINE)},${Math.floor((cz * b.cell) / MINE)}`] ?? [];
+    const v = new Array<number>(BUILD_CATS.length).fill(0);
+    for (const [side, n] of [["p", p], ["b", br]] as const) {
+      if (!n) continue;
+      let got = 0;
+      for (let j = 0; j < share.length; j += 2)
+        if (BUILD_CATS[share[j]].side === side) {
+          v[share[j]] += (n * share[j + 1]) / 1000;
+          got += share[j + 1];
+        }
+      // Rest (kleine Blockarten unter 1 ‰) oder gar nichts bekannt
+      if (got < 1000) v[got ? catOther(side) : CAT_UNKNOWN[side]] += (n * (1000 - got)) / 1000;
+    }
+    out.set(key, { p, b: br, yp: p ? Math.round(yp / p) : null, yb: br ? Math.round(yb / br) : null, v });
   }
   return out;
 }
-/** Mittlere Höhe je Zelle der Ansicht (beim Bauen bzw. beim Abbau), für den Tooltip */
-export function buildHeights(b: BuildLayer, dim: number, what: BuildWhat, d0: number, d1: number): Map<string, number> {
-  const m = new Map<string, [number, number]>();
-  const c = b.cells, k = what === "p" ? 4 : 5;
-  for (let i = 0; i < c.length; i += 8) {
-    if (c[i + 1] !== dim || c[i] < d0 || c[i] > d1 || !c[i + k]) continue;
-    const key = `${c[i + 2]},${c[i + 3]}`;
-    const e = m.get(key) ?? m.set(key, [0, 0]).get(key)!;
-    e[0] += c[i + k] * c[i + k + 2];
-    e[1] += c[i + k];
+const catOther = (side: "p" | "b") => BUILD_CATS.findIndex((c) => c.key === `${side}-sonst`);
+const RGB = BUILD_CATS.map((c) => [1, 3, 5].map((i) => parseInt(c.color.slice(i, i + 2), 16)));
+/** Wert (Blöcke der eingeschalteten Kategorien) und Mischfarbe je Zelle */
+export function shownCells(cells: Map<string, BuildCell>, off: ReadonlySet<number>): Map<string, { val: number; rgb: number[] }> {
+  const out = new Map<string, { val: number; rgb: number[] }>();
+  for (const [key, cell] of cells) {
+    let val = 0;
+    const rgb = [0, 0, 0];
+    cell.v.forEach((n, ci) => {
+      if (!n || off.has(ci)) return;
+      val += n;
+      for (let j = 0; j < 3; j++) rgb[j] += RGB[ci][j] * n;
+    });
+    if (val >= 0.5) out.set(key, { val, rgb: rgb.map((x) => Math.round(x / val)) });
   }
-  return new Map([...m].map(([key, [s, n]]) => [key, Math.round(s / n)]));
+  return out;
 }
-export const kindAt = (b: BuildLayer, dim: number, cx: number, cz: number) => b.kinds[`${dim},${Math.floor((cx * b.cell) / MINE)},${Math.floor((cz * b.cell) / MINE)}`] as number | undefined;
 
-/** Zellen einfärben: gebaut gelb, abgebaut blau, „Nur Abbau“ nach Ressource (unbekannt grau); `top` = Wert für volle Farbe */
+/** Zellen einfärben: Mischfarbe der Kategorien, deckender je mehr Blöcke; `top` = Wert für volle Farbe */
 export function drawBuild(
   g: CanvasRenderingContext2D,
   b: BuildLayer,
-  cells: Map<string, number>,
+  cells: Map<string, { val: number; rgb: number[] }>,
   v: View,
   w: number,
   h: number,
-  o: { what: BuildWhat; dim: number; top: number; hover: { x: number; z: number } | null; pick: { x: number; z: number } | null },
+  o: { top: number; hover: { x: number; z: number } | null; pick: { x: number; z: number } | null },
 ) {
   const fade = v.k >= 1 ? 0.55 : v.k >= 0.4 ? 0.8 : 1;
-  const s = Math.max(1.5, b.cell * v.k), hue = o.what === "p" ? 38 : 190, ref = Math.log1p(o.top);
+  const s = Math.max(1.5, b.cell * v.k), ref = Math.log1p(o.top);
   const X = (cx: number) => (cx * b.cell - v.x) * v.k + w / 2, Z = (cz: number) => (cz * b.cell - v.z) * v.k + h / 2;
-  for (const [key, val] of cells) {
+  for (const [key, { val, rgb }] of cells) {
     const [cx, cz] = key.split(",").map(Number);
     const px = X(cx), pz = Z(cz);
     if (px + s < 0 || pz + s < 0 || px > w || pz > h) continue;
     const f = Math.min(1, Math.log1p(val) / ref);
-    const rk = o.what === "m" ? kindAt(b, o.dim, cx, cz) : undefined;
-    g.fillStyle =
-      o.what === "m"
-        ? `hsl(${rk === undefined ? 0 : RESOURCE[rk].hue} ${rk === undefined ? 0 : 85}% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`
-        : `hsl(${hue} 95% ${35 + f * 35}% / ${(0.3 + f * 0.6) * fade})`;
+    g.fillStyle = `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]} / ${(0.3 + f * 0.65) * fade})`;
     g.fillRect(px, pz, s, s);
   }
   for (const [c, col, lw] of [[o.pick, "#ffd23f", 3], [o.hover, "#fff", 2]] as const) {
