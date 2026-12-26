@@ -7,7 +7,7 @@ import { getAdvancementOverview } from "../players/playerAdvancements";
 import { loadChatIndex } from "../chat/ingameChat";
 import { CAUSES, getDeaths } from "../stats/deaths";
 import { boardValue, num } from "../ui/format";
-import { loadVoicePairs } from "../voice/voiceSummary";
+import { loadVoicePairs, loadVoiceSummary } from "../voice/voiceSummary";
 import { getWorldTravel } from "../world/worldTravel";
 import { getYoutubePage } from "../youtube/youtubePage";
 import { getPrefixHistory } from "../players/prefixHistory";
@@ -531,16 +531,12 @@ async function build(players: Record<string, PlayerState>): Promise<QuizQ[]> {
   }
 
   // ---------- Voicechat
-  const vp = await loadVoicePairs().catch(() => null);
+  const [vp, vs] = await Promise.all([loadVoicePairs().catch(() => null), loadVoiceSummary().catch(() => null)]);
   if (vp) {
     const per = new Map<string, [string, number][]>();
-    const total = new Map<string, number>();
-    for (const [a, b, s] of vp.pairs) {
-      for (const [x, y] of [[a, b], [b, a]] as const) {
-        (per.get(x) ?? per.set(x, []).get(x)!).push([y, s]);
-        total.set(x, (total.get(x) ?? 0) + s);
-      }
-    }
+    for (const [a, b, s] of vp.pairs) for (const [x, y] of [[a, b], [b, a]] as const) (per.get(x) ?? per.set(x, []).get(x)!).push([y, s]);
+    // Sekunden mit mindestens einem anderen in der Gruppe (voice-summary.json), nicht die Summe über die Partner
+    const total = new Map<string, number>((vs?.players ?? []).filter((p) => p.hours > 0).map((p) => [p.id, p.hours * 3600]));
     numQ("voice", "voice", (n) => `Wie viele Stunden war ${n} mit anderen im Voicechat?`, [...total].map(([id, v]) => [id, v / 3600]), (v) => `${num(v)} h`, 2, () => "/voicechat");
     topQ("voice-meiste", "voice", "Wer war am längsten mit anderen im Voicechat?", [...total], (v) => `${num(Math.round(v / 3600))} h`, "/voicechat");
     for (const [pid, list] of sample([...per].filter(([id, l]) => P(id) && l.length >= 4), 5)) {

@@ -10,7 +10,7 @@ import { getNetworkSummary } from "../community/networkSummary";
 import { DEFAULT_WEIGHTS, weigh } from "../community/connectionWeights";
 import { loadChatIndex } from "../chat/ingameChat";
 import { CAUSES, getDeaths } from "../stats/deaths";
-import { loadVoicePairs } from "../voice/voiceSummary";
+import { loadVoicePairs, loadVoiceSummary } from "../voice/voiceSummary";
 import { getWorldTravel } from "../world/worldTravel";
 import { loadWorldTiles } from "../world/worldTiles";
 import { getYoutubePage } from "../youtube/youtubePage";
@@ -144,7 +144,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   ];
   for (const [k, q, unit] of shuffle(EXTRA).slice(0, 2)) guess(`extra-${k}`, q, extra[k], unit, `/spieler/${id}`);
 
-  const [sessions, deaths, adv, net, vp, wt, chat, yt, board, tiles] = await Promise.all([
+  const [sessions, deaths, adv, net, vp, wt, chat, yt, board, tiles, vs] = await Promise.all([
     getAllSessions().catch(() => []),
     getDeaths().catch(() => []),
     getAdvancementOverview(players).catch(() => null),
@@ -155,6 +155,7 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
     getYoutubePage().catch(() => null),
     getAdvancementBoard(id, players).catch(() => null),
     loadWorldTiles().catch(() => null),
+    loadVoiceSummary().catch(() => null),
   ]);
   /** Eigene Zahlen für „mehr oder weniger“ und Zuordnen: [Bezeichnung, Wert, Einheit] */
   const own: [string, number, string, string][] = [];
@@ -260,7 +261,9 @@ export async function buildPlayerQuiz(id: string, players: Record<string, Player
   if (vp) {
     const list: [string, number][] = [];
     for (const [a, b, sec] of vp.pairs) if (a === id || b === id) list.push([a === id ? b : a, sec]);
-    guess("voice", "Wie viele Stunden warst du mit anderen im Voicechat?", list.reduce((t, [, sec]) => t + sec, 0) / 3600, "Stunden", "/voicechat");
+    // Zeit mit mindestens einem anderen in der Gruppe (nicht die Summe über die Partner: eine Stunde zu zehnt wären sonst zehn)
+    const mine = vs?.players.find((p) => p.id === id)?.hours;
+    if (mine) guess("voice", "Wie viele Stunden warst du mit anderen im Voicechat?", mine, "Stunden", "/voicechat");
     top("voice-mit", "Mit wem warst du am längsten im Voicechat?", list, (v) => `${num(hours(v))} h`, "/voicechat");
   }
 
