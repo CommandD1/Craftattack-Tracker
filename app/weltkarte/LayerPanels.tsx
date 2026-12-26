@@ -173,7 +173,7 @@ export function CatIcon({ ci, size = 18, extra }: { ci: number; size?: number; e
   return (
     <span className="bs-cat" style={{ "--c": c.color } as CSSProperties} title={label} aria-label={label} role="img">
       {c.icons?.length ? c.icons.map((k) => <McIcon key={k} k={k} name={label} size={size} />) : <span className="bs-cat__q" style={{ width: size, height: size }}>?</span>}
-      {c.side === "p" ? <Hammer size={11} aria-hidden className="bs-cat__side" /> : <Pickaxe size={11} aria-hidden className="bs-cat__side" />}
+      {c.side === "p" ? <Hammer size={11} aria-hidden className="bs-cat__side bs-side-p" /> : <Pickaxe size={11} aria-hidden className="bs-cat__side bs-side-b" />}
     </span>
   );
 }

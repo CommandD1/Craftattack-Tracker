@@ -115,3 +115,8 @@
 .wm-picklinks a { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px }
 .bs-sites .wm-heads img { display: block }
 .bs-legend { gap: 0.4rem 0.7rem }
+/* Gebaut/abgebaut auch an der Farbe unterscheidbar (Hammer und Spitzhacke sehen klein ähnlich aus) */
+.wm svg[aria-label="gebaut"], .bs-side-p, .bs-catpick svg[aria-label="Gebaut"] { color: hsl(32 95% 45%) }
+.wm svg[aria-label="abgebaut"], .bs-side-b, .bs-catpick svg[aria-label="Abgebaut"] { color: hsl(195 95% 36%) }
+.bs-legend { gap: 0.5rem 1.1rem }
+.wm-area .bs-cell__who { grid-template-columns: auto minmax(80px, 420px) auto }
