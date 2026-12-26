@@ -423,7 +423,7 @@
 /* Items hinter einem Zähler-Ereignis (lib/events/eventItems.ts) */
 .tile__items { display: inline-flex; align-items: center; gap: 6px }
 .tile__item { display: inline-flex; align-items: center; gap: 3px; font-weight: 700 }
-.tile__pic { width: 20px; height: 20px; image-rendering: pixelated; flex: none }
+.tile__pic { width: 20px; height: 20px; flex: none }
 .tile__pic--txt { display: inline-grid; place-items: center; font-size: 0.6rem; background: var(--paper); box-shadow: var(--outline) }
 .tile__items--hint { gap: 2px; opacity: 0.85 }
 .tile__items--hint .tile__pic { width: 16px; height: 16px }

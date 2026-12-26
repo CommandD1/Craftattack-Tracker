@@ -50,7 +50,7 @@
 .bs-legend button { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; padding: 2px 0; font: inherit; color: var(--ink); cursor: pointer }
 .bs-legend button[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through }
 .bs-cat { display: inline-flex; align-items: center; gap: 1px; position: relative; padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--c) }
-.bs-cat img { image-rendering: pixelated }
+.bs-cat img { display: block }
 .bs-cat__side { position: absolute; right: -6px; top: -5px; padding: 1px; background: var(--white); border-radius: 50%; color: var(--ink) }
 .bs-cat__q { display: inline-grid; place-items: center; font-weight: 700; font-size: 0.8em; background: color-mix(in srgb, var(--ink) 12%, transparent) }
 .bs-struck .bs-cat { opacity: 0.45; filter: grayscale(1) }
@@ -123,6 +123,19 @@
 /* Dimensionen: Block mittig und in voller Farbe, die gewählte mit kräftigem Rahmen statt Graufilter der anderen */
 .wm-ov.gb__seg button { display: inline-grid; place-items: center; padding: 0 }
 .wm-ov--dim.gb__seg button { min-width: 42px; min-height: 42px; background: var(--white) }
-.wm-ov--dim button img { display: block; margin: auto; image-rendering: pixelated }
+.wm-ov--dim button img { display: block; margin: auto }
 .wm-ov--dim.gb__seg button[aria-pressed="true"] { background: var(--gold); box-shadow: inset 0 0 0 3px var(--ink) }
 .wm-ov--full button { min-width: 42px; min-height: 42px }
+
+/* Einheitlich mit dem Rest der Seite: Pixelrahmen (--outline), Schatten (--drop), Anheben beim Hover, Display-Schrift für Überschriften */
+.bs-cell { border: 0; box-shadow: var(--outline), var(--drop); margin: 12px calc(var(--px) * 2) 12px var(--px); padding: 14px 16px; gap: 10px }
+.bs-cell__head b { font-family: var(--font-display); letter-spacing: 0.02em }
+.bs-sites ol { padding: var(--px) calc(var(--px) * 2) calc(var(--px) * 2) var(--px) }
+.bs-sites button, .wm-wps button, .wm-wps__link, .bs-cell__vods a { border: 0; box-shadow: var(--outline); margin: var(--px); transition: transform 0.1s }
+.wm-wps button { border-left: 6px solid var(--c, transparent) }
+@media (hover: hover) {
+  .bs-sites button:hover, .wm-wps button:hover, .wm-wps__link:hover, .bs-cell__vods a:hover { transform: translate(-2px, -2px); box-shadow: var(--outline), var(--drop) }
+}
+.bs-sites button[aria-pressed="true"], .wm-wps button[aria-pressed="true"] { box-shadow: var(--outline), var(--drop) }
+.wm-wps__h { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.03em }
+.wm-ov.gb__seg { box-shadow: var(--outline), var(--drop) }
