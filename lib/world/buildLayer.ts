@@ -11,9 +11,12 @@ export type Site = { x: number; z: number; dim: number; placed: number; broken: 
 export interface BuildLayer {
   cell: number;
   days: string[];
-  /** je Eintrag 6 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, gebaut, abgebaut */
+  /** je Eintrag 8 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, gebaut, abgebaut, mittlere Höhe beim Bauen, beim Abbau */
   cells: number[];
+  /** größte Baustellen (meiste gebaut, Höhe beim Bauen) */
   sites: Site[];
+  /** meiste abgebaut je Fläche (Höhe beim Abbau) */
+  dug: Site[];
   mines: Site[];
   sources: Site[];
   /** Ressource je Gebiet „dim,mx,mz“ (Index in RESOURCE) */
@@ -47,25 +50,34 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
   const want = sel.length ? new Set(sel.map((id) => data.players.indexOf(id))) : null;
 
   // Über die Spieler zusammenfassen: [Tag, Dimension, Zelle x, Zelle z, gebaut, abgebaut]
-  const agg = new Map<string, [number, number, number, number, number, number]>();
+  // dazu Summen Höhe × gebaut und Höhe × abgebaut
+  const agg = new Map<string, [number, number, number, number, number, number, number, number]>();
   // Baustellen: Fläche je Dimension über die ganze Staffel, mit Spielern und Tagen
-  const area = new Map<string, { dim: number; ax: number; az: number; placed: number; broken: number; who: Map<number, number>; d0: number; d1: number; sx: number; sz: number; w: number }>();
+  const area = new Map<string, { dim: number; ax: number; az: number; placed: number; broken: number; who: Map<number, number>; whoB: Map<number, number>; d0: number; d1: number; b0: number; b1: number; sx: number; sz: number; w: number; bx: number; bz: number; yp: number; yb: number }>();
   const perPlayer = new Map<number, [number, number]>();
   const c = data.cells;
   const mine = new Map<string, { key: string; dim: number; placed: number; broken: number; yb: number; days: Map<number, number>; who: Map<number, number>; sx: number; sz: number }>();
-  for (let i = 0; i < c.length; i += 8) {
-    const [d, dm, cx, cz, pi, p, b, y] = [c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5], c[i + 6], c[i + 7]];
+  for (let i = 0; i < c.length; i += 9) {
+    const [d, dm, cx, cz, pi, p, b, y, yP] = [c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5], c[i + 6], c[i + 7], c[i + 8]];
     if (want && !want.has(pi)) continue;
     const k = `${d},${dm},${cx},${cz}`;
-    const e = agg.get(k) ?? agg.set(k, [d, dm, cx, cz, 0, 0]).get(k)!;
+    const e = agg.get(k) ?? agg.set(k, [d, dm, cx, cz, 0, 0, 0, 0]).get(k)!;
     e[4] += p;
     e[5] += b;
+    e[6] += yP * p;
+    e[7] += y * b;
     const ax = Math.floor((cx * CELL) / SITE), az = Math.floor((cz * CELL) / SITE), ak = `${dm},${ax},${az}`;
-    const a = area.get(ak) ?? area.set(ak, { dim: dm, ax, az, placed: 0, broken: 0, who: new Map(), d0: d, d1: d, sx: 0, sz: 0, w: 0 }).get(ak)!;
+    const a = area.get(ak) ?? area.set(ak, { dim: dm, ax, az, placed: 0, broken: 0, who: new Map(), whoB: new Map(), d0: d, d1: d, b0: d, b1: d, sx: 0, sz: 0, w: 0, bx: 0, bz: 0, yp: 0, yb: 0 }).get(ak)!;
     a.placed += p;
     a.broken += b;
+    a.yp += yP * p;
+    a.yb += y * b;
     a.who.set(pi, (a.who.get(pi) ?? 0) + p + b / 10);
+    if (b) a.whoB.set(pi, (a.whoB.get(pi) ?? 0) + b);
     if (p) [a.d0, a.d1] = [Math.min(a.d0, d), Math.max(a.d1, d)];
+    if (b) [a.b0, a.b1] = [Math.min(a.b0, d), Math.max(a.b1, d)];
+    a.bx += (cx * CELL + CELL / 2) * b;
+    a.bz += (cz * CELL + CELL / 2) * b;
     a.sx += (cx * CELL + CELL / 2) * (p + 1);
     a.sz += (cz * CELL + CELL / 2) * (p + 1);
     a.w += p + 1;
@@ -82,7 +94,7 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
     pp[0] += p;
     pp[1] += b;
   }
-  const cells = [...agg.values()].flat();
+  const cells = [...agg.values()].flatMap(([d, dm, cx, cz, p, b, yp, yb]) => [d, dm, cx, cz, Math.round(p), Math.round(b), p > 0 ? Math.round(yp / p) : 0, b > 0 ? Math.round(yb / b) : 0]);
   const sites: Site[] = [...area.values()]
     .filter((a) => a.placed > 0)
     .sort((x, y) => y.placed - x.placed)
@@ -96,7 +108,24 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
       who: [...a.who].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([pi, v]) => [data.players[pi], Math.round(v)] as [string, number]),
       from: data.days[a.d0],
       to: data.days[a.d1],
+      y: Math.round(a.yp / a.placed),
     }));
+  const dugAll: Site[] = [...area.values()]
+    .filter((a) => a.broken > 0)
+    .sort((x, y) => y.broken - x.broken)
+    .slice(0, SITES * 3)
+    .map((a) => ({
+      x: Math.round(a.bx / a.broken),
+      z: Math.round(a.bz / a.broken),
+      dim: a.dim,
+      placed: Math.round(a.placed),
+      broken: Math.round(a.broken),
+      who: [...a.whoB].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([pi, v]) => [data.players[pi], Math.round(v)] as [string, number]),
+      from: data.days[a.b0],
+      to: data.days[a.b1],
+      y: Math.round(a.yb / a.broken),
+    }));
+  const dug = [0, 1, 2].flatMap((dm) => dugAll.filter((s) => s.dim === dm).slice(0, SITES));
   // je Dimension höchstens SITES
   const shownSites = [0, 1, 2].flatMap((dm) => sites.filter((s) => s.dim === dm).slice(0, SITES));
   // Blockarten je Gebiet (aus den Top 10) und daraus die Art der Ressource
@@ -184,5 +213,5 @@ export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | nul
     ),
   );
   const sum = [...perPlayer.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]) as [number, number];
-  return { cell: CELL, days: data.days, cells, sites: shownSites, mines, sources, kinds, sum };
+  return { cell: CELL, days: data.days, cells, sites: shownSites, dug, mines, sources, kinds, sum };
 }

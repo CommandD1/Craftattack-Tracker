@@ -1,5 +1,6 @@
 "use client";
 
+import type { BuildWhat } from "./layers";
 import type { CSSProperties } from "react";
 import { Play } from "lucide-react";
 import { momentHrefAt } from "@/lib/media/momentHref";
@@ -14,7 +15,7 @@ import type { Site } from "@/lib/world/buildLayer";
 const timeFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 
-export function SiteLists({ lists, names, onPick }: { lists: [string, Site[]][]; names: Record<string, string>; onPick: (s: Site) => void }) {
+export function SiteLists({ what, lists, names, onPick }: { what: BuildWhat; lists: [string, Site[]][]; names: Record<string, string>; onPick: (s: Site) => void }) {
   return (
     <>
       {lists.map(([title, items]) => (
@@ -27,6 +28,10 @@ export function SiteLists({ lists, names, onPick }: { lists: [string, Site[]][];
                   {s.kind ? (
                     <span>
                       <b>{s.kind}</b> · {num(s.broken)} abgebaut · {num(s.placed)} gebaut
+                    </span>
+                  ) : what === "b" ? (
+                    <span>
+                      <b>{num(s.broken)}</b> abgebaut · {num(s.placed)} gebaut
                     </span>
                   ) : (
                     <span>
@@ -44,7 +49,7 @@ export function SiteLists({ lists, names, onPick }: { lists: [string, Site[]][];
                   )}
                   <span className="bs-sites__who">{s.who.map(([id]) => names[id] ?? id).join(", ")}</span>
                   <span className="bs-sites__when">
-                    x {s.x}, z {s.z}{s.y !== undefined ? `, Höhe ${s.y}` : ""}{s.days ? ` · an ${s.days} ${s.days === 1 ? "Tag" : "Tagen"}` : ""} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
+                    x {s.x}, z {s.z}{s.y !== undefined ? `, Höhe ${s.y}${s.kind || what !== "p" ? " beim Abbau" : " beim Bauen"}` : ""}{s.days ? ` · an ${s.days} ${s.days === 1 ? "Tag" : "Tagen"}` : ""} · {s.from === s.to ? dayLabel(s.from) : `${dayLabel(s.from)}–${dayLabel(s.to)}`}
                   </span>
                 </button>
               </li>
@@ -70,7 +75,7 @@ export function ResourceLegend({ kinds }: { kinds: number[] }) {
 }
 
 /** Einzelheiten zum angeklickten Feld */
-export function CellPanel({ cell, x, z, dim, span, d, names, onClose }: { cell: number; x: number; z: number; dim: string; span: string; d: CellDetail | null | undefined; names: Record<string, string>; onClose: () => void }) {
+export function CellPanel({ what, cell, x, z, dim, span, d, names, onClose }: { what: BuildWhat; cell: number; x: number; z: number; dim: string; span: string; d: CellDetail | null | undefined; names: Record<string, string>; onClose: () => void }) {
   const max = d ? Math.max(1, ...d.who.map(([, p, b]) => p + b)) : 1;
   const dmax = d ? Math.max(1, ...d.days.map(([, p, b]) => Math.max(p, b))) : 1;
   return (
@@ -89,9 +94,15 @@ export function CellPanel({ cell, x, z, dim, span, d, names, onClose }: { cell: 
       ) : (
         <>
           <p className="bs-cell__figs">
-            <span><i className="is-p" />{num(d.placed)} gebaut</span>
-            <span><i className="is-b" />{num(d.broken)} abgebaut</span>
-            {d.y !== null && <span title="mittlere Höhe beim Abbau">Höhe {d.y}</span>}
+            {(what === "p" ? (["p", "b"] as const) : (["b", "p"] as const)).map((k) => (
+              <span key={k} className={k === (what === "p" ? "p" : "b") ? "is-main" : undefined}>
+                <i className={`is-${k}`} />
+                {num(k === "p" ? d.placed : d.broken)} {k === "p" ? "gebaut" : "abgebaut"}
+                {(k === "p" ? d.yPlaced : d.y) !== null && (
+                  <small title={`mittlere Höhe beim ${k === "p" ? "Bauen" : "Abbau"}`}> · Y {k === "p" ? d.yPlaced : d.y}</small>
+                )}
+              </span>
+            ))}
             {d.days.length > 0 && <span>an {d.days.length} {d.days.length === 1 ? "Tag" : "Tagen"}</span>}
           </p>
           <ul className="bs-cell__who">
@@ -130,7 +141,7 @@ export function CellPanel({ cell, x, z, dim, span, d, names, onClose }: { cell: 
               ))}
             </ul>
           )}
-          {d.blocks.length > 0 && (
+          {what !== "p" && d.blocks.length > 0 && (
             <p className="bs-sites__blocks" title={`Abgebaute Blockarten im Gebiet ${MINE} × ${MINE} (aus den Top 10 der Spieler, ganze Staffel)`}>
               {d.blocks.map(([k, n, c]) => (
                 <span key={k} title={`${n}: ${num(c)}`}>

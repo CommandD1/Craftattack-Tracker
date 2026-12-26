@@ -18,7 +18,7 @@ import { RESOURCE } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
-import { type BuildWhat, type ClaimImage, type LayerKey, buildCells, claimImage, drawBuild, drawTerritory, kindAt, territoryAt } from "./layers";
+import { type BuildWhat, type ClaimImage, type LayerKey, buildCells, buildHeights, claimImage, drawBuild, drawTerritory, kindAt, territoryAt } from "./layers";
 import { CellPanel, ResourceLegend, SiteLists } from "./LayerPanels";
 
 /**
@@ -158,6 +158,7 @@ export function WorldMap({
     return [a, z];
   }, [build, days, d0, d1]);
   const cells = useMemo(() => (onBuild ? buildCells(build, dim, what, b0, b1) : new Map<string, number>()), [onBuild, build, dim, what, b0, b1]);
+  const heights = useMemo(() => (onBuild ? buildHeights(build, dim, what, b0, b1) : new Map<string, number>()), [onBuild, build, dim, what, b0, b1]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“), für einen einzelnen Tag niedriger
   const top = useMemo(() => {
     if (!onBuild) return 1;
@@ -432,7 +433,7 @@ export function WorldMap({
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
   const nm = (id: string) => names[id] ?? id;
   const layerRead = cellHover && build
-    ? `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1} · ${num(cellHover.v)} ${NOUN[what]}${what === "m" && kindAt(build, dim, cellHover.x, cellHover.z) !== undefined ? ` · ${RESOURCE[kindAt(build, dim, cellHover.x, cellHover.z)!].label}` : ""}`
+    ? `x ${cellHover.x * build.cell}…${cellHover.x * build.cell + build.cell - 1}, z ${cellHover.z * build.cell}…${cellHover.z * build.cell + build.cell - 1} · ${num(cellHover.v)} ${NOUN[what]}${heights.has(`${cellHover.x},${cellHover.z}`) ? ` · Höhe ${heights.get(`${cellHover.x},${cellHover.z}`)}` : ""}${what === "m" && kindAt(build, dim, cellHover.x, cellHover.z) !== undefined ? ` · ${RESOURCE[kindAt(build, dim, cellHover.x, cellHover.z)!].label}` : ""}`
     : hoverClaim
       ? `Geplant: ${hoverClaim.n}${hoverClaim.real.length ? ` · tatsächlich: ${hoverClaim.real.slice(0, 3).map(([id]) => nm(id)).join(", ")}` : " · blieb leer"}`
       : hoverRegion
@@ -450,7 +451,9 @@ export function WorldMap({
   const siteLists: [string, Site[]][] = onBuild
     ? [
         ...(what === "m" && build.sources.some((x) => x.dim === dim) ? [["Fundorte je Ressource", build.sources.filter((x) => x.dim === dim)] as [string, Site[]]] : []),
-        ...((what === "m" ? build.mines : build.sites).some((x) => x.dim === dim) ? [[what === "m" ? "Abbaugebiete" : "Größte Baustellen", (what === "m" ? build.mines : build.sites).filter((x) => x.dim === dim)] as [string, Site[]]] : []),
+        ...((what === "m" ? build.mines : what === "b" ? build.dug : build.sites).some((x) => x.dim === dim)
+          ? [[what === "m" ? "Abbaugebiete" : what === "b" ? "Meiste abgebaut" : "Größte Baustellen", (what === "m" ? build.mines : what === "b" ? build.dug : build.sites).filter((x) => x.dim === dim)] as [string, Site[]]]
+          : []),
       ]
     : [];
   const goToSite = (st: Site) => {
@@ -606,7 +609,7 @@ export function WorldMap({
       </p>
 
       {cellPick && build && (
-        <CellPanel cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
+        <CellPanel what={what} cell={build.cell} x={cellPick.x} z={cellPick.z} dim={DIMS[dim].label} span={spanLabel} d={detail?.key === pickKey ? detail.d : undefined} names={names} onClose={() => setCellPick(null)} />
       )}
       {legend.length > 0 && <ResourceLegend kinds={legend} />}
 
@@ -617,7 +620,7 @@ export function WorldMap({
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
         <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
-      {siteLists.length > 0 && <SiteLists lists={siteLists} names={names} onPick={goToSite} />}
+      {siteLists.length > 0 && <SiteLists what={what} lists={siteLists} names={names} onPick={goToSite} />}
 
     </div>
   );
