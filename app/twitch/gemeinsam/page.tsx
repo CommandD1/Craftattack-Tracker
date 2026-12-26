@@ -139,8 +139,8 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
           Wer mit wem über „Gemeinsam streamen“ live war.{" "}
           <Explain>
             Seit {dayLabel(liveDay)} minutengenau live erfasst. Davor aus Clips geschätzt: nur solange beide live waren; ein Clip mit beiden gilt bis zum nächsten Clip
-            ohne einen von beiden, der Wechsel liegt in der Mitte. Es zählen nur Clips, auf denen gerade jemand auf CraftAttack war. Im Filter „CraftAttack“ zählt auch
-            live nur die Zeit, in der mindestens einer der beiden auf dem Server war; in Tracker-Lücken gilt niemand als online.
+            ohne einen von beiden, der Wechsel liegt in der Mitte. Im Filter „CraftAttack“ zählen nur Clips, auf denen gerade jemand auf CraftAttack war, und auch live
+            nur die Zeit, in der mindestens einer der beiden auf dem Server war (in Tracker-Lücken gilt niemand als online). „Alles“ nimmt alle Clips und alle Spiele.
           </Explain>
         </p>
         <CaFilter path="/twitch/gemeinsam" sp={sp} mode={mode} modes={MODES} />
@@ -157,7 +157,7 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
           <Fig tone="white" label="Spieler dabei" hint="Mit mindestens einem anderen Spieler gemeinsam live" href="#spieler">
             {num(social.length)}
           </Fig>
-          <Fig tone="white" label="Clips mit Gästen" hint={`${num(sessions)} Runden aus Clips; ${num(offServer)} Clips ohne CraftAttack zählen nicht`}>
+          <Fig tone="white" label="Clips mit Gästen" hint={`${num(sessions)} Runden aus Clips${mode === "alle" ? `; davon ${num(offServer)} ohne CraftAttack` : `; ${num(offServer)} Clips ohne CraftAttack zählen nicht`}`}>
             {num(clips)}
           </Fig>
         </dl>

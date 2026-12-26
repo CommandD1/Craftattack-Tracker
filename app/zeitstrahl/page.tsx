@@ -27,6 +27,8 @@ import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { PickBand } from "@/components/PickBand";
 import { VoiceView } from "./VoiceView";
 import { CostreamView } from "./CostreamView";
+import { CaFilter } from "@/components/CaFilter";
+import { caModeOf } from "@/lib/players/onlineSpans";
 
 export const metadata: Metadata = {
   title: "Zeitstrahl",
@@ -64,6 +66,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
   const tag = typeof sp.tag === "string" ? sp.tag : undefined;
   const sort: SortKey = SORTS.find((s) => s.key === sp.sortieren)?.key ?? "spielzeit";
   const view: ViewKey = VIEWS.find((v) => v.key === sp.ansicht)?.key ?? "online";
+  const caMode = caModeOf(sp) === "alle" ? "alle" : "einer";
   // gewählter Spieler (seitenübergreifend gemerkt, components/PlayerMemory.tsx); leer = bewusst alle
   // Mehrere Spieler: `spieler=a,b` werden hervorgehoben; Voicechat und Gemeinsam live zeigen die Gruppen des ersten
   const sels = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))].filter((id) => state.players[id]) : [];
@@ -124,7 +127,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
       .filter((x) => x.b > x.a),
   );
   /** Adresse mit den aktuellen Einstellungen, einzelne überschrieben (null = weglassen) */
-  const href = (o: { tag?: string | null; sortieren?: string | null; ansicht?: string | null; spieler?: string | null; alle?: string | null } = {}) => {
+  const href = (o: { tag?: string | null; sortieren?: string | null; ansicht?: string | null; spieler?: string | null; alle?: string | null; ca?: string | null } = {}) => {
     const q = new URLSearchParams();
     const put = (k: keyof typeof o, cur: string | null | undefined) => {
       const v = k in o ? o[k] : cur;
@@ -136,6 +139,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
     // ohne Spieler ein leeres „spieler=“, damit der gemerkte nicht wieder eingesetzt wird
     put("spieler", sels.length ? sels.join(",") : typeof sp.spieler === "string" ? "" : null);
     put("alle", null);
+    put("ca", caMode === "alle" ? "alle" : null);
     const s = q.toString();
     return `/zeitstrahl${s ? `?${s}` : ""}`;
   };
@@ -187,6 +191,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
 
         <div className="zs-bar">
           <SegLinks label="Ansicht" caption="Ansicht" items={VIEWS} value={view} href={(k) => href({ ansicht: k === "online" ? null : k })} scroll={false} />
+          {view === "gemeinsam" && <CaFilter path="/zeitstrahl" sp={sp} mode={caMode} modes={["einer", "alle"]} />}
         </div>
 
         {view === "gemeinsam" ? (
@@ -197,6 +202,7 @@ async function Timeline(props: PageProps<"/zeitstrahl">) {
             names={names}
             logins={Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.twitchLogin ?? p.live?.login]))}
             player={player}
+            ca={caMode !== "alle"}
           />
         ) : view === "voicechat" ? (
           <VoiceView nav={nav} now={now} online={unsorted} names={names} player={player} all={sp.alle === "1"} allHref={`${href({ alle: "1" })}#voicechat`} />

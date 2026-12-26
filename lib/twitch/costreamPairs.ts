@@ -12,7 +12,7 @@ import { createSwrCache } from "../core/swrCache";
 /** estimated: aus Clips geschätzt (vor der Live-Erfassung, lib/twitch/costreamEstimate.ts) */
 export type CostreamSpan = { a: string; b: string; from: number; to: number; host: string | null; estimated?: boolean };
 
-const swr = createSwrCache("twitch/costreamPairs", { maxEntries: 2 });
+const swr = createSwrCache("twitch/costreamPairs", { maxEntries: 3 });
 const TTL = 10 * 60_000;
 
 export type Iv = [number, number];
@@ -77,11 +77,14 @@ async function liveSpans(): Promise<Map<string, Iv[]>> {
   return out;
 }
 
-/** Alle Abschnitte, in denen zwei Spieler gemeinsam live waren (a < b): live erfasst und davor aus Clips geschätzt */
-export function getCostreamSpans(): Promise<CostreamSpan[]> {
-  return swr("all", TTL, async () => {
+/**
+ * Alle Abschnitte, in denen zwei Spieler gemeinsam live waren (a < b): live erfasst und davor aus Clips geschätzt.
+ * `scope`: „ca“ = Schätzung nur aus Clips mit jemandem auf CraftAttack (für die Filter CraftAttack), „alle“ = aus allen Clips.
+ */
+export function getCostreamSpans(scope: "ca" | "alle" = "ca"): Promise<CostreamSpan[]> {
+  return swr(`all:${scope}`, TTL, async () => {
     const [live, { getCostreamEstimate }] = await Promise.all([getLiveCostreamSpans(), import("./costreamEstimate")]);
-    const est = await getCostreamEstimate().catch(() => null);
+    const est = await getCostreamEstimate(scope).catch(() => null);
     const out: CostreamSpan[] = [...live];
     for (const s of est?.spans ?? []) if (s.kind === "clip") out.push({ a: s.a, b: s.b, from: s.from, to: s.to, host: null, estimated: true });
     return out.sort((p, q) => p.from - q.from);
