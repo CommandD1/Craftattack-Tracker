@@ -4,21 +4,31 @@ import type { Metadata } from "next";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { Fig } from "@/components/Fig";
+import { Explain } from "@/components/Explain";
+import { CaFilter } from "@/components/CaFilter";
+import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
-import { getCostreamEstimate, type EstSpan } from "@/lib/twitch/costreamEstimate";
+import { getCostreamView, type EstSpan } from "@/lib/twitch/costreamEstimate";
+import { caModeOf, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { loadTracker } from "@/lib/core/data";
 import { headUrl, num } from "@/lib/ui/format";
+import { playerHref } from "@/lib/ui/playerHref";
 import "./st.css";
 
-export const metadata: Metadata = { title: "Gemeinsam gestreamt (Clips)" };
+export const metadata: Metadata = {
+  title: "Gemeinsam gestreamt",
+  description: "Wer mit wem über „Gemeinsam streamen“ auf Twitch live war: seit 13.11. live erfasst, davor aus Clips geschätzt.",
+};
 
+const MODES: CaMode[] = ["einer", "alle"];
 const TZ = "Europe/Berlin";
 /** Abstand Berlin–UTC (Sommerzeit bis 25.10.2026, ab 28.3.2027 wieder): schnell, ohne Intl je Aufruf */
 const off = (t: number) => (t < Date.UTC(2026, 9, 25, 1) || t >= Date.UTC(2027, 2, 28, 1) ? 7_200_000 : 3_600_000);
 const dayOf = (t: number) => new Date(t + off(t)).toISOString().slice(0, 10);
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
-const hrs = (ms: number) => (ms / 3600_000).toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const shortDay = (d: string) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
+const hrs = (ms: number) => (ms / 3600_000).toLocaleString("de-DE", { maximumFractionDigits: ms >= 36_000_000 ? 0 : 1 });
 /** Minuten seit Mitternacht (Berlin) */
 const minOfDay = (t: number) => {
   const d = new Date(t + off(t));
@@ -33,7 +43,7 @@ const nextMidnight = (t: number) => {
 };
 
 /** Abschnitt auf Tage (Berlin) aufteilen */
-function splitDays(s: EstSpan): { day: string; from: number; to: number }[] {
+function splitDays(s: { from: number; to: number }): { day: string; from: number; to: number }[] {
   const out: { day: string; from: number; to: number }[] = [];
   for (let a = s.from; a < s.to; ) {
     const b = Math.min(s.to, nextMidnight(a));
@@ -43,14 +53,24 @@ function splitDays(s: EstSpan): { day: string; from: number; to: number }[] {
   return out;
 }
 
+/** „Schöne“ Rasterweite in Stunden für die Tagesbalken */
+const niceStep = (maxH: number) => [1, 2, 5, 10, 20, 25, 50, 100].find((s) => maxH / s <= 5) ?? 200;
+
 async function Inner(props: PageProps<"/twitch/gemeinsam">) {
   await connection();
   const sp = await props.searchParams;
-  const [{ spans, sessions, clips, liveFrom, offServer }, { state }] = await Promise.all([getCostreamEstimate(), loadTracker()]);
+  const mode = caModeOf(sp) === "alle" ? "alle" : "einer";
+  const [{ spans, sessions, clips, liveFrom, offServer, gaps }, { state }] = await Promise.all([getCostreamView(mode), loadTracker()]);
   const P = (id: string) => state.players[id];
   const name = (id: string) => P(id)?.name ?? id;
+  const q = (extra: Record<string, string>) => {
+    const u = new URLSearchParams(extra);
+    if (caParam(mode)) u.set("ca", caParam(mode));
+    return `/twitch/gemeinsam?${u}`;
+  };
 
   const ms = (k: EstSpan["kind"]) => spans.filter((s) => s.kind === k).reduce((x, s) => x + s.to - s.from, 0);
+  const total = ms("live") + ms("clip");
   const pairKey = (s: EstSpan) => `${s.a}|${s.b}`;
   const pairs = new Map<string, { a: string; b: string; live: number; clip: number; clips: number; days: Set<string> }>();
   for (const s of spans) {
@@ -59,7 +79,17 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
     e.clips += s.clips;
     e.days.add(dayOf(s.from));
   }
-  const onlyClip = [...pairs.values()].filter((p) => p.live === 0).length;
+  const pairList = [...pairs.values()].sort((x, y) => y.live + y.clip - (x.live + x.clip));
+  const onlyClip = pairList.filter((p) => p.live === 0).length;
+  // Je Spieler: Partner und Stunden
+  const per = new Map<string, { partners: Set<string>; ms: number }>();
+  for (const p of pairList)
+    for (const [me, other] of [[p.a, p.b], [p.b, p.a]]) {
+      const e = per.get(me) ?? per.set(me, { partners: new Set(), ms: 0 }).get(me)!;
+      e.partners.add(other);
+      e.ms += p.live + p.clip;
+    }
+  const social = [...per].filter(([id]) => P(id)).sort((x, y) => y[1].partners.size - x[1].partners.size || y[1].ms - x[1].ms);
 
   // Tage
   const days = new Map<string, { live: number; clip: number }>();
@@ -73,82 +103,185 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
   const last = dayList[dayList.length - 1] ?? first;
   const all: string[] = [];
   for (let t = new Date(`${first}T12:00:00Z`).getTime(); dayOf(t) <= last; t += 86_400_000) all.push(dayOf(t));
-  const maxDay = Math.max(1, ...[...days.values()].map((d) => d.live + d.clip));
+  // Tracker-Lücken je Tag (nur im Filter CraftAttack von Belang: dort gilt niemand als online)
+  const gapDay = new Map<string, number>();
+  if (mode !== "alle") for (const g of gaps) for (const p of splitDays(g)) gapDay.set(p.day, (gapDay.get(p.day) ?? 0) + p.to - p.from);
+  const maxH = Math.max(1, ...[...days.values()].map((d) => (d.live + d.clip) / 3600_000));
+  const step = niceStep(maxH);
+  const top = Math.ceil(maxH / step) * step;
   const pick =
     typeof sp.tag === "string" && days.has(sp.tag)
       ? sp.tag
-      : ([...days].filter(([d]) => d < dayOf(liveFrom)).sort((x, y) => y[1].clip - x[1].clip)[0]?.[0] ?? dayList[dayList.length - 1]);
+      : ([...days].sort((x, y) => y[1].live + y[1].clip - (x[1].live + x[1].clip))[0]?.[0] ?? last);
 
   // Gewählter Tag: Zeilen je Paar
-  const rows = new Map<string, { a: string; b: string; bars: { from: number; to: number; kind: EstSpan["kind"]; clips: number }[] }>();
+  const rows = new Map<string, { a: string; b: string; ms: number; bars: { from: number; to: number; kind: EstSpan["kind"]; clips: number }[] }>();
   for (const p of pieces.filter((p) => p.day === pick)) {
-    const r = rows.get(pairKey(p.s)) ?? rows.set(pairKey(p.s), { a: p.s.a, b: p.s.b, bars: [] }).get(pairKey(p.s))!;
+    const r = rows.get(pairKey(p.s)) ?? rows.set(pairKey(p.s), { a: p.s.a, b: p.s.b, ms: 0, bars: [] }).get(pairKey(p.s))!;
     r.bars.push({ from: p.from, to: p.to, kind: p.s.kind, clips: p.s.clips });
+    r.ms += p.to - p.from;
   }
   const rowList = [...rows.values()].sort((x, y) => x.bars[0].from - y.bars[0].from);
+  const pickI = all.indexOf(pick);
 
-  const W = 960, H = 150, bw = W / all.length;
+  const W = 960, H = 170, L = 34, bw = (W - L) / Math.max(1, all.length);
+  const y = (h: number) => H - (h / top) * H;
   const liveDay = dayOf(liveFrom);
+  const liveX = L + all.indexOf(liveDay) * bw;
+  const head = (id: string, size = 20) => <img src={headUrl(P(id)?.uuid, 32, id)} alt="" width={size} height={size} className="stt-head" />;
+  const topPairs = pairList.slice(0, 12);
+  const pairMax = Math.max(1, ...topPairs.map((p) => p.live + p.clip));
+
   return (
     <>
-      <PageHead eyebrow="Twitch" title="Stream Together aus Clips" tone="twitch">
-        <p>Live erfasst seit {dayLabel(liveDay)}, davor aus Clips geschätzt.</p>
+      <PageHead eyebrow="Twitch" title="Gemeinsam gestreamt" tone="twitch">
+        <p>
+          Wer mit wem über „Gemeinsam streamen“ live war.{" "}
+          <Explain>
+            Seit {dayLabel(liveDay)} minutengenau live erfasst. Davor aus Clips geschätzt: nur solange beide live waren; ein Clip mit beiden gilt bis zum nächsten Clip
+            ohne einen von beiden, der Wechsel liegt in der Mitte. Es zählen nur Clips, auf denen gerade jemand auf CraftAttack war. Im Filter „CraftAttack“ zählt auch
+            live nur die Zeit, in der mindestens einer der beiden auf dem Server war; in Tracker-Lücken gilt niemand als online.
+          </Explain>
+        </p>
+        <CaFilter path="/twitch/gemeinsam" sp={sp} mode={mode} modes={MODES} />
       </PageHead>
-      <Section tone="paper" tight>
-        <dl className="grid st-figs st-figs--6">
-          <Fig label="Live erfasst" tone="twitch" unit="h" hint="Minutengenau seit 13.11.">{hrs(ms("live"))}</Fig>
-          <Fig label="Aus Clips geschätzt" tone="amethyst" unit="h" hint="Nur wo die Live-Erfassung nichts hat">{hrs(ms("clip"))}</Fig>
-          <Fig label="Paare" tone="grass" hint="Alle Paare, live erfasst oder geschätzt">{num(pairs.size)}</Fig>
-          <Fig label="Nur aus Clips" tone="amethyst" hint="Paare, die die Live-Erfassung nie gesehen hat">{num(onlyClip)}</Fig>
-          <Fig label="Runden aus Clips" tone="gold" hint="Stream-Together-Runden mit mindestens zwei Spielern">{num(sessions)}</Fig>
-          <Fig label="Clips mit Gästen" tone="diamond">{num(clips)}</Fig>
-          <Fig label="Ohne CraftAttack" tone="redstone" hint="Clips, bei denen niemand auf dem Clip gerade auf CraftAttack online war: zählen nicht">{num(offServer)}</Fig>
+
+      <Section tone="ink" tight>
+        <dl className="grid st-figs">
+          <Fig tone="white" label="Stunden gemeinsam" unit="h" note={`${hrs(ms("clip"))} h davon geschätzt`} noteHint="Vor der Live-Erfassung aus Clips geschätzt">
+            {hrs(total)}
+          </Fig>
+          <Fig tone="white" label="Paare" note={`${num(onlyClip)} nur aus Clips`} noteHint="Paare, die die Live-Erfassung nie gesehen hat" href="#paare">
+            {num(pairs.size)}
+          </Fig>
+          <Fig tone="white" label="Spieler dabei" hint="Mit mindestens einem anderen Spieler gemeinsam live" href="#spieler">
+            {num(social.length)}
+          </Fig>
+          <Fig tone="white" label="Clips mit Gästen" hint={`${num(sessions)} Runden aus Clips; ${num(offServer)} Clips ohne CraftAttack zählen nicht`}>
+            {num(clips)}
+          </Fig>
         </dl>
       </Section>
 
       <Section title="Je Tag" id="tage" tone="white">
-        <ul className="stt-legend">
+        <ul className="stt-legend" aria-label="Legende">
           <li><i className="is-live" /> live erfasst</li>
-          <li title="Nur solange beide live waren. Kein Clip: nicht zusammen. Ein Clip: sein Zustand gilt für den ganzen Zeitraum. Mehrere: erster ab Beginn, letzter bis Ende, Wechsel in der Mitte zwischen zwei Clips">
-            <i className="is-clip" /> aus Clips geschätzt
-          </li>
+          <li><i className="is-clip" /> aus Clips geschätzt</li>
+          {gapDay.size > 0 && (
+            <li title="Der Tracker hatte keine Daten: niemand gilt als online, im Filter CraftAttack zählt dort nichts">
+              <i className="is-gap" /> Tracker-Lücke
+            </li>
+          )}
         </ul>
-        <svg className="stt-days" viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label="Stunden gemeinsam gestreamt je Tag">
+        <svg className="stt-days" viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label="Stunden gemeinsam gestreamt je Tag">
+          <defs>
+            <pattern id="stt-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" className="stt-hatch-bg" />
+              <rect width="3" height="6" className="stt-hatch-fg" />
+            </pattern>
+          </defs>
+          {Array.from({ length: top / step + 1 }, (_, i) => i * step).map((h) => (
+            <g key={h} className="stt-grid">
+              <line x1={L} x2={W} y1={y(h)} y2={y(h)} />
+              <text x={L - 6} y={y(h) + 4} textAnchor="end">{h ? `${h} h` : "0"}</text>
+            </g>
+          ))}
+          {all.map((d, i) => {
+            const gap = gapDay.get(d) ?? 0;
+            return gap >= 3600_000 ? (
+              <rect key={`g${d}`} x={L + i * bw} y={0} width={bw} height={H} className="stt-gap" style={{ opacity: Math.min(1, gap / 43_200_000) }}>
+                <title>{`${dayLabel(d)}: ${hrs(gap)} h Tracker-Lücke`}</title>
+              </rect>
+            ) : null;
+          })}
           {all.map((d, i) => {
             const v = days.get(d) ?? { live: 0, clip: 0 };
-            const hl = (v.live / maxDay) * H, hc = (v.clip / maxDay) * H;
+            const hl = (v.live / 3600_000 / top) * H, hc = (v.clip / 3600_000 / top) * H;
+            const x = L + i * bw + 1, w = Math.max(1, bw - 2);
             return (
-              <a key={d} href={`/twitch/gemeinsam?tag=${d}#tag`}>
-                <title>{`${dayLabel(d)}: ${hrs(v.live)} h live, ${hrs(v.clip)} h geschätzt`}</title>
-                <rect x={i * bw} y={0} width={bw} height={H} className={`stt-hit${d === pick ? " is-pick" : ""}`} />
-                <rect x={i * bw + 1} y={H - hl - hc} width={Math.max(1, bw - 2)} height={hc} className="stt-bar is-clip" />
-                <rect x={i * bw + 1} y={H - hl} width={Math.max(1, bw - 2)} height={hl} className="stt-bar is-live" />
+              <a key={d} href={`${q({ tag: d })}#tag`}>
+                <title>{`${dayLabel(d)}: ${hrs(v.live + v.clip)} h${v.clip ? ` (geschätzt)` : ""}`}</title>
+                <rect x={L + i * bw} y={0} width={bw} height={H} className={`stt-hit${d === pick ? " is-pick" : ""}`} />
+                {hc > 0 && <rect x={x} y={H - hl - hc} width={w} height={hc} className="stt-bar is-clip" rx={Math.min(2, w / 2)} />}
+                {hl > 0 && <rect x={x} y={H - hl} width={w} height={hl} className="stt-bar is-live" rx={Math.min(2, w / 2)} />}
                 {(d.endsWith("-01") || d.endsWith("-15") || i === 0) && (
-                  <text x={i * bw} y={H + 14} className="stt-tick">
-                    {dayLabel(d).replace(/^\w+\.?,? /, "")}
+                  <text x={L + i * bw} y={H + 16} className="stt-tick">
+                    {shortDay(d)}
                   </text>
                 )}
               </a>
             );
           })}
-          <line x1={all.indexOf(liveDay) * bw} x2={all.indexOf(liveDay) * bw} y1={0} y2={H} className="stt-livefrom" />
+          {all.includes(liveDay) && (
+            <g className="stt-livefrom">
+              <line x1={liveX} x2={liveX} y1={0} y2={H} />
+              <text x={liveX + 4} y={12}>live ab {shortDay(liveDay)}</text>
+            </g>
+          )}
         </svg>
       </Section>
 
+      <Section title="Meiste gemeinsame Zeit" id="paare" tone="paper">
+        <ol className="stt-pairs">
+          {topPairs.map((p) => (
+            <li key={`${p.a}|${p.b}`}>
+              <span className="stt-duo">
+                <Link href={playerHref(p.a)} title={name(p.a)}>{head(p.a, 28)}</Link>
+                <Link href={playerHref(p.b)} title={name(p.b)}>{head(p.b, 28)}</Link>
+                <span className="stt-duo__names">
+                  {name(p.a)} &amp; {name(p.b)}
+                </span>
+              </span>
+              <span className="stt-meter" title={`${hrs(p.live)} h live, ${hrs(p.clip)} h geschätzt · ${num(p.days.size)} Tage`}>
+                {p.live > 0 && <i className="is-live" style={{ width: `${(p.live / pairMax) * 100}%` }} />}
+                {p.clip > 0 && <i className="is-clip" style={{ width: `${(p.clip / pairMax) * 100}%` }} />}
+              </span>
+              <b className="stt-val">{hrs(p.live + p.clip)} h</b>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section title="Mit den meisten Partnern" id="spieler" tone="white">
+        <ul className="stt-social">
+          {social.slice(0, 18).map(([id, e]) => (
+            <li key={id} title={`${num(e.partners.size)} Partner · ${hrs(e.ms)} h gemeinsam`}>
+              <Link href={playerHref(id)}>
+                {head(id, 36)}
+                <span className="stt-social__name">{name(id)}</span>
+                <b>{num(e.partners.size)}</b>
+              </Link>
+              <span className="stt-social__partners" aria-label="Partner">
+                {[...e.partners]
+                  .filter((o) => P(o))
+                  .slice(0, 10)
+                  .map((o) => (
+                    <span key={o} title={name(o)}>{head(o, 14)}</span>
+                  ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section title={`${dayLabel(pick)}: wer mit wem`} id="tag" tone="paper">
+        <nav className="stt-daynav" aria-label="Tag wechseln">
+          {pickI > 0 && <Link href={`${q({ tag: all[pickI - 1] })}#tag`} scroll={false}>← {shortDay(all[pickI - 1])}</Link>}
+          <span>{rowList.length ? `${num(rowList.length)} Paare · ${hrs(rowList.reduce((t, r) => t + r.ms, 0))} h` : "nichts"}</span>
+          {pickI >= 0 && pickI < all.length - 1 && <Link href={`${q({ tag: all[pickI + 1] })}#tag`} scroll={false}>{shortDay(all[pickI + 1])} →</Link>}
+        </nav>
         <div className="stt-day">
           <div className="stt-axis" aria-hidden>
             {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
               <span key={h} style={{ left: `${(h / 24) * 100}%` }}>{h}</span>
             ))}
           </div>
-          {rowList.length === 0 && <p>An diesem Tag nichts.</p>}
           {rowList.map((r) => (
             <div key={`${r.a}|${r.b}`} className="stt-row">
               <span className="stt-pair">
                 {[r.a, r.b].map((id) => (
-                  <Link key={id} href={`/spieler/${id}`} title={name(id)}>
-                    <img src={headUrl(P(id)?.uuid, 32, id)} alt="" width={20} height={20} /> {name(id)}
+                  <Link key={id} href={playerHref(id)} title={name(id)}>
+                    {head(id)} {name(id)}
                   </Link>
                 ))}
               </span>
@@ -170,25 +303,23 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
         </div>
       </Section>
 
-      <Section title="Paare" id="paare" tone="white">
-        <table className="stt-table">
-          <thead>
-            <tr>
-              <th>Paar</th>
-              <th title="Live erfasst">live h</th>
-              <th title="Aus Clips geschätzt">geschätzt h</th>
-              <th>Clips</th>
-              <th>Tage</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...pairs.values()]
-              .sort((x, y) => y.live + y.clip - (x.live + x.clip))
-              .slice(0, 60)
-              .map((p) => (
+      <Section title="Alle Paare" id="alle" tone="white">
+        <ShowMore height={520} label="Paare">
+          <table className="stt-table">
+            <thead>
+              <tr>
+                <th>Paar</th>
+                <th title="Live erfasst">live h</th>
+                <th title="Aus Clips geschätzt">geschätzt h</th>
+                <th>Clips</th>
+                <th>Tage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pairList.map((p) => (
                 <tr key={`${p.a}|${p.b}`} className={p.live ? "" : "is-new"}>
                   <td>
-                    <Link href={`/spieler/${p.a}`}>{name(p.a)}</Link> &amp; <Link href={`/spieler/${p.b}`}>{name(p.b)}</Link>
+                    <Link href={playerHref(p.a)}>{name(p.a)}</Link> &amp; <Link href={playerHref(p.b)}>{name(p.b)}</Link>
                   </td>
                   <td>{p.live ? hrs(p.live) : "–"}</td>
                   <td>{p.clip ? hrs(p.clip) : "–"}</td>
@@ -196,8 +327,9 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
                   <td>{num(p.days.size)}</td>
                 </tr>
               ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </ShowMore>
       </Section>
     </>
   );
@@ -205,7 +337,7 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
 
 export default function Page(props: PageProps<"/twitch/gemeinsam">) {
   return (
-    <Suspense fallback={<PageSkeleton eyebrow="Twitch" title="Stream Together aus Clips" />}>
+    <Suspense fallback={<PageSkeleton eyebrow="Twitch" title="Gemeinsam gestreamt" />}>
       <Inner {...props} />
     </Suspense>
   );
