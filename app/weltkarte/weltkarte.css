@@ -48,10 +48,12 @@
 .bs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem }
 .bs-legend li { display: inline-flex }
 .bs-legend button { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; padding: 2px 0; font: inherit; color: var(--ink); cursor: pointer }
-.bs-legend button::before { content: ""; width: 0.8rem; height: 0.8rem; background: var(--c); outline: 1px solid rgb(0 0 0 / 0.25) }
 .bs-legend button[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through }
-.bs-cat { display: inline-flex; align-items: center; gap: 0.35rem }
-.bs-cat::before { content: ""; width: 0.75rem; height: 0.75rem; background: var(--c); outline: 1px solid rgb(0 0 0 / 0.25); flex: none }
+.bs-cat { display: inline-flex; align-items: center; gap: 1px; position: relative; padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--c) }
+.bs-cat img { image-rendering: pixelated }
+.bs-cat__side { position: absolute; right: -6px; top: -5px; padding: 1px; background: var(--white); border-radius: 50%; color: var(--ink) }
+.bs-cat__q { display: inline-grid; place-items: center; font-weight: 700; font-size: 0.8em; background: color-mix(in srgb, var(--ink) 12%, transparent) }
+.bs-struck .bs-cat { opacity: 0.45; filter: grayscale(1) }
 .bs-catpick { margin: 0.4rem 0 }
 .bs-catpick .gb__chip svg { margin-right: 4px }
 .bs-cell { margin: 10px 0; padding: 10px 12px; border: 2px solid var(--ink); background: var(--white); display: grid; gap: 8px; font-variant-numeric: tabular-nums }
@@ -76,3 +78,40 @@
 .bs-cell__vods span { opacity: 0.7 }
 .wm-layers { margin-top: -4px }
 .wm-layers__wait { align-self: center; font-size: 0.85rem; opacity: 0.75 }
+
+/* Umbau 26.12.: Werkzeugleiste, Zeit oben, Bedienung auf der Karte, Köpfe statt Namen */
+.wm-time { display: grid; gap: 8px }
+.wm-lbl { font-size: 0.9rem }
+@media (max-width: 640px) { .wm-bar .wm-lbl { display: none } }
+.wm-ov { position: absolute; z-index: 1; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35) }
+.wm-ov button { display: inline-grid; place-items: center; min-width: 38px; min-height: 38px; padding: 4px }
+.wm-ov--dim { top: 8px; right: 8px }
+.wm-ov--dim button[aria-pressed="false"] img { filter: grayscale(0.7) brightness(0.8) }
+.wm-ov--zoom { right: 8px; bottom: 8px; display: grid }
+.wm-map.is-full, .wm-map:fullscreen { margin: 0; background: #14111c }
+.wm-map:fullscreen canvas { height: 100vh }
+.wm-read { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: calc(100% - 140px) }
+.wm-read img { vertical-align: middle }
+.wm-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px }
+.wm-row > span, .wm-row > a { display: inline-flex; align-items: center; gap: 4px }
+.wm-heads { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center }
+.wm-head { display: inline-flex; line-height: 0 }
+.wm-head:hover img { outline: 2px solid var(--ink) }
+.bs-cell__head b { display: inline-flex; align-items: center; gap: 6px }
+.bs-cell__head small { opacity: 0.7; font-weight: 400 }
+.bs-cell__figs > span { display: inline-flex; align-items: center; gap: 4px }
+.bs-cell__who { align-items: center }
+.bs-cell .is-t { background: hsl(18 90% 55%); fill: hsl(18 90% 55%) }
+.bs-cell .is-h { fill: color-mix(in srgb, var(--ink) 55%, transparent) }
+.bs-cell__vods li:empty { display: none }
+.bs-cell__vods a[data-kind="twitch"] svg:first-child { color: #9146ff }
+.bs-cell__vods a[data-kind^="yt"] svg:first-child { color: #e62117 }
+.wm-area__charts { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)) }
+.wm-area__hours { max-width: 360px }
+.wm-area__links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 }
+.wm-area__links a { display: inline-flex; align-items: center; gap: 5px }
+.wm-status a[data-kind] { display: inline-flex; align-items: center; gap: 4px }
+.wm-picklinks { display: inline-flex; gap: 12px; align-items: center }
+.wm-picklinks a { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px }
+.bs-sites .wm-heads img { display: block }
+.bs-legend { gap: 0.4rem 0.7rem }
