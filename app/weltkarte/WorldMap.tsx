@@ -314,7 +314,7 @@ export function WorldMap({
             if (onBuild) drawBuild(g, build, cells, v, w, h, { top, hover: cellHover, pick: cellPick });
           }
         : undefined;
-    draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, area: areaInfo ? area : null });
+    draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(

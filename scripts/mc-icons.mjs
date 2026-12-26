@@ -5,7 +5,8 @@
  * die Liste vorhandener Bilder in lib/ui/mcIcons.ts schreiben. Kopiert alle Keys, die je in den Top-Listen standen
  * (player_top_history, players.detail), dazu alle Spawn-Eier (als Mob-Key) und alle reinen Block-Bilder.
  *
- *   DATABASE_URL=… node scripts/mc-icons.mjs [Katalog-Ordner]
+ *   DATABASE_URL=… node scripts/mc-icons.mjs ~/minecraft-katalog/build/icons128
+ *   (128 px: im Katalog `SIZE=128 OUT=build/icons128 node scripts/render-icons.mjs`; verkleinert angezeigt, daher ohne `pixelated`)
  *
  * Danach committen. Fehlt für einen Key ein Bild, zeigt die Seite nur den Namen.
  */
@@ -43,6 +44,6 @@ for (const key of [...keys].sort()) {
 }
 writeFileSync(
   "lib/ui/mcIcons.ts",
-  `/** Keys mit Bild unter /mc/<key>.png (erzeugt von scripts/mc-icons.mjs, nicht von Hand ändern) */\nexport const MC_ICONS = new Set<string>(${JSON.stringify(have)});\n`,
+  `/** Keys mit Bild unter /mc/<key>.png (128 px) (erzeugt von scripts/mc-icons.mjs, nicht von Hand ändern) */\nexport const MC_ICONS = new Set<string>(${JSON.stringify(have)});\n`,
 );
 console.log(`${have.length} Bilder, ${keys.size - have.length} Keys ohne Bild`);

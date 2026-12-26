@@ -262,14 +262,15 @@ export function world(g: CanvasRenderingContext2D, t: WorldTiles, v: View, w: nu
 }
 
 /** `opt.under`: zeichnet Ebenen über der Landschaft und unter den Positionen; `opt.area`: markierter Kreis der Gebietsauswertung */
-export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, opt?: { under?: () => void; area?: { x: number; z: number; r: number } | null }) {
+export function draw(g: CanvasRenderingContext2D, p: Points, players: MapPlayer[], s: Scene, v: View, w: number, h: number, hover: number, redraw: () => void, tiles?: WorldTiles | null, opt?: { under?: () => void; veil?: boolean; area?: { x: number; z: number; r: number } | null }) {
   g.fillStyle = "#14111c";
   g.fillRect(0, 0, w, h);
   const bg = !!tiles && s.dim === 0;
   if (bg) world(g, tiles, v, w, h, redraw);
   if (opt?.under) {
-    if (bg) {
-      g.fillStyle = "rgb(20 17 28 / 0.4)";
+    // Schleier nur für die Gebiete (deren Flächen sind blass); Baustellen sollen die Landschaft nicht ausgrauen
+    if (bg && opt.veil) {
+      g.fillStyle = "rgb(20 17 28 / 0.3)";
       g.fillRect(0, 0, w, h);
     }
     opt.under();
