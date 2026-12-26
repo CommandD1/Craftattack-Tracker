@@ -143,4 +143,4 @@
 .wm-ov--dim .mc-ico { width: 26px; height: 26px; margin: 0 }
 .bs-cat .mc-ico { margin: 0 }
 .wm-clip__title { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.bs-sites h3 svg { vertical-align: -2px }
+.bs-sites h3 { display: flex; align-items: center; gap: 8px }
