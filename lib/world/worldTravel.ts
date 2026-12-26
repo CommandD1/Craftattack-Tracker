@@ -33,6 +33,17 @@ const BASE_DAYS = 3;
 const BASE_MIN = 3600;
 
 export const HEIGHT_BANDS = ["unter 0", "0 bis 50", "50 bis 100", "über 100"] as const;
+/** Höhenprofil der Oberwelt: Felder zu Y_STEP Blöcken ab Y_MIN */
+export const Y_MIN = -64;
+export const Y_STEP = 8;
+export const Y_BINS = 48;
+/** Entfernung von der Basis (Oberwelt, Blöcke): Obergrenzen der Stufen, die letzte ist offen */
+export const FAR_STEPS = [64, 250, 500, 1000, 2500, 5000] as const;
+/** Stunde in Berlin (Sommerzeit bis 25.10.2026, ab 28.3.2027) für Sekunden seit 1970 */
+const berlinHour = (sec: number) => {
+  const off = sec < 1_792_890_000 || sec >= 1_806_195_600 ? 7200 : 3600;
+  return Math.floor(((sec + off) % 86_400) / 3600);
+};
 const band = (y: number) => (y < 0 ? 0 : y < 50 ? 1 : y < 100 ? 2 : 3);
 
 export interface Place {
@@ -59,6 +70,14 @@ export interface TravelPlayer {
   base: Place | null;
   /** Die meistbesuchten Orte der Oberwelt (bis 5), Basis zuerst */
   places: Place[];
+  /** Oberwelt: Stunden je Höhenfeld (Y_MIN + i·Y_STEP) */
+  yHist: number[];
+  /** Stunden je Stunde des Tages (Berlin) und Dimension: [h·3 + dim] */
+  hourDims: number[];
+  /** Stunden je Tag ab `from` (Index = Tage seit dem ersten Tag) und Dimension: [d·3 + dim] */
+  dayDims: number[];
+  /** Oberwelt: Stunden je Entfernung von der Basis (FAR_STEPS, dazu „weiter“) */
+  far: number[];
 }
 
 export interface Meet {
@@ -142,6 +161,9 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
     blocks: [0, 0, 0] as [number, number, number],
     days: new Set<number>(),
     cells: new Map<string, CellAcc>(),
+    yHist: new Float64Array(Y_BINS),
+    hourDims: new Float64Array(72),
+    dayDims: new Map<number, [number, number, number]>(),
   }));
   for (let k = 0; k < order.length; k++) {
     const i = order[k], j = k ? order[k - 1] : -1, p = acc[pl[i]];
@@ -152,12 +174,16 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
     p.secs += dt[i];
     p.dims[dim[i]] += dt[i];
     p.days.add(day);
+    p.hourDims[berlinHour(t[i]) * 3 + dim[i]] += dt[i];
+    const dd = p.dayDims.get(day) ?? p.dayDims.set(day, [0, 0, 0]).get(day)!;
+    dd[dim[i]] += dt[i];
     if (gap <= MAX_STEP && gap > 0 && dim[j] === dim[i]) {
       const s = Math.hypot(x[i] - x[j], z[i] - z[j]);
       if (s / gap <= MAX_SPEED) p.blocks[dim[i]] += s;
     }
     if (dim[i] === 0) {
       p.heights[band(y[i])] += dt[i];
+      p.yHist[Math.min(Y_BINS - 1, Math.max(0, Math.floor((y[i] - Y_MIN) / Y_STEP)))] += dt[i];
       addCell(p.cells, cellKey(x[i], z[i]), x[i], z[i], dt[i], day);
     }
   }
@@ -180,6 +206,8 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
     .map(([, h]) => ({ x: Math.round(h.sx / h.n), z: Math.round(h.sz / h.n), players: h.players, hours: h.t / 3600 }))
     .sort((a, b) => b.players - a.players || b.hours - a.hours);
 
+  const day0 = Math.floor(from / 86_400);
+  const nDays = Math.max(1, Math.floor(until / 86_400) - day0 + 1);
   const place = (k: string, c: CellAcc): Place => ({ x: Math.round(c.sx / c.n), z: Math.round(c.sz / c.n), hours: c.t / 3600, days: c.days.size, hot: hot.has(k) });
   const players: TravelPlayer[] = acc
     .map((p, i) => {
@@ -197,10 +225,25 @@ function compute(ids: string[], buf: Buffer, n: number, from: number, until: num
         days: p.days.size,
         base,
         places,
+        yHist: [...p.yHist].map((v) => v / 3600),
+        hourDims: [...p.hourDims].map((v) => v / 3600),
+        dayDims: Array.from({ length: nDays * 3 }, (_, k) => (p.dayDims.get(day0 + Math.floor(k / 3))?.[k % 3] ?? 0) / 3600),
+        far: new Array<number>(FAR_STEPS.length + 1).fill(0),
       };
     })
     .filter((p) => p.hours > 0)
     .sort((a, b) => b.hours - a.hours);
+  // Entfernung von der Basis: zweiter Durchlauf über die Oberwelt-Punkte
+  const byId = new Map(players.map((p) => [p.id, p]));
+  for (let i = 0; i < n; i++) {
+    if (dim[i] !== 0) continue;
+    const p = byId.get(ids[pl[i]]);
+    if (!p?.base) continue;
+    const d = Math.hypot(x[i] - p.base.x, z[i] - p.base.z);
+    let k = FAR_STEPS.findIndex((s) => d < s);
+    if (k < 0) k = FAR_STEPS.length;
+    p.far[k] += dt[i] / 3600;
+  }
 
   // Treffen: je Punkt von a der zeitlich nächste passende Punkt von b (beide Listen nach Zeit sortiert)
   const byPlayer = new Map<number, number[]>();
