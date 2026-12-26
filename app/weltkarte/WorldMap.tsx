@@ -101,7 +101,8 @@ export function WorldMap({
   const [dim, setDim] = useState(focus?.dim ?? 0);
   const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
   const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
-  const [showBases, setShowBases] = useState(true);
+  // Basen verdecken die Gebiete-Beschriftung: mit der Ebene Gebiete erst auf Wunsch
+  const [showBases, setShowBases] = useState(!layersOn.includes("gebiete"));
   const [picked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (initial?.includes(p.id) ? [i] : []))));
   const [mode, setMode] = useState<Mode>(initial?.length ? "ways" : "heat");
   const [d0, setD0] = useState(initialDay ?? 0);
@@ -206,6 +207,7 @@ export function WorldMap({
     setCellHover(null);
     setTerrHover(null);
     if (!next.size) setShowPoints(true);
+    if (k === "gebiete") setShowBases(!next.has("gebiete"));
     // Ebenen in der Adresse, damit Links und Neuladen sie behalten
     const u = new URL(window.location.href);
     if (next.size) u.searchParams.set("ebene", [...next].join(","));
@@ -267,6 +269,17 @@ export function WorldMap({
   useEffect(() => {
     if (points) start();
   }, [points, dim]);
+  // (nach der Startansicht, damit sie nicht überschrieben wird) Über /gebiete gekommen: einmal auf die Viertel zoomen, sobald die Gebiete da sind
+  const terrFit = useRef(layersOn.includes("gebiete") && !focus);
+  useEffect(() => {
+    const c = canvas.current;
+    if (!terr || !points || !terrFit.current || !c || !terr.viertel.length) return;
+    terrFit.current = false;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [, a, b, cc, d] of terr.viertel) [x0, z0, x1, z1] = [Math.min(x0, a), Math.min(z0, b), Math.max(x1, cc), Math.max(z1, d)];
+    view.current = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, k: clampK(Math.min(c.clientWidth / (x1 - x0 + 300), c.clientHeight / (z1 - z0 + 300))) };
+    repaint();
+  }, [terr, points, repaint]);
 
   const zoom = useCallback(
     (f: number, px?: number, py?: number) => {
