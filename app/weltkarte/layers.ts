@@ -88,7 +88,8 @@ export function drawTerritory(
     const px = X(x), pz = Z(z);
     if (px + s < 0 || pz + s < 0 || px > w || pz > h) continue;
     const hue = hueOf(p);
-    g.fillStyle = `hsl(${hue} 85% 55% / ${o.hover === p ? 0.7 : 0.38})`;
+    // weit weg kräftiger, sonst gehen die kleinen Felder unter
+    g.fillStyle = `hsl(${hue} 85% 55% / ${o.hover === p ? 0.8 : v.k < 0.25 ? 0.6 : 0.4})`;
     g.fillRect(px, pz, s, s);
     if (s > 6) {
       g.strokeStyle = `hsl(${hue} 90% 65% / 0.9)`;
