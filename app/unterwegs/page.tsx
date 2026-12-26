@@ -3,7 +3,7 @@ import { DayLinks } from "@/components/DayLinks";
 import { dayDmFmt } from "@/lib/ui/dateFormats";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpDown, Footprints, House, Layers, Users } from "lucide-react";
+import { ArrowUpDown, Clock, Footprints, Gauge, House, Layers, Map as MapIcon, Users } from "lucide-react";
 import { DataTable } from "@/components/DataTable";
 import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
@@ -17,9 +17,8 @@ import { ShowMore } from "@/components/ShowMore";
 import { loadTracker } from "@/lib/core/data";
 import { compareHref } from "@/lib/ui/compareHref";
 import { dec, hoursText, num } from "@/lib/ui/format";
-import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { getWorldTravel, HEIGHT_BANDS, MEET_BLOCKS, type Meet, type TravelPlayer } from "@/lib/world/worldTravel";
-import { TravelMap, type MapHead } from "./TravelMap";
+import { DIM_COLORS, DIMS, FarChart, HeightChart, HourChart, SeasonChart, TempoScatter } from "./TravelCharts";
 import "./unterwegs.css";
 
 export const metadata: Metadata = {
@@ -27,8 +26,6 @@ export const metadata: Metadata = {
   description: "Wo die Spieler auf Craft Attack 14 unterwegs sind: Oberwelt, Nether und End, Höhen, Strecken, Basen und wer sich wo getroffen hat – aus den Koordinaten in den Streams.",
 };
 
-const DIMS = ["Oberwelt", "Nether", "End"] as const;
-const DIM_COLORS = ["var(--grass)", "var(--redstone)", "var(--amethyst)"];
 const HEIGHT_COLORS = ["#3b3f52", "#6b6f86", "var(--grass)", "#9fd3f0"];
 /** Treffen erst ab so vielen Stunden in den Listen */
 const MEET_MIN_H = 0.25;
@@ -67,7 +64,7 @@ const mapHref = (x: number, z: number, dim = 0) => `/weltkarte?x=${x}&z=${z}${di
 
 async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const { state } = await loadTracker();
-  const [tr, sp, tiles] = await Promise.all([getWorldTravel(), searchParams, loadWorldTiles()]);
+  const [tr, sp] = await Promise.all([getWorldTravel(), searchParams]);
   const known = (id: string) => Boolean(state.players[id]);
   const players = (tr?.players ?? []).filter((p) => known(p.id));
   const name = (id: string) => state.players[id]?.name ?? id;
@@ -101,16 +98,19 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const total = scope.reduce((s, p) => s + p.hours, 0);
   const dimTotal = [0, 1, 2].map((d) => scope.reduce((s, p) => s + p.dims[d], 0));
   const blocks = scope.reduce((s, p) => s + p.blocks[0] + p.blocks[1] + p.blocks[2], 0);
-  const heads: MapHead[] = withBase.map((p) => ({
-    id: p.id,
-    name: name(p.id),
-    uuid: uuid(p.id),
-    x: p.base!.x,
-    z: p.base!.z,
-    me: S.has(p.id),
-    title: `${name(p.id)}: Basis bei ${pos(p.base!)} (${num(p.base!.days)} Tage)`,
-    href: `/unterwegs?spieler=${encodeURIComponent(p.id)}`,
-  }));
+  // Summen der Auswahl (oder aller) für die Diagramme
+  const sumArr = (k: "yHist" | "hourDims" | "dayDims" | "far") => {
+    const out = new Array<number>(scope[0]?.[k].length ?? 0).fill(0);
+    for (const p of scope) p[k].forEach((v, i) => (out[i] += v));
+    return out;
+  };
+  const tempo = players
+    .filter((p) => p.hours >= 1)
+    .map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id), hours: p.hours, kmh: (p.blocks[0] + p.blocks[1] + p.blocks[2]) / 1000 / p.hours, sel: S.has(p.id), href: `/unterwegs?spieler=${encodeURIComponent(p.id)}#tempo` }));
+  const fast = [...tempo].filter((p) => p.hours >= 5).sort((a, b) => b.kmh - a.kmh);
+  const far = sumArr("far");
+  const farShare = far.reduce((a, b) => a + b, 0) ? (far.slice(0, 1).reduce((a, b) => a + b, 0) / far.reduce((a, b) => a + b, 0)) * 100 : 0;
+  const mapLink = `/weltkarte${any ? `?spieler=${encodeURIComponent(sels.join(","))}` : ""}`;
 
   return (
     <>
@@ -127,6 +127,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
           <li title="Wie tief oder hoch"><ArrowUpDown size={18} aria-hidden /> Höhe</li>
           <li title="Wie weit sie laufen"><Footprints size={18} aria-hidden /> Strecke</li>
           <li title="Wo die Basis liegt"><House size={18} aria-hidden /> Basis</li>
+          <li title="Wie schnell sie unterwegs sind"><Gauge size={18} aria-hidden /> Tempo</li>
           <li title="Wer sich wo getroffen hat"><Users size={18} aria-hidden /> Treffen</li>
         </ul>
       </PageHead>
@@ -164,21 +165,75 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             )}
           </Section>
 
-          <Section title={me ? `Orte von ${name(me.id)}` : "Basen und gemeinsame Orte"} id="karte" tone="paper">
-            <TravelMap heads={heads} hotspots={tr.hotspots} places={me?.places ?? []} tiles={tiles?.eight ?? []} />
-            {me && (
-              <ol className="uw-places">
-                {me.places.map((p, i) => (
-                  <li key={i}>
-                    <Link href={i === 0 && me.base === p ? baseHref(me.id) : mapHref(p.x, p.z)} title="Auf der Weltkarte zeigen">
-                      <b>{pos(p)}</b>
-                    </Link>{" "}
-                    · {hoursText(p.hours)} an {num(p.days)} {p.days === 1 ? "Tag" : "Tagen"}
-                    {i === 0 && me.base === p ? " · Basis" : p.hot ? " · gemeinsamer Ort" : ""}
-                  </li>
-                ))}
-              </ol>
+          <Section title="Wann und wo" id="wann" tone="paper">
+            <div className="uw-charts">
+              <div className="box" data-tone="white">
+                <h3 className="t-3"><Clock size={18} aria-hidden /> Uhrzeit</h3>
+                <HourChart hourDims={sumArr("hourDims")} />
+              </div>
+              <div className="box" data-tone="white">
+                <h3 className="t-3"><Layers size={18} aria-hidden /> Staffel</h3>
+                <SeasonChart dayDims={sumArr("dayDims")} from={tr.from} />
+              </div>
+            </div>
+          </Section>
+
+          <Section title="Wie tief, wie weit" id="hoehe" tone="white">
+            <div className="uw-charts">
+              <div className="box" data-tone="white">
+                <h3 className="t-3">
+                  <ArrowUpDown size={18} aria-hidden /> Höhe{" "}
+                  <Explain label="Höhe">Nur Oberwelt, in Schritten zu 8 Blöcken. Diamanten liegen am häufigsten um Y −59, das Meer endet bei Y 63.</Explain>
+                </h3>
+                <HeightChart yHist={sumArr("yHist")} />
+              </div>
+              <div className="box" data-tone="white">
+                <h3 className="t-3">
+                  <House size={18} aria-hidden /> Weg von der Basis{" "}
+                  <Explain label="Entfernung">Nur Oberwelt und nur Spieler mit Basis: Luftlinie zur Basis in Blöcken.</Explain>
+                </h3>
+                <FarChart far={far} />
+                <p className="uw-note">{`${Math.round(farShare)} % der Zeit direkt an der Basis`}</p>
+              </div>
+            </div>
+          </Section>
+
+          <Section title="Tempo" id="tempo" tone="paper">
+            <p className="uw-note">
+              <Gauge size={16} aria-hidden /> km je gesehener Stunde{" "}
+              <Explain label="Tempo">Strecke (Luftlinie zwischen den Messpunkten, alle Dimensionen) durch gesehene Zeit. Wer viel baut, steht viel; wer erkundet oder Elytra fliegt, ist schnell.</Explain>
+            </p>
+            <TempoScatter points={tempo} />
+            {fast.length >= 3 && (
+              <ul className="vs-rel" aria-label="Auffällig">
+                <li className="tag" data-tone="gold" title="Ab 5 gesehenen Stunden">
+                  Am schnellsten: {fast[0].name} ({dec(fast[0].kmh, 1)} km/h)
+                </li>
+                <li className="tag" data-tone="white" title="Ab 5 gesehenen Stunden">
+                  Am ruhigsten: {fast[fast.length - 1].name} ({dec(fast[fast.length - 1].kmh, 1)} km/h)
+                </li>
+              </ul>
             )}
+          </Section>
+
+          <Section title={me ? `Orte von ${name(me.id)}` : "Gemeinsame Orte"} id="karte" tone="white">
+            <p className="uw-note">
+              <Link href={mapLink} className="btn">
+                <MapIcon size={16} aria-hidden /> Auf der Weltkarte
+              </Link>
+            </p>
+            <ol className="uw-places">
+              {(me ? me.places : tr.hotspots.slice(0, 8)).map((p, i) => (
+                <li key={i}>
+                  <Link href={me && i === 0 && me.base === p ? baseHref(me.id) : mapHref(p.x, p.z)} title="Auf der Weltkarte zeigen">
+                    <b>{pos(p)}</b>
+                  </Link>{" "}
+                  · {hoursText(p.hours)}
+                  {"players" in p ? ` · ${num(p.players)} Spieler` : ` an ${num(p.days)} ${p.days === 1 ? "Tag" : "Tagen"}`}
+                  {me && i === 0 && me.base === p ? " · Basis" : "hot" in p && p.hot ? " · gemeinsamer Ort" : ""}
+                </li>
+              ))}
+            </ol>
           </Section>
 
           <Section title={me ? `Wen ${name(me.id)} getroffen hat` : any ? `Wen ${selName} getroffen haben` : "Wer sich trifft"} id="treffen" tone="white">
