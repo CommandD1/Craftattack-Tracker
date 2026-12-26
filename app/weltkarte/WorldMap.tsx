@@ -3,7 +3,7 @@
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Skull, Timer, ZoomIn } from "lucide-react";
+import { ArrowUpDown, Clapperboard, ExternalLink, Eye, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Skull, Timer, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -20,8 +20,9 @@ import { BUILD_CATS } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
-import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, drawBuild, drawTerritory, shownCells, territoryAt } from "./layers";
-import { type Area, AreaPanel, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
+import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
+import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, shownCells, shownClips, territoryAt } from "./layers";
+import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege und Zeitraffer (kombinierbar), je Dimension, mit Spieler- und
@@ -141,6 +142,9 @@ export function WorldMap({
   const [layers, setLayers] = useState<ReadonlySet<LayerKey>>(() => new Set(layersOn));
   const [terr, setTerr] = useState<TerritoryData | null>(null);
   const [build, setBuild] = useState<BuildLayer | null>(null);
+  const [clipData, setClipData] = useState<ClipLayer | null>(null);
+  const [clipHover, setClipHover] = useState(-1);
+  const [clipSel, setClipSel] = useState(-1);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
   const [showClaims, setShowClaims] = useState(false);
   // abgewählte Kategorien der Baustellen (leer = alle)
@@ -165,6 +169,10 @@ export function WorldMap({
 
   const onTerr = layers.has("gebiete") && !!terr && dim === 0;
   const onBuild = layers.has("baustellen") && !!build;
+  const onClips = layers.has("clips") && !!clipData;
+  const idIdx = useMemo(() => new Map(players.map((p, i) => [p.id, i])), [players]);
+  const clipColor = useCallback((id: string) => playerColor(idIdx.get(id) ?? 0), [idIdx]);
+  const clipsShown = useMemo(() => (onClips ? shownClips(clipData.clips, dim, from, until, pickedIds) : []), [onClips, clipData, dim, from, until, pickedIds]);
   // Zeitraum der Weltkarte als Tages-Index der Baustellen
   const [b0, b1] = useMemo(() => {
     if (!build) return [0, -1];
@@ -231,7 +239,7 @@ export function WorldMap({
     return () => stop.abort();
   }, [endpoint, n, players.length]);
 
-  const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build;
+  const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build, wantClips = layers.has("clips") && !clipData;
   useEffect(() => {
     const stop = new AbortController();
     const load = <T,>(ebene: LayerKey, set: (d: T) => void) =>
@@ -241,8 +249,9 @@ export function WorldMap({
         .catch(() => { if (!stop.signal.aborted) setLayerFail(ebene); });
     if (wantTerr) void load<TerritoryData>("gebiete", setTerr);
     if (wantBuild) void load<BuildLayer>("baustellen", setBuild);
+    if (wantClips) void load<ClipLayer>("clips", setClipData);
     return () => stop.abort();
-  }, [wantTerr, wantBuild, initial]);
+  }, [wantTerr, wantBuild, wantClips, initial]);
   // Einzelheiten zum angeklickten Feld der Baustellen
   useEffect(() => {
     if (!cellPick || !build || b1 < b0) return;
@@ -257,6 +266,7 @@ export function WorldMap({
   // Auswahl ändern: der angeklickte Punkt gehört dann evtl. nicht mehr dazu
   const reset = () => {
     setSel(-1);
+    setClipSel(-1);
     setHover(-1);
     setMark(null);
   };
@@ -315,6 +325,7 @@ export function WorldMap({
           }
         : undefined;
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
+    if (onClips) drawClips(g, clipData.clips, clipsShown, v, w, h, clipColor, clipSel >= 0 ? clipSel : clipHover);
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
@@ -329,7 +340,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -444,6 +455,7 @@ export function WorldMap({
       const c = onBuild ? cellOf(b) : null, cv = c ? (cells.get(`${c.x},${c.z}`)?.val ?? 0) : 0;
       setCellHover(c && cv ? { ...c, v: cv } : null);
       setTerrHover(onTerr ? territoryAt(terr, owner, b.x, b.z, showClaims, pickedIds) : null);
+      setClipHover(onClips ? clipAt(clipData.clips, clipsShown, view.current, e.currentTarget.clientWidth, e.currentTarget.clientHeight, p.x, p.y) : -1);
       return;
     }
     if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
@@ -464,6 +476,15 @@ export function WorldMap({
     const c = e.currentTarget, p = at(e);
     const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
     setMark(m);
+    // Clip anklicken (vor Baustellen und Punkten)
+    const ci = !m && onClips ? clipAt(clipData.clips, clipsShown, view.current, c.clientWidth, c.clientHeight, p.x, p.y) : -1;
+    setClipSel(ci);
+    if (ci >= 0) {
+      setSel(-1);
+      setArea(null);
+      setCellPick(null);
+      return;
+    }
     const b = block(p, c), cl = !m && onBuild ? cellOf(b) : null;
     // Feld der Baustellen anklicken (dasselbe nochmal: abwählen)
     if (cl && cells.has(`${cl.x},${cl.z}`)) {
@@ -513,7 +534,12 @@ export function WorldMap({
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
   const face = (id: string, size = 18) => <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={size} src={32} />;
   // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
-  const readout: ReactNode = hovered ? (
+  const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null;
+  const readout: ReactNode = hc ? (
+    <>
+      <Clapperboard size={13} aria-hidden /> {face(hc[1])} „{hc[8]}“ · <Eye size={13} aria-hidden /> {num(hc[7])}
+    </>
+  ) : hovered ? (
     <>
       {face(hovered.p.id)} {hovered.p.name} · {hovered.when} · {hovered.x}, {hovered.y}, {hovered.z}
     </>
@@ -583,9 +609,10 @@ export function WorldMap({
         <div className="gb__seg" role="group" aria-label="Ebenen">
           {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
           {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
+          {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
           {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams", !!tiles && dim === 0)}
         </div>
-        {(wantTerr || wantBuild) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
+        {(wantTerr || wantBuild || wantClips) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
       </div>
 
@@ -661,7 +688,9 @@ export function WorldMap({
       </div>
 
       <div className="wm-status" aria-live={running ? "off" : "polite"}>
-        {mark?.kind === "tod" && deaths[mark.i] ? (
+        {onClips && clipSel >= 0 ? (
+          <ClipInfo c={clipData.clips[clipSel]} people={people} />
+        ) : mark?.kind === "tod" && deaths[mark.i] ? (
           <DeathInfo d={deaths[mark.i]} p={players[deaths[mark.i].pl]} people={people} />
         ) : mark?.kind === "basis" && bases[mark.i] ? (
           <BaseInfo b={bases[mark.i]} p={players[bases[mark.i].pl]} people={people} />
@@ -696,6 +725,7 @@ export function WorldMap({
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
         <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} people={people} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
+      {onClips && <ClipList list={clipsShown.slice(-8).reverse().map((i) => clipData.clips[i])} people={people} onPick={(c) => { view.current = { x: c[3], z: c[4], k: Math.max(view.current.k, 1) }; reset(); setClipSel(clipData.clips.indexOf(c)); repaint(); }} />}
       {heatOn && <HotspotList list={spots} people={people} onPick={goArea} />}
       {siteLists.length > 0 && <SiteLists lists={siteLists} people={people} onPick={goToSite} />}
     </div>
@@ -703,6 +733,24 @@ export function WorldMap({
 }
 
 const DIM_NAME = ["Oberwelt", "Nether", "End"];
+
+function ClipInfo({ c, people }: { c: ClipPin; people: People }) {
+  return (
+    <span className="wm-row">
+      <Clapperboard size={15} aria-label="Clip" /> <PHead id={c[1]} people={people} size={24} />
+      <span>„{c[8]}“</span>
+      <span title="Aufrufe"><Eye size={14} aria-hidden /> {num(c[7])}</span>
+      <span title="Zeitpunkt">{dayTimeFmt.format(c[2] * 1000)}</span>
+      <span title={c[6] ? `geschätzt aus den Positionen davor und danach, auf etwa ${c[6]} Blöcke genau` : "im Clip abgelesen"}>
+        <MapPin size={14} aria-hidden /> {c[3]}, {c[4]}{c[6] ? <small> ± {c[6]}</small> : null}
+      </span>
+      <a href={`https://clips.twitch.tv/${encodeURIComponent(c[0])}`} target="_blank" rel="noopener noreferrer" title="Clip auf Twitch ansehen" data-kind="clip">
+        <ExternalLink size={14} aria-hidden /> Twitch
+      </a>
+      <DayLinks day={isoDayFmt.format(c[2] * 1000)} players={[c[1]]} kinds={["zeitstrahl"]} labels={false} />
+    </span>
+  );
+}
 
 function DeathInfo({ d, p, people }: { d: DeathPin; p: MapPlayer; people: People }) {
   return (

@@ -142,3 +142,5 @@
 /* .mc-ico (bausteine.css) erzwingt 18 px und Rand rechts: in Knöpfen und Kategorien ohne Rand, Dimensionen größer */
 .wm-ov--dim .mc-ico { width: 26px; height: 26px; margin: 0 }
 .bs-cat .mc-ico { margin: 0 }
+.wm-clip__title { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bs-sites h3 svg { vertical-align: -2px }
