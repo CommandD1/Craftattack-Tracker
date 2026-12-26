@@ -136,7 +136,7 @@ export function territoryAt(d: TerritoryData, owner: Map<string, string>, x: num
 export function buildCells(b: BuildLayer, dim: number, what: BuildWhat, d0: number, d1: number): Map<string, number> {
   const m = new Map<string, [number, number]>();
   const c = b.cells;
-  for (let i = 0; i < c.length; i += 6) {
+  for (let i = 0; i < c.length; i += 8) {
     if (c[i + 1] !== dim || c[i] < d0 || c[i] > d1) continue;
     const key = `${c[i + 2]},${c[i + 3]}`;
     const e = m.get(key) ?? m.set(key, [0, 0]).get(key)!;
@@ -149,6 +149,19 @@ export function buildCells(b: BuildLayer, dim: number, what: BuildWhat, d0: numb
     if (val) out.set(key, val);
   }
   return out;
+}
+/** Mittlere Höhe je Zelle der Ansicht (beim Bauen bzw. beim Abbau), für den Tooltip */
+export function buildHeights(b: BuildLayer, dim: number, what: BuildWhat, d0: number, d1: number): Map<string, number> {
+  const m = new Map<string, [number, number]>();
+  const c = b.cells, k = what === "p" ? 4 : 5;
+  for (let i = 0; i < c.length; i += 8) {
+    if (c[i + 1] !== dim || c[i] < d0 || c[i] > d1 || !c[i + k]) continue;
+    const key = `${c[i + 2]},${c[i + 3]}`;
+    const e = m.get(key) ?? m.set(key, [0, 0]).get(key)!;
+    e[0] += c[i + k] * c[i + k + 2];
+    e[1] += c[i + k];
+  }
+  return new Map([...m].map(([key, [s, n]]) => [key, Math.round(s / n)]));
 }
 export const kindAt = (b: BuildLayer, dim: number, cx: number, cz: number) => b.kinds[`${dim},${Math.floor((cx * b.cell) / MINE)},${Math.floor((cz * b.cell) / MINE)}`] as number | undefined;
 

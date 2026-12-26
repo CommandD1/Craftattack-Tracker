@@ -21,7 +21,7 @@ const SLACK_S = 60;
 export interface BuildSites {
   days: string[];
   players: string[];
-  /** je Eintrag 8 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, Spieler-Index, platziert, abgebaut, mittlere Höhe beim Abbau */
+  /** je Eintrag 9 Zahlen: Tag-Index, Dimension, Zelle x, Zelle z, Spieler-Index, platziert, abgebaut, mittlere Höhe beim Abbau, mittlere Höhe beim Bauen */
   cells: number[];
   /** Blockarten (Schlüssel) und deutsche Namen */
   blocks: string[];
@@ -32,7 +32,7 @@ export interface BuildSites {
   cover: { placed: [number, number]; broken: [number, number] };
 }
 
-const swr = createSwrCache("preview/buildSites3", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const swr = createSwrCache("preview/buildSites4", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 interface Track {
   t: number[];
@@ -75,8 +75,8 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   const dayIdx = new Map<string, number>();
   const players: string[] = [];
   const playerIdx = new Map<string, number>();
-  // [platziert, abgebaut, Höhe × abgebaut]
-  const acc = new Map<string, [number, number, number]>();
+  // [platziert, abgebaut, Höhe × abgebaut, Höhe × platziert]
+  const acc = new Map<string, [number, number, number, number]>();
   const cover = { placed: [0, 0] as [number, number], broken: [0, 0] as [number, number] };
   const lower = (a: number[], v: number) => {
     let lo = 0, hi = a.length;
@@ -104,9 +104,9 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
         let di = dayIdx.get(day);
         if (di === undefined) dayIdx.set(day, (di = days.push(day) - 1));
         const key = `${di},${dim[i]},${Math.floor(x[i] / CELL)},${Math.floor(z[i] / CELL)},${pi}`;
-        const v = acc.get(key) ?? acc.set(key, [0, 0, 0]).get(key)!;
+        const v = acc.get(key) ?? acc.set(key, [0, 0, 0, 0]).get(key)!;
         v[k] += share;
-        if (k === 1) v[2] += share * y[i];
+        v[k === 1 ? 2 : 3] += share * y[i];
       }
     }
   };
@@ -116,10 +116,10 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   const sorted = [...days].sort();
   const remap = days.map((d) => sorted.indexOf(d));
   const cells: number[] = [];
-  for (const [key, [p, b, yb]] of acc) {
+  for (const [key, [p, b, yb, yp]] of acc) {
     const [di, dm, cx, cz, pi] = key.split(",").map(Number);
     const rp = Math.round(p), rb = Math.round(b);
-    if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb, b > 0 ? Math.round(yb / b) : 0);
+    if (rp || rb) cells.push(remap[di], dm, cx, cz, pi, rp, rb, b > 0 ? Math.round(yb / b) : 0, p > 0 ? Math.round(yp / p) : 0);
   }
   const { blocks, blockNames, mineBlocks } = await topBlocks(db, tracks, lower, t, x, z, dim);
   return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks };
@@ -216,6 +216,8 @@ export interface CellDetail {
   broken: number;
   /** mittlere Höhe beim Abbau */
   y: number | null;
+  /** mittlere Höhe beim Bauen */
+  yPlaced: number | null;
   /** [Spieler, gebaut, abgebaut], meiste zuerst */
   who: [string, number, number][];
   /** [Tag, gebaut, abgebaut] */
@@ -235,15 +237,16 @@ export async function getCellDetail(dim: number, cx: number, cz: number, from: n
   if (!data) return null;
   const want = players?.length ? new Set(players.map((id) => data.players.indexOf(id)).filter((i) => i >= 0)) : null;
   const who = new Map<number, [number, number]>(), days = new Map<number, [number, number]>();
-  let placed = 0, broken = 0, yb = 0;
+  let placed = 0, broken = 0, yb = 0, yp = 0;
   const c = data.cells;
-  for (let i = 0; i < c.length; i += 8) {
+  for (let i = 0; i < c.length; i += 9) {
     if (c[i + 1] !== dim || c[i + 2] !== cx || c[i + 3] !== cz || c[i] > upTo || c[i] < from) continue;
     if (want && !want.has(c[i + 4])) continue;
     const [p, b] = [c[i + 5], c[i + 6]];
     placed += p;
     broken += b;
     yb += c[i + 7] * b;
+    yp += c[i + 8] * p;
     const w = who.get(c[i + 4]) ?? who.set(c[i + 4], [0, 0]).get(c[i + 4])!;
     w[0] += p;
     w[1] += b;
@@ -294,6 +297,7 @@ export async function getCellDetail(dim: number, cx: number, cz: number, from: n
     placed,
     broken,
     y: broken > 0 ? Math.round(yb / broken) : null,
+    yPlaced: placed > 0 ? Math.round(yp / placed) : null,
     who: [...who].map(([pi, [p, b]]) => [data.players[pi], p, b] as [string, number, number]).sort((a, b) => b[1] + b[2] - a[1] - a[2]),
     days: [...days].sort((a, b) => a[0] - b[0]).map(([d, [p, b]]) => [data.days[d], p, b]),
     blocks: blocks.sort((a, b) => b[2] - a[2]).slice(0, 10),
