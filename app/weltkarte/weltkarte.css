@@ -139,3 +139,6 @@
 .bs-sites button[aria-pressed="true"], .wm-wps button[aria-pressed="true"] { box-shadow: var(--outline), var(--drop) }
 .wm-wps__h { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.03em }
 .wm-ov.gb__seg { box-shadow: var(--outline), var(--drop) }
+/* .mc-ico (bausteine.css) erzwingt 18 px und Rand rechts: in Knöpfen und Kategorien ohne Rand, Dimensionen größer */
+.wm-ov--dim .mc-ico { width: 26px; height: 26px; margin: 0 }
+.bs-cat .mc-ico { margin: 0 }
