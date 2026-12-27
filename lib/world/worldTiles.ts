@@ -21,7 +21,8 @@ export interface WorldWaypoint {
   to: string;
 }
 export type WorldUnder = { x: number; z: number; s: number };
-type Data = { one: string[]; eight: string[]; waypoints: WorldWaypoint[]; under: WorldUnder | null };
+/** v = Stand des Exports (Teil der Kachel-Adressen, damit Browser nach einem neuen Export nicht alte Kacheln zeigen) */
+type Data = { one: string[]; eight: string[]; waypoints: WorldWaypoint[]; under: WorldUnder | null; v: number };
 const M = processShared("world/worldTiles", () => ({
   index: null as { mtime: number; data: Data | null } | null,
 }));
@@ -36,7 +37,7 @@ export async function loadWorldTiles(): Promise<Data | null> {
   if (M.index?.mtime !== mtime) {
     const idx = mtime ? await readJson<{ one: string[]; eight: string[] } | null>("index.json", null) : null;
     const under = await readJson<WorldUnder | null>("vorkarte.json", null);
-    M.index = { mtime, data: idx && { ...idx, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []), under: under && { x: under.x, z: under.z, s: under.s } } };
+    M.index = { mtime, data: idx && { ...idx, v: Math.round(mtime / 1000) % 1e7, waypoints: await readJson<WorldWaypoint[]>("waypoints.json", []), under: under && { x: under.x, z: under.z, s: under.s } } };
   }
   return M.index.data;
 }
