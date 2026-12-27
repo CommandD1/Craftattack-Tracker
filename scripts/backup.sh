@@ -9,7 +9,8 @@
 #    $BACKUP_DIR/daily/actracker-JJJJ-MM-TT.dump, erst als .tmp, geprüft (Inhaltsverzeichnis lesbar, alle
 #    Tabellen enthalten), dann umbenannt. Prüfsumme daneben.
 # 2. Aufbewahren: 7 tägliche, 8 wöchentliche (Sonntag), 12 monatliche (1. des Monats); feste Links, kein
-#    doppelter Platz.
+#    doppelter Platz. Anzahl einstellbar in backup.env (KEEP_DAILY / KEEP_WEEKLY / KEEP_MONTHLY), z. B. 1/0/0,
+#    wenn ein anderes Auswärts-Backup die Verlaufsstände hält und lokal nur der neueste Dump liegen soll.
 # 3. Auswärts (wenn ~/.config/actracker/backup.env RESTIC_REPOSITORY setzt): restic sichert die Datei
 #    verschlüsselt und ohne Doppeltes, behält 14 Tage / 8 Wochen / 24 Monate, prüft sonntags 5 % der Daten.
 # 4. Wiederherstellungstest: leere Postgres-Instanz auf der Platte, pg_restore, Zeilen zählen, wegwerfen.
@@ -62,9 +63,9 @@ main() {
   # 2. Aufbewahren (feste Links: wöchentliche/monatliche kosten keinen zusätzlichen Platz)
   if [[ "$(date -u +%u)" == "7" ]]; then ln -f "$file" "$file.sha256" "$dir/weekly/"; fi
   if [[ "$(date -u +%d)" == "01" ]]; then ln -f "$file" "$file.sha256" "$dir/monthly/"; fi
-  prune "$dir/daily" 7
-  prune "$dir/weekly" 8
-  prune "$dir/monthly" 12
+  prune "$dir/daily" "${KEEP_DAILY:-7}"
+  prune "$dir/weekly" "${KEEP_WEEKLY:-8}"
+  prune "$dir/monthly" "${KEEP_MONTHLY:-12}"
 
   # 3. Auswärts
   local offsite="" offsite_error=""
