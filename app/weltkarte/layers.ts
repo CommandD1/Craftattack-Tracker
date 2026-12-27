@@ -2,7 +2,7 @@ import { BUILD_CATS, CAT_UNKNOWN, MINE } from "@/lib/preview/buildSitesShared";
 import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
 import type { ClipPin } from "@/lib/world/worldClips";
-import { TOUR, TOUR_ROUTE } from "@/lib/world/serverTour";
+import { TOUR, TOUR_ROUTE, TOUR_STOPS } from "@/lib/world/serverTour";
 import type { View } from "./worldDraw";
 
 /**
@@ -306,9 +306,23 @@ export function drawTour(g: CanvasRenderingContext2D, v: View, w: number, h: num
   g.lineWidth = 2;
   g.strokeStyle = "rgb(255 255 255 / 0.55)";
   g.beginPath();
-  TOUR_ROUTE.forEach((i, n) => (n ? g.lineTo(X(TOUR[i][2]), Z(TOUR[i][3])) : g.moveTo(X(TOUR[i][2]), Z(TOUR[i][3]))));
+  TOUR_ROUTE.forEach(([x, z], n) => (n ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
   g.stroke();
   g.restore();
+  // Halte ohne Marker: Ring (Ort aus Positionen) bzw. gestrichelter Ring (nur Bauplatz)
+  TOUR_STOPS.forEach(([, x, z, , src], j) => {
+    const px = X(x), pz = Z(z), hi = mark === TOUR.length + j, r = hi ? 8 : 6;
+    if (px < -10 || pz < -10 || px > w + 10 || pz > h + 10) return;
+    g.beginPath();
+    g.arc(px, pz, r, 0, Math.PI * 2);
+    g.fillStyle = "rgb(20 20 30 / 0.75)";
+    g.fill();
+    g.setLineDash(src === "bau" ? [3, 2] : []);
+    g.lineWidth = hi ? 2.5 : 2;
+    g.strokeStyle = hi ? "#ffd23f" : "#fff";
+    g.stroke();
+    g.setLineDash([]);
+  });
   const s = v.k < 0.12 ? 0.75 : 1;
   const one = (i: number, hi: boolean) => {
     const [l, col, x, z, , sure] = TOUR[i], px = X(x), pz = Z(z), k = s * (hi ? 1.35 : 1);
@@ -337,16 +351,17 @@ export function drawTour(g: CanvasRenderingContext2D, v: View, w: number, h: num
     g.globalAlpha = 1;
   };
   TOUR.forEach((_, i) => i !== mark && one(i, false));
-  if (mark >= 0) one(mark, true);
+  if (mark >= 0 && mark < TOUR.length) one(mark, true);
 }
 
-/** Marker unter dem Mauszeiger (Bildpunkte) */
+/** Marker (Index in TOUR) oder Halt (TOUR.length + Index in TOUR_STOPS) unter dem Mauszeiger (Bildpunkte) */
 export function tourAt(v: View, w: number, h: number, px: number, py: number): number {
   let best = -1, bd = Infinity;
-  TOUR.forEach(([, , x, z], i) => {
-    const mx = (x - v.x) * v.k + w / 2, my = (z - v.z) * v.k + h / 2 - (SH + TIP) / 2;
-    const d = Math.hypot(mx - px, my - py);
+  const near = (x: number, z: number, lift: number, i: number) => {
+    const d = Math.hypot((x - v.x) * v.k + w / 2 - px, (z - v.z) * v.k + h / 2 - lift - py);
     if (d < 13 && d < bd) [best, bd] = [i, d];
-  });
+  };
+  TOUR.forEach(([, , x, z], i) => near(x, z, (SH + TIP) / 2, i));
+  TOUR_STOPS.forEach(([, x, z], j) => near(x, z, 0, TOUR.length + j));
   return best;
 }
