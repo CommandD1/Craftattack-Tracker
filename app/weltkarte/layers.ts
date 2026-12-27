@@ -2,14 +2,15 @@ import { BUILD_CATS, CAT_UNKNOWN, MINE } from "@/lib/preview/buildSitesShared";
 import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
 import type { ClipPin } from "@/lib/world/worldClips";
+import { TOUR, TOUR_ROUTE } from "@/lib/world/serverTour";
 import type { View } from "./worldDraw";
 
 /**
  * Zuschaltbare Ebenen der Weltkarte (?ebene=gebiete,baustellen): Gebiete der Spieler mit den Bauplätzen vom 10.10.
  * (früher /gebiete) und Baustellen (früher /baustellen). Nur Rechnen und Zeichnen; Daten kommen über /weltkarte/ebene.
  */
-export type LayerKey = "gebiete" | "baustellen" | "clips";
-export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips"];
+export type LayerKey = "gebiete" | "baustellen" | "clips" | "tour";
+export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips", "tour"];
 
 /* ---------- Gebiete ---------- */
 
@@ -288,5 +289,64 @@ export function clipAt(clips: ClipPin[], shown: number[], v: View, w: number, h:
     const c = clips[i], s = clipSize(c[7]) / 2 + 3;
     if (Math.abs((c[3] - v.x) * v.k + w / 2 - px) <= s && Math.abs((c[4] - v.z) * v.k + h / 2 - py) <= s) best = i;
   }
+  return best;
+}
+
+/* ---------- Servertour (Base-Marker von EinfachGustafs Weltkarte) ---------- */
+
+const SW = 14, SH = 15, TIP = 6;
+/** Heller Marker: Buchstabe dunkel */
+const light = (hex: string) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 > 170;
+
+/** Route in Reihenfolge des Videos und Schild-Marker wie auf Gustafs Karte (Spitze = Ort); unsicher = gestrichelter Rand, offen = blass */
+export function drawTour(g: CanvasRenderingContext2D, v: View, w: number, h: number, mark: number) {
+  const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
+  g.save();
+  g.setLineDash([6, 6]);
+  g.lineWidth = 2;
+  g.strokeStyle = "rgb(255 255 255 / 0.55)";
+  g.beginPath();
+  TOUR_ROUTE.forEach((i, n) => (n ? g.lineTo(X(TOUR[i][2]), Z(TOUR[i][3])) : g.moveTo(X(TOUR[i][2]), Z(TOUR[i][3]))));
+  g.stroke();
+  g.restore();
+  const s = v.k < 0.12 ? 0.75 : 1;
+  const one = (i: number, hi: boolean) => {
+    const [l, col, x, z, , sure] = TOUR[i], px = X(x), pz = Z(z), k = s * (hi ? 1.35 : 1);
+    if (px < -30 || pz < -40 || px > w + 30 || pz > h + 10) return;
+    const hw = (SW / 2) * k, top = pz - (SH + TIP) * k;
+    g.globalAlpha = sure || hi ? 1 : 0.6;
+    g.beginPath();
+    g.moveTo(px - hw, top);
+    g.lineTo(px + hw, top);
+    g.lineTo(px + hw, top + SH * k);
+    g.lineTo(px, pz);
+    g.lineTo(px - hw, top + SH * k);
+    g.closePath();
+    g.fillStyle = col;
+    g.fill();
+    g.setLineDash(sure === 2 || hi ? [] : [3, 2]);
+    g.lineWidth = hi ? 2.5 : 1.5;
+    g.strokeStyle = hi ? "#ffd23f" : light(col) ? "rgb(0 0 0 / 0.6)" : "#fff";
+    g.stroke();
+    g.setLineDash([]);
+    g.font = `700 ${Math.round(11 * k)}px ui-monospace, monospace`;
+    g.textAlign = "center";
+    g.fillStyle = light(col) ? "#111" : "#fff";
+    g.fillText(l, px, top + SH * k * 0.78);
+    g.textAlign = "left";
+    g.globalAlpha = 1;
+  };
+  TOUR.forEach((_, i) => i !== mark && one(i, false));
+  if (mark >= 0) one(mark, true);
+}
+
+/** Marker unter dem Mauszeiger (Bildpunkte) */
+export function tourAt(v: View, w: number, h: number, px: number, py: number): number {
+  let best = -1, bd = Infinity;
+  TOUR.forEach(([, , x, z], i) => {
+    const mx = (x - v.x) * v.k + w / 2, my = (z - v.z) * v.k + h / 2 - (SH + TIP) / 2;
+    const d = Math.hypot(mx - px, my - py);
+    if (d < 13 && d < bd) [best, bd] = [i, d];
+  });
   return best;
 }
