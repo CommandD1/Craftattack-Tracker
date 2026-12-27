@@ -636,7 +636,7 @@ export function WorldMap({
           {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
           {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
           {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Route in Reihenfolge des Videos", dim === 0)}
-          {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams", !!tiles && dim === 0)}
+          {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams; Lücken aus EinfachGustafs Weltkarte (Servertour, 12.11.)", !!tiles && dim === 0)}
         </div>
         {(wantTerr || wantBuild || wantClips) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
