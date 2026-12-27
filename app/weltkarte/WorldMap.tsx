@@ -22,7 +22,7 @@ import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
 import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, shownCells, shownClips, territoryAt, tourAt } from "./layers";
-import { TOUR, TOUR_VIDEO, type TourMark } from "@/lib/world/serverTour";
+import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
 /**
@@ -551,8 +551,12 @@ export function WorldMap({
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
   const face = (id: string, size = 18) => <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={size} src={32} />;
   // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
-  const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null, ht = onTour && tourHover >= 0 ? TOUR[tourHover] : null;
-  const readout: ReactNode = ht ? (
+  const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null, ht = onTour && tourHover >= 0 && tourHover < TOUR.length ? TOUR[tourHover] : null, hs = onTour && tourHover >= TOUR.length ? TOUR_STOPS[tourHover - TOUR.length] : null;
+  const readout: ReactNode = hs ? (
+    <>
+      <Signpost size={13} aria-hidden /> {face(hs[0])} {people[hs[0]]?.name ?? hs[0]} · {clock(hs[3])}
+    </>
+  ) : ht ? (
     <>
       <TourChip m={ht} /> {ht[4] ? <>{face(ht[4])} {people[ht[4]]?.name ?? ht[4]}{ht[5] < 2 && " ?"}</> : "?"}{ht[7] && ` · ${ht[7]}`}
     </>
@@ -631,7 +635,7 @@ export function WorldMap({
           {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
           {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
           {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
-          {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Reihenfolge im Video", dim === 0)}
+          {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Route in Reihenfolge des Videos, Kreis = Halt ohne Marker", dim === 0)}
           {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams", !!tiles && dim === 0)}
         </div>
         {(wantTerr || wantBuild || wantClips) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
@@ -711,7 +715,7 @@ export function WorldMap({
 
       <div className="wm-status" aria-live={running ? "off" : "polite"}>
         {onTour && tourSel >= 0 ? (
-          <TourInfo m={TOUR[tourSel]} people={people} />
+          tourSel < TOUR.length ? <TourInfo m={TOUR[tourSel]} people={people} /> : <TourStopInfo s={TOUR_STOPS[tourSel - TOUR.length]} people={people} />
         ) : onClips && clipSel >= 0 ? (
           <ClipInfo c={clipData.clips[clipSel]} people={people} />
         ) : mark?.kind === "tod" && deaths[mark.i] ? (
@@ -776,7 +780,18 @@ function TourInfo({ m, people }: { m: TourMark; people: People }) {
       {m[5] === 1 && <span title={SURE[1]}>vermutlich</span>}
       {m[7] && <span>{m[7]}</span>}
       <span title="Position x, z (etwa ±10 Blöcke)"><MapPin size={14} aria-hidden /> {m[2]}, {m[3]}</span>
-      {t !== null && <MomentLink href={momentHref(TOUR_VIDEO, t)}>{`${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`}</MomentLink>}
+      {t !== null && <MomentLink href={momentHref(TOUR_VIDEO, t)}>{clock(t)}</MomentLink>}
+    </span>
+  );
+}
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+/** Halt im Video ohne Marker auf Gustafs Karte */
+function TourStopInfo({ s, people }: { s: TourStop; people: People }) {
+  return (
+    <span className="wm-row">
+      <Signpost size={15} aria-label="Servertour" /> <PHead id={s[0]} people={people} size={24} extra="Halt ohne Marker auf Gustafs Karte" />
+      <span title={s[4] === "bau" ? "Ort: Bauplatz vom 10.10." : "Ort: häufigster Aufenthalt"}><MapPin size={14} aria-hidden /> {s[1]}, {s[2]}{s[4] === "bau" && " ?"}</span>
+      <MomentLink href={momentHref(TOUR_VIDEO, s[3])}>{clock(s[3])}</MomentLink>
     </span>
   );
 }

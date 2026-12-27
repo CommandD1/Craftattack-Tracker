@@ -13,7 +13,7 @@ export const TOUR: TourMark[] = [
   ["A", "#1f2f9e", -1107, -2102, null, 0, null],
   ["F", "#18a3aa", -995, -1701, "faister", 2, 2128],
   ["H", "#e02424", -252, -1806, "huytastic", 2, 2193],
-  ["?", "#f2f2f2", 908, -1873, null, 0, null, "Buchstabe unleserlich"],
+  ["H", "#f2f2f2", 908, -1873, "castcrafter", 1, 2544, "Ölplattform"],
   ["P", "#6b6b6b", 1189, -1629, "papaplatte", 2, 2481, "Marineford"],
   ["K", "#f5a623", -126, -1518, "kedos", 2, 2064],
   ["M", "#f5a623", -89, -1354, "maudado", 2, 2034],
@@ -21,24 +21,24 @@ export const TOUR: TourMark[] = [
   ["H", "#6b6b6b", 699, -1525, null, 0, null],
   ["U", "#169fa6", 293, -1233, "urutox", 1, 2314],
   ["T", "#a9c3d9", 491, -1265, "urutox", 1, 2314, "Trading Hall"],
-  ["S", "#151515", 1424, -2268, "castcrafter", 1, 2544, "Ölplattform"],
+  ["S", "#151515", 1424, -2268, "stegi", 1, 2662, "Tamagotchi"],
   ["M", "#6b6b6b", 1653, -1867, "merleperle", 2, 2633],
   ["B", "#2fbf2f", 1920, -1778, "bastighg", 1, 3202],
-  ["U", "#a31414", 1883, -1548, null, 0, null],
+  ["U", "#a31414", 1883, -1548, "rotpilz", 1, 3141, "Amerika"],
   ["G", "#169fa6", 1825, -1280, "gambo", 1, 2971],
   ["R", "#a9c3d9", 1969, -1340, "ryole", 2, 3013],
-  ["H", "#f07db5", 2058, -1258, null, 0, null],
+  ["H", "#f07db5", 2058, -1258, "herrbergmann", 1, 3064],
   ["F", "#2fbf2f", 2306, -1169, null, 0, null],
-  ["N", "#e03ee0", 1739, -1065, "nooreax", 1, 2936, "Noty Express"],
+  ["N", "#e03ee0", 1739, -1065, "nooreax", 1, 2936, "Noty Express (mit NORMAN und Dimeax)"],
   ["P", "#f5a623", 2024, -1035, "platin", 2, 2902],
   ["S", "#e03ee0", 1367, -924, null, 0, null],
-  ["V", "#2fbf2f", 1599, -797, "norman", 1, 2936, "Veto, Noty Express"],
-  ["H", "#6b6b6b", 2593, -901, null, 0, null],
+  ["V", "#2fbf2f", 1599, -797, "veni", 1, 2712, "KI-Rechenzentrum"],
+  ["H", "#6b6b6b", 2593, -901, "einholzkopf", 1, 2790, "Badehaus"],
   ["E", "#e02424", 2259, -485, "exsl95", 2, 2757],
-  ["S", "#f2e33a", 1219, -403, null, 0, null],
+  ["S", "#f2e33a", 1219, -403, "sintica", 1, 1536, "Tempel"],
   ["F", "#6ef0f0", 283, -976, "felikah", 2, 2422],
   ["U", "#2fbf2f", 83, -916, "upminaa", 2, 1682],
-  ["H", "#1f2f9e", 109, -794, null, 0, null],
+  ["H", "#1f2f9e", 109, -794, "letshugo", 1, 1651, "One Piece"],
   ["B", "#e02424", -190, -782, "blizzor", 2, 1719],
   ["R", "#6b6b6b", 491, -678, "rewinside", 2, 1582, "verlassene Stadt"],
   ["N", "#f07db5", 803, -403, "dienessyy", 2, 1412],
@@ -49,7 +49,7 @@ export const TOUR: TourMark[] = [
   ["T", "#a9c3d9", 577, -158, "thejocraft", 2, 1303],
   ["L", "#2fbf2f", -193, -47, "lukeucraft", 1, 1006],
   ["S", "#a9c3d9", 272, -20, "sparkofphoenixtv", 1, 1272],
-  ["D", "#e03ee0", -557, -1399, null, 0, null],
+  ["D", "#e03ee0", -557, -1399, "dimeax", 1, 2094, "fliegendes Schiff"],
   ["J", "#2fbf2f", -657, -1057, "ijennyan", 2, 1951],
   ["G", "#6fe06f", -327, -1072, "gommehd", 1, 2012],
   ["C", "#e02424", -478, -964, "clym", 1, 1974],
@@ -58,7 +58,7 @@ export const TOUR: TourMark[] = [
   ["P", "#bff01f", -463, -559, "iicrimax", 1, 1754, "Paulberger"],
   ["A", "#2fbf2f", -1496, -512, "annagazanis", 2, 1894],
   ["S", "#6b6b6b", -661, -403, "spacemitx", 1, 1792],
-  ["C", "#f5a623", -676, -10, null, 0, null],
+  ["C", "#f5a623", -676, -10, "crocodileandy", 1, 957, "Atlantis"],
   ["I", "#6b6b6b", -679, 158, "ioser100", 1, 936],
   ["M", "#f5a623", -290, 357, null, 0, null],
   ["M", "#169fa6", -505, 610, "vollmarcant", 2, 778],
@@ -71,7 +71,7 @@ export const TOUR: TourMark[] = [
   ["S", "#f07db5", -471, 1387, "schradin", 2, 357],
   ["P", "#f5a623", 15, 114, "pumi", 2, 1212],
   ["S", "#f5a623", 64, 218, null, 0, null],
-  ["?", "#151515", -62, 273, null, 0, null, "halb verdeckt"],
+  ["D", "#151515", -62, 273, "dersterzik", 1, 1188, "Post"],
   ["B", "#5f5fe0", -44, 347, null, 0, null],
   ["D", "#f5a623", 168, 414, "debitorlp", 1, 1108],
   ["R", "#2fbf2f", 354, 253, "rgbpixel", 2, 1167],
@@ -88,8 +88,25 @@ export const TOUR: TourMark[] = [
   ["M", "#6b6b6b", 397, 1903, "maxim", 2, 128],
   ["M", "#a3522d", -156, 2286, "mooo", 2, 16, "Startpunkt, Gustaf steht hier"],];
 
-/** Marker mit Videostelle in der Reihenfolge der Tour (für die Route); gleiche Stelle nur einmal */
-export const TOUR_ROUTE: number[] = TOUR.map((m, i) => [m[6], i] as const)
-  .filter((e): e is readonly [number, number] => e[0] !== null)
-  .sort((a, b) => a[0] - b[0])
-  .map(([, i]) => i);
+/**
+ * Halte im Video ohne Marker auf Gustafs Karte: [Spieler, x, z, Sekunde, Ort aus]. Ort = häufigster Aufenthalt des
+ * Spielers (Minimap-Positionen) oder sein Bauplatz vom 10.10.; Halte ganz ohne bekannten Ort fehlen (Elquaria/Rosemondy 38:04).
+ */
+export type TourStop = [string, number, number, number, "pos" | "bau"];
+export const TOUR_STOPS: TourStop[] = [
+  ["rvnxmango", 7, 2082, 238, "pos"],
+  ["einfachgustaf", -164, 834, 1049, "bau"],
+  ["caravas", 1428, 414, 1081, "bau"],
+  ["aditotoro", 3533, -1085, 2845, "pos"],
+  ["henkenbergen", 3399, -1275, 2877, "pos"],
+];
+
+/** Route in Reihenfolge des Videos: [x, z, Marker-Index oder -1 - Halt-Index]; gleiche Videostelle nur einmal */
+export const TOUR_ROUTE: [number, number, number][] = [
+  ...TOUR.map((m, i) => (m[6] === null ? null : ([m[6], m[2], m[3], i] as const))),
+  ...TOUR_STOPS.map((s, i) => [s[3], s[1], s[2], -1 - i] as const),
+]
+  .filter((e) => e !== null)
+  .sort((a, b) => a[0] - b[0] || a[3] - b[3])
+  .filter((e, n, l) => !n || e[0] !== l[n - 1][0])
+  .map(([, x, z, i]) => [x, z, i]);
