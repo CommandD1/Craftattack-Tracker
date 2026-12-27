@@ -558,7 +558,7 @@ export function WorldMap({
     </>
   ) : ht ? (
     <>
-      <TourChip m={ht} /> {ht[4] ? <>{face(ht[4])} {people[ht[4]]?.name ?? ht[4]}{ht[5] < 2 && " ?"}</> : "?"}{ht[7] && ` · ${ht[7]}`}
+      <TourChip m={ht} /> {ht[4] ? <>{face(ht[4])} {people[ht[4]]?.name ?? ht[4]}{ht[5] < 2 && " ?"}</> : !ht[5] && "?"}{ht[7] && ` · ${ht[7]}`}
     </>
   ) : hc ? (
     <>
@@ -776,7 +776,7 @@ function TourInfo({ m, people }: { m: TourMark; people: People }) {
   return (
     <span className="wm-row">
       <Signpost size={15} aria-label="Servertour" /> <TourChip m={m} />
-      {m[4] ? <PHead id={m[4]} people={people} size={24} extra={SURE[m[5]]} /> : <span title={SURE[0]}>?</span>}
+      {m[4] ? <PHead id={m[4]} people={people} size={24} extra={SURE[m[5]]} /> : !m[5] && <span title={SURE[0]}>?</span>}
       {m[5] === 1 && <span title={SURE[1]}>vermutlich</span>}
       {m[7] && <span>{m[7]}</span>}
       <span title="Position x, z (etwa ±10 Blöcke)"><MapPin size={14} aria-hidden /> {m[2]}, {m[3]}</span>

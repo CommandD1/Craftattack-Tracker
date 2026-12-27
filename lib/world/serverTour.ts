@@ -7,7 +7,7 @@
  */
 export const TOUR_VIDEO = "yt-nCIx3zFxRKg";
 
-/** [Buchstabe, Farbe, x, z, Spieler (null = unbekannt), Sicherheit 2 sicher / 1 vermutlich / 0 offen, Sekunde im Video, Hinweis] */
+/** [Buchstabe, Farbe, x, z, Spieler (null = unbekannt oder kein Spieler), Sicherheit 2 sicher / 1 vermutlich / 0 offen, Sekunde im Video, Hinweis] */
 export type TourMark = [string, string, number, number, string | null, 0 | 1 | 2, number | null, string?];
 
 export const TOUR: TourMark[] = [
@@ -19,8 +19,8 @@ export const TOUR: TourMark[] = [
   ["K", "#f5a623", -126, -1518, "kedos", 2, 2064],
   ["M", "#f5a623", -89, -1354, "maudado", 2, 2034],
   ["E", "#2fbf2f", 468, -1496, "awesomeelina", 2, 2242],
-  ["H", "#6b6b6b", 699, -1525, null, 0, null],
-  ["U", "#169fa6", 293, -1233, "urutox", 2, 2314],
+  ["H", "#6b6b6b", 699, -1525, "elquaria", 2, 2284, "Kirche (mit Rosemondy)"],
+  ["U", "#169fa6", 293, -1233, "urutox", 2, 2316],
   ["T", "#a9c3d9", 491, -1265, "urutox", 2, 2314, "Trading Hall"],
   ["S", "#151515", 1424, -2268, "castcrafter", 2, 2544, "Ölbohrplattform"],
   ["M", "#6b6b6b", 1653, -1867, "merleperle", 2, 2633],
@@ -29,7 +29,7 @@ export const TOUR: TourMark[] = [
   ["G", "#169fa6", 1825, -1280, "gambo", 2, 2971],
   ["R", "#a9c3d9", 1969, -1340, "ryole", 2, 3013],
   ["H", "#f07db5", 2058, -1258, "herrbergmann", 2, 3064],
-  ["F", "#2fbf2f", 2306, -1169, null, 0, null],
+  ["F", "#2fbf2f", 2306, -1169, null, 2, null, "Fußballfeld vom Event (nicht besucht)"],
   ["H", "#a3522d", 3391, -1302, "henkenbergen", 2, 2877],
   ["A", "#e02424", 3507, -1101, "aditotoro", 2, 2845],
   ["N", "#e03ee0", 1739, -1065, "nooreax", 2, 2936, "Noty Express (mit NORMAN und Dimeax)"],
