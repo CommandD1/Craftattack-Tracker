@@ -3,7 +3,7 @@
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, Clapperboard, ExternalLink, Eye, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Skull, Timer, ZoomIn } from "lucide-react";
+import { ArrowUpDown, Clapperboard, ExternalLink, Eye, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -21,7 +21,8 @@ import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
-import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, shownCells, shownClips, territoryAt } from "./layers";
+import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, shownCells, shownClips, territoryAt, tourAt } from "./layers";
+import { TOUR, TOUR_VIDEO, type TourMark } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
 /**
@@ -145,6 +146,8 @@ export function WorldMap({
   const [clipData, setClipData] = useState<ClipLayer | null>(null);
   const [clipHover, setClipHover] = useState(-1);
   const [clipSel, setClipSel] = useState(-1);
+  const [tourHover, setTourHover] = useState(-1);
+  const [tourSel, setTourSel] = useState(-1);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
   const [showClaims, setShowClaims] = useState(false);
   // abgewählte Kategorien der Baustellen (leer = alle)
@@ -170,6 +173,7 @@ export function WorldMap({
   const onTerr = layers.has("gebiete") && !!terr && dim === 0;
   const onBuild = layers.has("baustellen") && !!build;
   const onClips = layers.has("clips") && !!clipData;
+  const onTour = layers.has("tour") && dim === 0;
   const idIdx = useMemo(() => new Map(players.map((p, i) => [p.id, i])), [players]);
   const clipColor = useCallback((id: string) => playerColor(idIdx.get(id) ?? 0), [idIdx]);
   const clipsShown = useMemo(() => (onClips ? shownClips(clipData.clips, dim, from, until, pickedIds) : []), [onClips, clipData, dim, from, until, pickedIds]);
@@ -267,6 +271,7 @@ export function WorldMap({
   const reset = () => {
     setSel(-1);
     setClipSel(-1);
+    setTourSel(-1);
     setHover(-1);
     setMark(null);
   };
@@ -326,6 +331,7 @@ export function WorldMap({
         : undefined;
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
     if (onClips) drawClips(g, clipData.clips, clipsShown, v, w, h, clipColor, clipSel >= 0 ? clipSel : clipHover);
+    if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
@@ -340,7 +346,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -456,6 +462,7 @@ export function WorldMap({
       setCellHover(c && cv ? { ...c, v: cv } : null);
       setTerrHover(onTerr ? territoryAt(terr, owner, b.x, b.z, showClaims, pickedIds) : null);
       setClipHover(onClips ? clipAt(clipData.clips, clipsShown, view.current, e.currentTarget.clientWidth, e.currentTarget.clientHeight, p.x, p.y) : -1);
+      setTourHover(onTour ? tourAt(view.current, e.currentTarget.clientWidth, e.currentTarget.clientHeight, p.x, p.y) : -1);
       return;
     }
     if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
@@ -476,6 +483,16 @@ export function WorldMap({
     const c = e.currentTarget, p = at(e);
     const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
     setMark(m);
+    // Marker der Servertour anklicken (vor Clips)
+    const ti = !m && onTour ? tourAt(view.current, c.clientWidth, c.clientHeight, p.x, p.y) : -1;
+    setTourSel(ti);
+    if (ti >= 0) {
+      setSel(-1);
+      setClipSel(-1);
+      setArea(null);
+      setCellPick(null);
+      return;
+    }
     // Clip anklicken (vor Baustellen und Punkten)
     const ci = !m && onClips ? clipAt(clipData.clips, clipsShown, view.current, c.clientWidth, c.clientHeight, p.x, p.y) : -1;
     setClipSel(ci);
@@ -534,8 +551,12 @@ export function WorldMap({
   const hoverRegion = terr && terrHover && !hoverClaim ? terr.regions.filter((r) => r.p === terrHover).sort((a, b) => b.pts - a.pts)[0] : undefined;
   const face = (id: string, size = 18) => <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={size} src={32} />;
   // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
-  const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null;
-  const readout: ReactNode = hc ? (
+  const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null, ht = onTour && tourHover >= 0 ? TOUR[tourHover] : null;
+  const readout: ReactNode = ht ? (
+    <>
+      <TourChip m={ht} /> {ht[4] ? <>{face(ht[4])} {people[ht[4]]?.name ?? ht[4]}{ht[5] < 2 && " ?"}</> : "?"}{ht[7] && ` · ${ht[7]}`}
+    </>
+  ) : hc ? (
     <>
       <Clapperboard size={13} aria-hidden /> {face(hc[1])} „{hc[8]}“ · <Eye size={13} aria-hidden /> {num(hc[7])}
     </>
@@ -610,6 +631,7 @@ export function WorldMap({
           {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
           {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
           {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
+          {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Reihenfolge im Video", dim === 0)}
           {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams", !!tiles && dim === 0)}
         </div>
         {(wantTerr || wantBuild || wantClips) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
@@ -688,7 +710,9 @@ export function WorldMap({
       </div>
 
       <div className="wm-status" aria-live={running ? "off" : "polite"}>
-        {onClips && clipSel >= 0 ? (
+        {onTour && tourSel >= 0 ? (
+          <TourInfo m={TOUR[tourSel]} people={people} />
+        ) : onClips && clipSel >= 0 ? (
           <ClipInfo c={clipData.clips[clipSel]} people={people} />
         ) : mark?.kind === "tod" && deaths[mark.i] ? (
           <DeathInfo d={deaths[mark.i]} p={players[deaths[mark.i].pl]} people={people} />
@@ -733,6 +757,29 @@ export function WorldMap({
 }
 
 const DIM_NAME = ["Oberwelt", "Nether", "End"];
+
+const SURE = ["Zuordnung offen", "Zuordnung vermutet", "Zuordnung sicher"];
+/** Schild mit Buchstabe wie auf Gustafs Karte */
+function TourChip({ m }: { m: TourMark }) {
+  return (
+    <span className="wm-tour-chip" style={{ background: m[1], color: parseInt(m[1].slice(1, 3), 16) * 0.3 + parseInt(m[1].slice(3, 5), 16) * 0.59 + parseInt(m[1].slice(5, 7), 16) * 0.11 > 170 ? "#111" : "#fff" }} title={SURE[m[5]]}>
+      {m[0]}
+    </span>
+  );
+}
+function TourInfo({ m, people }: { m: TourMark; people: People }) {
+  const t = m[6];
+  return (
+    <span className="wm-row">
+      <Signpost size={15} aria-label="Servertour" /> <TourChip m={m} />
+      {m[4] ? <PHead id={m[4]} people={people} size={24} extra={SURE[m[5]]} /> : <span title={SURE[0]}>?</span>}
+      {m[5] === 1 && <span title={SURE[1]}>vermutlich</span>}
+      {m[7] && <span>{m[7]}</span>}
+      <span title="Position x, z (etwa ±10 Blöcke)"><MapPin size={14} aria-hidden /> {m[2]}, {m[3]}</span>
+      {t !== null && <MomentLink href={momentHref(TOUR_VIDEO, t)}>{`${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`}</MomentLink>}
+    </span>
+  );
+}
 
 function ClipInfo({ c, people }: { c: ClipPin; people: People }) {
   return (
