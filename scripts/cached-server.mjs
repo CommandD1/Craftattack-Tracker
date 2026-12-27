@@ -54,7 +54,8 @@ const REWARM_MAX = 120;
 const REWARM_MS = 4 * 60_000;
 const REWARM_PARALLEL = 2;
 const MAX_BYTES = 120 * 1024 * 1024;
-const MAX_RENDERS = 3;
+// 2 statt 3 (27.12.2026): drei schwere Seiten gleichzeitig (je bis +64 MB) brachten den Heap über die Grenze
+const MAX_RENDERS = 2;
 const MAX_QUEUE = 400;
 /** Eigene, schmale Spur für Crawler: höchstens ein Rendern gleichzeitig, sonst 429. Crawler laufen alle Ereignisse und
  *  Filter-Kombinationen ab und füllten sonst die Warteschlange, dann bekamen alle anderen Seiten 503 (17.11. auf
@@ -143,7 +144,7 @@ const activeDist = () => {
 };
 
 function startNext(dist, port) {
-  const child = spawn(process.execPath, ["--max-old-space-size=280", "--max-semi-space-size=16", "--import", HEAP_REPORT, nextBin, "start", "-p", String(port), "-H", "127.0.0.1"], {
+  const child = spawn(process.execPath, ["--max-old-space-size=320", "--max-semi-space-size=16", "--import", HEAP_REPORT, nextBin, "start", "-p", String(port), "-H", "127.0.0.1"], {
     env: { ...process.env, PORT: String(port), ...(dist === ".next" ? {} : { NEXT_DIST_DIR: dist }) },
     stdio: ["inherit", "inherit", "inherit", "ipc"],
   });

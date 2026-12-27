@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Speichertest vor dem Mergen: startet einen fertigen Build wie in Produktion (Heap-Limit 280 MB, Modus web), ruft
+ * Speichertest vor dem Mergen: startet einen fertigen Build wie in Produktion (Heap-Limit 320 MB, Modus web), ruft
  * die Hauptseiten und alle Spielerprofile mehrmals ab und misst nach jeder Runde den Heap nach dem Aufräumen.
  *
  *   npx next build && DATABASE_URL=… node scripts/memtest.mjs [--dist .next] [--port 3088] [--rounds 3]
@@ -11,7 +11,7 @@
  *   Zwischenspeicher ohne Obergrenze, der je Profil wächst), oder
  * - er von der vorletzten zur letzten Runde um mehr als `--growth` MB wächst (Leck je Aufruf: dieselben Seiten
  *   ein weiteres Mal belegen mehr Speicher).
- * Produktion stürzt bei ~275 MB ab (Old Space 280 MB); scripts/cached-server.mjs startet ab 85 % (~250 MB) vorsorglich
+ * Produktion stürzt bei ~315 MB ab (Old Space 320 MB, bis 27.12.2026: 280); scripts/cached-server.mjs startet ab 85 % (~270 MB) vorsorglich
  * neu. Gemessen am 22.11.2026: ~170 MB nach drei Runden, ohne die Obergrenze der Zwischenspeicher deutlich mehr.
  */
 import { spawn } from "node:child_process";
@@ -36,7 +36,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const child = spawn(
   process.execPath,
-  ["--max-old-space-size=280", "--max-semi-space-size=16", "--expose-gc", "--import", pathToFileURL(join(here, "heap-report.mjs")).href, nextBin, "start", "-p", String(PORT), "-H", "127.0.0.1"],
+  ["--max-old-space-size=320", "--max-semi-space-size=16", "--expose-gc", "--import", pathToFileURL(join(here, "heap-report.mjs")).href, nextBin, "start", "-p", String(PORT), "-H", "127.0.0.1"],
   { env: { ...process.env, TRACKER_MODE: "web", NODE_ENV: "production", PORT: String(PORT), ...(DIST === ".next" ? {} : { NEXT_DIST_DIR: DIST }) }, stdio: ["ignore", "ignore", "inherit", "ipc"] },
 );
 let exited = false;
