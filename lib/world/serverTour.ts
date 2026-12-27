@@ -2,6 +2,7 @@
  * Servertour von EinfachGustaf (YouTube nCIx3zFxRKg, 12.11.2026): Base-Marker von seiner Weltkarte (Video 0:15–0:20),
  * auf Weltkoordinaten umgerechnet (Maßstab an der Landschaft der Minimaps angepasst, geprüft an der Mausanzeige im Video,
  * etwa ±10 Blöcke). Zuordnung aus Anfangsbuchstabe, Positionen der Spieler, Bauplatz und Reihenfolge der Tour.
+ * Marker ganz im Osten (henkenbergen, aditotoro) aus dem Kartenblick bei 27:15.
  * Auswertung: ~/craftattack-stats/docs/recherche/servertour-einfachgustaf-2026-11.md
  */
 export const TOUR_VIDEO = "yt-nCIx3zFxRKg";
@@ -29,6 +30,8 @@ export const TOUR: TourMark[] = [
   ["R", "#a9c3d9", 1969, -1340, "ryole", 2, 3013],
   ["H", "#f07db5", 2058, -1258, "herrbergmann", 2, 3064],
   ["F", "#2fbf2f", 2306, -1169, null, 0, null],
+  ["H", "#a3522d", 3391, -1302, "henkenbergen", 2, 2877],
+  ["A", "#e02424", 3507, -1101, "aditotoro", 2, 2845],
   ["N", "#e03ee0", 1739, -1065, "nooreax", 2, 2936, "Noty Express (mit NORMAN und Dimeax)"],
   ["P", "#f5a623", 2024, -1035, "platin", 2, 2902],
   ["S", "#e03ee0", 1367, -924, "stegi", 2, 2662, "Tamagotchi"],
@@ -93,8 +96,6 @@ export const TOUR: TourMark[] = [
  */
 export type TourStop = [string, number, number, number, "pos" | "bau"];
 export const TOUR_STOPS: TourStop[] = [
-  ["aditotoro", 3533, -1085, 2845, "pos"],
-  ["henkenbergen", 3399, -1275, 2877, "pos"],
 ];
 
 /** Route in Reihenfolge des Videos: [x, z, Marker-Index oder -1 - Halt-Index]; gleiche Videostelle nur einmal */
