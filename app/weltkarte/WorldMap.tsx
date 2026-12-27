@@ -94,7 +94,7 @@ export function WorldMap({
   /** Spieler-ID, vorgewählt (?spieler=) */
   initial?: string[];
   /** Rekonstruierte Oberwelt: Kachelliste und Adresse der Kacheln */
-  world?: { one: string[]; eight: string[]; base: string; under?: { x: number; z: number; s: number } | null } | null;
+  world?: { one: string[]; eight: string[]; base: string; v?: number; under?: { x: number; z: number; s: number } | null } | null;
   /** Tode (Ort kurz davor) und Basen */
   deaths?: DeathPin[];
   bases?: BasePin[];
@@ -160,7 +160,7 @@ export function WorldMap({
   const people = useMemo<People>(() => Object.fromEntries(players.map((p) => [p.id, { name: p.name, uuid: p.uuid }])), [players]);
   const pickedIds = useMemo(() => (picked.size ? new Set([...picked].map((i) => players[i].id)) : null), [picked, players]);
   const tiles = useMemo<WorldTiles | null>(
-    () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}`, under: world.under ? { ...world.under, src: `${world.base}/vorkarte` } : null } : null),
+    () => (world && (world.one.length || world.eight.length) ? { one: new Set(world.one), eight: new Set(world.eight), href: (l, x, z) => `${world.base}/${l}_${x}_${z}?v=${world.v ?? 0}`, under: world.under ? { ...world.under, src: `${world.base}/vorkarte?v=${world.v ?? 0}` } : null } : null),
     [world],
   );
 
