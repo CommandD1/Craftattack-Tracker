@@ -1,6 +1,7 @@
 "use client";
 
 import { Seg } from "@/components/Seg";
+import Link from "next/link";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Explain } from "@/components/Explain";
 import { useMemo, useState } from "react";
@@ -10,15 +11,12 @@ import { PrefixTag, type PrefixLook } from "@/components/PrefixTag";
 import { Person } from "./Person";
 import type { CommunityCtx } from "./communityCtx";
 import { emptyLink, weigh, type LinkCounts, type Weights } from "@/lib/community/connectionWeights";
-import { explainGroup, reasonText, ROLE_LABEL, ROLE_TONE, type Group, type GroupAnalysis, type Member, type Role } from "@/lib/community/groups";
+import { explainGroup, groupName, reasonText, ROLE_LABEL, ROLE_TONE, type Group, type GroupAnalysis, type Member, type Role } from "@/lib/community/groups";
 import { GROUP_COLORS } from "@/lib/community/network";
 import { num, percent } from "@/lib/ui/format";
 
 const ROLE_ORDER: Role[] = ["anfuehrer", "kern", "mitglied", "rand"];
 
-function groupName(g: Group, name: (id: string) => string) {
-  return `Gruppe um ${name(g.leader)}`;
-}
 
 /** Link-artiger Knopf, der einen Spieler (bzw. die Gruppe eines Spielers) auswählt */
 function Pick({ c, id, children, className }: { c: CommunityCtx; id: string; children: React.ReactNode; className?: string }) {
@@ -176,7 +174,7 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
   const g = gi === undefined ? null : analysis.groups[gi];
   const memberOf = useMemo(() => new Map(g?.members.map((m) => [m.id, m]) ?? []), [g]);
 
-  if (!g) return <p className="muted">{name(member)} ist mit diesen Einstellungen mit niemandem verbunden.</p>;
+  if (!g) return <p className="muted">{name(member)} ist mit diesen Einstellungen {counts.some((e) => e.a === member || e.b === member) ? "in keiner Gruppe" : "mit niemandem verbunden"}.</p>;
   const leader = memberOf.get(g.leader)!;
   const receivedTotal = g.members.reduce((s, m) => s + m.received, 0);
   const supporters = g.members
@@ -197,6 +195,11 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
         <div>
           <p className="eyebrow">Gruppe {g.index + 1} von {analysis.groups.length}</p>
           <h2 className="t-2">{groupName(g, name)}</h2>
+          {g.names && (
+            <p>
+              <Link href={`/gruppen?gruppe=${encodeURIComponent(g.names[0])}&spieler=`}>Auswertung der Gruppe</Link>
+            </p>
+          )}
           <dl className="grp__facts">
             <div>
               <dt>Spieler</dt>

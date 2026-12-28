@@ -21,7 +21,7 @@ import { getNetworkSummary } from "@/lib/community/networkSummary";
 import { ScopeToggle } from "@/app/spieler/[id]/ScopeToggle";
 import { closeness, distancesFrom } from "@/lib/community/network";
 import { DEFAULT_WEIGHTS, KIND_INFO, weigh, type LinkKind } from "@/lib/community/connectionWeights";
-import { ROLE_LABEL } from "@/lib/community/groups";
+import { groupName, ROLE_LABEL } from "@/lib/community/groups";
 import { EmptySection, type Params, ctxFor, scopeFrom, shortDate } from "./context";
 
 /** Verbindungen, Voicechat und Chat mit anderen Spielern */
@@ -212,7 +212,7 @@ export async function NetworkSection({ params, searchParams }: { params: Params;
             <div className="box pnet__group" data-tone="white" style={{ "--grp": `var(${g.color})` } as React.CSSProperties}>
               <h3 className="eyebrow">Gruppe</h3>
               <p className="t-3">
-                <Link href={`/verbindungen?gruppen=1&spieler=${encodeURIComponent(id)}`}>Gruppe um {name(g.leader)}</Link>
+                <Link href={`/gruppen?gruppe=${encodeURIComponent(id)}&spieler=${encodeURIComponent(id)}`}>{groupName(g, name)}</Link>
               </p>
               <p className="muted">
                 {ROLE_LABEL[me.role]} · {num(g.members.length)} Mitglieder · {Math.round(me.belonging * 100)} % der Verbindungen in der Gruppe

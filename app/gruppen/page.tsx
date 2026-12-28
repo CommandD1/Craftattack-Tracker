@@ -2,7 +2,7 @@ import { Fragment, Suspense, type CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Anchor, ArrowRight, Shuffle } from "lucide-react";
+import { Anchor, ArrowRight, Moon, Shuffle } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { PageHead } from "@/components/PageHead";
@@ -14,13 +14,21 @@ import { getGroupActivity } from "@/lib/community/groupActivityData";
 import type { PlayerStory } from "@/lib/community/groupStory";
 import { loadTracker } from "@/lib/core/data";
 import { utcDayDmFmt, utcDmFmt } from "@/lib/ui/dateFormats";
-import { GroupTabs } from "../GroupTabs";
+import { PrefixTag } from "@/components/PrefixTag";
+import { getTeamBoard } from "@/lib/community/teamBoard";
+import { currentPrefix, getPrefixHistory, isClan } from "@/lib/players/prefixHistory";
+import { Axis, Bars, slotsOf } from "./GroupBars";
+import { GroupDetail } from "./GroupDetail";
 import { GroupChip, type ChipGroup, type ChipPlayer } from "./GroupChip";
 import { StoryChart, type Pair } from "./StoryChart";
 import { StoryFeed } from "./StoryFeed";
 import "./gruppen.css";
+import "./aktivitaet.css";
 
-export const metadata: Metadata = { title: "Gruppen Tag für Tag" };
+export const metadata: Metadata = {
+  title: "Gruppen",
+  description: "Die festen Gruppen von Craft Attack 14: wer dazugehört, wer wechselte, welche Gruppen sich fanden, und jede Gruppe im Vergleich.",
+};
 
 /** Weniger Tage mit Kontakt: zu wenig für Verlauf und Rolle */
 const MIN_DAYS = 5;
@@ -29,10 +37,10 @@ const CHANGE = 0.3;
 
 const percent = (v: number) => `${Math.round(v * 100)} %`;
 
-async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
+async function Inner(props: PageProps<"/gruppen">) {
   await connection();
   const [sp, { state }, v] = await Promise.all([props.searchParams, loadTracker(), getGroupActivity()]);
-  const base = "/verbindungen/entwicklung";
+  const base = "/gruppen";
   const chip = (id: string): ChipPlayer => ({ id, name: state.players[id]?.name ?? id, uuid: state.players[id]?.uuid ?? null });
   const groups: ChipGroup[] = v.groups.map((g, i) => ({ color: groupHue(i), members: g.members.map(chip) }));
   const utc = v.days.map((d) => new Date(`${d}T00:00:00Z`));
@@ -47,7 +55,31 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
   const pick = known.map((p) => ({ ...chip(p.id), uuid: state.players[p.id].uuid, alias: state.players[p.id].twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const events = v.story.events.filter((e) => !("player" in e) || state.players[e.player]);
 
-  const groupNow = (p: PlayerStory) => p.stays.at(-1)!.group;
+  // Eine Gruppe steht über eines ihrer Mitglieder in der Adresse: Nummern könnten sich mit neuen Daten verschieben
+  const anchor = typeof sp.gruppe === "string" ? sp.gruppe : null;
+  const open = anchor == null ? -1 : v.groups.findIndex((g) => g.members.includes(anchor));
+  const at = (player: string | null, group: string | null) => `${base}?spieler=${encodeURIComponent(player ?? "")}${group ? `&gruppe=${encodeURIComponent(group)}#gruppe` : ""}`;
+  const [ph, board] = await Promise.all([
+    getPrefixHistory().catch(() => null),
+    open < 0
+      ? null
+      : getTeamBoard(
+          v.groups.map((g, i) => ({ key: String(i), label: groups[i].members.slice(0, 2).map((m) => m.name).join(", "), href: at(null, g.members[0]), members: g.members })),
+          String(open),
+        ),
+  ]);
+  /** Clantags, die mindestens zwei Mitglieder zuletzt trugen */
+  const tagsOf = (members: string[]) => {
+    const n = new Map<string, number>();
+    for (const id of members) {
+      const k = ph && currentPrefix(ph, id);
+      if (k && ph.styles[k] && isClan(ph.styles[k].text)) n.set(k, (n.get(k) ?? 0) + 1);
+    }
+    return [...n].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  };
+  const asleep = new Map(v.story.events.flatMap((e) => (e.kind === "schlaeft" ? [[e.from, e.day] as const] : [])));
+  const slots = slotsOf(v.days, v.missing);
+
   const springer = enough.filter((p) => p.role === "springer").sort((a, b) => b.days.length - a.days.length);
   const changed = enough
     .flatMap((p) => (p.early != null && p.late != null && Math.abs(p.late - p.early) >= CHANGE ? [{ p, early: p.early, late: p.late }] : []))
@@ -65,12 +97,24 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
     </span>
   );
 
+  const feed = (group: number | null) => (
+    <StoryFeed
+      key={`${mine?.id ?? ""}-${group ?? ""}`}
+      events={group == null ? events : events.filter((e) => ("from" in e && e.from === group) || ("to" in e && e.to === group))}
+      days={utc.map((d) => utcDayDmFmt.format(d))}
+      groups={groups}
+      players={Object.fromEntries(events.flatMap((e) => ("player" in e ? [[e.player, chip(e.player)]] : [])))}
+      player={group == null ? (mine?.id ?? null) : null}
+    />
+  );
+
   return (
     <>
-      <PageHead eyebrow="Community" title="Gruppen Tag für Tag" tone="amethyst">
+      <PageHead eyebrow="Community" title="Gruppen" tone="amethyst">
         <p className="lead">
-          Wer wechselte, wer sprang, welche Gruppen fanden sich?{" "}
+          Wer gehört zusammen, wer wechselte, welche Gruppen fanden sich?{" "}
           <Explain>
+            <b>Feste Gruppen</b> gelten für die ganze Staffel: Spieler, die in 100 Durchläufen mit zufällig gewählten Tagen fast immer zusammen landen. Derselbe Clantag zählt dabei mittelstark mit.{" "}
             Jeder Spieler gehört an jedem Tag zu der Gruppe, mit der er auffällig viel zu tun hatte. Ein Wechsel zählt erst, wenn er mindestens 4 Tage mit Kontakt trägt und die Mehrheit von neun Rechnungen ihn sieht; ein einzelner Abend woanders ist
             keiner. <b>Kern</b>: in den letzten 10 Kontakttagen mindestens 60 % der Kontakte in der eigenen Gruppe. <b>Springer</b>: höchstens 30 %. Kontakt: ein Raid, mindestens 5 Nachrichten im Twitch-Chat des anderen oder mindestens 15 Minuten
             zusammen; derselbe Clantag stärkt einen Kontakt. Voicechat ist nur bekannt, wenn ihn ein Stream zeigte. Wer nicht streamt, taucht deshalb seltener auf.
@@ -78,7 +122,6 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
         </p>
       </PageHead>
       <Section tone="paper">
-        <GroupTabs value="entwicklung" player={mine?.id ?? null} />
         <div className="gs">
           <div className="gs-top">
             <PlayerPickNav players={pick} value={mine?.id ?? null} base={base} label="Spieler verfolgen" />
@@ -87,6 +130,51 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
             <p>Noch keine Daten.</p>
           ) : (
             <>
+              {open >= 0 && (
+                <GroupDetail group={v.groups[open]} chip={groups[open]} person={chip} slots={slots.days} days={v.days} board={board} player={mine?.id ?? null} close={at(mine?.id ?? null, null)}>
+                  {feed(open)}
+                </GroupDetail>
+              )}
+              <ul className="gc" aria-label="Gruppen">
+                {v.groups.map((g, i) => {
+                  const known = new Map(enough.map((p) => [p.id, p]));
+                  const kern = g.members.filter((id) => known.get(id)?.role === "kern");
+                  const rest = g.members.filter((id) => !kern.includes(id));
+                  const heads = (ids: string[], size: number) => ids.map((id) => <Head key={id} id={id} uuid={chip(id).uuid} name={chip(id).name} size={size} src={size * 2} />);
+                  const sleep = asleep.get(i);
+                  return (
+                    <li key={g.members[0]} data-open={i === open || undefined} data-asleep={sleep != null || undefined} style={{ "--g": groups[i].color, "--ga-c": groups[i].color } as CSSProperties}>
+                      <Link href={i === open ? at(mine?.id ?? null, null) : at(mine?.id ?? null, g.members[0])} prefetch={false} scroll={i !== open} aria-expanded={i === open}>
+                        <span className="gc-top">
+                          <b>{groups[i].members.slice(0, 2).map((m) => m.name).join(", ")}</b>
+                          {sleep != null && (
+                            <small title="Danach waren nie wieder 3 Mitglieder an einem Tag zusammen">
+                              <Moon size={13} aria-label="Eingeschlafen" /> {dm(sleep)}
+                            </small>
+                          )}
+                        </span>
+                        <span className="gs-core">
+                          {kern.length > 0 && <Anchor size={15} aria-label="Kern" />}
+                          {heads(kern, 30)}
+                          {heads(rest, 20)}
+                        </span>
+                        <Bars group={g} slots={slots.weeks} name={(id) => chip(id).name} label="Aktivität je Woche" />
+                        <Axis slots={slots.weeks} days={v.days} every={4} />
+                      </Link>
+                      {tagsOf(g.members).length > 0 && (
+                        <span className="gc-tags">
+                          {tagsOf(g.members).map(([k, n]) => (
+                            <Link key={k} href={`/praefixe/${k}`} prefetch={false} title={`${n} von ${g.members.length} tragen dieses Präfix`}>
+                              <PrefixTag p={ph!.styles[k]} /> <span className="num">{n}</span>
+                            </Link>
+                          ))}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
               <h2>{mine ? `Weg von ${chip(mine.id).name}` : "Was ist passiert?"}</h2>
               {mine && (
                 <>
@@ -95,7 +183,9 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
                       <Fragment key={s.from}>
                         {i > 0 && <ArrowRight size={18} aria-label="dann" />}
                         <span>
-                          <GroupChip g={groups[s.group]} />
+                          <Link href={s.group < 0 ? at(mine.id, null) : at(mine.id, groups[s.group].members[0].id)} scroll={false} prefetch={false} className="gs-chiplink">
+                            <GroupChip g={groups[s.group]} />
+                          </Link>
                           <small>
                             {dm(s.from)}–{dm(s.to)}
                           </small>
@@ -111,7 +201,7 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
                   {mix(mine)}
                 </>
               )}
-              <StoryFeed key={mine?.id ?? ""} events={events} days={utc.map((d) => utcDayDmFmt.format(d))} groups={groups} players={Object.fromEntries(events.flatMap((e) => ("player" in e ? [[e.player, chip(e.player)]] : [])))} player={mine?.id ?? null} />
+              {feed(null)}
 
               <h2 id="verlauf">Verlauf</h2>
               <StoryChart
@@ -130,27 +220,7 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
               />
 
               <h2>Kern und Springer</h2>
-              <ul className="gs-cards">
-                {groups.map((g, i) => {
-                  const members = enough.filter((p) => groupNow(p) === i).sort((a, b) => b.own - a.own);
-                  const kern = members.filter((p) => p.role === "kern");
-                  const rest = members.filter((p) => p.role === "mitglied");
-                  if (!kern.length && !rest.length) return null;
-                  const heads = (list: PlayerStory[], size: number) => list.map((p) => <Head key={p.id} id={p.id} uuid={chip(p.id).uuid} name={`${chip(p.id).name}: ${percent(p.own)} der Kontakte in der eigenen Gruppe`} size={size} src={size * 2} />);
-                  return (
-                    <li key={g.members[0].id}>
-                      <GroupChip g={g} />
-                      {kern.length > 0 && (
-                        <span className="gs-core">
-                          <Anchor size={16} aria-label="Kern" /> {heads(kern, 34)}
-                        </span>
-                      )}
-                      {rest.length > 0 && <span className="gs-core gs-core--rest">{heads(rest, 22)}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="gs-two" style={{ marginTop: 28 }}>
+              <div className="gs-two">
                 <div>
                   <h3>
                     <Shuffle size={16} aria-hidden /> Springer: mit welchen Gruppen
@@ -184,6 +254,12 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
                   </ul>
                 </div>
               </div>
+              {v.loose.length > 0 && (
+                <>
+                  <h2 title="Hatten Kontakt mit anderen, landen aber in keiner Gruppe zuverlässig">Ohne feste Gruppe</h2>
+                  <div className="ga-heads">{v.loose.filter((id) => state.players[id]).map((id) => <Head key={id} id={id} uuid={chip(id).uuid} name={chip(id).name} size={24} src={48} />)}</div>
+                </>
+              )}
             </>
           )}
         </div>
@@ -192,7 +268,7 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
   );
 }
 
-export default function Page(props: PageProps<"/verbindungen/entwicklung">) {
+export default function Page(props: PageProps<"/gruppen">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Inner {...props} />

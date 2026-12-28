@@ -22,9 +22,9 @@ import { filterEdges } from "@/lib/community/explorerFilter";
 import { sumDays, unpackDaily, type DailyNetwork, type PackedDailyNetwork } from "@/lib/community/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
-import { analyzeGroups, resolutionForCount } from "@/lib/community/groups";
+import { analyzeGroups, groupName, resolutionForCount } from "@/lib/community/groups";
 import { type Direction } from "@/lib/community/network";
-import { loadOpen, loadSettings, parseSettings, sameSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
+import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
 import { num, dec2Fmt } from "@/lib/ui/format";
 
 export type CommunityView = "netz" | "distanz" | "baum" | "3d";
@@ -62,8 +62,8 @@ type ExplorerProps = {
   nodes: GraphNode[];
   /** Tagesnetz des anfangs gewählten Datenmodus; die anderen werden beim Umschalten nachgeladen */
   initialDaily: PackedDailyNetwork;
-  /** Gruppen-Auflösung für `initialDaily` mit den Standard-Einstellungen, vom Server gesucht */
-  initialResolution: number;
+  /** Feste Gruppen der Staffel (Mitglieder), wie auf /gruppen */
+  fixed: string[][];
   initialView: CommunityView;
   initialCa: CaMode;
   initialFocus: string;
@@ -129,7 +129,7 @@ function useSavedState({ nodes, initialView, initialCa, initialFocus, initialGro
 }
 
 /** Verbindungen im Zeitraum nach allen Filtern, mit Stärke und Gruppen */
-function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySettings, from: number, to: number, hint: number | null) {
+function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySettings, from: number, to: number, fixed: string[][]) {
   const last = data.days.length - 1;
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const name = useCallback((id: string) => byId.get(id)?.name ?? id, [byId]);
@@ -149,23 +149,22 @@ function useConnections(nodes: GraphNode[], data: DailyNetwork, s: CommunitySett
     return s.min > (steps.at(-1) ?? 0) ? [...steps, s.min] : steps;
   }, [raw, s.weights, s.min]);
   const weighted: GraphEdge[] = useMemo(() => counts.map((e) => ({ ...e, ...weigh(e, s.weights) })), [counts, s.weights]);
-  // Gruppen nur rechnen, wenn sie gezeigt werden (die Suche nach der Anzahl ist teuer)
-  // Für die Standard-Einstellungen über die ganze Staffel hat der Server die Auflösung schon gesucht
-  const preset = hint !== null && from === 0 && to === last && sameSettings(s, SETTINGS_DEFAULTS);
-  const resolution = useMemo(() => (!s.groups ? 1 : preset ? hint! : resolutionForCount(counts, s.weights, s.count)), [counts, s.weights, s.count, s.groups, preset, hint]);
+  // Standard: feste Gruppen. Eigene nur rechnen, wenn sie gezeigt werden (die Suche nach der Anzahl ist teuer)
+  const given = s.groups && s.count === 0 && fixed.length ? fixed : undefined;
+  const resolution = useMemo(() => (!s.groups || !s.count ? 1 : resolutionForCount(counts, s.weights, s.count)), [counts, s.weights, s.count, s.groups]);
   // Gruppenfarben aus der ganzen Staffel (gleiche Einstellungen), damit Gruppen beim Verschieben des Zeitraums ihre Farbe behalten
   const season = useMemo(() => filter(full), [full, filter]);
   const anchorColor = useMemo(() => {
-    if (!s.groups || (from === 0 && to === last)) return null;
+    if (!s.groups || given || (from === 0 && to === last)) return null;
     const a = analyzeGroups(season, s.weights, resolution);
     const color = new Map<string, string>();
     for (const g of a.groups) for (const m of g.members) color.set(m.id, g.color);
     return (id: string) => color.get(id) ?? null;
-  }, [season, s.weights, resolution, from, to, last, s.groups]);
+  }, [season, s.weights, resolution, from, to, last, s.groups, given]);
   const analysis = useMemo(() => {
-    const a = analyzeGroups(counts, s.weights, resolution);
+    const a = analyzeGroups(counts, s.weights, resolution, given);
     return anchorColor ? recolor(a, anchorColor) : a;
-  }, [counts, s.weights, resolution, anchorColor]);
+  }, [counts, s.weights, resolution, anchorColor, given]);
   const groupColor = useCallback((id: string) => analysis.groups[analysis.groupOf.get(id) ?? -1]?.color ?? null, [analysis]);
 
   return { byId, name, raw, counts, minSteps, weighted, analysis, groupColor };
@@ -211,7 +210,7 @@ function useDaily(ca: CaMode, initialCa: CaMode, initial: PackedDailyNetwork): D
 function useExplorer({
   nodes,
   initialDaily,
-  initialResolution,
+  fixed,
   initialView,
   initialCa,
   initialFocus,
@@ -229,7 +228,7 @@ function useExplorer({
 
   // Baum ohne Gruppen: die (teure) Gruppensuche gar nicht erst rechnen, gespeicherte Einstellung bleibt
   const sUsed = useMemo(() => (view === "baum" && s.groups ? { ...s, groups: false } : s), [s, view]);
-  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, sUsed, from, to, ca === initialCa ? initialResolution : null);
+  const { byId, name, raw, counts, minSteps, weighted, analysis, groupColor } = useConnections(nodes, data, sUsed, from, to, fixed);
 
   const select = useCallback((id: string) => setFocus((cur) => (cur === id && id ? cur : id)), [setFocus]);
   const [hover, setHover] = useState<string | null>(null);
@@ -373,7 +372,7 @@ function ProfilLink({ v }: { v: ExplorerView }) {
         <Head id={focus} uuid={byId.get(focus)?.uuid} name={name(focus)} size={24} decorative />
         <span>
           <b>Profil von {name(focus)}</b>
-          {(fg !== undefined || !linkedFocus) && <small className="muted">{fg !== undefined ? `Gruppe um ${name(analysis.groups[fg].leader)}` : "in diesem Zeitraum ohne Verbindung"}</small>}
+          {(fg !== undefined || !linkedFocus) && <small className="muted">{fg !== undefined ? groupName(analysis.groups[fg], name) : "in diesem Zeitraum ohne Verbindung"}</small>}
         </span>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
       </Link>
@@ -388,11 +387,20 @@ function GruppenZeile({ v }: { v: ExplorerView }) {
     s.groups &&
     view !== "baum" && (
       <div className="cs__groupbar">
-        <label className="cs__row" title={`Gewünschte Zahl, so nah wie möglich. Gefunden: ${num(analysis.groups.length)} Gruppen, größte ${num(sizes[0] ?? 0)} Spieler, ${num(sizes.filter((n) => n === 1).length)} allein`}>
+        <Seg
+          label="Einteilung"
+          items={[
+            { key: "fest", label: "Feste Gruppen", hint: "Die Gruppen der Staffel, wie auf der Seite „Gruppen“" },
+            { key: "eigene", label: "Eigene Anzahl", hint: "Nach den Einstellungen unten neu eingeteilt" },
+          ]}
+          value={s.count ? "eigene" : "fest"}
+          onPick={(k) => set({ count: k === "fest" ? 0 : s.count || 6 })}
+        />
+        {s.count > 0 && <label className="cs__row" title={`Gewünschte Zahl, so nah wie möglich. Gefunden: ${num(analysis.groups.length)} Gruppen, größte ${num(Math.max(0, ...sizes))} Spieler, ${num(sizes.filter((n) => n === 1).length)} allein`}>
           <span>Anzahl</span>
           <input type="range" min={2} max={40} step={1} value={s.count} onChange={(e) => set({ count: Number(e.target.value) })} />
           <b className="num">{num(s.count)}</b>
-        </label>
+        </label>}
         {view === "netz" && !focus && (
           <Toggle on={s.groupMap} onClick={() => set({ groupMap: !s.groupMap })} title="Nur die Anführer, Linien = Verbindungen zwischen den Gruppen">
             Ein Kopf je Gruppe

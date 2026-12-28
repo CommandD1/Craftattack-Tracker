@@ -1,5 +1,5 @@
 /**
- * Was in den Gruppen passiert ist (/verbindungen/entwicklung): wer wann zu welcher Gruppe gehörte, wer sie verließ oder
+ * Was in den Gruppen passiert ist (/gruppen): wer wann zu welcher Gruppe gehörte, wer sie verließ oder
  * eine neue fand, welche Gruppen sich fanden und trennten, wer Kern und wer Springer ist. Reine Rechnung auf den festen
  * Gruppen aus groupActivity.ts.
  *

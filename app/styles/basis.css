@@ -36,6 +36,11 @@ select {
   --dirt: #8a5a3b;
   --twitch: #9146ff;
   --youtube: #e62117;
+  /* Feste Gruppen (fixedColor in lib/community/network.ts): Farbton im goldenen Winkel, Nachbarn unterscheiden sich deutlich */
+  --gr0: #a862da; --gr1: #daca62; --gr2: #62c6da; --gr3: #da62a2; --gr4: #80da62; --gr5: #6662da;
+  --gr6: #da8a62; --gr7: #62daae; --gr8: #d062da; --gr9: #c2da62; --gr10: #629eda; --gr11: #da627a;
+  --gr12: #62da6c; --gr13: #8e62da; --gr14: #dab262; --gr15: #62dad6; --gr16: #da62bc; --gr17: #9ada62;
+  --gr18: #6276da; --gr19: #da7262; --gr20: #62da94; --gr21: #b662da; --gr22: #dada62; --gr23: #62b6da;
   /* Zeit auf dem Server (wie Spielzeit) und AFK – Zeitstrahl, Sessions, Heatmap, Stundenbalken */
   --presence: var(--sky);
   --idle: color-mix(in srgb, var(--ink) 35%, var(--paper));

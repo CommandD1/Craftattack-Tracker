@@ -13,15 +13,21 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "28.12.",
+    title: "Clans im Vergleich",
+    text: "Jeder Clan hat eine eigene Seite: die Werte aller Mitglieder zusammen, je Kopf oder je Spielstunde, gegen die anderen Clans und im Verlauf. Dieselbe Auswertung gibt es für die Gruppen, die jetzt auf einer Seite stehen.",
+    href: "/praefixe",
+  },
+  {
+    date: "28.12.",
     title: "Gruppen: wer wechselte, wer sich fand",
     text: "Wer seine Gruppe verließ oder eine neue fand, welche Gruppen zusammenkamen und sich trennten, wer zum Kern gehört und wer zwischen den Gruppen springt. Dazu zählt der Clantag jetzt auch im Netz.",
-    href: "/verbindungen/entwicklung",
+    href: "/gruppen",
   },
   {
     date: "28.12.",
     title: "Gruppen: wann aktiv, wer mit wem",
     text: "Die festen Gruppen der Staffel und wann sie aktiv waren, je Woche und je Tag.",
-    href: "/verbindungen/aktivitaet",
+    href: "/gruppen",
   },
   {
     date: "26.12.",
@@ -45,7 +51,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "26.12.",
     title: "Gruppen, Raid-Fluss und Gemeinsam gestreamt",
     text: "Wie sich die Gruppen verändert haben, alle Raids eines Tages als Fluss zwischen den Streams und wer laut Clips gemeinsam gestreamt hat.",
-    href: "/verbindungen/entwicklung",
+    href: "/gruppen",
   },
   {
     date: "21.12.",

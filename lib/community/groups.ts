@@ -10,7 +10,7 @@
  *   anderen Gruppe verbunden.
  */
 import { DEFAULT_WEIGHTS, LINK_KINDS, linkPoints, type LinkCounts, type LinkKind, type Weights } from "./connectionWeights";
-import { detectGroups, directed, GROUP_COLORS } from "./network";
+import { detectGroups, directed, fixedColor, GROUP_COLORS } from "./network";
 
 export type Role = "anfuehrer" | "kern" | "mitglied" | "rand";
 
@@ -61,6 +61,8 @@ export interface Member {
 
 export interface Group {
   index: number;
+  /** Feste Gruppe: die Mitglieder, nach denen sie überall heißt */
+  names?: string[];
   color: string;
   leader: string;
   members: Member[];
@@ -121,8 +123,30 @@ function pageRank(ids: string[], out: Map<string, Map<string, number>>, damping 
   return pr;
 }
 
-export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS, resolution = 1): GroupAnalysis {
-  const groupOf = detectGroups(edges, w, resolution);
+/** Name einer Gruppe: feste nach ihren zwei aktivsten Mitgliedern (wie auf /gruppen), sonst nach dem Anführer */
+export const groupName = (g: Pick<Group, "names" | "leader">, name: (id: string) => string) => `Gruppe um ${(g.names ?? [g.leader]).map(name).join(", ")}`;
+
+/** Zuordnung aus festen Gruppen; `order` = Nummer der festen Gruppe je Gruppe, die in diesen Verbindungen vorkommt */
+function assignFixed(edges: LinkCounts[], w: Weights, fixed: string[][]): { groupOf: Map<string, number>; order: number[] } {
+  const linked = new Set<string>();
+  for (const e of edges) {
+    const { ab, ba } = directed(e, w);
+    if (ab + ba > 0) linked.add(e.a).add(e.b);
+  }
+  const groupOf = new Map<string, number>();
+  const order: number[] = [];
+  fixed.forEach((members, i) => {
+    const here = members.filter((id) => linked.has(id));
+    if (!here.length) return;
+    for (const id of here) groupOf.set(id, order.length);
+    order.push(i);
+  });
+  return { groupOf, order };
+}
+
+/** `fixed`: feste Gruppen der Staffel statt einer eigenen Rechnung; wer in keiner ist, hat keinen Eintrag in `groupOf` */
+export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS, resolution = 1, fixed?: string[][]): GroupAnalysis {
+  const { groupOf, order } = fixed ? assignFixed(edges, w, fixed) : { groupOf: detectGroups(edges, w, resolution), order: null };
   const total = new Map<string, number>();
   const sharesOf = new Map<string, Map<number, number>>();
   const reasons = new Map<string, Reason[]>();
@@ -135,16 +159,18 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
     const { ab, ba } = directed(e, w);
     const s = ab + ba;
     if (s <= 0) continue;
-    const ga = groupOf.get(e.a)!;
-    const gb = groupOf.get(e.b)!;
+    const ga = groupOf.get(e.a);
+    const gb = groupOf.get(e.b);
     for (const [id, g] of [
       [e.a, gb],
       [e.b, ga],
     ] as const) {
       total.set(id, (total.get(id) ?? 0) + s);
+      if (g === undefined) continue;
       const m = sharesOf.get(id) ?? sharesOf.set(id, new Map()).get(id)!;
       m.set(g, (m.get(g) ?? 0) + s);
     }
+    if (ga === undefined || gb === undefined) continue;
     if (ga === gb) {
       for (const id of [e.a, e.b]) (reasons.get(id) ?? reasons.set(id, []).get(id)!).push(reasonFor(e, id, s));
       const g = innerOut.get(ga) ?? innerOut.set(ga, new Map()).get(ga)!;
@@ -239,7 +265,8 @@ export function analyzeGroups(edges: LinkCounts[], w: Weights = DEFAULT_WEIGHTS,
     const possible = (members.length * (members.length - 1)) / 2;
     groups.push({
       index,
-      color: GROUP_COLORS[index % GROUP_COLORS.length],
+      color: order ? fixedColor(order[index]) : GROUP_COLORS[index % GROUP_COLORS.length],
+      names: order ? fixed![order[index]].slice(0, 2) : undefined,
       leader,
       members,
       cohesion: sumTotal ? sumInner / sumTotal : 0,

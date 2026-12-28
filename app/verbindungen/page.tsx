@@ -11,23 +11,10 @@ import { connection } from "next/server";
 import { PageSkeleton } from "@/components/Skeletons";
 import { CommunityExplorer, type CommunityView } from "@/app/verbindungen/CommunityExplorer";
 import { getDailyNetwork } from "@/lib/community/connections";
+import { getFixedGroups } from "@/lib/community/groupActivityData";
 import { packDaily } from "@/lib/community/dailyNetwork";
-import { seasonResolution } from "@/lib/community/explorerFilter";
-import { SETTINGS_DEFAULTS } from "@/lib/community/communitySettings";
-import { processShared } from "@/lib/core/processShared";
-import type { CaMode } from "@/lib/players/onlineSpans";
-import type { DailyNetwork } from "@/lib/community/dailyNetwork";
 import type { GraphNode } from "@/components/ConnectionGraph";
 
-/** Gruppen-Auflösung der Standard-Einstellungen je Datenmodus, solange sich die Auswertung nicht ändert (höchstens 3 Einträge) */
-const resolutions = processShared("verbindungen/resolution", () => new Map<CaMode, { at: string; r: number }>());
-function defaultResolution(ca: CaMode, at: string, nodes: GraphNode[], daily: DailyNetwork): number {
-  const hit = resolutions.get(ca);
-  if (hit?.at === at) return hit.r;
-  const r = seasonResolution(nodes, daily, SETTINGS_DEFAULTS);
-  resolutions.set(ca, { at, r });
-  return r;
-}
 import { caModeOf } from "@/lib/players/onlineSpans";
 import { currentPrefix, getPrefixHistory, type PrefixHistory } from "@/lib/players/prefixHistory";
 
@@ -60,7 +47,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
   await connection();
   const sp = await searchParams;
   const ca = caModeOf(sp);
-  const [all, cur, ph] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca), getPrefixHistory().catch(() => null)]);
+  const [all, cur, ph, fixed] = await Promise.all([getDailyNetwork(), getDailyNetwork(ca), getPrefixHistory().catch(() => null), getFixedGroups()]);
   // Frühere Ansichten: „naehe“ heißt jetzt Distanz, „gruppen“ ist das Netz mit eingeschalteten Gruppen
   const view: CommunityView = sp.ansicht === "distanz" || sp.ansicht === "naehe" ? "distanz" : sp.ansicht === "baum" || sp.ansicht === "3d" ? sp.ansicht : "netz";
   const groups = sp.gruppen === "1" || sp.ansicht === "gruppen" ? true : sp.gruppen === "0" ? false : null;
@@ -97,8 +84,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
           <Explain>
             Alle Einstellungen gelten für beide Ansichten, ein ausgewählter Spieler bleibt beim Wechsel ausgewählt. <b>Verbindungen</b>: je enger die
             Verbindung, desto dicker die Linie und desto näher die Köpfe; mit Spieler seine Verbindungen. <b>Distanz</b>: wer allen am nächsten steht; mit Spieler
-            alle nach dem kürzesten Weg zu ihm (Raids, Titel, Nachrichten und Twitch-Regal zählen nur in ihre Richtung, geteilter Chat, Voicechat und Clantag für beide). <b>Voicechat</b>: Zeit in derselben Gruppe, gelesen aus den Stream-Aufnahmen; die gibt es nur auf dem Server, sie zählt deshalb in jeder Auswahl unten. <b>Clantag</b>: dasselbe Präfix im Ingame-Chat, mittelstark; bekannt nur von Spielern, deren Ingame-Chat in einem Stream zu lesen war. <b>Gruppen</b>: wer untereinander deutlich enger
-            verbunden ist als mit dem Rest (Louvain), benannt nach dem Mitglied mit der meisten Aufmerksamkeit; das sagt nichts über echte Freundschaften.
+            alle nach dem kürzesten Weg zu ihm (Raids, Titel, Nachrichten und Twitch-Regal zählen nur in ihre Richtung, geteilter Chat, Voicechat und Clantag für beide). <b>Voicechat</b>: Zeit in derselben Gruppe, gelesen aus den Stream-Aufnahmen; die gibt es nur auf dem Server, sie zählt deshalb in jeder Auswahl unten. <b>Clantag</b>: dasselbe Präfix im Ingame-Chat, mittelstark; bekannt nur von Spielern, deren Ingame-Chat in einem Stream zu lesen war. <b>Gruppen</b>: die festen Gruppen der Staffel, dieselben wie auf der Seite „Gruppen“. „Eigene Anzahl“ teilt stattdessen nach den gewählten Einstellungen neu ein: wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Das sagt nichts über echte Freundschaften.
             <b> Daten</b>: „CraftAttack“ (Standard) zählt nur, was geschah, während mindestens einer der beiden auf CraftAttack online war, „Beide auf CraftAttack“
             nur, während beide gleichzeitig dort waren, „Alles“ alle Twitch-Daten; in Lücken des Trackers gilt niemand als online. Die Auswahl gilt auch für Zuschauer und Raids. Kopf anklicken wählt den Spieler aus, Rechtsklick öffnet sein Profil.
           </Explain>{" "}
@@ -106,7 +92,7 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
         </p>
       </PageHead>
       <Section tone="paper">
-        <CommunityExplorer nodes={withPrefix(all.nodes, ph)} initialDaily={packDaily(cur.daily)} initialResolution={defaultResolution(ca, `${all.at}:${cur.at}`, all.nodes, cur.daily)} initialView={view} initialCa={ca} initialFocus={focus} initialGroups={groups} />
+        <CommunityExplorer nodes={withPrefix(all.nodes, ph)} initialDaily={packDaily(cur.daily)} fixed={fixed} initialView={view} initialCa={ca} initialFocus={focus} initialGroups={groups} />
       </Section>
     </>
   );
