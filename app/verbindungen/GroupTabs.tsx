@@ -2,7 +2,7 @@ import { SegLinks } from "@/components/Seg";
 
 const VIEWS = [
   { key: "aktivitaet", label: "Aktivität", hint: "Welche Gruppen gab es, und wann waren sie aktiv?" },
-  { key: "entwicklung", label: "Tag für Tag", hint: "Wer war an welchem Tag mit wem zusammen?" },
+  { key: "entwicklung", label: "Tag für Tag", hint: "Wer wechselte, wer sprang, welche Gruppen fanden sich?" },
 ] as const;
 
 /** Umschalter zwischen den beiden Gruppen-Seiten; der gewählte Spieler bleibt */

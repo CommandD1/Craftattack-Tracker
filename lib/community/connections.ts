@@ -8,7 +8,9 @@ import { emptyLink, type LinkCounts } from "./connectionWeights";
 import { mentionMatcher, titleSeconds } from "./titleMentions";
 import { shelfPairs } from "../twitch/shelf";
 import { berlinDay, splitByBerlinDay } from "../core/berlin";
-import type { DailyNetwork } from "./dailyNetwork";
+import { addClans, type DailyNetwork } from "./dailyNetwork";
+import { clanDays } from "./clans";
+import { shiftDay } from "../core/days";
 import { getState } from "../core/store";
 import { loadAllSessions } from "../players/sessions";
 import { caPairTest, caSpans, onlineIndex, type CaMode } from "../players/onlineSpans";
@@ -190,7 +192,7 @@ export async function getNetwork(hours: number | null): Promise<{ nodes: Network
 async function computeNetwork(hours: number | null): Promise<{ nodes: NetworkNode[]; edges: LinkCounts[] }> {
   // getState statt loadTracker: läuft auch im Hintergrund des Trackers (ohne Seitenanfrage)
   const [state, all] = await Promise.all([getState(), getConnections(hours)]);
-  const edges: LinkCounts[] = all
+  const linked: LinkCounts[] = all
     .filter((e) => state.players[e.a] && state.players[e.b])
     .map((e) => {
       const { last, ...counts } = e;
@@ -198,16 +200,22 @@ async function computeNetwork(hours: number | null): Promise<{ nodes: NetworkNod
       return counts;
     });
   // Twitch-Regal: aktueller Stand, gilt für jeden Zeitraum
-  const byPair = new Map(edges.map((e) => [`${e.a}|${e.b}`, e]));
+  const byPair = new Map(linked.map((e) => [`${e.a}|${e.b}`, e]));
   for (const [a, b, ab, ba] of await shelfPairs(state)) {
     const k = `${a}|${b}`;
-    const e = byPair.get(k) ?? edges[edges.push(emptyLink(a, b)) - 1];
+    const e = byPair.get(k) ?? emptyLink(a, b);
     byPair.set(k, e);
     e.shelfAB = ab;
     e.shelfBA = ba;
   }
+  // Clantag: die Tage des Zeitraums
+  const today = berlinDay(Date.now());
+  const days = [today];
+  while (days.length < (hours === null ? 365 : Math.ceil(hours / 24))) days.unshift(shiftDay(days[0], -1));
+  const ids = Object.keys(state.players);
+  addClans(byPair, ids, await clanDays(ids, days), days.length, 0, days.length - 1);
   const nodes = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, live: Boolean(p.live) }));
-  return { nodes, edges };
+  return { nodes, edges: [...byPair.values()] };
 }
 
 /**
@@ -365,6 +373,7 @@ async function computeDailyNetwork(mode: CaMode): Promise<{ nodes: NetworkNode[]
     shelf: (await shelfPairs(state))
       .filter(([a, b]) => idIx.has(a) && idIx.has(b))
       .map(([a, b, ab, ba, since]) => [idIx.get(a)!, idIx.get(b)!, ab, ba, shelfDay(days, berlinDay(since))]),
+    clans: await clanDays(ids, days),
   };
   const nodes = Object.values(state.players).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, live: Boolean(p.live) }));
   return { nodes, daily };

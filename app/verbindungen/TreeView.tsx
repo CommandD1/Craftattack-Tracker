@@ -37,6 +37,7 @@ const KIND_VAR: Record<LinkKind, string> = {
   title: "--grass",
   msgs: "--gold",
   shelf: "--pink",
+  clan: "--dirt",
 };
 
 interface TNode {

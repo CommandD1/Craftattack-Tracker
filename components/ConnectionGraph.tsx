@@ -66,6 +66,7 @@ function describe(e: GraphEdge, self: string) {
   const shelfOut = mine ? e.shelfAB : e.shelfBA;
   const shelfIn = mine ? e.shelfBA : e.shelfAB;
   if (shelfOut || shelfIn) parts.push(shelfOut && shelfIn ? "empfehlen sich im Twitch-Regal" : shelfOut ? "empfiehlt im Twitch-Regal" : "wird im Twitch-Regal empfohlen");
+  if (e.clanDays) parts.push(`${num(e.clanDays)} ${e.clanDays === 1 ? "Tag" : "Tage"} derselbe Clantag`);
   return parts.join(" · ");
 }
 
@@ -385,7 +386,7 @@ export function ConnectionGraph({
       const ink = color("--ink");
       const paper = color("--paper");
       const line = color("--line");
-      const kindColor = { raid: color("--twitch"), shared: color("--diamond"), costream: color("--redstone"), voice: color("--amethyst"), title: color("--grass"), msgs: color("--gold"), shelf: color("--pink") };
+      const kindColor = { raid: color("--twitch"), shared: color("--diamond"), costream: color("--redstone"), voice: color("--amethyst"), title: color("--grass"), msgs: color("--gold"), shelf: color("--pink"), clan: color("--dirt") };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W(), H());
       const base = es.length > 150 ? 0.4 : 0.55;

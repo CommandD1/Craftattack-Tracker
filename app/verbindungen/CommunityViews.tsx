@@ -152,6 +152,9 @@ export function NetzView({ c }: { c: CommunityCtx }) {
                     <th className="num" title="Empfehlung im Twitch-Regal: → der erste empfiehlt den zweiten, ← umgekehrt, ↔ gegenseitig">
                       Regal
                     </th>
+                    <th className="num" title="Tage, an denen beide im Ingame-Chat dasselbe Präfix trugen">
+                      Clantag
+                    </th>
                     <th className="num">Punkte</th>
                   </tr>
                 </thead>
@@ -190,6 +193,7 @@ export function NetzView({ c }: { c: CommunityCtx }) {
                         <td className="num">{mAB ? num(mAB) : "–"}</td>
                         <td className="num">{mBA ? num(mBA) : "–"}</td>
                         <td className="num">{shelfArrow(flip ? e.shelfBA : e.shelfAB, flip ? e.shelfAB : e.shelfBA)}</td>
+                        <td className="num">{e.clanDays ? `${num(e.clanDays)} T` : "–"}</td>
                         <td className="num">
                           <b>{dec2Fmt.format(e.weight)}</b>
                         </td>
@@ -253,6 +257,7 @@ export function NaeheView({ c }: { c: CommunityCtx }) {
       (e.costreamSeconds ?? 0) >= 60 ? `${duration(e.costreamSeconds ?? 0)} gemeinsam gestreamt` : null,
       (e.voiceSeconds ?? 0) >= 60 ? `${duration(e.voiceSeconds ?? 0)} zusammen im Voicechat` : null,
       shelf ? `empfiehlt ${c.name(to)} im Twitch-Regal` : null,
+      e.clanDays ? `${num(e.clanDays)} ${e.clanDays === 1 ? "Tag" : "Tage"} derselbe Clantag` : null,
     ].filter(Boolean);
     const pts = s.dir === "gegenseitig" ? Math.min(ab, ba) : fwd ? ab : ba;
     return parts.length ? `${parts.join(" · ")} = ${pts.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Punkte` : "";

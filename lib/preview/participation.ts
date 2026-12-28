@@ -7,6 +7,7 @@ import { SEASON_START_MS } from "../core/season";
 import { getAllSessions } from "../players/sessions";
 import { playtimeOf } from "../players/playtime";
 import { getNetwork } from "../community/connections";
+import { DEFAULT_WEIGHTS, weigh } from "../community/connectionWeights";
 import { getYoutubePage } from "../youtube/youtubePage";
 import { REVIEW_DIR } from "../core/reviewDir";
 import { readFile } from "node:fs/promises";
@@ -99,6 +100,8 @@ async function compute(): Promise<ParticipationData> {
   // Verbindungen: verschiedene Partner mit irgendeinem Gewicht
   const partners = new Map<string, Set<string>>();
   for (const e of network.edges) {
+    // Nur derselbe Clantag ist kein Kontakt
+    if (weigh(e, { ...DEFAULT_WEIGHTS, clan: 0 }).weight <= 0) continue;
     const any = Object.entries(e).some(([k, v]) => k !== "a" && k !== "b" && typeof v === "number" && v > 0);
     if (!any) continue;
     (partners.get(e.a) ?? partners.set(e.a, new Set()).get(e.a)!).add(e.b);

@@ -180,8 +180,9 @@ function sumsOf(counts: ReturnType<typeof sumDays>) {
   const voiceHours = Math.round(counts.reduce((a, e) => a + (e.voiceSeconds ?? 0), 0) / 3600);
   const costreamHours = Math.round(counts.reduce((a, e) => a + (e.costreamSeconds ?? 0), 0) / 3600);
   const shelf = counts.reduce((a, e) => a + (e.shelfAB ?? 0) + (e.shelfBA ?? 0), 0);
+  const clan = counts.filter((e) => e.clanDays).length;
   const linked = new Set(counts.flatMap((e) => [e.a, e.b])).size;
-  return { raids, chats, msgs, titleHours, voiceHours, costreamHours, shelf, linked };
+  return { raids, chats, msgs, titleHours, voiceHours, costreamHours, shelf, clan, linked };
 }
 
 /** Tagesnetz des gewählten Datenmodus; andere Modi werden beim ersten Umschalten geladen, bis dahin bleibt der vorige stehen */
@@ -234,7 +235,7 @@ function useExplorer({
   const [hover, setHover] = useState<string | null>(null);
   const c: CommunityCtx = { nodes, byId, name, counts, weighted, weights: s.weights, analysis, groupColor, s, set, focus, select, hover, setHover };
 
-  const { raids, chats, msgs, titleHours, voiceHours, costreamHours, shelf, linked } = sumsOf(counts);
+  const { raids, chats, msgs, titleHours, voiceHours, costreamHours, shelf, clan, linked } = sumsOf(counts);
   const activeCount = raw.filter((e) => weigh(e, s.weights).weight > 0).length;
   const sizes = analysis.groups.map((g) => g.members.length);
   const changed = JSON.stringify(s) !== JSON.stringify(parseSettings(null)) || from !== 0 || to !== last;
@@ -264,7 +265,7 @@ function useExplorer({
     </details>
   );
 
-  return { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
+  return { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, clan, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
 }
 type ExplorerView = ReturnType<typeof useExplorer>;
 
@@ -292,11 +293,11 @@ export function CommunityExplorer(props: Parameters<typeof useExplorer>[0]) {
 
 /** Kacheln mit den Summen */
 function Kennzahlen({ v }: { v: ExplorerView }) {
-  const { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, counts, activeCount, s, fg, linked, analysis, focus } = v;
+  const { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, clan, counts, activeCount, s, fg, linked, analysis, focus } = v;
   // Gewählter Spieler bleibt auf den Zielseiten gewählt
   const sp = focus ? `spieler=${encodeURIComponent(focus)}` : "";
   return (
-    <dl className="grid st-figs st-figs--9">
+    <dl className="grid st-figs st-figs--10">
       <Fig tone="twitch" label="Raids" href="/raids">{num(raids)}</Fig>
       <Fig tone="diamond" label="Geteilte Chats" href={`/ereignisse?t=shared_chat_start${sp && `&${sp}`}`} hint="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">{num(chats)}</Fig>
       <Fig tone="redstone" label="Gemeinsam live" href={`/zeitstrahl?ansicht=gemeinsam${sp && `&${sp}`}`} hint="Zeit, in der Paare über „Gemeinsam streamen“ zusammen live waren (je Paar gezählt)" unit="Std">{num(costreamHours)}</Fig>
@@ -304,6 +305,7 @@ function Kennzahlen({ v }: { v: ExplorerView }) {
       <Fig tone="grass" label="Im Titel genannt" href={`/ereignisse?t=stream_title${sp && `&${sp}`}`} hint="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar" unit="Std">{num(titleHours)}</Fig>
       <Fig tone="gold" label="Chat-Nachrichten" href={`/treffpunkt${sp && `?${sp}`}`} hint="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">{num(msgs)}</Fig>
       <Fig tone="pink" label="Twitch-Regal" href="/twitch#tw-regal" hint="Empfehlungen eines Spielers für einen anderen im Streamer-Regal auf Twitch (Stand seit dem ersten Abruf am 16.12.)">{num(shelf)}</Fig>
+      <Fig tone="dirt" label="Gleicher Clantag" href="/praefixe" hint="Paare, die an mindestens einem Tag im Ingame-Chat dasselbe Präfix trugen ([EVG], [TITAN] …)" unit="Paare">{num(clan)}</Fig>
       <Fig tone="ender" label="Verbindungen" href="#comm-settings" hint={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>{num(counts.length)}</Fig>
       <Fig tone="sky" label={!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"} unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</Fig>
     </dl>

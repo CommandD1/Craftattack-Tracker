@@ -107,6 +107,8 @@ function groupMap(analysis: GroupAnalysis, byId: Map<string, GraphNode>, weights
     t.titleBA += flip ? e.titleAB : e.titleBA;
     t.shelfAB = (t.shelfAB ?? 0) + ((flip ? e.shelfBA : e.shelfAB) ?? 0);
     t.shelfBA = (t.shelfBA ?? 0) + ((flip ? e.shelfAB : e.shelfBA) ?? 0);
+    t.clanDays = (t.clanDays ?? 0) + (e.clanDays ?? 0);
+    t.clanScore = (t.clanScore ?? 0) + (e.clanScore ?? 0);
     t.now ||= e.now;
   }
   const mapEdges: GraphEdge[] = [...sums.values()].map((e) => ({ ...e, ...weigh(e, weights) })).filter((e) => e.weight > 0);
@@ -219,6 +221,10 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
             <div>
               <dt title="Empfehlungen untereinander im Twitch-Regal (je Richtung)">Twitch-Regal</dt>
               <dd className="num">{num(g.inside.shelf)}</dd>
+            </div>
+            <div>
+              <dt title="Paare, die im Ingame-Chat dasselbe Präfix trugen">Gleicher Clantag</dt>
+              <dd className="num">{num(g.inside.clanPairs)}</dd>
             </div>
             <div>
               <dt title="Gemeinsame Zeit im geteilten Chat">Geteilter Chat</dt>

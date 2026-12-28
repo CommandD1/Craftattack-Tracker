@@ -1,24 +1,30 @@
 import "server-only";
 import { getDailyNetwork } from "./connections";
 import { computeGroupActivity, type GroupActivity } from "./groupActivity";
-import { getPrefixHistory, prefixOn, type PrefixHistory } from "../players/prefixHistory";
+import { berlinDay } from "../core/berlin";
+import { shiftDay } from "../core/days";
 import { processShared } from "../core/processShared";
+import { getAllSessions } from "../players/sessions";
 
-/** Präfixe, die einen Zustand oder die Staffel nennen, keinen Clan */
-const NO_CLAN = new Set(["LIVE", "REC", "AFK", "30+", "CA14"]);
+// Ein Eintrag: neu gerechnet, sobald das Tagesnetz einen neuen Stand hat
+const cache = processShared("community/groupActivity", () => ({ at: -1, value: null as Promise<GroupActivity> | null }));
 
-// Ein Eintrag: neu gerechnet, sobald das Tagesnetz oder die Präfixe einen neuen Stand haben
-const cache = processShared("community/groupActivity", () => ({ at: -1, tags: null as PrefixHistory | null, value: null as Promise<GroupActivity> | null }));
+/** Je Spieler die Tage (Berlin), an denen er auf dem Server war */
+async function playedDays(): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  for (const s of await getAllSessions()) {
+    const set = out.get(s.player) ?? out.set(s.player, new Set()).get(s.player)!;
+    const last = berlinDay(s.end ? Date.parse(s.end) : Date.now());
+    for (let d = berlinDay(Date.parse(s.start)); d <= last; d = shiftDay(d, 1)) set.add(d);
+  }
+  return out;
+}
 
 export async function getGroupActivity(): Promise<GroupActivity> {
-  const [{ daily, at }, tags] = await Promise.all([getDailyNetwork("einer"), getPrefixHistory()]);
-  if (cache.at !== at || cache.tags !== tags || !cache.value) {
+  const { daily, at } = await getDailyNetwork("einer");
+  if (cache.at !== at || !cache.value) {
     cache.at = at;
-    cache.tags = tags;
-    const p = computeGroupActivity(daily, at, (id, day) => {
-      const t = tags && prefixOn(tags, id, day);
-      return t && !NO_CLAN.has(tags.styles[t]?.text) ? t : null;
-    });
+    const p = playedDays().then((played) => computeGroupActivity(daily, at, played));
     cache.value = p;
     p.catch(() => {
       if (cache.value === p) cache.value = null;

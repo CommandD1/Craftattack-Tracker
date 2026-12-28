@@ -13,6 +13,41 @@ export interface DailyNetwork {
   now: [number, number][];
   /** Twitch-Regal (aktueller Stand, kein Tageswert): [a, b, a empfiehlt b, b empfiehlt a], gilt für jedes Zeitfenster */
   shelf?: [number, number, number, number, number?][];
+  /** Clantags (Präfix im Ingame-Chat); fehlt in älteren Vorberechnungen */
+  clans?: ClanDays[];
+}
+
+/** Ein Clantag: Träger als [Index in `ids`, erster Tag, letzter Tag] (Indizes in `days`) */
+export interface ClanDays {
+  tag: string;
+  members: [number, number, number][];
+}
+/** Bis zu so vielen Trägern am selben Tag zählt der Tag voll, darüber je Paar entsprechend weniger: [GHG] mit gut 20 Trägern sagt weniger als [EVG] mit vier */
+const CLAN_FULL = 4;
+
+/** Wert eines Tages je Clan: value[d] */
+export function clanValue(c: ClanDays, days: number): number[] {
+  const n = new Array<number>(days).fill(0);
+  for (const [, from, to] of c.members) for (let d = from; d <= to; d++) n[d]++;
+  return n.map((x) => (x ? Math.min(1, CLAN_FULL / x) : 0));
+}
+
+/** Gemeinsame Clantag-Tage im Zeitfenster zu den Paaren */
+export function addClans(pairs: Map<string, LinkCounts>, ids: string[], clans: ClanDays[], days: number, from: number, to: number) {
+  for (const c of clans) {
+    const value = clanValue(c, days);
+    c.members.forEach(([x, xf, xt], i) => {
+      for (const [y, yf, yt] of c.members.slice(i + 1)) {
+        const lo = Math.max(from, xf, yf);
+        const hi = Math.min(to, xt, yt);
+        if (x === y || hi < lo) continue;
+        const [a, b] = ids[x] < ids[y] ? [ids[x], ids[y]] : [ids[y], ids[x]];
+        const e = pairs.get(`${a}|${b}`) ?? pairs.set(`${a}|${b}`, emptyLink(a, b)).get(`${a}|${b}`)!;
+        e.clanDays = (e.clanDays ?? 0) + hi - lo + 1;
+        for (let d = lo; d <= hi; d++) e.clanScore = (e.clanScore ?? 0) + value[d];
+      }
+    });
+  }
 }
 
 /** Zeitfenster [from, to] (Tag-Indizes, einschließlich) aus dem Tagesnetz zu Verbindungen zusammenfassen */
@@ -45,6 +80,7 @@ export function sumDays(daily: DailyNetwork, from: number, to: number): LinkCoun
     e.shelfAB = ab;
     e.shelfBA = ba;
   }
+  addClans(pairs, daily.ids, daily.clans ?? [], daily.days.length, from, to);
   if (to === daily.days.length - 1)
     for (const [x, y] of daily.now) {
       const e = pairs.get(`${daily.ids[x]}|${daily.ids[y]}`);
@@ -61,6 +97,8 @@ export interface PackedDailyNetwork {
   rows: string;
   now: [number, number][];
   shelf?: [number, number, number, number, number?][];
+  /** Clantags (Präfix im Ingame-Chat); fehlt in älteren Vorberechnungen */
+  clans?: ClanDays[];
 }
 
 export function packDaily(d: DailyNetwork): PackedDailyNetwork {
@@ -71,7 +109,7 @@ export function packDaily(d: DailyNetwork): PackedDailyNetwork {
       return r.slice(0, n).join(",");
     })
     .join(";");
-  return { days: d.days, ids: d.ids, rows, now: d.now, shelf: d.shelf };
+  return { days: d.days, ids: d.ids, rows, now: d.now, shelf: d.shelf, clans: d.clans };
 }
 
 export function unpackDaily(p: PackedDailyNetwork): DailyNetwork {
@@ -83,5 +121,5 @@ export function unpackDaily(p: PackedDailyNetwork): DailyNetwork {
         return r;
       })
     : [];
-  return { days: p.days, ids: p.ids, rows, now: p.now, shelf: p.shelf };
+  return { days: p.days, ids: p.ids, rows, now: p.now, shelf: p.shelf, clans: p.clans };
 }
