@@ -114,7 +114,7 @@ async function Inner(props: PageProps<"/verbindungen/aktivitaet">) {
         <p className="lead">
           Welche Gruppen gab es, und wann waren sie aktiv?{" "}
           <Explain>
-            Die Gruppen gelten für die ganze Staffel: Spieler, die in 100 Durchläufen mit zufällig gewählten Tagen fast immer zusammen landen. Kontakt an einem Tag heißt: ein Raid, mindestens 5 Nachrichten im Twitch-Chat des anderen oder mindestens
+            Die Gruppen gelten für die ganze Staffel: Spieler, die in 100 Durchläufen mit zufällig gewählten Tagen fast immer zusammen landen. Derselbe Clantag im Ingame-Chat zählt dabei mittelstark mit, bei großen Clans wie GHG schwächer. Kontakt an einem Tag heißt: ein Raid, mindestens 5 Nachrichten im Twitch-Chat des anderen oder mindestens
             15 Minuten zusammen (Voicechat, geteilter Chat, gemeinsam gestreamt, im Titel genannt). Voicechat ist nur bekannt, wenn ihn ein Stream zeigte.
           </Explain>
         </p>

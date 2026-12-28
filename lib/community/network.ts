@@ -95,9 +95,10 @@ export function distancesFrom(focus: string, out: Map<string, Map<string, number
 /**
  * Gruppen (Louvain): Spieler, die untereinander deutlich stärker verbunden sind als mit dem Rest. Ungerichtet
  * (beide Richtungen zusammen). `resolution` > 1 ergibt mehr, kleinere Gruppen.
- * Liefert je Spieler die Gruppen-Nummer, Gruppe 0 ist die größte.
+ * `extra`: zusätzliche Punkte je Paar, die nicht aus dem Netz kommen (Clantag, groupActivity.ts); nur für Spieler, die
+ * auch eine Verbindung haben. Liefert je Spieler die Gruppen-Nummer, Gruppe 0 ist die größte.
  */
-export function detectGroups(edges: LinkCounts[], w: Weights, resolution = 1): Map<string, number> {
+export function detectGroups(edges: LinkCounts[], w: Weights, resolution = 1, extra: [string, string, number][] = []): Map<string, number> {
   // Ungerichtete Gewichte
   const ids = [...new Set(edges.flatMap((e) => [e.a, e.b]))].sort();
   const index = new Map(ids.map((id, i) => [id, i]));
@@ -109,6 +110,13 @@ export function detectGroups(edges: LinkCounts[], w: Weights, resolution = 1): M
     if (s <= 0) continue;
     const a = index.get(e.a)!;
     const b = index.get(e.b)!;
+    adj[a].set(b, (adj[a].get(b) ?? 0) + s);
+    adj[b].set(a, (adj[b].get(a) ?? 0) + s);
+  }
+  for (const [x, y, s] of extra) {
+    const a = index.get(x);
+    const b = index.get(y);
+    if (a == null || b == null || a === b || s <= 0) continue;
     adj[a].set(b, (adj[a].get(b) ?? 0) + s);
     adj[b].set(a, (adj[b].get(a) ?? 0) + s);
   }
