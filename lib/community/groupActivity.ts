@@ -1,11 +1,12 @@
-import { DEFAULT_WEIGHTS, weigh, type Weights } from "./connectionWeights";
-import { sumDays, type DailyNetwork } from "./dailyNetwork";
+import { BASE_POINTS, CLAN_MAX, DEFAULT_WEIGHTS, weigh, type Weights } from "./connectionWeights";
+import { clanValue, sumDays, type DailyNetwork } from "./dailyNetwork";
+import { computeStory, type DayContacts, type GroupStory } from "./groupStory";
 import { detectGroups } from "./network";
 import { shiftDay } from "../core/days";
 
 /**
- * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (/verbindungen/aktivitaet), dazu die Gruppen
- * jedes einzelnen Tages (/verbindungen/entwicklung). Reine Rechnung; Daten und Zwischenspeicher: groupActivityData.ts.
+ * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (/verbindungen/aktivitaet), dazu was sich
+ * darin Tag für Tag änderte (/verbindungen/entwicklung, groupStory.ts). Reine Rechnung; Daten und Zwischenspeicher: groupActivityData.ts.
  *
  * Gruppen: Eine einzelne Louvain-Rechnung ist wackelig (gerade gegen ungerade Tage: ARI 0,35–0,54). Deshalb viele
  * Durchläufe mit je 60 % der Tage und verschiedener Feinheit; wer im Schnitt in mindestens 70 % davon zusammen landet,
@@ -15,10 +16,7 @@ import { shiftDay } from "../core/days";
  * Aktivität: Kontakt an einem Tag = Raid, mindestens 5 Chat-Nachrichten oder mindestens 15 Minuten zusammen
  * (Voicechat, geteilter Chat, gemeinsam gestreamt, im Stream-Titel genannt). Eine Woche ist die Summe ihrer Tage.
  *
- * Clantag: verstärkt beides, zählt aber nie als Kontakt. In den Tagesgruppen wirkt er nur bei Paaren, die an dem Tag
- * Kontakt hatten.
- *
- * Tagesgruppen: Louvain nur mit den Kontakten dieses Tages. Jeder Spieler behält dort die Farbe seiner festen Gruppe.
+ * Clantag: verstärkt beides, zählt aber nie als Kontakt.
  */
 
 const RUNS = 100;
@@ -29,44 +27,32 @@ const MIN_SECONDS = 15 * 60;
 const MIN_MSGS = 5;
 /** So viele Wochen am Stück muss jemand vor allem mit einer anderen Gruppe zu tun haben, um dort als Gast zu gelten */
 const GUEST_WEEKS = 3;
-/** Feinheit der Tagesgruppen: 2 = 68 % der Mitglieder aus derselben festen Gruppe, höchstens 13 Gruppen am Tag (28.12.) */
-const DAY_RESOLUTION = 2;
 const WEIGHTS: Weights = { ...DEFAULT_WEIGHTS, shelf: 0 };
-/**
- * Clantag (Präfix im Ingame-Chat): mittelstark. Je Tag mit demselben Tag 0,5 Punkte, höchstens 10 je Paar (halb so viel
- * wie eine gegenseitige Empfehlung im Twitch-Regal). Tragen ihn mehr als TAG_FULL Spieler, zählt er je Paar
- * entsprechend weniger: [GHG] mit gut 20 Trägern sagt weniger als [EVG] mit vier.
- */
-const TAG_DAY = 0.5;
-const TAG_MAX = 10;
-const TAG_FULL = 4;
-
-/** Clantag eines Spielers an einem Tag (JJJJ-MM-TT), null = keiner bekannt */
-export type TagOn = (id: string, day: string) => string | null;
 type TagPair = [a: string, b: string, points: number];
 
-/** Je Tag des Netzes: Paare mit demselben Clantag */
-function tagPairs(daily: DailyNetwork, tagOn: TagOn): TagPair[][] {
-  return daily.days.map((day) => {
-    const by = new Map<string, string[]>();
-    for (const id of daily.ids) {
-      const t = tagOn(id, day);
-      if (t) (by.get(t) ?? by.set(t, []).get(t)!).push(id);
-    }
-    return [...by.values()].flatMap((m) => {
-      const points = TAG_DAY * Math.min(1, TAG_FULL / m.length);
-      return m.flatMap((a, i) => m.slice(i + 1).map((b): TagPair => (a < b ? [a, b, points] : [b, a, points])));
+/** Je Tag des Netzes: Punkte der Paare mit demselben Clantag (mittelstark, siehe BASE_POINTS.clan) */
+function tagPairs(daily: DailyNetwork): TagPair[][] {
+  const out: TagPair[][] = daily.days.map(() => []);
+  for (const c of daily.clans ?? []) {
+    const value = clanValue(c, daily.days.length);
+    c.members.forEach(([x, xf, xt], i) => {
+      for (const [y, yf, yt] of c.members.slice(i + 1)) {
+        if (x === y) continue;
+        const [a, b] = daily.ids[x] < daily.ids[y] ? [daily.ids[x], daily.ids[y]] : [daily.ids[y], daily.ids[x]];
+        for (let d = Math.max(xf, yf); d <= Math.min(xt, yt); d++) out[d].push([a, b, value[d] * BASE_POINTS.clan]);
+      }
     });
-  });
+  }
+  return out;
 }
 
-/** Clantag-Punkte mehrerer Tage je Paar zusammen, höchstens TAG_MAX */
+/** Clantag-Punkte mehrerer Tage je Paar zusammen, höchstens CLAN_MAX */
 function sumTags(tags: TagPair[][]): TagPair[] {
   const sum = new Map<string, TagPair>();
   for (const [a, b, p] of tags.flat()) {
     const e = sum.get(`${a}|${b}`);
-    if (e) e[2] = Math.min(TAG_MAX, e[2] + p);
-    else sum.set(`${a}|${b}`, [a, b, Math.min(TAG_MAX, p)]);
+    if (e) e[2] = Math.min(CLAN_MAX, e[2] + p);
+    else sum.set(`${a}|${b}`, [a, b, Math.min(CLAN_MAX, p)]);
   }
   return [...sum.values()];
 }
@@ -85,8 +71,8 @@ export interface GroupActivity {
   /** Tage ganz ohne Verbindungsdaten */
   missing: boolean[];
   groups: ActiveGroup[];
-  /** Je Kalendertag die Gruppen dieses Tages (Mitglieder), so sortiert, dass sich die Linien wenig kreuzen */
-  flow: string[][][];
+  /** Wer wann wohin gehörte, was in den Gruppen passiert ist, Kern und Springer (groupStory.ts) */
+  story: GroupStory;
   /** Spieler mit Verbindungen, aber ohne feste Gruppe */
   loose: string[];
   at: number;
@@ -113,7 +99,7 @@ async function stableGroups(daily: DailyNetwork, tags: TagPair[][]): Promise<str
   const last = daily.days.length - 1;
   for (let k = 0; k < RUNS; k++) {
     const keep = daily.days.map(() => rnd() < KEEP);
-    const edges = sumDays({ ...daily, shelf: [], rows: daily.rows.filter((r) => keep[r[0]]) }, 0, last);
+    const edges = sumDays({ ...daily, shelf: [], clans: [], rows: daily.rows.filter((r) => keep[r[0]]) }, 0, last);
     const extra = sumTags(tags.filter((_, d) => keep[d]));
     const of = [...detectGroups(edges, WEIGHTS, 1 + (2.5 * (k % 10)) / 9, extra)].map(([id, g]) => [ix.get(id)!, g] as const);
     for (const [a, ga] of of)
@@ -173,7 +159,7 @@ function findGuests(daily: DailyNetwork, dayIx: number[], weeks: number, groupOf
       const m = points.get(id) ?? points.set(id, new Map()).get(id)!;
       m.set(g, (m.get(g) ?? 0) + p);
     };
-    for (const e of sumDays({ ...daily, shelf: [], rows }, 0, daily.days.length - 1)) {
+    for (const e of sumDays({ ...daily, shelf: [], clans: [], rows }, 0, daily.days.length - 1)) {
       const p = weigh(e, WEIGHTS).weight;
       add(e.a, e.b, p);
       add(e.b, e.a, p);
@@ -190,50 +176,27 @@ function findGuests(daily: DailyNetwork, dayIx: number[], weeks: number, groupOf
   return guests;
 }
 
-/**
- * Gruppen jedes Tages nur aus den Kontakten dieses Tages. Reihenfolge der Gruppen, der Farbblöcke darin und der Spieler
- * nach dem Platz am letzten gezeigten Tag: 39 % weniger Kreuzungen als nach festen Gruppen sortiert.
- */
-function dayFlow(daily: DailyNetwork, dayIx: number[], count: number, homeOf: Map<string, number>, tags: TagPair[][]): string[][][] {
-  const lanes = new Set(homeOf.values()).size + 1;
-  const flow: string[][][] = Array.from({ length: count }, () => []);
-  const contacts = { ...daily, shelf: [], rows: daily.rows.filter(isContact) };
-  /** Letzter Platz 0–1; wer noch nicht dabei war, beginnt auf Höhe seiner festen Gruppe */
-  const last = new Map<string, number>();
-  const home = (id: string) => homeOf.get(id) ?? lanes - 1;
-  const place = (id: string) => last.get(id) ?? home(id) / lanes;
-  const mean = (ids: string[]) => ids.reduce((sum, id) => sum + place(id), 0) / ids.length;
+/** Kontakte je Kalendertag; ein gemeinsamer Clantag stärkt sie, ist aber selbst keiner */
+function dayContacts(daily: DailyNetwork, dayIx: number[], count: number, tags: TagPair[][]): DayContacts[] {
+  const out: DayContacts[] = Array.from({ length: count }, () => []);
+  const rows = daily.rows.filter(isContact);
   dayIx.forEach((at, d) => {
-    const by = new Map<number, string[]>();
-    const edges = sumDays(contacts, d, d);
-    // Der Clantag allein ist kein Kontakt: Er stärkt nur Paare, die an dem Tag Kontakt hatten
-    const met = new Set(edges.map((e) => `${e.a}|${e.b}`));
-    const extra = tags[d].filter(([a, b]) => met.has(`${a}|${b}`));
-    for (const [id, g] of detectGroups(edges, WEIGHTS, DAY_RESOLUTION, extra)) (by.get(g) ?? by.set(g, []).get(g)!).push(id);
-    const groups = [...by.values()]
-      .filter((m) => m.length > 1)
-      .map((members) => {
-        const blocks = new Map<number, string[]>();
-        for (const id of members) (blocks.get(home(id)) ?? blocks.set(home(id), []).get(home(id))!).push(id);
-        return [...blocks.values()].sort((a, b) => mean(a) - mean(b)).flatMap((b) => b.sort((x, y) => place(x) - place(y) || x.localeCompare(y)));
-      })
-      .sort((a, b) => mean(a) - mean(b));
-    const order = groups.flat();
-    order.forEach((id, i) => last.set(id, i / order.length));
-    flow[at] = groups;
+    const extra = new Map(tags[d].map(([a, b, p]) => [`${a}|${b}`, p]));
+    out[at] = sumDays({ ...daily, shelf: [], clans: [], rows }, d, d).map((e) => [e.a, e.b, weigh(e, WEIGHTS).weight + (extra.get(`${e.a}|${e.b}`) ?? 0)]);
   });
-  return flow;
+  return out;
 }
 
-export async function computeGroupActivity(daily: DailyNetwork, at: number, tagOn: TagOn = () => null): Promise<GroupActivity> {
-  if (!daily.days.length) return { days: [], missing: [], groups: [], flow: [], loose: [], at };
+/** `played`: Kalendertage (JJJJ-MM-TT), an denen ein Spieler auf dem Server war */
+export async function computeGroupActivity(daily: DailyNetwork, at: number, played: Map<string, Set<string>>): Promise<GroupActivity> {
+  if (!daily.days.length) return { days: [], missing: [], groups: [], story: { players: [], events: [] }, loose: [], at };
   const days: string[] = [];
   for (let d = daily.days[0]; d <= daily.days[daily.days.length - 1]; d = shiftDay(d, 1)) days.push(d);
   const calendar = new Map(days.map((d, i) => [d, i]));
   const dayIx = daily.days.map((d) => calendar.get(d)!);
   const have = new Set(daily.days);
 
-  const tags = tagPairs(daily, tagOn);
+  const tags = tagPairs(daily);
   const stable = await stableGroups(daily, tags);
   const groupOf = new Map(stable.flatMap((m, g) => m.map((id) => [id, g] as const)));
   const guests = findGuests(daily, dayIx, Math.ceil(days.length / 7), groupOf, stable.length);
@@ -273,5 +236,9 @@ export async function computeGroupActivity(daily: DailyNetwork, at: number, tagO
     .map((x) => x.group);
   const homeOf = new Map(groups.flatMap((g, i) => g.members.map((id) => [id, i] as const)));
 
-  return { days, missing: days.map((d) => !have.has(d)), groups, flow: dayFlow(daily, dayIx, days.length, homeOf, tags), loose: [...linked].filter((id) => !groupOf.has(id)).sort(), at };
+  const playedIx = new Map([...played].map(([id, set]) => [id, days.flatMap((d, i) => (set.has(d) ? [i] : []))]));
+  await breathe();
+  const story = await computeStory(dayContacts(daily, dayIx, days.length, tags), homeOf, groups.length, playedIx, breathe);
+
+  return { days, missing: days.map((d) => !have.has(d)), groups, story, loose: [...linked].filter((id) => !groupOf.has(id)).sort(), at };
 }

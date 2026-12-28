@@ -143,6 +143,7 @@ p {
 [data-tone="amethyst"] { --bg: var(--amethyst); --fg: var(--on-tone); }
 [data-tone="pink"] { --bg: var(--pink); --fg: var(--on-tone); }
 [data-tone="sky"] { --bg: var(--sky); --fg: var(--on-tone); }
+[data-tone="dirt"] { --bg: var(--dirt); --fg: #fff; }
 [data-tone="twitch"] { --bg: var(--twitch); --fg: #fff; }
 [data-tone="youtube"] { --bg: var(--youtube); --fg: #fff; }
 [data-tone="idle"] { --bg: var(--idle); --fg: var(--ink); }

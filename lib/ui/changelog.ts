@@ -13,8 +13,14 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "28.12.",
+    title: "Gruppen: wer wechselte, wer sich fand",
+    text: "Wer seine Gruppe verließ oder eine neue fand, welche Gruppen zusammenkamen und sich trennten, wer zum Kern gehört und wer zwischen den Gruppen springt. Dazu zählt der Clantag jetzt auch im Netz.",
+    href: "/verbindungen/entwicklung",
+  },
+  {
+    date: "28.12.",
     title: "Gruppen: wann aktiv, wer mit wem",
-    text: "Die festen Gruppen der Staffel und wann sie aktiv waren, je Woche und je Tag. Dazu jeder Spieltag zum Durchschieben: jeder Spieler eine Linie in der Farbe seiner Gruppe.",
+    text: "Die festen Gruppen der Staffel und wann sie aktiv waren, je Woche und je Tag.",
     href: "/verbindungen/aktivitaet",
   },
   {
