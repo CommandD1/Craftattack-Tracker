@@ -35,7 +35,7 @@ async function Inner(props: PageProps<"/verbindungen/entwicklung">) {
           Wer war an welchem Tag mit wem zusammen?{" "}
           <Explain>
             Jede Linie ist ein Spieler, jeder Balken eine Gruppe dieses Tages. Die Farbe zeigt die feste Gruppe über die ganze Staffel: Gemischte Farben in einem Balken heißen, dass sich Gruppen getroffen haben. Eine Linie endet, wenn der Spieler am
-            nächsten Tag keinen Kontakt hatte. Kontakt: ein Raid, mindestens 5 Nachrichten im Twitch-Chat des anderen oder mindestens 15 Minuten zusammen. Voicechat ist nur bekannt, wenn ihn ein Stream zeigte.
+            nächsten Tag keinen Kontakt hatte. Kontakt: ein Raid, mindestens 5 Nachrichten im Twitch-Chat des anderen oder mindestens 15 Minuten zusammen. Derselbe Clantag stärkt einen Kontakt, ist aber selbst keiner. Voicechat ist nur bekannt, wenn ihn ein Stream zeigte.
           </Explain>
         </p>
       </PageHead>
