@@ -1,13 +1,16 @@
-.gf-bar { margin-bottom: 16px }
-.gf-wrap { overflow-x: auto }
-.gf { display: block; width: 100%; min-width: 900px; height: auto; font-family: var(--font-body) }
-.gf__week { font-size: 12px; fill: currentColor; opacity: 0.7 }
-.gf__band { fill-opacity: 0.22 }
-.gf__band--same { fill-opacity: 0.45 }
-.gf__band:hover { fill-opacity: 0.75 }
-.gf__band--mine { stroke: var(--ink); stroke-width: 1 }
-.gf__node { stroke: var(--line); stroke-width: 1 }
-.gf__name { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px }
-.gf__path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 5 4 }
-.gf__dot { fill: var(--ink); stroke: var(--paper); stroke-width: 2 }
-.gf-note { margin-top: 12px; font-size: 0.85rem }
+.df, .df-legend { --ga-none: color-mix(in srgb, var(--ink) 38%, var(--paper)) }
+.df-top { margin: 16px 0 }
+.df-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 36px }
+.df-bar button { display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid var(--ink); background: var(--white); color: var(--ink); cursor: pointer }
+.df-focus { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-weight: 700 }
+.df-focus i { width: 14px; height: 14px }
+.df-scroll { overflow-x: auto; overscroll-behavior-x: contain; cursor: grab; user-select: none; border-block: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); padding-block: 4px }
+.df-scroll:active { cursor: grabbing }
+.df-scroll svg { display: block; max-width: none }
+.df-day { font-size: 12px; fill: currentColor; opacity: 0.75 }
+.df-line { fill: none; stroke-width: 4.5; stroke-opacity: 0.5 }
+.df-line.df--on { stroke-opacity: 1; stroke-width: 6 }
+.df--off { opacity: 0.22 }
+.df-gap { fill: color-mix(in srgb, var(--ink) 20%, transparent) }
+.df-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; font-size: 0.8rem }
+.df-legend a, .df-none { display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px; border-bottom: 5px solid var(--ga-c, var(--ga-none)); color: inherit; text-decoration: none }

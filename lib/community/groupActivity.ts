@@ -1,13 +1,11 @@
-import "server-only";
-import { getDailyNetwork } from "../community/connections";
-import { DEFAULT_WEIGHTS, weigh, type Weights } from "../community/connectionWeights";
-import { sumDays, type DailyNetwork } from "../community/dailyNetwork";
-import { detectGroups } from "../community/network";
+import { DEFAULT_WEIGHTS, weigh, type Weights } from "./connectionWeights";
+import { sumDays, type DailyNetwork } from "./dailyNetwork";
+import { detectGroups } from "./network";
 import { shiftDay } from "../core/days";
-import { processShared } from "../core/processShared";
 
 /**
- * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (Vorschau).
+ * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (/verbindungen/aktivitaet), dazu die Gruppen
+ * jedes einzelnen Tages (/verbindungen/entwicklung). Reine Rechnung; Daten und Zwischenspeicher: groupActivityData.ts.
  *
  * Gruppen: Eine einzelne Louvain-Rechnung ist wackelig (gerade gegen ungerade Tage: ARI 0,35–0,54). Deshalb viele
  * Durchläufe mit je 60 % der Tage und verschiedener Feinheit; wer im Schnitt in mindestens 70 % davon zusammen landet,
@@ -16,6 +14,8 @@ import { processShared } from "../core/processShared";
  *
  * Aktivität: Kontakt an einem Tag = Raid, mindestens 5 Chat-Nachrichten oder mindestens 15 Minuten zusammen
  * (Voicechat, geteilter Chat, gemeinsam gestreamt, im Stream-Titel genannt). Eine Woche ist die Summe ihrer Tage.
+ *
+ * Tagesgruppen: Louvain nur mit den Kontakten dieses Tages. Jeder Spieler behält dort die Farbe seiner festen Gruppe.
  */
 
 const RUNS = 100;
@@ -26,6 +26,8 @@ const MIN_SECONDS = 15 * 60;
 const MIN_MSGS = 5;
 /** So viele Wochen am Stück muss jemand vor allem mit einer anderen Gruppe zu tun haben, um dort als Gast zu gelten */
 const GUEST_WEEKS = 3;
+/** Feinheit der Tagesgruppen: 2 = 68 % der Mitglieder aus derselben festen Gruppe, höchstens 13 Gruppen am Tag (28.12.) */
+const DAY_RESOLUTION = 2;
 const WEIGHTS: Weights = { ...DEFAULT_WEIGHTS, shelf: 0 };
 
 export interface ActiveGroup {
@@ -42,10 +44,15 @@ export interface GroupActivity {
   /** Tage ganz ohne Verbindungsdaten */
   missing: boolean[];
   groups: ActiveGroup[];
+  /** Je Kalendertag die Gruppen dieses Tages (Mitglieder), so sortiert, dass sich die Linien wenig kreuzen */
+  flow: string[][][];
   /** Spieler mit Verbindungen, aber ohne feste Gruppe */
   loose: string[];
   at: number;
 }
+
+/** Farbe einer festen Gruppe, auf beiden Seiten gleich (goldener Winkel: Nachbarn unterscheiden sich deutlich) */
+export const groupHue = (i: number) => (i < 0 ? "var(--ga-none)" : `hsl(${Math.round(275 + i * 137.5) % 360} 62% 62%)`);
 
 /** Fester Startwert: gleiche Daten ergeben immer gleiche Gruppen */
 function random(seed: number): () => number {
@@ -141,8 +148,39 @@ function findGuests(daily: DailyNetwork, dayIx: number[], weeks: number, groupOf
   return guests;
 }
 
-async function compute(daily: DailyNetwork, at: number): Promise<GroupActivity> {
-  if (!daily.days.length) return { days: [], missing: [], groups: [], loose: [], at };
+/**
+ * Gruppen jedes Tages nur aus den Kontakten dieses Tages. Reihenfolge der Gruppen, der Farbblöcke darin und der Spieler
+ * nach dem Platz am letzten gezeigten Tag: 39 % weniger Kreuzungen als nach festen Gruppen sortiert.
+ */
+function dayFlow(daily: DailyNetwork, dayIx: number[], count: number, homeOf: Map<string, number>): string[][][] {
+  const lanes = new Set(homeOf.values()).size + 1;
+  const flow: string[][][] = Array.from({ length: count }, () => []);
+  const contacts = { ...daily, shelf: [], rows: daily.rows.filter(isContact) };
+  /** Letzter Platz 0–1; wer noch nicht dabei war, beginnt auf Höhe seiner festen Gruppe */
+  const last = new Map<string, number>();
+  const home = (id: string) => homeOf.get(id) ?? lanes - 1;
+  const place = (id: string) => last.get(id) ?? home(id) / lanes;
+  const mean = (ids: string[]) => ids.reduce((sum, id) => sum + place(id), 0) / ids.length;
+  dayIx.forEach((at, d) => {
+    const by = new Map<number, string[]>();
+    for (const [id, g] of detectGroups(sumDays(contacts, d, d), WEIGHTS, DAY_RESOLUTION)) (by.get(g) ?? by.set(g, []).get(g)!).push(id);
+    const groups = [...by.values()]
+      .filter((m) => m.length > 1)
+      .map((members) => {
+        const blocks = new Map<number, string[]>();
+        for (const id of members) (blocks.get(home(id)) ?? blocks.set(home(id), []).get(home(id))!).push(id);
+        return [...blocks.values()].sort((a, b) => mean(a) - mean(b)).flatMap((b) => b.sort((x, y) => place(x) - place(y) || x.localeCompare(y)));
+      })
+      .sort((a, b) => mean(a) - mean(b));
+    const order = groups.flat();
+    order.forEach((id, i) => last.set(id, i / order.length));
+    flow[at] = groups;
+  });
+  return flow;
+}
+
+export async function computeGroupActivity(daily: DailyNetwork, at: number): Promise<GroupActivity> {
+  if (!daily.days.length) return { days: [], missing: [], groups: [], flow: [], loose: [], at };
   const days: string[] = [];
   for (let d = daily.days[0]; d <= daily.days[daily.days.length - 1]; d = shiftDay(d, 1)) days.push(d);
   const calendar = new Map(days.map((d, i) => [d, i]));
@@ -186,21 +224,7 @@ async function compute(daily: DailyNetwork, at: number): Promise<GroupActivity> 
     // Früh aktive Gruppen oben, späte unten
     .sort((a, b) => a.center - b.center)
     .map((x) => x.group);
+  const homeOf = new Map(groups.flatMap((g, i) => g.members.map((id) => [id, i] as const)));
 
-  return { days, missing: days.map((d) => !have.has(d)), groups, loose: [...linked].filter((id) => !groupOf.has(id)).sort(), at };
-}
-
-const cache = processShared("preview/groupActivity", () => ({ at: -1, value: null as Promise<GroupActivity> | null }));
-
-export async function getGroupActivity(): Promise<GroupActivity> {
-  const { daily, at } = await getDailyNetwork("einer");
-  if (cache.at !== at || !cache.value) {
-    cache.at = at;
-    const p = compute(daily, at);
-    cache.value = p;
-    p.catch(() => {
-      if (cache.value === p) cache.value = null;
-    });
-  }
-  return cache.value;
+  return { days, missing: days.map((d) => !have.has(d)), groups, flow: dayFlow(daily, dayIx, days.length, homeOf), loose: [...linked].filter((id) => !groupOf.has(id)).sort(), at };
 }

@@ -12,6 +12,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "28.12.",
+    title: "Gruppen: wann aktiv, wer mit wem",
+    text: "Die festen Gruppen der Staffel und wann sie aktiv waren, je Woche und je Tag. Dazu jeder Spieltag zum Durchschieben: jeder Spieler eine Linie in der Farbe seiner Gruppe.",
+    href: "/verbindungen/aktivitaet",
+  },
+  {
     date: "26.12.",
     title: "Weltkarte mit Ebenen",
     text: "Gebiete, Bauplätze vom Start und Baustellen sind jetzt Ebenen der Weltkarte: zuschaltbar über den Positionen, mit demselben Zeitraum und Spielerfilter.",
@@ -32,7 +38,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "26.12.",
     title: "Gruppen, Raid-Fluss und Gemeinsam gestreamt",
-    text: "Wie sich die Gruppen Woche für Woche verändert haben, alle Raids eines Tages als Fluss zwischen den Streams und wer laut Clips gemeinsam gestreamt hat.",
+    text: "Wie sich die Gruppen verändert haben, alle Raids eines Tages als Fluss zwischen den Streams und wer laut Clips gemeinsam gestreamt hat.",
     href: "/verbindungen/entwicklung",
   },
   {
