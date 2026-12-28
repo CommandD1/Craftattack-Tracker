@@ -132,7 +132,7 @@ function useInput(c: CommunityCtx): Input {
     const role = new Map(analysis.groups.flatMap((g) => g.members.map((m) => [m.id, m.role] as const)));
     return {
       nodes: nodes.map((nd) => ({ id: nd.id, name: nd.name, uuid: nd.uuid, g: s.groups ? (analysis.groupOf.get(nd.id) ?? -1) : -1, role: s.groups ? (role.get(nd.id) ?? null) : null })),
-      groups: s.groups ? analysis.groups.map((g) => ({ color: g.color, leader: all.find((nd) => nd.id === g.leader)?.name ?? g.leader, size: g.members.length })) : [],
+      groups: s.groups ? analysis.groups.map((g) => ({ color: g.color, leader: (g.names ?? [g.leader]).map((id) => all.find((nd) => nd.id === id)?.name ?? id).join(", "), size: g.members.length })) : [],
       edges: edges.map((e) => [ix.get(e.a)!, ix.get(e.b)!, e.weight, e.kind]),
     };
   }, [weighted, all, analysis, s.groups]);

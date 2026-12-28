@@ -15,12 +15,14 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/intern/netz", destination: "/verbindungen?ansicht=distanz", permanent: false },
-      { source: "/intern/gruppen", destination: "/verbindungen?gruppen=1", permanent: false },
-      // Nähe und Gruppen sind Ansichten auf /verbindungen (?spieler= wird mitgenommen); eine Gruppe = Gruppen-Ansicht mit gewähltem Spieler
+      { source: "/intern/gruppen", destination: "/gruppen", permanent: false },
+      // Nähe ist eine Ansicht auf /verbindungen (?spieler= wird mitgenommen)
       { source: "/naehe", destination: "/verbindungen?ansicht=distanz", permanent: false },
-      { source: "/gruppen", destination: "/verbindungen?gruppen=1", permanent: false },
-      { source: "/gruppen/:id", destination: "/verbindungen?gruppen=1&spieler=:id", permanent: false },
-      { source: "/intern/gruppen/:id", destination: "/verbindungen?gruppen=1&spieler=:id", permanent: false },
+      // Gruppen sind seit 28.12. eine Seite; eine einzelne steht über eines ihrer Mitglieder in der Adresse
+      { source: "/verbindungen/aktivitaet", destination: "/gruppen", permanent: false },
+      { source: "/verbindungen/entwicklung", destination: "/gruppen", permanent: false },
+      { source: "/gruppen/:id", destination: "/gruppen?gruppe=:id", permanent: false },
+      { source: "/intern/gruppen/:id", destination: "/gruppen?gruppe=:id", permanent: false },
       { source: "/intern/zuschauerwanderung", destination: "/zuschauer", permanent: false },
       { source: "/netz", destination: "/verbindungen", permanent: false },
       // Live ist seit 30.11. Teil der Twitch-Seite (Abschnitt „Gerade live“)

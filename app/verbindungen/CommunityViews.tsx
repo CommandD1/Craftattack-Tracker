@@ -225,7 +225,7 @@ export function NaeheView({ c }: { c: CommunityCtx }) {
     const g = analysis.groups[gi];
     return (
       <span className="conn__person">
-        <i className="netlab__swatch" style={{ background: `var(${g.color})` }} aria-hidden="true" /> {focus && analysis.groupOf.get(focus) === gi ? "gleiche" : `um ${c.name(g.leader)}`}
+        <i className="netlab__swatch" style={{ background: `var(${g.color})` }} aria-hidden="true" /> {focus && analysis.groupOf.get(focus) === gi ? "gleiche" : (g.names ?? [g.leader]).map(c.name).join(", ")}
       </span>
     );
   };

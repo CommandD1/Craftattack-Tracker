@@ -45,6 +45,10 @@ export interface PrefixHistory {
   until: string | null;
 }
 
+/** Präfixe, die einen Zustand oder die Staffel nennen, keinen Clan */
+const NO_CLAN = new Set(["LIVE", "REC", "AFK", "30+", "CA14"]);
+export const isClan = (text: string) => !NO_CLAN.has(text);
+
 const DATA = join(REVIEW_DIR, "chat-prefixes.json");
 const LABELS = join(REVIEW_DIR, "chat-prefix-labels.json");
 const M = processShared("players/prefixHistory", () => ({ key: "", value: null as PrefixHistory | null }));

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarRange, Users } from "lucide-react";
+import { ArrowRight, CalendarRange, ChartLine, Users } from "lucide-react";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
@@ -9,7 +9,7 @@ import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { PrefixTag } from "@/components/PrefixTag";
 import { loadTracker } from "@/lib/core/data";
-import { dayDm, getPrefixHistory, prefixGroups } from "@/lib/players/prefixHistory";
+import { dayDm, getPrefixHistory, isClan, prefixGroups } from "@/lib/players/prefixHistory";
 import { playerHref } from "@/lib/ui/playerHref";
 import { num } from "@/lib/ui/format";
 import "./praefixe.css";
@@ -71,7 +71,9 @@ async function Inner() {
             return (
               <li key={id} id={id} className="pf-card">
                 <div className="pf-card__head">
-                  <PrefixTag p={h.styles[id]} />
+                  <Link href={`/praefixe/${id}`} className="pf-card__go" title={isClan(h.styles[id].text) ? "Auswertung des Clans" : "Mitglieder"}>
+                    <PrefixTag p={h.styles[id]} /> <ChartLine size={16} aria-hidden />
+                  </Link>
                   <span className="pf-card__n" title="tragen es zuletzt / insgesamt">
                     <Users size={14} aria-hidden /> {num(now.length)}
                     {before.length > 0 && <span className="muted"> / {num(now.length + before.length)}</span>}

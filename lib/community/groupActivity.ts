@@ -1,12 +1,12 @@
 import { BASE_POINTS, CLAN_MAX, DEFAULT_WEIGHTS, weigh, type Weights } from "./connectionWeights";
 import { clanValue, sumDays, type DailyNetwork } from "./dailyNetwork";
 import { computeStory, type DayContacts, type GroupStory } from "./groupStory";
-import { detectGroups } from "./network";
+import { detectGroups, fixedColor } from "./network";
 import { shiftDay } from "../core/days";
 
 /**
- * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (/verbindungen/aktivitaet), dazu was sich
- * darin Tag für Tag änderte (/verbindungen/entwicklung, groupStory.ts). Reine Rechnung; Daten und Zwischenspeicher: groupActivityData.ts.
+ * Feste Gruppen der Staffel und wann sie untereinander Kontakt hatten (/gruppen), dazu was sich
+ * darin Tag für Tag änderte (groupStory.ts). Reine Rechnung; Daten und Zwischenspeicher: groupActivityData.ts.
  *
  * Gruppen: Eine einzelne Louvain-Rechnung ist wackelig (gerade gegen ungerade Tage: ARI 0,35–0,54). Deshalb viele
  * Durchläufe mit je 60 % der Tage und verschiedener Feinheit; wer im Schnitt in mindestens 70 % davon zusammen landet,
@@ -78,8 +78,8 @@ export interface GroupActivity {
   at: number;
 }
 
-/** Farbe einer festen Gruppe, auf beiden Seiten gleich (goldener Winkel: Nachbarn unterscheiden sich deutlich) */
-export const groupHue = (i: number) => (i < 0 ? "var(--ga-none)" : `hsl(${Math.round(275 + i * 137.5) % 360} 62% 62%)`);
+/** Farbe einer festen Gruppe als CSS-Wert */
+export const groupHue = (i: number) => (i < 0 ? "var(--ga-none)" : `var(${fixedColor(i)})`);
 
 /** Fester Startwert: gleiche Daten ergeben immer gleiche Gruppen */
 function random(seed: number): () => number {

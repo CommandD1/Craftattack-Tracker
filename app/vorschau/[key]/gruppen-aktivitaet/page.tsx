@@ -2,10 +2,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { previewGate } from "@/lib/preview/preview";
 
-/** Seit der Veröffentlichung unter /verbindungen/aktivitaet */
+/** Seit der Veröffentlichung unter /gruppen */
 async function Go({ params }: { params: Promise<{ key: string }> }) {
   await previewGate(params);
-  redirect("/verbindungen/aktivitaet");
+  redirect("/gruppen");
   return null;
 }
 

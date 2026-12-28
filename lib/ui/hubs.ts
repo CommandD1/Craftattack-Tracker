@@ -88,8 +88,8 @@ export const HUBS: Hub[] = [
     label: "Community",
     src: "community",
     tabs: [
-      { href: "/verbindungen", label: "Verbindungen", also: ["/gruppen"] },
-      { href: "/verbindungen/aktivitaet", label: "Gruppen", also: ["/verbindungen/entwicklung"] },
+      { href: "/verbindungen", label: "Verbindungen" },
+      { href: "/gruppen", label: "Gruppen" },
       { href: "/treffpunkt", label: "Treffpunkt" },
       { href: "/voicechat", label: "Voicechat" },
       { href: "/ingame-chat", label: "Ingame-Chat" },

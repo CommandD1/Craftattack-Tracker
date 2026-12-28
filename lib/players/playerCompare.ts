@@ -8,7 +8,7 @@ import { TRAITS, type TraitKey } from "./rhythmCore";
 import { getNetworkSummary, type NetworkSummary } from "../community/networkSummary";
 import { distancesFrom } from "../community/network";
 import { emptyLink, type LinkCounts } from "../community/connectionWeights";
-import type { Role } from "../community/groups";
+import { groupName, type Role } from "../community/groups";
 import { overlapsFor } from "../community/overlap";
 import { pairIds } from "../events/eventPair";
 import { playtimeOf, trackedSecondsOf } from "./playtime";
@@ -85,7 +85,7 @@ export interface NetSide {
   strength: number;
   /** Platz nach Gesamtstärke unter allen im Netz */
   strengthRank: number | null;
-  group: { index: number; leader: string; color: string; role: Role; size: number } | null;
+  group: { index: number; label: string; color: string; role: Role; size: number } | null;
   /** Platz des anderen in der eigenen Freundesliste, null = keine direkte Verbindung */
   otherPlace: number | null;
   /** Stärkste Freunde, die mit dem anderen gar nicht verbunden sind */
@@ -347,7 +347,7 @@ function netCompare(net: NetworkSummary, idA: string, idB: string): NetCompare {
     if (gi === undefined) return null;
     const g = net.analysis.groups.find((x) => x.index === gi);
     const m = g?.members.find((x) => x.id === id);
-    return g && m ? { index: g.index, leader: g.leader, color: g.color, role: m.role, size: g.members.length } : null;
+    return g && m ? { index: g.index, label: groupName(g, (x) => net.nodes.find((n) => n.id === x)?.name ?? x), color: g.color, role: m.role, size: g.members.length } : null;
   };
   const side = (id: string, other: string, f: Friend[], otherN: Map<string, number>): NetSide => {
     const place = f.findIndex((x) => x.id === other);

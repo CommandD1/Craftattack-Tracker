@@ -62,7 +62,7 @@ export function StoryFeed({ events, days, groups, players, player }: { events: S
               </span>
               <span className="gs-feed__what" title={hint}>
                 {p ? (
-                  <Link href={`/verbindungen/entwicklung?spieler=${encodeURIComponent(p.id)}`} prefetch={false} scroll={false}>
+                  <Link href={`/gruppen?spieler=${encodeURIComponent(p.id)}`} prefetch={false} scroll={false}>
                     <Head id={p.id} uuid={p.uuid} name={p.name} size={28} src={56} decorative /> <b>{p.name}</b>
                   </Link>
                 ) : (

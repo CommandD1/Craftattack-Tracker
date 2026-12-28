@@ -180,6 +180,9 @@ export function detectGroups(edges: LinkCounts[], w: Weights, resolution = 1, ex
 /** Farben für Gruppen (CSS-Variablen), wiederholen sich ab der zehnten */
 export const GROUP_COLORS = ["--diamond", "--gold", "--redstone", "--grass", "--amethyst", "--lava", "--sky", "--pink", "--twitch", "--dirt"];
 
+/** Farbe (CSS-Variable) einer festen Gruppe, auf allen Seiten gleich */
+export const fixedColor = (i: number) => `--gr${i % 24}`;
+
 /** Gegenseitig: beide tun etwas für den anderen (geteilter Chat zählt für beide Seiten) */
 export function isMutual(e: LinkCounts, w: Weights): boolean {
   const { ab, ba } = directed(e, w);

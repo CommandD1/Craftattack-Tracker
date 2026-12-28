@@ -59,7 +59,7 @@ export function NetworkSection({ d, names }: { d: CompareData; names: Names }) {
   const maxA = Math.max(1, ...n.a.friends.map((f) => f.w), ...n.common.map((c) => c.wa));
   const maxB = Math.max(1, ...n.b.friends.map((f) => f.w), ...n.common.map((c) => c.wb));
   const commonSet = new Set(n.common.map((c) => c.id));
-  const group = (g: CompareData["net"]["a"]["group"]) => (g ? `${names.nameOf(g.leader)}s Gruppe · ${ROLE_LABEL[g.role]} (${g.size})` : "keine");
+  const group = (g: CompareData["net"]["a"]["group"]) => (g ? `${g.label} · ${ROLE_LABEL[g.role]} (${g.size})` : "keine");
   const chat = link.chats ? `${num(link.chats)}× · ${duration(link.chatSeconds)}` : "–";
   const costream = (link.costreamSeconds ?? 0) >= 60 ? duration(link.costreamSeconds ?? 0) : "–";
   const voice = (link.voiceSeconds ?? 0) >= 60 ? duration(link.voiceSeconds ?? 0) : "–";

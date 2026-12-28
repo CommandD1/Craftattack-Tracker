@@ -45,10 +45,7 @@
 .gs-arrow { fill: var(--ink) }
 .gs-off { opacity: 0.16 }
 
-.gs-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px }
-.gs-cards li { display: grid; align-content: start; gap: 8px; padding: 10px 12px; border: 2px solid var(--ink); background: var(--white); color: var(--ink) }
 .gs-core { display: flex; flex-wrap: wrap; align-items: center; gap: 4px }
-.gs-core--rest { opacity: 0.75 }
 .gs-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 28px }
 .gs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
 .gs-list li { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 10px }
@@ -63,7 +60,30 @@
 .gs-track i { position: absolute; inset-block: 0; background: var(--grass) }
 .gs-track i[data-down] { background: var(--redstone) }
 .gs-track b { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; background: var(--ink) }
+.gs-chiplink { color: inherit; text-decoration: none }
+.gc { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px }
+.gc li { position: relative; display: grid; align-content: space-between; border: 2px solid var(--ink); border-top: 8px solid var(--g); background: var(--white); color: var(--ink) }
+.gc li[data-open] { background: color-mix(in srgb, var(--g) 26%, var(--white)) }
+.gc li > a { display: grid; grid-template-rows: auto 1fr auto auto; gap: 8px; height: 100%; padding: 10px 12px; color: inherit; text-decoration: none }
+.gc li > a:hover b { text-decoration: underline }
+.gc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0 }
+.gc-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gc-top small { display: inline-flex; align-items: center; gap: 3px; flex: none }
+.gc .gs-core { align-content: start }
+.gc-tags { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0 12px 10px }
+.gc-tags a { color: inherit; font-size: 0.85rem; text-decoration: none }
+.gd { margin: 20px 0 0; padding: 16px; border: 2px solid var(--ink); border-top: 8px solid var(--g); scroll-margin-top: 110px }
+.gd > h3 { margin: 24px 0 10px; font-size: 1.15rem }
+.gd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px }
+.gd-head .gs-chip { font-size: 1.05rem; padding-block: 5px }
+.gd-head > a { display: inline-flex; align-items: center; gap: 4px; flex: none; color: inherit }
+.gd-days { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 3px 12px; align-items: center }
+.gd-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center }
+.gd-all { font-size: 0.85rem; font-weight: 700 }
+.gd .ga-member { padding-left: 0 }
 @media (max-width: 760px) {
+  .gd { padding: 12px 10px }
+  .gd-days { grid-template-columns: 104px minmax(0, 1fr); column-gap: 8px }
   .gs-grid { grid-template-columns: 118px minmax(0, 1fr) }
   .gs-names button { font-size: 11px }
   .gs-lane .gs-chip { font-size: 0.7rem }

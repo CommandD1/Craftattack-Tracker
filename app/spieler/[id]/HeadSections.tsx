@@ -45,7 +45,7 @@ export async function HeadSection({ params }: { params: Params }) {
           <div>
             <h1 className="t-1">
               {nowPf && (
-                <Link href={`/praefixe#${nowPf.id}`} style={{ textDecoration: "none" }}>
+                <Link href={`/praefixe/${nowPf.id}`} style={{ textDecoration: "none" }}>
                   <PrefixTag p={nowPf} title={`Präfix im Ingame-Chat (aus den Streams gelesen)\n${pfTip}`} />
                 </Link>
               )}

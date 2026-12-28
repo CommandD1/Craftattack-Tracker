@@ -5,6 +5,7 @@ import { analyzeGroups, type GroupAnalysis } from "./groups";
 import { DEFAULT_WEIGHTS, type LinkCounts } from "./connectionWeights";
 import type { NetworkNode } from "./connections";
 import { sumDays } from "./dailyNetwork";
+import { getFixedGroups } from "./groupActivityData";
 import { processShared } from "@/lib/core/processShared";
 
 export interface NetworkSummary {
@@ -30,7 +31,7 @@ export function getNetworkSummary(scope: NetworkScope = "ca"): Promise<NetworkSu
     scope === "alles"
       ? getNetwork(null).then(({ nodes, edges }) => ({ nodes, edges }))
       : getDailyNetwork("einer").then(({ nodes, daily }) => ({ nodes, edges: sumDays(daily, 0, daily.days.length - 1) }));
-  const value = base.then(({ nodes, edges }) => ({ nodes, edges, out: adjacency(edges, DEFAULT_WEIGHTS), analysis: analyzeGroups(edges, DEFAULT_WEIGHTS) }));
+  const value = Promise.all([base, getFixedGroups()]).then(([{ nodes, edges }, fixed]) => ({ nodes, edges, out: adjacency(edges, DEFAULT_WEIGHTS), analysis: analyzeGroups(edges, DEFAULT_WEIGHTS, 1, fixed.length ? fixed : undefined) }));
   cached.set(scope, { at: Date.now(), value });
   // Fehler nicht zwei Minuten lang behalten
   value.catch(() => {
