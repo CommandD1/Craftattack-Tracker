@@ -11,6 +11,7 @@ import { MomentLink } from "@/components/MomentLink";
 import { dayDmFmt, dayTimeFmt, hourFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DayLinks } from "@/components/DayLinks";
 import { isoDayFmt } from "@/lib/ui/dateFormats";
 import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
@@ -120,6 +121,9 @@ export function WorldMap({
   const frame = useRef(0);
   const [points, setPoints] = useState<Points | null>(null);
   const [failed, setFailed] = useState(false);
+  const router = useRouter();
+  /** So oft wurde die Seite schon neu geholt, weil Karte und Punkte nicht zusammenpassten */
+  const refreshed = useRef(0);
   const [dim, setDimState] = useState(focus?.dim ?? initialDim ?? 0);
   const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
   const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
@@ -234,14 +238,30 @@ export function WorldMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points, heatOn, scene.dim, scene.from, scene.until, scene.picked, players]);
 
+  // Nach einem neuen Kartenexport kann die Seite noch aus dem Cache stammen und eine andere Punktzahl erwarten: dann die
+  // Seite neu holen (neuer Stand = neue Adresse `endpoint`, der Effekt läuft noch einmal)
   useEffect(() => {
     const stop = new AbortController();
+    let again: ReturnType<typeof setTimeout> | undefined;
     fetch(endpoint, { signal: stop.signal })
       .then((r) => (r.ok && r.body ? new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((b) => setPoints(parsePoints(b, n, players.length)))
-      .catch(() => { if (!stop.signal.aborted) setFailed(true); });
-    return () => stop.abort();
-  }, [endpoint, n, players.length]);
+      .then((b) => {
+        setPoints(parsePoints(b, n, players.length));
+        setFailed(false);
+      })
+      .catch(() => {
+        if (stop.signal.aborted) return;
+        if (refreshed.current >= 2) return setFailed(true);
+        refreshed.current++;
+        router.refresh();
+        // Kam kein neuer Stand, bleibt der Effekt still: dann doch die Fehlermeldung zeigen
+        again = setTimeout(() => setFailed(true), 8000);
+      });
+    return () => {
+      stop.abort();
+      clearTimeout(again);
+    };
+  }, [endpoint, n, players.length, router]);
 
   const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build, wantClips = layers.has("clips") && !clipData;
   useEffect(() => {
