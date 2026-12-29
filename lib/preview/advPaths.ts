@@ -18,6 +18,8 @@ const MIN_PAIR = 8;
 const RULE = 0.85;
 /** So viel häufiger als allein durch die üblichen Zeitpunkte zu erwarten (Anteil), sonst ist die Reihenfolge nur „früh vor spät“ */
 const LIFT = 0.2;
+/** Höchstens so viele Pfeile, die festesten zuerst */
+const MAX_EDGES = 28;
 
 export interface PathNode {
   id: string;
@@ -37,6 +39,8 @@ export interface PathEdge {
   n: number;
   /** Anteil mit a vor b */
   share: number;
+  /** wie viel fester als allein durch die Zeitpunkte erwartet */
+  lift: number;
 }
 export interface AdvPaths {
   start: number;
@@ -105,10 +109,13 @@ async function compute(players: Record<string, PlayerState>): Promise<AdvPaths> 
             m++;
             if (ta[i] < tb[j]) x++;
           }
-      if (before / n - x / m >= LIFT) strong.set(`${a}|${b}`, { a, b, n, share: before / n });
+      if (before / n - x / m >= LIFT) strong.set(`${a}|${b}`, { a, b, n, share: before / n, lift: before / n - x / m });
     }
   // Umwege entfernen: X → Y fällt weg, wenn X → Z und Z → Y (Regel oder Spielbaum)
   const rel = (x: string, y: string) => strong.has(`${x}|${y}`) || isAncestor(x, y);
-  const edges = [...strong.values()].filter((e) => !ids.some((z) => z !== e.a && z !== e.b && rel(e.a, z) && rel(z, e.b)));
+  const edges = [...strong.values()]
+    .filter((e) => !ids.some((z) => z !== e.a && z !== e.b && rel(e.a, z) && rel(z, e.b)))
+    .sort((x, y) => y.lift - x.lift)
+    .slice(0, MAX_EDGES);
   return { start, nodes, edges, times };
 }
