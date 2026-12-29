@@ -39,6 +39,8 @@ const STOP_R = 48;
 /** Zwischenhalt wird ein Ort ab so vielen Spielern (Raster STOP_CELL Blöcke) */
 const STOP_PLAYERS = 3;
 const STOP_CELL = 128;
+/** Zwischenhalt näher als das an einem Ort: kein eigener */
+const STOP_MERGE = 250;
 /** Portale näher als das: dasselbe */
 const PORTAL_MERGE = 48;
 /** Vereinfachung der Wege (Blöcke Abweichung) */
@@ -103,7 +105,7 @@ async function compute(): Promise<Commutes | null> {
       if (owner && !near.owners.includes(owner)) near.owners.push(owner);
       continue;
     }
-    nodes.push({ x, z, owners: owner ? [owner] : [], players: 0, kind: "base", label: "", note: note?.replace(/\s*\(.*\)$/, "") ?? (owner ? undefined : "Basis (unbekannt)") });
+    nodes.push({ x, z, owners: owner ? [owner] : [], players: 0, kind: "base", label: "", note: note?.replace(/\s*\(.*\)$/, "").replace(/,.*$/, "") ?? (owner ? undefined : "Basis (unbekannt)") });
   }
   // 2. Basen aus den Minimaps (häufigster Ort) für alle ohne Marker
   const marked = new Set(nodes.flatMap((n) => n.owners));
@@ -142,7 +144,7 @@ async function compute(): Promise<Commutes | null> {
     }
   for (const c of [...stopCells.values()].filter((c) => c.who.size >= STOP_PLAYERS).sort((a, b) => b.who.size - a.who.size)) {
     const x = Math.round(c.sx / c.n), z = Math.round(c.sz / c.n);
-    if (nodes.some((n) => Math.hypot(n.x - x, n.z - z) < STOP_CELL)) continue;
+    if (nodes.some((n) => Math.hypot(n.x - x, n.z - z) < STOP_MERGE)) continue;
     nodes.push({ x, z, owners: [], players: c.who.size, kind: "stop", label: "" });
   }
 

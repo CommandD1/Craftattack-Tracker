@@ -18,6 +18,8 @@ export const metadata: Metadata = { title: "Fortschritts-Pfade" };
 /** Davor/danach: mindestens so viele Spieler mit beiden, mindestens dieser Anteil in einer Richtung */
 const MIN_BOTH = 8;
 const SIDE = 0.75;
+/** so viele je Seite */
+const SIDE_MAX = 12;
 const TICKS = [0, 1, 3, 7, 14, 30, 60, 90];
 
 const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 0 });
@@ -115,9 +117,13 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
       if (n >= MIN_BOTH) side.set(o.id, { share: before / n, n });
     }
   }
-  const tree = (o: PathNode) => (sel && (isAncestor(o.id, sel.id) || isAncestor(sel.id, o.id)) ? " (vom Spiel vorgegeben)" : "");
-  const before = sel ? data.nodes.filter((o) => (side.get(o.id)?.share ?? 0) >= SIDE).sort((a, b) => side.get(b.id)!.share - side.get(a.id)!.share || b.med - a.med) : [];
-  const after = sel ? data.nodes.filter((o) => side.has(o.id) && side.get(o.id)!.share <= 1 - SIDE).sort((a, b) => side.get(a.id)!.share - side.get(b.id)!.share || a.med - b.med) : [];
+  // vom Spielbaum vorgegebene Paare nur zählen, nicht listen (Nether betreten kommt immer vor der Festung)
+  const inTree = (o: PathNode) => !!sel && (isAncestor(o.id, sel.id) || isAncestor(sel.id, o.id));
+  const beforeAll = sel ? data.nodes.filter((o) => (side.get(o.id)?.share ?? 0) >= SIDE) : [];
+  const afterAll = sel ? data.nodes.filter((o) => side.has(o.id) && side.get(o.id)!.share <= 1 - SIDE) : [];
+  const before = beforeAll.filter((o) => !inTree(o)).sort((a, b) => side.get(b.id)!.share - side.get(a.id)!.share || b.med - a.med).slice(0, SIDE_MAX);
+  const after = afterAll.filter((o) => !inTree(o)).sort((a, b) => side.get(a.id)!.share - side.get(b.id)!.share || a.med - b.med).slice(0, SIDE_MAX);
+  const treeCount = { before: beforeAll.filter(inTree).length, after: afterAll.filter(inTree).length };
 
   // Spieler: Chronik in seiner Reihenfolge, Abweichung vom üblichen Tag und von festen Reihenfolgen
   const chron = mine ? data.nodes.filter((n) => mine[n.id] !== undefined).sort((a, b) => mine[a.id] - mine[b.id]) : [];
@@ -189,7 +195,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
                           href={qs({ spieler: me, f: advSlug(o.id) })}
                           tone={g.tone}
                           tag={`${fmt(share * 100)} %`}
-                          title={`${o.title}: bei ${fmt(share * 100)} % von ${sd.n} Spielern ${g.tone === "before" ? "vor" : "nach"} ${sel.title}${tree(o)}`}
+                          title={`${o.title}: bei ${fmt(share * 100)} % von ${sd.n} Spielern ${g.tone === "before" ? "vor" : "nach"} ${sel.title}`}
                         />
                       );
                     })}
@@ -197,6 +203,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
                 ) : (
                   <p>Nichts mit fester Reihenfolge.</p>
                 )}
+                {treeCount[g.tone as "before" | "after"] > 0 && <p className="fp-note">+ {treeCount[g.tone as "before" | "after"]} vom Spiel vorgegeben</p>}
               </div>
             ))}
           </div>

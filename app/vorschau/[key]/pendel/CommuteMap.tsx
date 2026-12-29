@@ -59,8 +59,9 @@ export function CommuteMap({
   const view = useMemo(() => {
     const shown = nodes.map((n, i) => (n.show ? i : -1)).filter((i) => i >= 0);
     // Ausschnitt: alle gezeigten Orte und Wege, etwas Rand
-    const xs = [...shown.map((i) => nodes[i].x), ...segs.flatMap((g) => [g[0], g[2]])];
-    const zs = [...shown.map((i) => nodes[i].z), ...segs.flatMap((g) => [g[1], g[3]])];
+    // nur die Orte bestimmen den Ausschnitt; einzelne weite Ausflüge laufen über den Rand
+    const xs = shown.map((i) => nodes[i].x);
+    const zs = shown.map((i) => nodes[i].z);
     const pad = 200;
     let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, z0 = Math.min(...zs) - pad, z1 = Math.max(...zs) + pad;
     if (!xs.length) [x0, x1, z0, z1] = [-1000, 1000, -1000, 1000];
@@ -87,7 +88,7 @@ export function CommuteMap({
       labels.set(i, { x: ok[5], y: ok[6], anchor: ok[4] });
     }
     return { shown, s, H, X, Z, labels };
-  }, [nodes, segs, edges]);
+  }, [nodes, edges]);
   const { shown, s, H, X, Z, labels } = view;
   const maxSeg = Math.max(1, ...segs.map((g) => g[4]));
   const maxEdge = Math.max(1, ...edges.map((e) => e.trips));
@@ -126,7 +127,7 @@ export function CommuteMap({
           return <image key={t} href={`${tileBase}/8_${t}?v=${v}`} x={X(tx * 4096)} y={Z(tz * 4096)} width={4096 * s} height={4096 * s} className="pd-map__tile" preserveAspectRatio="none" />;
         })}
         {mode === "wege"
-          ? segs.map((g, i) => (
+          ? [...segs].reverse().map((g, i) => (
               <line
                 key={i}
                 x1={X(g[0])}

@@ -50,16 +50,20 @@ export function AttrMatrix({
   const size = LABEL + n * CELL;
   const cur = useMemo(() => ord.flatMap((a) => ord.map((b) => (a === b ? null : decodeCell(cells[mode][a * N + b])))), [ord, cells, mode, N]);
   // Zellen nur neu zeichnen, wenn Art oder Sortierung wechseln, nicht bei jedem Überfahren
-  const rects = useMemo(
-    () =>
-      cur.map((c, k) => {
-        if (!c) return null;
-        const a = Math.floor(k / n), b = k % n;
-        const f = fill(c, mode);
-        return <rect key={k} x={LABEL + b * CELL + 1} y={LABEL + a * CELL + 1} width={CELL - 2} height={CELL - 2} rx={2} style={{ fill: f.fill, opacity: f.opacity }} />;
-      }),
-    [cur, n, mode],
-  );
+  const rects = useMemo(() => {
+    // ein Pfad je Farbstufe statt einer Fläche je Zelle: bei über 100 Spielern sonst über 1 MB HTML
+    const by = new Map<string, string[]>();
+    cur.forEach((c, k) => {
+      if (!c) return;
+      const a = Math.floor(k / n), b = k % n;
+      const key = `${c[0]}|${c[1]}`;
+      (by.get(key) ?? by.set(key, []).get(key)!).push(`M${LABEL + b * CELL + 1} ${LABEL + a * CELL + 1}h${CELL - 2}v${CELL - 2}h-${CELL - 2}z`);
+    });
+    return [...by].map(([key, d]) => {
+      const f = fill(key.split("|").map(Number) as [number, number], mode);
+      return <path key={key} d={d.join("")} style={{ fill: f.fill, opacity: f.opacity }} />;
+    });
+  }, [cur, n, mode]);
   const onMove = (ev: React.MouseEvent<SVGSVGElement>) => {
     const r = ev.currentTarget.getBoundingClientRect();
     const sc = size / r.width;
