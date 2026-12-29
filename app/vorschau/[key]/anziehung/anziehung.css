@@ -1,0 +1,17 @@
+/* /vorschau/<key>/anziehung */
+.az { --az-pos: #2f7fd1; --az-neg: #d9503f; --az-mid: color-mix(in srgb, var(--ink) 10%, var(--paper)) }
+.az-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px }
+.az-tip { min-height: 1.5em; margin: 0 0 8px; font-size: 0.9rem; font-variant-numeric: tabular-nums }
+.az-wrap { overflow-x: auto }
+.az-svg { display: block; max-width: 100%; height: auto; font-family: var(--font-body) }
+.az-lab { font-size: 10px; fill: currentColor; opacity: 0.75 }
+.az-lab.is-on { opacity: 1; font-weight: 700 }
+.az-cell { cursor: crosshair }
+.az-cell.is-line { stroke: var(--ink); stroke-width: 0.6 }
+.az-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 0.85rem }
+.az-legend li { display: inline-flex; align-items: center; gap: 6px }
+.az-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 2px }
+.az-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px }
+.az-list ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px }
+.az-list li span { float: right; font-variant-numeric: tabular-nums; opacity: 0.8 }
+.az-none { margin: 0; opacity: 0.6 }

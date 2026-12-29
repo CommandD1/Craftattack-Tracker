@@ -1,0 +1,149 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
+import { PageSkeleton } from "@/components/Skeletons";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { Explain } from "@/components/Explain";
+import { loadTracker } from "@/lib/core/data";
+import { previewGate } from "@/lib/preview/preview";
+import { ATTR_MODES, getAttraction, lift, sure, type AttrMode } from "@/lib/preview/attraction";
+import { playerHref } from "@/lib/ui/playerHref";
+import { AttrMatrix, type AttrCellData } from "./AttrMatrix";
+import "./anziehung.css";
+
+export const metadata: Metadata = { title: "Anziehung" };
+
+/** So viele Spieler (meiste Stunden) in der Matrix */
+const TOP = 40;
+/** Ab dieser Deutlichkeit zählt ein Paar in den Listen */
+const SURE = 2.5;
+
+const MODE_INFO: Record<AttrMode, { label: string; head: string; hint: string }> = {
+  mit: { label: "Mitziehen", head: "Kommt danach", hint: "Zeile kommt online → Spalte kommt binnen 30 Min. nach" },
+  kommen: { label: "Gemeinsam kommen", head: "Kommen gemeinsam", hint: "Beide kommen binnen 10 Min. online" },
+  zusammen: { label: "Zusammen online", head: "Zusammen online", hint: "Gleichzeitig auf dem Server" },
+  weg: { label: "Abstoßen", head: "Geht danach", hint: "Zeile kommt online → Spalte (war da) geht binnen 30 Min." },
+};
+
+/** Reihenfolge nach Ähnlichkeit (Mittelwert-Verknüpfung auf log-Stärke „zusammen online“), damit Gruppen als Blöcke erscheinen */
+function seriate(idx: number[], sim: (a: number, b: number) => number): number[] {
+  let groups = idx.map((i) => [i]);
+  while (groups.length > 1) {
+    let best = -Infinity, bi = 0, bj = 1;
+    for (let i = 0; i < groups.length; i++)
+      for (let j = i + 1; j < groups.length; j++) {
+        let s = 0;
+        for (const a of groups[i]) for (const b of groups[j]) s += sim(a, b);
+        s /= groups[i].length * groups[j].length;
+        if (s > best) [best, bi, bj] = [s, i, j];
+      }
+    const [g1, g2] = [groups[bi], groups[bj]];
+    // Enden so legen, dass die ähnlichsten Spieler aneinanderstoßen
+    const opts = [[...g1, ...g2], [...g1, ...[...g2].reverse()], [...[...g1].reverse(), ...g2], [...g2, ...g1]];
+    const joined = opts.reduce((x, y) => (sim(y[g1.length - 1], y[g1.length]) > sim(x[g1.length - 1], x[g1.length]) ? y : x));
+    groups = groups.filter((_, k) => k !== bi && k !== bj);
+    groups.push(joined);
+  }
+  return groups[0];
+}
+
+async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
+  const [root, sp, { state }, att] = await Promise.all([previewGate(props.params), props.searchParams, loadTracker(), getAttraction()]);
+  const base = `${root}/anziehung`;
+  const name = (p: string) => state.players[p]?.name ?? p;
+  if (!att) return <p>Keine Sitzungen.</p>;
+  const P = att.players.length;
+  const top = att.players.slice(0, TOP).map((_, i) => i);
+  const order = seriate(top, (a, b) => Math.log(lift(att.o.zusammen[a * P + b], att.e.zusammen[a * P + b])));
+  const cells = Object.fromEntries(
+    ATTR_MODES.map((m) => [
+      m,
+      order.flatMap((a) => order.map((b): AttrCellData => (a === b ? null : [att.o[m][a * P + b], Math.round(att.e[m][a * P + b] * 10) / 10, att.n[m][a * P + b]]))),
+    ]),
+  ) as Record<AttrMode, AttrCellData[]>;
+  const ids = order.map((i) => att.players[i]);
+
+  const pick = att.players.map((id) => ({ id, name: name(id), uuid: state.players[id]?.uuid ?? undefined, alias: state.players[id]?.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const me = typeof sp.spieler === "string" ? att.players.indexOf(sp.spieler) : -1;
+
+  /** Deutlichste Partner eines Spielers: aus seiner Sicht (Zeile) oder der der anderen (Spalte) */
+  const partners = (m: AttrMode, asRow: boolean, up: boolean) => {
+    const out: { id: string; o: number; e: number; l: number }[] = [];
+    for (let b = 0; b < P; b++) {
+      if (b === me) continue;
+      const i = asRow ? me * P + b : b * P + me;
+      const o = att.o[m][i], e = att.e[m][i], l = lift(o, e);
+      if (sure(o, e) >= SURE && (up ? l > 1.5 : l < 0.6)) out.push({ id: att.players[b], o, e, l });
+    }
+    return out.sort((x, y) => (up ? y.l - x.l : x.l - y.l)).slice(0, 6);
+  };
+  const lists: { title: string; m: AttrMode; asRow: boolean; up: boolean }[] =
+    me < 0
+      ? []
+      : [
+          { title: `Kommen nach ${name(att.players[me])}`, m: "mit", asRow: true, up: true },
+          { title: `${name(att.players[me])} kommt nach`, m: "mit", asRow: false, up: true },
+          { title: "Kommen gemeinsam", m: "kommen", asRow: true, up: true },
+          { title: "Öfter zusammen online", m: "zusammen", asRow: true, up: true },
+          { title: "Seltener zusammen online", m: "zusammen", asRow: true, up: false },
+          { title: `Gehen, wenn ${name(att.players[me])} kommt`, m: "weg", asRow: true, up: true },
+          { title: `${name(att.players[me])} geht, wenn sie kommen`, m: "weg", asRow: false, up: true },
+        ];
+  const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+
+  return (
+    <>
+      <PageHead eyebrow="Vorschau" title="Anziehung" tone="grass">
+        <p className="lead">Wer zieht wen auf den Server, wer kommt gemeinsam, wer geht – gemessen an den normalen Spielzeiten.</p>
+      </PageHead>
+      <Section tone="paper">
+        <Explain>
+          Vergleich: dieselben Spieler an denselben Wochentagen und Uhrzeiten eine bis drei Wochen früher oder später. Wer
+          ohnehin jeden Abend um 20 Uhr kommt, zieht deshalb niemanden „mit“, nur weil andere auch um 20 Uhr kommen. ×2 heißt
+          doppelt so oft wie erwartet. Blasse Felder: zu wenige Fälle. Nur Spieler mit mindestens 20 Stunden; die {TOP} mit den
+          meisten Stunden, nach Nähe sortiert.
+        </Explain>
+        <AttrMatrix ids={ids} names={ids.map(name)} cells={cells} info={MODE_INFO} />
+      </Section>
+      <Section tone="paper" title="Ein Spieler">
+        <div className="az-bar">
+          <PlayerPickNav players={pick} value={me >= 0 ? att.players[me] : null} base={base} />
+        </div>
+        {me >= 0 && (
+          <div className="az-lists">
+            {lists.map((l) => {
+              const rows = partners(l.m, l.asRow, l.up);
+              return (
+                <div key={l.title} className="box az-list" data-tone={l.m === "weg" || !l.up ? "redstone" : "diamond"}>
+                  <h3 className="t-3">{l.title}</h3>
+                  {rows.length ? (
+                    <ol>
+                      {rows.map((r) => (
+                        <li key={r.id}>
+                          <Link href={playerHref(r.id)}>{name(r.id)}</Link>
+                          <span title={`${fmt(r.o)} mal, erwartet ${fmt(r.e)}`}>×{fmt(r.l)}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="az-none">–</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Section>
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/vorschau/[key]/anziehung">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}

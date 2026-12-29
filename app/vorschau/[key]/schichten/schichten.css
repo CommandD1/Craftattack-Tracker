@@ -1,0 +1,21 @@
+/* /vorschau/<key>/schichten */
+.sc-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px }
+.sc-wrap { overflow-x: auto }
+.sc-grid { border-collapse: collapse; font-size: 0.9rem }
+.sc-grid thead th { height: 120px; vertical-align: bottom; padding: 0 }
+.sc-grid thead th span { display: inline-block; transform: rotate(-55deg); transform-origin: left bottom; translate: 18px 0; white-space: nowrap; font-weight: 600; width: 32px }
+.sc-grid tbody th { text-align: right; padding: 2px 10px 2px 0; white-space: nowrap; font-weight: 500 }
+.sc-grid td { width: 36px; height: 30px; text-align: center; vertical-align: middle; border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent) }
+.sc-grid td i { display: inline-block; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--paper) }
+.sc-grid td.is-gap, .sc-gapkey { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--redstone) 30%, transparent) 0 3px, transparent 3px 7px) }
+.sc-gapkey { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent) }
+.sc-note { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.8 }
+.sc-gaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px }
+.sc-gap ol { margin: 0; padding-left: 1.4em; display: grid; gap: 3px; font-size: 0.92rem }
+.sc-gap li span { display: block; font-size: 0.82rem; opacity: 0.7; font-variant-numeric: tabular-nums }
+.sc-none { margin: 0; opacity: 0.6 }
+.sc-corr-wrap { max-width: 520px }
+.sc-corr { --sc-pos: #2f7fd1; --sc-neg: #d9503f; --sc-mid: color-mix(in srgb, var(--ink) 8%, var(--paper)); display: block; width: 100%; height: auto; font-family: var(--font-body) }
+.sc-lab { font-size: 11px; fill: currentColor }
+.sc-val { font-size: 10px; fill: currentColor; opacity: 0.8 }
+.sc-val.is-dark { fill: #fff; opacity: 1 }

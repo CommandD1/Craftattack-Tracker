@@ -1,0 +1,17 @@
+/* /vorschau/<key>/pendel */
+.pd-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 8px }
+.pd-tip { min-height: 1.5em; margin: 0 0 8px; font-size: 0.9rem }
+.pd-map { display: block; width: 100%; height: auto; max-height: 82vh; box-shadow: var(--outline); background: #14111c; font-family: var(--font-body) }
+.pd-map__bg { fill: #14111c }
+.pd-map__tile { image-rendering: pixelated; opacity: 0.7 }
+.pd-arc { fill: none; stroke: #ffd640; stroke-opacity: 0.75; stroke-linecap: round; cursor: pointer }
+.pd-arc.is-nether { stroke: #ff6a3d }
+.pd-arc.is-on { stroke-opacity: 1; filter: drop-shadow(0 0 3px #000) }
+.pd-arc.is-off { stroke-opacity: 0.18 }
+.pd-node circle { fill: #fff; stroke: #14111c; stroke-width: 2 }
+.pd-node.is-hot circle { fill: var(--diamond) }
+.pd-node text { fill: #fff; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #14111c; stroke-width: 3px; pointer-events: none }
+.pd-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0; font-size: 0.85rem }
+.pd-legend li { display: inline-flex; align-items: center; gap: 6px }
+.pd-k { display: inline-block; width: 18px; height: 4px; background: #ffd640 }
+.pd-k.is-nether { background: #ff6a3d }

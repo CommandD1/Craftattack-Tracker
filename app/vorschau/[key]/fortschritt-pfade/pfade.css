@@ -1,0 +1,32 @@
+/* /vorschau/<key>/fortschritt-pfade */
+.fp-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px }
+.fp-wrap { overflow-x: auto }
+.fp { display: block; width: 100%; min-width: 1100px; height: auto; font-family: var(--font-body) }
+.fp__grid { stroke: var(--ink); stroke-opacity: 0.08 }
+.fp__tick { font-size: 11px; fill: currentColor; opacity: 0.6 }
+.fp__lane { fill: var(--ink); fill-opacity: 0.03 }
+.fp__lanelab { font-size: 12px; font-weight: 700; fill: currentColor; opacity: 0.7 }
+.fp__edge { fill: none; stroke: var(--ink); stroke-opacity: 0.28; stroke-width: 1.2 }
+.fp__edge:hover { stroke-opacity: 0.9; stroke-width: 2 }
+.fp__edge.is-x { stroke: #d9503f; stroke-opacity: 0.9; stroke-width: 2; stroke-dasharray: 5 3 }
+.fp__head { fill: var(--ink); fill-opacity: 0.45 }
+.fp__head.is-x { fill: #d9503f; fill-opacity: 1 }
+.fp__iqr { stroke: var(--gold); stroke-width: 4; stroke-opacity: 0.45; stroke-linecap: round }
+.fp__node circle { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.fp__node text { font-size: 10px; fill: currentColor }
+.fp__node:hover text { font-weight: 700 }
+.fp__node.is-got circle { fill: var(--ink) }
+.fp__node.is-early circle { fill: #2f7fd1; stroke: #2f7fd1 }
+.fp__node.is-late circle { fill: #d9503f; stroke: #d9503f }
+.fp__node.is-open { opacity: 0.35 }
+.fp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0; font-size: 0.85rem }
+.fp-legend li { display: inline-flex; align-items: center; gap: 6px }
+.fp-k { display: inline-block; width: 18px; height: 10px }
+.fp-k--edge { height: 2px; background: color-mix(in srgb, var(--ink) 40%, transparent) }
+.fp-k--iqr { height: 4px; background: color-mix(in srgb, var(--gold) 60%, transparent) }
+.fp-k--early { width: 10px; border-radius: 50%; background: #2f7fd1 }
+.fp-k--late { width: 10px; border-radius: 50%; background: #d9503f }
+.fp-k--x { height: 0; border-top: 2px dashed #d9503f }
+.fp-short { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px }
+.fp-short li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.fp-short li span { font-size: 0.85rem; opacity: 0.7 }
