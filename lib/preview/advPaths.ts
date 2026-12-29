@@ -28,10 +28,12 @@ export interface PathNode {
   icon: number;
   /** Spieler mit Zeitpunkt */
   n: number;
-  /** Median, unteres und oberes Viertel (Tage seit Beginn) */
+  /** Median, unteres und oberes Viertel, 10 und 90 % (Tage seit Beginn) */
   med: number;
   q1: number;
   q3: number;
+  p10: number;
+  p90: number;
 }
 export interface PathEdge {
   a: string;
@@ -56,7 +58,7 @@ export function getAdvPaths(players: Record<string, PlayerState>): Promise<AdvPa
   return swr("all", 30 * 60_000, () => compute(players));
 }
 
-function isAncestor(a: string, b: string): boolean {
+export function isAncestor(a: string, b: string): boolean {
   for (let p = ADV_BY_ID.get(b)?.parent; p; p = ADV_BY_ID.get(p)?.parent) if (p === a) return true;
   return false;
 }
@@ -83,7 +85,7 @@ async function compute(players: Record<string, PlayerState>): Promise<AdvPaths> 
     if (!a.parent) continue;
     const ds = Object.values(times).flatMap((t) => (t[a.id] !== undefined ? [day(t[a.id])] : [])).sort((x, y) => x - y);
     if (ds.length < MIN_PLAYERS) continue;
-    nodes.push({ id: a.id, title: a.title, cat: a.cat, icon: a.icon, n: ds.length, med: q(ds, 0.5), q1: q(ds, 0.25), q3: q(ds, 0.75) });
+    nodes.push({ id: a.id, title: a.title, cat: a.cat, icon: a.icon, n: ds.length, med: q(ds, 0.5), q1: q(ds, 0.25), q3: q(ds, 0.75), p10: q(ds, 0.1), p90: q(ds, 0.9) });
   }
   const ids = nodes.map((n) => n.id);
   const strong = new Map<string, PathEdge>();

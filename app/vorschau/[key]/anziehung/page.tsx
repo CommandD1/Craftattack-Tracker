@@ -10,13 +10,12 @@ import { loadTracker } from "@/lib/core/data";
 import { previewGate } from "@/lib/preview/preview";
 import { ATTR_MODES, getAttraction, lift, sure, type AttrMode } from "@/lib/preview/attraction";
 import { playerHref } from "@/lib/ui/playerHref";
-import { AttrMatrix, type AttrCellData } from "./AttrMatrix";
+import { AttrMatrix } from "./AttrMatrix";
+import { encodeCell, type AttrPair } from "./cellCode";
 import "./anziehung.css";
 
 export const metadata: Metadata = { title: "Anziehung" };
 
-/** So viele Spieler (meiste Stunden) in der Matrix */
-const TOP = 40;
 /** Ab dieser Deutlichkeit zählt ein Paar in den Listen */
 const SURE = 2.5;
 
@@ -56,14 +55,25 @@ async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
   const name = (p: string) => state.players[p]?.name ?? p;
   if (!att) return <p>Keine Sitzungen.</p>;
   const P = att.players.length;
-  const top = att.players.slice(0, TOP).map((_, i) => i);
-  // Zellen in Stunden-Reihenfolge; Sortierungen je Art als Umordnung davon
-  const cells = Object.fromEntries(
-    ATTR_MODES.map((m) => [
-      m,
-      top.flatMap((a) => top.map((b): AttrCellData => (a === b ? null : [att.o[m][a * P + b], Math.round(att.e[m][a * P + b] * 10) / 10, att.n[m][a * P + b]]))),
-    ]),
-  ) as Record<AttrMode, AttrCellData[]>;
+  const top = att.players.map((_, i) => i);
+  // Zellen in Stunden-Reihenfolge, je Zelle ein Zeichen (Stärke-Stufe und Deutlichkeit); Sortierungen je Art als Umordnung
+  const cells = Object.fromEntries(ATTR_MODES.map((m) => [m, top.map((a) => top.map((b) => (a === b ? " " : encodeCell(att.o[m][a * P + b], att.e[m][a * P + b]))).join("")).join("")])) as Record<
+    AttrMode,
+    string
+  >;
+  // deutlichste Paare je Art mit genauen Zahlen
+  const pairs = Object.fromEntries(
+    ATTR_MODES.map((m) => {
+      const out: AttrPair[] = [];
+      for (const a of top)
+        for (const b of top) {
+          if (a === b || (!(m === "mit" || m === "weg") && a > b)) continue;
+          const o = att.o[m][a * P + b], e = att.e[m][a * P + b], l = lift(o, e), su = sure(o, e);
+          if (su >= SURE && l > 1.5) out.push({ a, b, l: Math.round(l * 10) / 10, o, e: Math.round(e * 10) / 10, s: su });
+        }
+      return [m, out.sort((x, y) => y.l * Math.min(1, y.s / 4) - x.l * Math.min(1, x.s / 4)).slice(0, 15)];
+    }),
+  ) as Record<AttrMode, AttrPair[]>;
   /** Stärke mit Deutlichkeit gewichtet (unsichere Paare zählen wenig), in beide Richtungen gemittelt; Abstoßen umgekehrt */
   const w = (m: AttrMode, a: number, b: number) => {
     const o = att.o[m][a * P + b], e = att.e[m][a * P + b];
@@ -116,10 +126,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
         <Explain>
           Vergleich: dieselben Spieler an denselben Wochentagen und Uhrzeiten eine bis drei Wochen früher oder später. Wer
           ohnehin jeden Abend um 20 Uhr kommt, zieht deshalb niemanden „mit“, nur weil andere auch um 20 Uhr kommen. ×2 heißt
-          doppelt so oft wie erwartet. Blasse Felder: zu wenige Fälle. Nur Spieler mit mindestens 20 Stunden; die {TOP} mit den
-          meisten Stunden. „Gruppen“ sortiert ähnliche Spieler nebeneinander, „Stärke“ die mit den deutlichsten Bindungen nach oben.
+          doppelt so oft wie erwartet. Blasse Felder: zu wenige Fälle. Alle {P} Spieler mit mindestens 20 Stunden. „Gruppen“ sortiert ähnliche Spieler nebeneinander, „Stärke“ die mit den deutlichsten Bindungen nach oben.
         </Explain>
-        <AttrMatrix ids={ids} names={ids.map(name)} cells={cells} orders={orders} info={MODE_INFO} />
+        <AttrMatrix ids={ids} names={ids.map(name)} cells={cells} pairs={pairs} orders={orders} info={MODE_INFO} />
       </Section>
       <Section tone="paper" title="Ein Spieler">
         <div className="az-bar">

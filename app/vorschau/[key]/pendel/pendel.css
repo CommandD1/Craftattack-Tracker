@@ -14,4 +14,16 @@
 .pd-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0; font-size: 0.85rem }
 .pd-legend li { display: inline-flex; align-items: center; gap: 6px }
 .pd-k { display: inline-block; width: 18px; height: 4px; background: #ffd640 }
-.pd-k.is-nether { background: #ff6a3d }
+.pd-k.is-nether { background: repeating-linear-gradient(90deg, #ff6a3d 0 6px, transparent 6px 9px) }
+.pd-seg { stroke: #ffd640; stroke-linecap: round }
+.pd-seg.is-nether { stroke: #ff6a3d; stroke-dasharray: 6 4 }
+.pd-node rect { fill: #c9a3ff; stroke: #14111c; stroke-width: 2 }
+.pd-node.is-base circle { fill: #fff }
+.pd-head { image-rendering: pixelated; outline: 2px solid #14111c }
+.pd-node.is-on text { font-size: 13px }
+.pd-portal rect { fill: #8a2be2; stroke: #e6ccff; stroke-width: 1.5 }
+.pd-k--portal { width: 8px; height: 12px; background: #8a2be2 }
+.pd-k--hot { width: 12px; height: 12px; border-radius: 50%; background: var(--diamond) }
+.pd-k--stop { width: 10px; height: 10px; background: #c9a3ff }
+.pd-list { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: 0.9rem }
+.pd-list li span { margin-left: 8px; opacity: 0.8; display: inline-flex; gap: 3px; align-items: center }

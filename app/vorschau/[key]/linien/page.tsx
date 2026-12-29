@@ -32,9 +32,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
     .map((p) => ({ id: p.id, name: p.name, uuid: state.players[p.id]?.uuid ?? undefined, alias: state.players[p.id]?.twitchLogin ?? null }))
     .sort((a, b) => a.name.localeCompare(b.name, "de"));
   const selIdx = data && spieler ? data.players.findIndex((p) => p.id === spieler) : -1;
-  const together = data ? data.groups.reduce((s, g) => s + g.y1 - g.y0 + 1, 0) * 5 : 0;
-  const onMin = data ? data.y.reduce((s, ys) => s + ys.filter((v) => v >= 0).length, 0) * 5 : 0;
-  const biggest = data ? Math.max(0, ...data.groups.map((g) => g.y1 - g.y0 + 1)) : 0;
+  const together = data ? data.g.reduce((s, row) => s + row.filter((v) => v >= 0).length, 0) * 5 : 0;
+  const onMin = data ? data.g.reduce((s, row) => s + row.filter((v) => v > -2).length, 0) * 5 : 0;
+  const biggest = data ? Math.max(0, ...data.g[0].map((_, k) => Math.max(0, ...data.groups.map((_, gi) => data.g.filter((row) => row[k] === gi).length)))) : 0;
 
   return (
     <>
@@ -58,15 +58,14 @@ async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
               <Fig label="Größte Gruppe" tone="amethyst">{num(biggest)}</Fig>
               <Fig label="Online gesamt" tone="gold" unit="h">{num(Math.round(onMin / 60))}</Fig>
             </dl>
-            <StoryChart players={data.players} y={data.y} kind={data.kind} groups={data.groups} lanes={data.lanes} sel={selIdx >= 0 ? selIdx : null} />
+            <StoryChart players={data.players} g={data.g} groups={data.groups} sel={selIdx >= 0 ? selIdx : null} />
             <ul className="sl-legend" aria-label="Legende">
-              <li><i className="sl-k sl-k--1" /> Voicechat</li>
-              <li><i className="sl-k sl-k--2" /> In der Welt beieinander</li>
-              <li><i className="sl-k sl-k--3" /> Beides</li>
-              <li><i className="sl-k sl-k--0" /> allein</li>
+              <li><i className="sl-k sl-k--grp" /> Farbe = eine Gruppe (Voicechat oder nah beieinander)</li>
+              <li><i className="sl-k sl-k--tie" /> wer gerade zusammen ist</li>
+              <li><i className="sl-k sl-k--0" /> allein online</li>
             </ul>
             <Explain>
-              Nur Spieler, die an dem Tag mindestens 15 Minuten in einer Gruppe waren. Dicke Linie = in einer Gruppe, gestrichelt = allein online.
+              Nur Spieler, die an dem Tag mindestens 15 Minuten in einer Gruppe waren. Linien bewegen sich nicht; häufige Partner stehen nebeneinander.
               Zusammen = dieselbe Voicechat-Gruppe oder höchstens 48 Blöcke auseinander in derselben Dimension, je {1440 / SLOTS} Minuten.
               Beides ist nur sichtbar, solange jemand mit Voicechat- bzw. Koordinatenanzeige live war; ohne Band heißt also nicht sicher allein.
             </Explain>

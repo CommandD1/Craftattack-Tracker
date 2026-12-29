@@ -8,15 +8,15 @@ import { mergeVoice, readVoice } from "@/app/treffpunkt/data";
 import { createSwrCache } from "../core/swrCache";
 
 /**
- * Gemeinsam-Linien (/vorschau/<key>/linien): ein Tag, jeder Spieler eine Linie von links nach rechts. Wer zusammen ist,
- * läuft nebeneinander; Gruppen liegen als Band hinter den Linien.
+ * Gemeinsam-Linien (/vorschau/<key>/linien): ein Tag, jeder Spieler eine Linie von links nach rechts; wer zusammen ist,
+ * trägt die Farbe seiner Gruppe.
  *
  * Zusammen heißt: in derselben Voicechat-Gruppe (aus den Aufnahmen, wie /treffpunkt) oder nah beieinander in der Welt
  * (dieselbe Dimension, höchstens MEET_BLOCKS auseinander, Koordinaten aus den Minimaps wie /unterwegs). Beides gibt es nur,
  * solange jemand mit Anzeige im Bild live war; Linien ohne Band heißen deshalb nicht sicher „allein“.
  *
- * Raster 5 Minuten. Jeder Spieler hat eine feste Heimat-Spur (häufige Partner nebeneinander); je Feld rücken Gruppen
- * um ihre mittlere Heimat zusammen. Wer an dem Tag nie in einer Gruppe war, bekommt keine Linie.
+ * Raster 5 Minuten. Jeder Spieler hat eine feste Spur (häufige Partner nebeneinander), Linien bewegen sich nie; eine
+ * Gruppe färbt die Linien ihrer Mitglieder in ihrer Farbe. Wer an dem Tag nie in einer Gruppe war, bekommt keine Linie.
  */
 const SLOT_MIN = 5;
 export const SLOTS = 1440 / SLOT_MIN;
@@ -24,26 +24,24 @@ export const SLOTS = 1440 / SLOT_MIN;
 const POS_TOL = 150;
 /** mindestens so viele Felder (je 5 Min.) in einer Gruppe, sonst keine Linie */
 const MIN_TOGETHER = 3;
-/** Abstand zwischen Gruppen (Spuren) */
-const GAP = 0.6;
+/** so viele Gruppenfarben */
+export const COLORS = 8;
 
 export interface StoryGroup {
-  /** Feld, Höhe oben und unten (Spuren), Art: 1 Voicechat, 2 Welt, 3 beides */
-  s: number;
-  y0: number;
-  y1: number;
+  /** Farbe 0 … COLORS-1, Art: 1 Voicechat, 2 Welt, 3 beides (über die ganze Dauer) */
+  c: number;
   k: number;
+  /** Mitglieder (Index in players), erstes und letztes Feld */
+  m: number[];
+  s0: number;
+  s1: number;
 }
 export interface Storyline {
   day: string;
   players: { id: string; name: string }[];
-  /** Höhe (Spur) je Spieler und Feld, -1 = nicht online */
-  y: number[][];
+  /** je Spieler und Feld: Gruppe (Index in groups), -1 allein online, -2 nicht online */
+  g: number[][];
   groups: StoryGroup[];
-  /** Gruppen-Art je Spieler und Feld als Ziffernfolge (0 allein) */
-  kind: string[];
-  /** Spuren insgesamt */
-  lanes: number;
   /** online, aber nie in einer Gruppe (ohne Linie) */
   alone: number;
 }
@@ -147,55 +145,51 @@ async function compute(day: string): Promise<Storyline | null> {
     }
   }
 
-  // Je Feld: Einheiten (Gruppe oder einzeln) an ihre mittlere Heimat, Überlappungen mit möglichst wenig Verschiebung
-  // auflösen (Pool-Adjacent-Violators). Ohne Drift, weil jedes Feld wieder von den festen Heimat-Spuren ausgeht.
-  const y: number[][] = ids.map(() => new Array<number>(SLOTS).fill(-1));
-  const gk: number[][] = ids.map(() => new Array<number>(SLOTS).fill(0));
+  // Gruppen über die Felder verfolgen: eine Gruppe behält ihre Nummer (und Farbe), solange sie Mitglieder mit dem Feld
+  // davor teilt; zerfällt sie, behält der größere Teil sie. Farben: keine zwei gleichzeitig gleich, sonst die am
+  // längsten unbenutzte.
+  const g: number[][] = ids.map(() => new Array<number>(SLOTS).fill(-2));
   const groups: StoryGroup[] = [];
-  let lanes = 0;
+  const lastUse = new Array<number>(COLORS).fill(-1e9);
+  let before = new Map<number, Set<number>>();
   for (let k = 0; k < SLOTS; k++) {
-    const units = unitsAt[k]
-      .map((u) => ({ m: u.m.filter((i) => kept.has(i)).sort((a, b) => home[a] - home[b]), kind: u.kind }))
-      .filter((u) => u.m.length)
-      .map((u) => ({ ...u, t: u.m.reduce((s, i) => s + home[i], 0) / u.m.length - (u.m.length - 1) / 2 }))
-      .sort((a, b) => a.t - b.t);
-    // Versatz c: Platz, den die Einheiten davor brauchen
-    let c = 0;
-    const off: number[] = [];
-    units.forEach((u, n) => {
-      if (n) c += (units[n - 1].m.length > 1 || u.m.length > 1 ? GAP : 0);
-      off.push(c);
-      c += u.m.length;
-    });
-    const blocks: { v: number; w: number; n: number }[] = [];
-    units.forEach((u, n) => {
-      blocks.push({ v: u.t - off[n], w: u.m.length, n: 1 });
-      while (blocks.length > 1 && blocks.at(-2)!.v > blocks.at(-1)!.v) {
-        const b2 = blocks.pop()!, b1 = blocks.pop()!;
-        blocks.push({ v: (b1.v * b1.w + b2.v * b2.w) / (b1.w + b2.w), w: b1.w + b2.w, n: b1.n + b2.n });
+    for (const u of unitsAt[k]) for (const i of u.m) if (kept.has(i)) g[i][k] = -1;
+    const units = unitsAt[k].map((u) => ({ m: u.m.filter((i) => kept.has(i)), kind: u.kind })).filter((u) => u.m.length > 1).sort((a, b) => b.m.length - a.m.length);
+    const next = new Map<number, Set<number>>();
+    const activeColors = new Set([...before.keys()].map((id) => groups[id].c));
+    for (const u of units) {
+      let best = -1, bo = 0;
+      for (const [id, mem] of before) {
+        if (next.has(id)) continue;
+        const o = u.m.filter((i) => mem.has(i)).length;
+        if (o > bo) [best, bo] = [id, o];
       }
-    });
-    let n = 0;
-    for (const b of blocks)
-      for (let j = 0; j < b.n; j++, n++) {
-        const u = units[n];
-        const top = Math.max(0, b.v) + off[n];
-        u.m.forEach((i, q) => {
-          y[i][k] = top + q;
-          gk[i][k] = u.kind;
-        });
-        if (u.m.length > 1) groups.push({ s: k, y0: top, y1: top + u.m.length - 1, k: u.kind });
-        lanes = Math.max(lanes, top + u.m.length);
+      if (best < 0) {
+        const free = [...Array(COLORS).keys()].filter((c) => !activeColors.has(c) && ![...next.keys()].some((id) => groups[id].c === c));
+        const pool = free.length ? free : [...Array(COLORS).keys()];
+        const c = pool.reduce((x, y) => (lastUse[y] < lastUse[x] ? y : x));
+        best = groups.push({ c, k: 0, m: [], s0: k, s1: k }) - 1;
       }
+      const gr = groups[best];
+      gr.k |= u.kind;
+      gr.s1 = k;
+      for (const i of u.m) if (!gr.m.includes(i)) gr.m.push(i);
+      lastUse[gr.c] = k;
+      next.set(best, new Set(u.m));
+      for (const i of u.m) g[i][k] = best;
+    }
+    before = next;
   }
+  // einzelne Lücken (ein Feld) in einer Gruppe schließen, damit Linien nicht flackern
+  for (const row of g) for (let k = 1; k < SLOTS - 1; k++) if (row[k] === -1 && row[k - 1] >= 0 && row[k - 1] === row[k + 1]) row[k] = row[k - 1];
+
   const order = keep.sort((a, b) => home[a] - home[b]);
+  const lane = new Map(order.map((i, n) => [i, n]));
   return {
     day,
     players: order.map((i) => ({ id: ids[i], name: state.players[ids[i]]!.name })),
-    y: order.map((i) => y[i].map((v) => Math.round(v * 10) / 10)),
-    kind: order.map((i) => gk[i].join("")),
-    groups,
-    lanes: Math.ceil(lanes),
+    g: order.map((i) => g[i]),
+    groups: groups.map((gr) => ({ ...gr, m: gr.m.map((i) => lane.get(i)!).sort((a, b) => a - b) })),
     alone: P - keep.length,
   };
 }
