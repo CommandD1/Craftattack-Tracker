@@ -27,6 +27,8 @@ const MIN_DIST = 250;
 const TOUR_MERGE = 60;
 /** gemeinsamer Ort so nah am Ursprung: Spawn */
 const SPAWN_R = 400;
+/** gemeinsamer Ort mit so vielen Spielern: nie in eine Basis legen */
+const HOT_OWN = 15;
 
 export interface CommuteNode {
   x: number;
@@ -87,7 +89,8 @@ async function compute(): Promise<Commutes | null> {
   // 3. gemeinsame Orte vieler Spieler, die keine Basis sind (Spawn …), nahe zusammengelegt
   const shared: CommuteNode[] = [];
   for (const h of travel.hotspots) {
-    const base = nodes.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < MERGE);
+    // Orte vieler Spieler bleiben eigen (der Spawn liegt neben Pumis Basis), nur fast deckungsgleiche gehören zur Basis
+    const base = nodes.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < (h.players >= HOT_OWN ? TOUR_MERGE : MERGE));
     if (base) {
       base.players = Math.max(base.players, h.players);
       continue;
