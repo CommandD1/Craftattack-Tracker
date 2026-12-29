@@ -124,19 +124,30 @@ async function compute(day: string): Promise<Storyline | null> {
     });
     list.sort((a, b) => a.at - b.at);
     const next = new Float64Array(P).fill(NaN);
+    // erst die Gruppen mit bekannten Mitgliedern auf ihre bisherige Höhe, dann neue in die oberste freie Lücke
+    const taken: [number, number][] = [];
+    const place = (g: (typeof list)[number], top: number) => {
+      g.m.forEach((i, n) => {
+        y[i][k] = top + n;
+        next[i] = top + n;
+      });
+      taken.push([top, top + g.m.length - 1]);
+      if (g.m.length > 1) groups.push({ s: k, y0: top, y1: top + g.m.length - 1, k: kind[g.r] });
+    };
     let lane = 0;
-    for (const [gi, g] of list.entries()) {
-      if (gi > 0 && (g.m.length > 1 || list[gi - 1].m.length > 1)) lane += 0.6;
-      // möglichst auf der bisherigen Höhe bleiben (geht oben jemand, rutscht darunter niemand nach)
-      if (g.at < 1e9) lane = Math.max(lane, Math.round(g.at - (g.m.length - 1) / 2));
-      const top = lane;
-      for (const i of g.m) {
-        y[i][k] = lane;
-        next[i] = lane;
-        lane += 1;
-      }
-      if (g.m.length > 1) groups.push({ s: k, y0: top, y1: lane - 1, k: kind[g.r] });
+    for (const g of list.filter((g) => g.at < 1e9)) {
+      const top = Math.max(taken.length ? lane + (g.m.length > 1 || taken.at(-1)![1] > taken.at(-1)![0] ? 0.6 : 0) : 0, Math.round(g.at - (g.m.length - 1) / 2));
+      place(g, top);
+      lane = top + g.m.length;
     }
+    const free = (top: number, n: number) => taken.every(([a, b]) => top + n - 1 + 1 <= a || top >= b + 1 + (n > 1 || b > a ? 0.6 : 0));
+    for (const g of list.filter((g) => g.at >= 1e9)) {
+      let top = 0;
+      while (!free(top, g.m.length)) top++;
+      place(g, top);
+      lane = Math.max(lane, top + g.m.length);
+    }
+    lane = Math.max(lane, ...taken.map(([, b]) => b + 1));
     lanes = Math.max(lanes, lane);
     prevY = next;
   }
