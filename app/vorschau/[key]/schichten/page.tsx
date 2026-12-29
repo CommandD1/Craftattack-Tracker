@@ -66,7 +66,8 @@ function CorrMatrix({ corr }: { corr: number[] }) {
 }
 
 async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
-  const [root, sp, { state }, data] = await Promise.all([previewGate(props.params), props.searchParams, loadTracker(), getLayers()]);
+  const root = await previewGate(props.params);
+  const [sp, { state }, data] = await Promise.all([props.searchParams, loadTracker(), getLayers()]);
   const base = `${root}/schichten`;
   const name = (p: string) => state.players[p]?.name ?? p;
   const known = data.pairs.filter((p) => state.players[p.a] && state.players[p.b]);

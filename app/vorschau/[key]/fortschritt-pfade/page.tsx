@@ -26,7 +26,8 @@ const GAP = 110;
 const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 0 });
 
 async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
-  const [root, sp, { state }] = await Promise.all([previewGate(props.params), props.searchParams, loadTracker()]);
+  const root = await previewGate(props.params);
+  const [sp, { state }] = await Promise.all([props.searchParams, loadTracker()]);
   const data = await getAdvPaths(state.players);
   const base = `${root}/fortschritt-pfade`;
   const name = (p: string) => state.players[p]?.name ?? p;

@@ -14,7 +14,8 @@ import "./pendel.css";
 export const metadata: Metadata = { title: "Pendelströme" };
 
 async function Inner(props: PageProps<"/vorschau/[key]/pendel">) {
-  const [, { state }, data, tiles] = await Promise.all([previewGate(props.params), loadTracker(), getCommutes(), loadWorldTiles()]);
+  await previewGate(props.params);
+  const [{ state }, data, tiles] = await Promise.all([loadTracker(), getCommutes(), loadWorldTiles()]);
   if (!data) return <p>Keine Koordinaten.</p>;
   const ids = new Set([...data.edges.flatMap((e) => e.who.map(([p]) => p)), ...data.nodes.flatMap((n) => n.owners)]);
   const names = Object.fromEntries([...ids].map((id) => [id, state.players[id]?.name ?? id]));

@@ -50,7 +50,8 @@ function seriate(idx: number[], sim: (a: number, b: number) => number): number[]
 }
 
 async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
-  const [root, sp, { state }, att] = await Promise.all([previewGate(props.params), props.searchParams, loadTracker(), getAttraction()]);
+  const root = await previewGate(props.params);
+  const [sp, { state }, att] = await Promise.all([props.searchParams, loadTracker(), getAttraction()]);
   const base = `${root}/anziehung`;
   const name = (p: string) => state.players[p]?.name ?? p;
   if (!att) return <p>Keine Sitzungen.</p>;
