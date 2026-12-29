@@ -11,6 +11,8 @@ import { getStoryline, SLOTS } from "@/lib/preview/storyline";
 import { loadVoicePublicIndex } from "@/lib/voice/voiceSummary";
 import { isValidDay } from "@/lib/core/days";
 import { num } from "@/lib/ui/format";
+import { PlayerPickNav } from "@/components/PlayerPickNav";
+import { getState } from "@/lib/core/store";
 import { StoryChart } from "./StoryChart";
 import "./linien.css";
 
@@ -23,7 +25,13 @@ async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
   const day = isValidDay(sp.tag) && days.includes(sp.tag) ? sp.tag : days.at(-1);
   const base = `${root}/linien`;
   const data = day ? await getStoryline(day) : null;
-  const hrefs = Object.fromEntries(days.map((d) => [d, `${base}?tag=${d}`]));
+  const spieler = typeof sp.spieler === "string" ? sp.spieler : null;
+  const hrefs = Object.fromEntries(days.map((d) => [d, `${base}?tag=${d}${spieler ? `&spieler=${encodeURIComponent(spieler)}` : ""}`]));
+  const state = await getState();
+  const pick = (data?.players ?? [])
+    .map((p) => ({ id: p.id, name: p.name, uuid: state.players[p.id]?.uuid ?? undefined, alias: state.players[p.id]?.twitchLogin ?? null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const selIdx = data && spieler ? data.players.findIndex((p) => p.id === spieler) : -1;
   const together = data ? data.groups.reduce((s, g) => s + g.y1 - g.y0 + 1, 0) * 5 : 0;
   const onMin = data ? data.y.reduce((s, ys) => s + ys.filter((v) => v >= 0).length, 0) * 5 : 0;
   const biggest = data ? Math.max(0, ...data.groups.map((g) => g.y1 - g.y0 + 1)) : 0;
@@ -34,26 +42,31 @@ async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
         <p className="lead">Ein Tag, jeder Spieler eine Linie. Wer zusammen ist, läuft nebeneinander.</p>
       </PageHead>
       <Section tone="paper">
-        <div className="sl-bar">{day && <DayPicker hrefs={hrefs} day={day} />}</div>
+        <div className="sl-bar">
+          {day && <DayPicker hrefs={hrefs} day={day} />}
+          {day && pick.length > 0 && <PlayerPickNav players={pick} value={selIdx >= 0 ? spieler : null} base={`${base}?tag=${day}`} />}
+        </div>
         {!data ? (
           <p>Keine Daten für diesen Tag.</p>
         ) : (
           <>
             <dl className="grid st-figs st-figs--4">
-              <Fig label="Spieler" tone="grass">{num(data.players.length)}</Fig>
+              <Fig label="Spieler" tone="grass" hint={`${num(data.alone)} weitere online, aber nie in einer Gruppe (ohne Linie)`}>{num(data.players.length)}</Fig>
               <Fig label="Zusammen" tone="diamond" unit="%" hint="Anteil der Online-Zeit in einer Gruppe">
                 {num(onMin ? Math.round((together / onMin) * 100) : 0)}
               </Fig>
               <Fig label="Größte Gruppe" tone="amethyst">{num(biggest)}</Fig>
               <Fig label="Online gesamt" tone="gold" unit="h">{num(Math.round(onMin / 60))}</Fig>
             </dl>
-            <StoryChart players={data.players} y={data.y} groups={data.groups} lanes={data.lanes} />
+            <StoryChart players={data.players} y={data.y} kind={data.kind} groups={data.groups} lanes={data.lanes} sel={selIdx >= 0 ? selIdx : null} />
             <ul className="sl-legend" aria-label="Legende">
               <li><i className="sl-k sl-k--1" /> Voicechat</li>
               <li><i className="sl-k sl-k--2" /> In der Welt beieinander</li>
               <li><i className="sl-k sl-k--3" /> Beides</li>
+              <li><i className="sl-k sl-k--0" /> allein</li>
             </ul>
             <Explain>
+              Nur Spieler, die an dem Tag mindestens 15 Minuten in einer Gruppe waren. Dicke Linie = in einer Gruppe, gestrichelt = allein online.
               Zusammen = dieselbe Voicechat-Gruppe oder höchstens 48 Blöcke auseinander in derselben Dimension, je {1440 / SLOTS} Minuten.
               Beides ist nur sichtbar, solange jemand mit Voicechat- bzw. Koordinatenanzeige live war; ohne Band heißt also nicht sicher allein.
             </Explain>

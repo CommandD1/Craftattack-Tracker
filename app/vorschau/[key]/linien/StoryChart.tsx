@@ -18,11 +18,11 @@ const SLOTS = 288;
 const KIND = ["", "Voicechat", "In der Welt nah beieinander", "Voicechat und nah beieinander"];
 
 /** Linie je Spieler: weiche Übergänge zwischen den Feldern, Unterbrechung, wenn offline */
-function paths(ys: number[], x: (k: number) => number, yy: (v: number) => number): string {
+function paths(ys: number[], x: (k: number) => number, yy: (v: number) => number, on?: (k: number) => boolean): string {
   let d = "";
   for (let k = 0; k < ys.length; k++) {
-    if (ys[k] < 0) continue;
-    const start = k === 0 || ys[k - 1] < 0;
+    if (ys[k] < 0 || (on && !on(k))) continue;
+    const start = k === 0 || ys[k - 1] < 0 || (on !== undefined && !on(k - 1));
     if (start) d += `M${x(k).toFixed(1)},${yy(ys[k]).toFixed(1)}`;
     const xe = x(k + 1);
     const nx = k + 1 < ys.length && ys[k + 1] >= 0 ? ys[k + 1] : ys[k];
@@ -35,17 +35,29 @@ function paths(ys: number[], x: (k: number) => number, yy: (v: number) => number
   return d;
 }
 
-export function StoryChart({ players, y, groups, lanes }: { players: { id: string; name: string }[]; y: number[][]; groups: Group[]; lanes: number }) {
-  const [hover, setHover] = useState<number | null>(null);
+export function StoryChart({ players, y, kind, groups, lanes, sel }: { players: { id: string; name: string }[]; y: number[][]; kind: string[]; groups: Group[]; lanes: number; sel: number | null }) {
+  const [hov, setHover] = useState<number | null>(null);
+  const hover = hov ?? sel;
   const H = TOP + (lanes + 1) * LANE + 10;
   const x = (k: number) => L + (k / SLOTS) * (W - L - R);
   const yy = (v: number) => TOP + v * LANE + LANE / 2;
   const hours = Array.from({ length: 25 }, (_, h) => h);
 
-  // Namen am Anfang jeder Online-Strecke
+  // Namen am Anfang jeder Online-Strecke und jeder Gruppe ab 30 Min., höchstens alle 2 Std. je Spieler
   const labels: { i: number; k: number; v: number }[] = [];
-  // nur an Strecken ab 30 Min., sonst überdecken sich die Namen
-  y.forEach((ys, i) => ys.forEach((v, k) => v >= 0 && (k === 0 || ys[k - 1] < 0) && ys.slice(k, k + 6).every((w) => w >= 0) && labels.push({ i, k, v })));
+  y.forEach((ys, i) => {
+    let last = -99;
+    ys.forEach((v, k) => {
+      if (v < 0) return;
+      const runStart = k === 0 || ys[k - 1] < 0;
+      const grpStart = kind[i][k] !== "0" && (k === 0 || kind[i][k - 1] === "0");
+      const len = runStart ? ys.slice(k, k + 6).every((w) => w >= 0) : kind[i].slice(k, k + 6) .split("").every((c) => c !== "0");
+      if ((runStart || grpStart) && len && k - last >= 24) {
+        labels.push({ i, k, v });
+        last = k;
+      }
+    });
+  });
 
   return (
     <div className="sl-wrap" onMouseLeave={() => setHover(null)}>
@@ -65,16 +77,19 @@ export function StoryChart({ players, y, groups, lanes }: { players: { id: strin
             <title>{KIND[g.k]}</title>
           </rect>
         ))}
-        {y.map((ys, i) => (
-          <path
-            key={players[i].id}
-            d={paths(ys, x, yy)}
-            className={`sl__line${hover === null ? "" : hover === i ? " is-on" : " is-off"}`}
-            onMouseEnter={() => setHover(i)}
-          >
-            <title>{players[i].name}</title>
-          </path>
-        ))}
+        {y.map((ys, i) => {
+          const st = hover === null ? "" : hover === i ? " is-on" : " is-off";
+          return (
+            <g key={players[i].id} onMouseEnter={() => setHover(i)}>
+              <path d={paths(ys, x, yy)} className={`sl__line${st}`}>
+                <title>{players[i].name}</title>
+              </path>
+              <path d={paths(ys, x, yy, (k) => kind[i][k] !== "0")} className={`sl__line sl__line--grp${st}`}>
+                <title>{players[i].name}</title>
+              </path>
+            </g>
+          );
+        })}
         {labels.map(({ i, k, v }) => (
           <text key={`${i}-${k}`} x={x(k) + 2} y={yy(v) - 3} className={`sl__name${hover === i ? " is-on" : hover === null ? "" : " is-off"}`} onMouseEnter={() => setHover(i)}>
             {players[i].name}
