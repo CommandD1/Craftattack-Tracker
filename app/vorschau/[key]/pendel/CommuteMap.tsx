@@ -18,6 +18,10 @@ interface Edge {
 }
 
 const W = 1000;
+/** Ohne Spielerwahl nur die häufigsten Wege */
+const TOP = 60;
+/** Beschriftet werden nur die Orte mit den meisten Wegen */
+const LABELS = 22;
 
 export function CommuteMap({ nodes, edges, names, tiles, tileBase, v, pick }: { nodes: Node[]; edges: Edge[]; names: Record<string, string>; tiles: string[]; tileBase: string; v: number; pick: PickPlayer[] }) {
   const [who, setWho] = useState("");
@@ -30,7 +34,8 @@ export function CommuteMap({ nodes, edges, names, tiles, tileBase, v, pick }: { 
           const n = e.who.find(([p]) => p === who)?.[1] ?? 0;
           return n ? { ...e, trips: n, nether: Math.round((e.nether / e.trips) * n) } : null;
         })
-        .filter((e): e is Edge => !!e && e.trips >= (who ? 1 : 3)),
+        .filter((e): e is Edge => !!e)
+        .slice(0, who ? 200 : TOP),
     [edges, who],
   );
   // Ausschnitt: alle Orte mit Wegen, etwas Rand
@@ -44,8 +49,12 @@ export function CommuteMap({ nodes, edges, names, tiles, tileBase, v, pick }: { 
   const H = Math.round((z1 - z0) * s);
   const X = (x: number) => (x - x0) * s, Z = (z: number) => (z - z0) * s;
   const max = Math.max(1, ...shown.map((e) => e.trips));
-  const label = (n: Node) => (n.owners.length ? n.owners.slice(0, 2).map((p) => names[p] ?? p).join(" & ") + (n.owners.length > 2 ? ` +${n.owners.length - 2}` : "") : `Treffpunkt (${n.players} Spieler)`);
+  const label = (n: Node) => (n.owners.length ? n.owners.slice(0, 2).map((p) => names[p] ?? p).join(" & ") + (n.owners.length > 2 ? ` +${n.owners.length - 2}` : "") : Math.hypot(n.x, n.z) < 400 ? "Spawn" : `Treffpunkt ${n.x} / ${n.z}`);
   const h = hover !== null ? shown[hover] : null;
+  const load = new Map<number, number>();
+  for (const e of shown) for (const n of [e.a, e.b]) load.set(n, (load.get(n) ?? 0) + e.trips);
+  const labelled = new Set([...load].sort((a, b) => b[1] - a[1]).slice(0, LABELS).map(([n]) => n));
+  if (hover !== null && h) [h.a, h.b].forEach((n) => labelled.add(n));
 
   return (
     <div className="pd">
@@ -89,9 +98,12 @@ export function CommuteMap({ nodes, edges, names, tiles, tileBase, v, pick }: { 
           used.has(i) ? (
             <g key={i} className={`pd-node${n.owners.length ? "" : " is-hot"}`}>
               <circle cx={X(n.x)} cy={Z(n.z)} r={n.owners.length ? 5 : 8} />
-              <text x={X(n.x) + 9} y={Z(n.z) + 4}>
-                {label(n)}
-              </text>
+              <title>{label(n)}</title>
+              {labelled.has(i) && (
+                <text x={X(n.x) + 9} y={Z(n.z) + 4}>
+                  {label(n)}
+                </text>
+              )}
             </g>
           ) : null,
         )}

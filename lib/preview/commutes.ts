@@ -16,6 +16,8 @@ const RADIUS = 96;
 const MERGE = 160;
 /** Längere Lücke in den Koordinaten beendet einen möglichen Weg (Sekunden) */
 const MAX_GAP = 20 * 60;
+/** Gemeinsame Orte näher als das: ein Ort */
+const HOT_MERGE = 300;
 /** Wege kürzer als das zählen nicht (Blöcke Luftlinie zwischen den Orten) */
 const MIN_DIST = 250;
 
@@ -51,7 +53,12 @@ async function compute(): Promise<Commutes | null> {
   const travel = await getWorldTravel();
   if (!travel) return null;
   const nodes: CommuteNode[] = [];
-  for (const h of travel.hotspots) nodes.push({ x: h.x, z: h.z, owners: [], players: h.players });
+  // gemeinsame Orte: nahe zusammenlegen (Spawn besteht sonst aus vielen Feldern)
+  for (const h of travel.hotspots) {
+    const near = nodes.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < HOT_MERGE);
+    if (near) near.players = Math.max(near.players, h.players);
+    else nodes.push({ x: h.x, z: h.z, owners: [], players: h.players });
+  }
   for (const p of travel.players) {
     if (!p.base || p.base.hot) continue;
     const near = nodes.find((n) => Math.hypot(n.x - p.base!.x, n.z - p.base!.z) < MERGE);

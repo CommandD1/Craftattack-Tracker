@@ -127,6 +127,8 @@ async function compute(day: string): Promise<Storyline | null> {
     let lane = 0;
     for (const [gi, g] of list.entries()) {
       if (gi > 0 && (g.m.length > 1 || list[gi - 1].m.length > 1)) lane += 0.6;
+      // möglichst auf der bisherigen Höhe bleiben (geht oben jemand, rutscht darunter niemand nach)
+      if (g.at < 1e9) lane = Math.max(lane, Math.round(g.at - (g.m.length - 1) / 2));
       const top = lane;
       for (const i of g.m) {
         y[i][k] = lane;
