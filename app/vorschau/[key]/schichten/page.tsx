@@ -93,7 +93,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
       <PageHead eyebrow="Vorschau" title="Schichten" tone="amethyst">
         <p className="lead">Jede Art von Verbindung einzeln – und wo sie nicht zusammenpassen.</p>
       </PageHead>
-      <Section tone="paper" title="Ein Spieler">
+      <Section tone="paper" title="Ein Spieler" anchor="ein-spieler">
         <div className="sc-bar">
           <PlayerPickNav players={pick} value={me ?? null} base={base} />
           <ScopeToggle path={path} scope={scope} keep={{ spieler: typeof sp.spieler === "string" ? sp.spieler : undefined }} />
@@ -117,7 +117,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
                   return (
                     <tr key={other}>
                       <th scope="row">
-                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(other)}`}>{name(other)}</Link>
+                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(other)}`} scroll={false}>{name(other)}</Link>
                       </th>
                       {LAYERS.map((k, i) => {
                         const gap = p.v[i] === 0 && (k !== "welt" || seen(p)) && p.r.some((r) => r >= 0.8);
@@ -157,7 +157,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
                   <ol>
                     {rows.map((p) => (
                       <li key={`${p.a}|${p.b}`}>
-                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(p.a)}`}>{name(p.a)}</Link> & <Link href={playerHref(p.b)}>{name(p.b)}</Link>
+                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(p.a)}#ein-spieler`} scroll={false}>{name(p.a)}</Link> & <Link href={playerHref(p.b)}>{name(p.b)}</Link>
                         <span>
                           {fmt(p.v[i])} {LAYER_INFO[g.strong].unit}
                         </span>

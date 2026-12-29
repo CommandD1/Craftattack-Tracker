@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AutoRefresh } from "@/components/layout/AutoRefresh";
 import { ToTop } from "@/components/layout/ToTop";
+import { ScrollKeeper } from "@/components/layout/ScrollKeeper";
 import { HeadTip } from "@/components/layout/HeadTip";
 import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
@@ -80,6 +81,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         )}
         <AutoRefresh intervalMs={60_000} />
         <ToTop />
+        <ScrollKeeper />
         <HeadTip />
       </body>
     </html>

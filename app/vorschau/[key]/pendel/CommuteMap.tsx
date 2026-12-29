@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Seg } from "@/components/Seg";
 import { headUrl } from "@/lib/ui/format";
 
@@ -33,6 +33,14 @@ const W = 1400;
 const HEAD = 18;
 const FONT = 11;
 type Mode = "wege" | "luft";
+const K_MAX = 16;
+/** Ausschnitt: Vergrößerung k, linke obere Ecke (ox, oy) in Kartenpunkten der Grundansicht */
+interface Zoom {
+  k: number;
+  ox: number;
+  oy: number;
+}
+const Z0: Zoom = { k: 1, ox: 0, oy: 0 };
 
 export function CommuteMap({
   nodes,
@@ -70,10 +78,79 @@ export function CommuteMap({
     const X = (x: number) => (x - x0) * s, Z = (z: number) => (z - z0) * s;
     const load = new Map<number, number>();
     for (const e of edges) for (const n of [e.a, e.b]) load.set(n, (load.get(n) ?? 0) + e.trips);
+    return { shown, s, H, X, Z, load };
+  }, [nodes, edges]);
+  const { shown, s, H, X, Z, load } = view;
+  const [zoom, setZoom] = useState<Zoom>(Z0);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; y: number; z: Zoom; moved: boolean } | null>(null);
+  // Bildschirmpunkt (viewBox) eines Weltpunkts im aktuellen Ausschnitt
+  const PX = (x: number) => (X(x) - zoom.ox) * zoom.k, PZ = (z: number) => (Z(z) - zoom.oy) * zoom.k;
+  const clampZoom = (k: number, ox: number, oy: number): Zoom => {
+    const kk = Math.max(1, Math.min(K_MAX, k));
+    return { k: kk, ox: Math.max(0, Math.min(W - W / kk, ox)), oy: Math.max(0, Math.min(H - H / kk, oy)) };
+  };
+  /** Bildschirm → viewBox-Punkt */
+  const toSvg = (cx: number, cy: number) => {
+    const svg = svgRef.current, m = svg?.getScreenCTM();
+    if (!svg || !m) return null;
+    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    return { x: p.x, y: p.y };
+  };
+  const zoomAt = (z: Zoom, f: number, px: number, py: number) => {
+    const k = Math.max(1, Math.min(K_MAX, z.k * f));
+    const bx = px / z.k + z.ox, by = py / z.k + z.oy;
+    return clampZoom(k, bx - px / k, by - py / k);
+  };
+  // Mausrad zoomt um den Zeiger; ganz herausgezoomt scrollt es weiter die Seite
+  const zoomRef = useRef(zoom);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      const z = zoomRef.current;
+      if (e.deltaY > 0 && z.k <= 1) return;
+      const p = toSvg(e.clientX, e.clientY);
+      if (!p) return;
+      e.preventDefault();
+      const next = zoomAt(z, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0018)), p.x, p.y);
+      zoomRef.current = next;
+      setZoom(next);
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  });
+  const onDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0 || (e.pointerType === "touch" && zoom.k <= 1)) return;
+    drag.current = { x: e.clientX, y: e.clientY, z: zoom, moved: false };
+  };
+  const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const a = toSvg(d.x, d.y), b = toSvg(e.clientX, e.clientY);
+    if (!a || !b) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
+    d.moved = true;
+    setZoom(clampZoom(d.z.k, d.z.ox - (b.x - a.x) / d.z.k, d.z.oy - (b.y - a.y) / d.z.k));
+  };
+  const onUp = () => {
+    drag.current = null;
+  };
+  const zoomBtn = (f: number) => setZoom((z) => zoomAt(z, f, W / 2, view.H / 2));
+  const labels = useMemo(() => {
+    const H = view.H, X = (x: number) => (view.X(x) - zoom.ox) * zoom.k, Z = (z: number) => (view.Z(z) - zoom.oy) * zoom.k;
+    const inView = shown.filter((i) => {
+      const x = X(nodes[i].x), z = Z(nodes[i].z);
+      return x >= -20 && x <= W + 20 && z >= -20 && z <= H + 20;
+    });
     // Beschriftung: wichtigste Orte zuerst, rechts/links/oben/unten, sonst nur beim Überfahren
-    const boxes: [number, number, number, number][] = shown.map((i) => [X(nodes[i].x) - 10, Z(nodes[i].z) - 10, X(nodes[i].x) + 10, Z(nodes[i].z) + 10]);
+    const boxes: [number, number, number, number][] = inView.map((i) => [X(nodes[i].x) - 10, Z(nodes[i].z) - 10, X(nodes[i].x) + 10, Z(nodes[i].z) + 10]);
     const labels = new Map<number, { x: number; y: number; anchor: "start" | "end" | "middle" }>();
-    const order = [...shown].sort((a, b) => (load.get(b) ?? 0) - (load.get(a) ?? 0) || nodes[b].heads.length - nodes[a].heads.length);
+    const order = [...inView].sort((a, b) => (load.get(b) ?? 0) - (load.get(a) ?? 0) || nodes[b].heads.length - nodes[a].heads.length);
     for (const i of order) {
       const cx = X(nodes[i].x), cz = Z(nodes[i].z), w = nodes[i].label.length * FONT * 0.56, h = FONT + 2;
       const opts: [number, number, number, number, "start" | "end" | "middle", number, number][] = [
@@ -87,9 +164,8 @@ export function CommuteMap({
       boxes.push([ok[0], ok[1], ok[2], ok[3]]);
       labels.set(i, { x: ok[5], y: ok[6], anchor: ok[4] });
     }
-    return { shown, s, H, X, Z, labels };
-  }, [nodes, edges]);
-  const { shown, s, H, X, Z, labels } = view;
+    return labels;
+  }, [view, zoom, nodes, shown, load]);
   const maxSeg = Math.max(1, ...segs.map((g) => g[4]));
   const maxEdge = Math.max(1, ...edges.map((e) => e.trips));
 
@@ -109,6 +185,18 @@ export function CommuteMap({
           value={mode}
           onPick={setMode}
         />
+        <div className="pd-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn btn--small" onClick={() => zoomBtn(2)} title="Hineinzoomen (oder Mausrad, Doppelklick)">
+            +
+          </button>
+          <button type="button" className="btn btn--small" onClick={() => zoomBtn(0.5)} disabled={zoom.k <= 1} title="Herauszoomen">
+            −
+          </button>
+          <button type="button" className="btn btn--small" onClick={() => setZoom(Z0)} disabled={zoom.k <= 1} title="Ganze Karte">
+            Ganze Karte
+          </button>
+          <span className="pd-zoom__k">{zoom.k > 1 ? `×${zoom.k.toFixed(1).replace(".", ",")}` : "Mausrad zoomt, ziehen verschiebt"}</span>
+        </div>
       </div>
       <p className="pd-tip" aria-live="polite">
         {hn ? (
@@ -120,8 +208,24 @@ export function CommuteMap({
           "Ort überfahren für Details"
         )}
       </p>
-      <svg className="pd-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pendelströme auf der Weltkarte" onMouseLeave={() => setHover(null)}>
+      <svg
+        ref={svgRef}
+        className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}`}
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Pendelströme auf der Weltkarte"
+        onMouseLeave={() => setHover(null)}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onDoubleClick={(e) => {
+          const p = toSvg(e.clientX, e.clientY);
+          if (p) setZoom((z) => zoomAt(z, e.shiftKey ? 0.5 : 2, p.x, p.y));
+        }}
+      >
         <rect width={W} height={H} className="pd-map__bg" />
+        <g transform={`translate(${-zoom.ox * zoom.k} ${-zoom.oy * zoom.k}) scale(${zoom.k})`}>
         {tiles.map((t) => {
           const [tx, tz] = t.split("_").map(Number);
           return <image key={t} href={`${tileBase}/8_${t}?v=${v}`} x={X(tx * 4096)} y={Z(tz * 4096)} width={4096 * s} height={4096 * s} className="pd-map__tile" preserveAspectRatio="none" />;
@@ -154,15 +258,17 @@ export function CommuteMap({
                 </path>
               );
             })}
+        </g>
         {portals.map((o) => (
           <g key={`${o.x}|${o.z}`} className="pd-portal">
-            <rect x={X(o.x) - 4} y={Z(o.z) - 6} width={8} height={12} rx={1} />
+            <rect x={PX(o.x) - 4} y={PZ(o.z) - 6} width={8} height={12} rx={1} />
             <title>{`Nether-Portal ${o.label}: ${o.uses}× benutzt, ${o.players} Spieler`}</title>
           </g>
         ))}
         {shown.map((i) => {
           const n = nodes[i];
-          const cx = X(n.x), cz = Z(n.z);
+          const cx = PX(n.x), cz = PZ(n.z);
+          if (cx < -30 || cx > W + 30 || cz < -30 || cz > H + 30) return null;
           const l = labels.get(i);
           return (
             <g key={i} className={`pd-node is-${n.kind}${hover === i ? " is-on" : ""}`} onMouseEnter={() => setHover(i)}>
