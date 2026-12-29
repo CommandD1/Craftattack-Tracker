@@ -25,7 +25,7 @@ function paths(ys: number[], x: (k: number) => number, yy: (v: number) => number
     const start = k === 0 || ys[k - 1] < 0 || (on !== undefined && !on(k - 1));
     if (start) d += `M${x(k).toFixed(1)},${yy(ys[k]).toFixed(1)}`;
     const xe = x(k + 1);
-    const nx = k + 1 < ys.length && ys[k + 1] >= 0 ? ys[k + 1] : ys[k];
+    const nx = k + 1 < ys.length && ys[k + 1] >= 0 && (!on || on(k + 1)) ? ys[k + 1] : ys[k];
     if (nx === ys[k]) d += `H${xe.toFixed(1)}`;
     else {
       const xm = x(k + 0.5);
