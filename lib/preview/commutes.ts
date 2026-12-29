@@ -2,10 +2,13 @@ import "server-only";
 import { getWorldTravel } from "../world/worldTravel";
 import { pointsBetween } from "../world/worldNear";
 import { createSwrCache } from "../core/swrCache";
+import { getState } from "../core/store";
+import { TOUR } from "../world/serverTour";
 
 /**
- * Pendelströme (/vorschau/<key>/pendel): Wege zwischen Orten der Oberwelt – Basen der Spieler (lib/world/worldTravel.ts,
- * nahe Basen einer WG zusammengelegt) und gemeinsame Orte vieler Spieler (Spawn, Einkaufsstraße …).
+ * Pendelströme (/vorschau/<key>/pendel): Wege zwischen Orten der Oberwelt – Basen und benannte Orte von Gustafs Karte
+ * (lib/world/serverTour.ts), für Spieler ohne Marker der häufigste Ort aus den Minimaps (lib/world/worldTravel.ts), dazu
+ * gemeinsame Orte vieler Spieler, die keine Basis sind (Spawn …).
  *
  * Ein Weg: Ein Spieler ist an Ort A (höchstens RADIUS Blöcke entfernt), danach – ohne Lücke über MAX_GAP in seinen
  * Koordinaten – an Ort B. Lag dazwischen ein Punkt im Nether, ging der Weg durch den Nether. Gezählt je Ortspaar in beide
@@ -20,6 +23,10 @@ const MAX_GAP = 20 * 60;
 const HOT_MERGE = 300;
 /** Wege kürzer als das zählen nicht (Blöcke Luftlinie zwischen den Orten) */
 const MIN_DIST = 250;
+/** Marker der Servertour näher als das: ein Ort */
+const TOUR_MERGE = 60;
+/** gemeinsamer Ort so nah am Ursprung: Spawn */
+const SPAWN_R = 400;
 
 export interface CommuteNode {
   x: number;
@@ -28,6 +35,10 @@ export interface CommuteNode {
   owners: string[];
   /** gemeinsamer Ort: Spieler dort */
   players: number;
+  /** Name des Orts von Gustafs Karte (Tempel, Trading Hall …) */
+  note?: string;
+  /** Anzeige: Besitzer und Name, sonst Spawn / „bei …“ */
+  label?: string;
 }
 export interface CommuteEdge {
   a: number;
@@ -52,19 +63,50 @@ export function getCommutes(): Promise<Commutes | null> {
 async function compute(): Promise<Commutes | null> {
   const travel = await getWorldTravel();
   if (!travel) return null;
+  const state = await getState();
+  const nm = (id: string) => state.players[id]?.name ?? id;
   const nodes: CommuteNode[] = [];
-  // gemeinsame Orte: nahe zusammenlegen (Spawn besteht sonst aus vielen Feldern)
-  for (const h of travel.hotspots) {
-    const near = nodes.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < HOT_MERGE);
-    if (near) near.players = Math.max(near.players, h.players);
-    else nodes.push({ x: h.x, z: h.z, owners: [], players: h.players });
-  }
-  for (const p of travel.players) {
-    if (!p.base || p.base.hot) continue;
-    const near = nodes.find((n) => Math.hypot(n.x - p.base!.x, n.z - p.base!.z) < MERGE);
+  // 1. Basen und benannte Orte von Gustafs Karte (Servertour), nur sichere/vermutete Zuordnungen
+  for (const [, , x, z, who, sure, , note] of TOUR) {
+    if (who ? sure < 1 : !note) continue;
+    const near = nodes.find((n) => Math.hypot(n.x - x, n.z - z) < TOUR_MERGE);
     if (near) {
-      if (near.owners.length || !near.players) near.owners.push(p.id);
-    } else nodes.push({ x: p.base.x, z: p.base.z, owners: [p.id], players: 0 });
+      if (who && !near.owners.includes(who)) near.owners.push(who);
+      continue;
+    }
+    nodes.push({ x, z, owners: who ? [who] : [], players: 0, note: note?.replace(/\s*\(.*\)$/, "") });
+  }
+  // 2. Basen aus den Minimaps (häufigster Ort) für alle ohne Marker
+  const marked = new Set(nodes.flatMap((n) => n.owners));
+  for (const p of travel.players) {
+    if (!p.base || p.base.hot || marked.has(p.id)) continue;
+    const near = nodes.find((n) => Math.hypot(n.x - p.base!.x, n.z - p.base!.z) < MERGE);
+    if (near) near.owners.push(p.id);
+    else nodes.push({ x: p.base.x, z: p.base.z, owners: [p.id], players: 0 });
+  }
+  // 3. gemeinsame Orte vieler Spieler, die keine Basis sind (Spawn …), nahe zusammengelegt
+  const shared: CommuteNode[] = [];
+  for (const h of travel.hotspots) {
+    const base = nodes.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < MERGE);
+    if (base) {
+      base.players = Math.max(base.players, h.players);
+      continue;
+    }
+    const near = shared.find((n) => Math.hypot(n.x - h.x, n.z - h.z) < HOT_MERGE);
+    if (near) near.players = Math.max(near.players, h.players);
+    else shared.push({ x: h.x, z: h.z, owners: [], players: h.players });
+  }
+  nodes.push(...shared);
+  for (const n of nodes) {
+    const who = n.owners.map(nm);
+    if (who.length) n.label = (who.length > 2 ? `${who.slice(0, 2).join(", ")} +${who.length - 2}` : who.join(" & ")) + (n.note ? ` · ${n.note}` : "");
+    else if (n.note) n.label = n.note;
+    else if (Math.hypot(n.x, n.z) < SPAWN_R) n.label = "Spawn";
+    else {
+      // nächste Basis als Orientierung
+      const b = nodes.filter((m) => m.owners.length).sort((u, v) => Math.hypot(u.x - n.x, u.z - n.z) - Math.hypot(v.x - n.x, v.z - n.z))[0];
+      n.label = b && Math.hypot(b.x - n.x, b.z - n.z) < 600 ? `bei ${nm(b.owners[0])}` : `Ort ${n.x} / ${n.z}`;
+    }
   }
   const at = (x: number, z: number) => {
     let best = -1, bd = RADIUS;

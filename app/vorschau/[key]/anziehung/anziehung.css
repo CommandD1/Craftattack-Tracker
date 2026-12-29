@@ -15,3 +15,6 @@
 .az-list ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px }
 .az-list li span { float: right; font-variant-numeric: tabular-nums; opacity: 0.8 }
 .az-none { margin: 0; opacity: 0.6 }
+.az-pairs { columns: 3 220px; gap: 24px; margin: 14px 0 0; padding-left: 1.6em; font-size: 0.85rem }
+.az-pairs li { break-inside: avoid; margin-bottom: 3px }
+.az-pairs__x { font-variant-numeric: tabular-nums; opacity: 0.75 }

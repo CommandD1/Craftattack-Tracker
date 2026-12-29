@@ -8,6 +8,8 @@ import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { Explain } from "@/components/Explain";
 import { loadTracker } from "@/lib/core/data";
 import { previewGate } from "@/lib/preview/preview";
+import { scopeOf } from "@/lib/players/craftScope";
+import { ScopeToggle } from "@/app/spieler/[id]/ScopeToggle";
 import { getLayers, LAYERS, LAYER_INFO, type LayerPair } from "@/lib/preview/layers";
 import { playerHref } from "@/lib/ui/playerHref";
 import "./schichten.css";
@@ -67,8 +69,11 @@ function CorrMatrix({ corr }: { corr: number[] }) {
 
 async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
   const root = await previewGate(props.params);
-  const [sp, { state }, data] = await Promise.all([props.searchParams, loadTracker(), getLayers()]);
-  const base = `${root}/schichten`;
+  const sp = await props.searchParams;
+  const scope = scopeOf(sp.wo);
+  const [{ state }, data] = await Promise.all([loadTracker(), getLayers(scope)]);
+  const path = `${root}/schichten`;
+  const base = scope === "alles" ? `${path}?wo=alles` : path;
   const name = (p: string) => state.players[p]?.name ?? p;
   const known = data.pairs.filter((p) => state.players[p.a] && state.players[p.b]);
   const seen = (p: LayerPair) => (data.seen[p.a] ?? 0) >= SEEN_MIN && (data.seen[p.b] ?? 0) >= SEEN_MIN;
@@ -91,6 +96,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
       <Section tone="paper" title="Ein Spieler">
         <div className="sc-bar">
           <PlayerPickNav players={pick} value={me ?? null} base={base} />
+          <ScopeToggle path={path} scope={scope} keep={{ spieler: typeof sp.spieler === "string" ? sp.spieler : undefined }} />
         </div>
         {me && (
           <div className="sc-wrap">
@@ -111,7 +117,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
                   return (
                     <tr key={other}>
                       <th scope="row">
-                        <Link href={`${base}?spieler=${encodeURIComponent(other)}`}>{name(other)}</Link>
+                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(other)}`}>{name(other)}</Link>
                       </th>
                       {LAYERS.map((k, i) => {
                         const gap = p.v[i] === 0 && (k !== "welt" || seen(p)) && p.r.some((r) => r >= 0.8);
@@ -151,7 +157,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/schichten">) {
                   <ol>
                     {rows.map((p) => (
                       <li key={`${p.a}|${p.b}`}>
-                        <Link href={`${base}?spieler=${encodeURIComponent(p.a)}`}>{name(p.a)}</Link> & <Link href={playerHref(p.b)}>{name(p.b)}</Link>
+                        <Link href={`${base}${base.includes("?") ? "&" : "?"}spieler=${encodeURIComponent(p.a)}`}>{name(p.a)}</Link> & <Link href={playerHref(p.b)}>{name(p.b)}</Link>
                         <span>
                           {fmt(p.v[i])} {LAYER_INFO[g.strong].unit}
                         </span>

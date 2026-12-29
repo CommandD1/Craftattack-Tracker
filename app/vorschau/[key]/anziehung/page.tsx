@@ -27,7 +27,7 @@ const MODE_INFO: Record<AttrMode, { label: string; head: string; hint: string }>
   weg: { label: "Abstoßen", head: "Geht danach", hint: "Zeile kommt online → Spalte (war da) geht binnen 30 Min." },
 };
 
-/** Reihenfolge nach Ähnlichkeit (Mittelwert-Verknüpfung auf log-Stärke „zusammen online“), damit Gruppen als Blöcke erscheinen */
+/** Reihenfolge nach Ähnlichkeit (Mittelwert-Verknüpfung), damit Gruppen als Blöcke erscheinen */
 function seriate(idx: number[], sim: (a: number, b: number) => number): number[] {
   let groups = idx.map((i) => [i]);
   while (groups.length > 1) {
@@ -57,13 +57,26 @@ async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
   if (!att) return <p>Keine Sitzungen.</p>;
   const P = att.players.length;
   const top = att.players.slice(0, TOP).map((_, i) => i);
-  const order = seriate(top, (a, b) => Math.log(lift(att.o.zusammen[a * P + b], att.e.zusammen[a * P + b])));
+  // Zellen in Stunden-Reihenfolge; Sortierungen je Art als Umordnung davon
   const cells = Object.fromEntries(
     ATTR_MODES.map((m) => [
       m,
-      order.flatMap((a) => order.map((b): AttrCellData => (a === b ? null : [att.o[m][a * P + b], Math.round(att.e[m][a * P + b] * 10) / 10, att.n[m][a * P + b]]))),
+      top.flatMap((a) => top.map((b): AttrCellData => (a === b ? null : [att.o[m][a * P + b], Math.round(att.e[m][a * P + b] * 10) / 10, att.n[m][a * P + b]]))),
     ]),
   ) as Record<AttrMode, AttrCellData[]>;
+  /** Stärke mit Deutlichkeit gewichtet (unsichere Paare zählen wenig), in beide Richtungen gemittelt; Abstoßen umgekehrt */
+  const w = (m: AttrMode, a: number, b: number) => {
+    const o = att.o[m][a * P + b], e = att.e[m][a * P + b];
+    return Math.log(lift(o, e)) * Math.min(1, sure(o, e) / 3) * (m === "weg" ? -1 : 1);
+  };
+  const orders = Object.fromEntries(
+    ATTR_MODES.map((m) => {
+      const sim = (a: number, b: number) => (w(m, a, b) + w(m, b, a)) / 2;
+      const strength = top.map((a) => top.reduce((s, b) => (a === b ? s : s + Math.max(0, w(m, a, b)) + Math.max(0, w(m, b, a))), 0));
+      return [m, { naehe: seriate(top, sim), staerke: top.map((_, i) => i).sort((x, y) => strength[y] - strength[x]) }];
+    }),
+  ) as Record<AttrMode, Record<"naehe" | "staerke", number[]>>;
+  const order = top;
   const ids = order.map((i) => att.players[i]);
 
   const pick = att.players.map((id) => ({ id, name: name(id), uuid: state.players[id]?.uuid ?? undefined, alias: state.players[id]?.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -104,9 +117,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
           Vergleich: dieselben Spieler an denselben Wochentagen und Uhrzeiten eine bis drei Wochen früher oder später. Wer
           ohnehin jeden Abend um 20 Uhr kommt, zieht deshalb niemanden „mit“, nur weil andere auch um 20 Uhr kommen. ×2 heißt
           doppelt so oft wie erwartet. Blasse Felder: zu wenige Fälle. Nur Spieler mit mindestens 20 Stunden; die {TOP} mit den
-          meisten Stunden, nach Nähe sortiert.
+          meisten Stunden. „Gruppen“ sortiert ähnliche Spieler nebeneinander, „Stärke“ die mit den deutlichsten Bindungen nach oben.
         </Explain>
-        <AttrMatrix ids={ids} names={ids.map(name)} cells={cells} info={MODE_INFO} />
+        <AttrMatrix ids={ids} names={ids.map(name)} cells={cells} orders={orders} info={MODE_INFO} />
       </Section>
       <Section tone="paper" title="Ein Spieler">
         <div className="az-bar">

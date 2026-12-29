@@ -15,13 +15,17 @@ import { createSwrCache } from "../core/swrCache";
  * (dieselbe Dimension, höchstens MEET_BLOCKS auseinander, Koordinaten aus den Minimaps wie /unterwegs). Beides gibt es nur,
  * solange jemand mit Anzeige im Bild live war; Linien ohne Band heißen deshalb nicht sicher „allein“.
  *
- * Raster 5 Minuten. Anordnung je Feld: Gruppen zusammenhängend, nach der mittleren Höhe ihrer Mitglieder im Feld davor,
- * damit Linien möglichst gerade laufen; zwischen Gruppen eine Lücke.
+ * Raster 5 Minuten. Jeder Spieler hat eine feste Heimat-Spur (häufige Partner nebeneinander); je Feld rücken Gruppen
+ * um ihre mittlere Heimat zusammen. Wer an dem Tag nie in einer Gruppe war, bekommt keine Linie.
  */
 const SLOT_MIN = 5;
 export const SLOTS = 1440 / SLOT_MIN;
 /** Koordinatenpunkt gilt so lange um seinen Zeitpunkt (Sekunden) */
 const POS_TOL = 150;
+/** mindestens so viele Felder (je 5 Min.) in einer Gruppe, sonst keine Linie */
+const MIN_TOGETHER = 3;
+/** Abstand zwischen Gruppen (Spuren) */
+const GAP = 0.6;
 
 export interface StoryGroup {
   /** Feld, Höhe oben und unten (Spuren), Art: 1 Voicechat, 2 Welt, 3 beides */
@@ -36,8 +40,12 @@ export interface Storyline {
   /** Höhe (Spur) je Spieler und Feld, -1 = nicht online */
   y: number[][];
   groups: StoryGroup[];
+  /** Gruppen-Art je Spieler und Feld als Ziffernfolge (0 allein) */
+  kind: string[];
   /** Spuren insgesamt */
   lanes: number;
+  /** online, aber nie in einer Gruppe (ohne Linie) */
+  alone: number;
 }
 
 const swr = createSwrCache("preview/storyline", { maxEntries: 6, idleMs: 30 * 60_000 });
@@ -89,13 +97,11 @@ async function compute(day: string): Promise<Storyline | null> {
     }
   }
 
-  const y: number[][] = ids.map(() => new Array<number>(SLOTS).fill(-1));
-  const groups: StoryGroup[] = [];
-  let prevY = new Float64Array(P).fill(NaN);
-  let lanes = 0;
+  // Gruppen je Feld (Union-Find), Art je Wurzel
+  const unitsAt: { m: number[]; kind: number }[][] = [];
+  const aff = ids.map(() => new Float64Array(P));
   for (let k = 0; k < SLOTS; k++) {
     const here = ids.map((_, i) => i).filter((i) => online.get(ids[i])![k]);
-    // Gruppen per Union-Find; Art je Wurzel
     const parent = new Int32Array(P).map((_, i) => i);
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
     const kind = new Int32Array(P);
@@ -116,47 +122,80 @@ async function compute(day: string): Promise<Storyline | null> {
       }
     const byRoot = new Map<number, number[]>();
     for (const i of here) (byRoot.get(find(i)) ?? byRoot.set(find(i), []).get(find(i))!).push(i);
-    const key = (i: number) => (Number.isNaN(prevY[i]) ? 1e9 + i : prevY[i]);
-    const list = [...byRoot.entries()].map(([r, m]) => {
-      m.sort((a, b) => key(a) - key(b));
-      const known = m.filter((i) => !Number.isNaN(prevY[i]));
-      return { r, m, at: known.length ? known.reduce((s, i) => s + prevY[i], 0) / known.length : 1e9 + m[0] };
-    });
-    list.sort((a, b) => a.at - b.at);
-    const next = new Float64Array(P).fill(NaN);
-    // erst die Gruppen mit bekannten Mitgliedern auf ihre bisherige Höhe, dann neue in die oberste freie Lücke
-    const taken: [number, number][] = [];
-    const place = (g: (typeof list)[number], top: number) => {
-      g.m.forEach((i, n) => {
-        y[i][k] = top + n;
-        next[i] = top + n;
-      });
-      taken.push([top, top + g.m.length - 1]);
-      if (g.m.length > 1) groups.push({ s: k, y0: top, y1: top + g.m.length - 1, k: kind[g.r] });
-    };
-    let lane = 0;
-    for (const g of list.filter((g) => g.at < 1e9)) {
-      const top = Math.max(taken.length ? lane + (g.m.length > 1 || taken.at(-1)![1] > taken.at(-1)![0] ? 0.6 : 0) : 0, Math.round(g.at - (g.m.length - 1) / 2));
-      place(g, top);
-      lane = top + g.m.length;
-    }
-    const free = (top: number, n: number) => taken.every(([a, b]) => top + n - 1 + 1 <= a || top >= b + 1 + (n > 1 || b > a ? 0.6 : 0));
-    for (const g of list.filter((g) => g.at >= 1e9)) {
-      let top = 0;
-      while (!free(top, g.m.length)) top++;
-      place(g, top);
-      lane = Math.max(lane, top + g.m.length);
-    }
-    lane = Math.max(lane, ...taken.map(([, b]) => b + 1));
-    lanes = Math.max(lanes, lane);
-    prevY = next;
+    const units = [...byRoot.entries()].map(([r, m]) => ({ m, kind: m.length > 1 ? kind[r] : 0 }));
+    for (const u of units) for (const a of u.m) for (const b of u.m) if (a !== b) aff[a][b]++;
+    unitsAt.push(units);
   }
-  const order = ids.map((_, i) => i).sort((a, b) => state.players[ids[a]]!.name.localeCompare(state.players[ids[b]]!.name, "de"));
+
+  // Nur wer heute mindestens MIN_TOGETHER Felder in einer Gruppe war, bekommt eine Linie; der Rest zählt nur
+  const together = aff.map((r) => r.reduce((s, v) => Math.max(s, v), 0));
+  const keep = ids.map((_, i) => i).filter((i) => together[i] >= MIN_TOGETHER);
+  const kept = new Set(keep);
+  // Feste Heimat-Spur je Spieler: Kette nach gemeinsamer Zeit, damit häufige Partner nebeneinander liegen
+  const home = new Float64Array(P).fill(NaN);
+  const left = new Set(keep);
+  let rank = 0;
+  while (left.size) {
+    let cur = [...left].reduce((a, b) => (together[b] > together[a] ? b : a));
+    for (;;) {
+      left.delete(cur);
+      home[cur] = rank++;
+      let best = -1;
+      for (const j of left) if (aff[cur][j] > 0 && (best < 0 || aff[cur][j] > aff[cur][best])) best = j;
+      if (best < 0) break;
+      cur = best;
+    }
+  }
+
+  // Je Feld: Einheiten (Gruppe oder einzeln) an ihre mittlere Heimat, Überlappungen mit möglichst wenig Verschiebung
+  // auflösen (Pool-Adjacent-Violators). Ohne Drift, weil jedes Feld wieder von den festen Heimat-Spuren ausgeht.
+  const y: number[][] = ids.map(() => new Array<number>(SLOTS).fill(-1));
+  const gk: number[][] = ids.map(() => new Array<number>(SLOTS).fill(0));
+  const groups: StoryGroup[] = [];
+  let lanes = 0;
+  for (let k = 0; k < SLOTS; k++) {
+    const units = unitsAt[k]
+      .map((u) => ({ m: u.m.filter((i) => kept.has(i)).sort((a, b) => home[a] - home[b]), kind: u.kind }))
+      .filter((u) => u.m.length)
+      .map((u) => ({ ...u, t: u.m.reduce((s, i) => s + home[i], 0) / u.m.length - (u.m.length - 1) / 2 }))
+      .sort((a, b) => a.t - b.t);
+    // Versatz c: Platz, den die Einheiten davor brauchen
+    let c = 0;
+    const off: number[] = [];
+    units.forEach((u, n) => {
+      if (n) c += (units[n - 1].m.length > 1 || u.m.length > 1 ? GAP : 0);
+      off.push(c);
+      c += u.m.length;
+    });
+    const blocks: { v: number; w: number; n: number }[] = [];
+    units.forEach((u, n) => {
+      blocks.push({ v: u.t - off[n], w: u.m.length, n: 1 });
+      while (blocks.length > 1 && blocks.at(-2)!.v > blocks.at(-1)!.v) {
+        const b2 = blocks.pop()!, b1 = blocks.pop()!;
+        blocks.push({ v: (b1.v * b1.w + b2.v * b2.w) / (b1.w + b2.w), w: b1.w + b2.w, n: b1.n + b2.n });
+      }
+    });
+    let n = 0;
+    for (const b of blocks)
+      for (let j = 0; j < b.n; j++, n++) {
+        const u = units[n];
+        const top = Math.max(0, b.v) + off[n];
+        u.m.forEach((i, q) => {
+          y[i][k] = top + q;
+          gk[i][k] = u.kind;
+        });
+        if (u.m.length > 1) groups.push({ s: k, y0: top, y1: top + u.m.length - 1, k: u.kind });
+        lanes = Math.max(lanes, top + u.m.length);
+      }
+  }
+  const order = keep.sort((a, b) => home[a] - home[b]);
   return {
     day,
     players: order.map((i) => ({ id: ids[i], name: state.players[ids[i]]!.name })),
     y: order.map((i) => y[i].map((v) => Math.round(v * 10) / 10)),
+    kind: order.map((i) => gk[i].join("")),
     groups,
-    lanes,
+    lanes: Math.ceil(lanes),
+    alone: P - keep.length,
   };
 }

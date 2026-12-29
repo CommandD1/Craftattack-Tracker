@@ -8,9 +8,11 @@
 .sl__band--1 { fill: var(--amethyst); fill-opacity: 0.35 }
 .sl__band--2 { fill: var(--grass); fill-opacity: 0.4 }
 .sl__band--3 { fill: var(--diamond); fill-opacity: 0.45 }
-.sl__line { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 2; stroke-linecap: round; cursor: pointer }
-.sl__line.is-on { stroke-opacity: 1; stroke-width: 3.5 }
-.sl__line.is-off { stroke-opacity: 0.15 }
+.sl__line { fill: none; stroke: var(--ink); stroke-opacity: 0.22; stroke-width: 1; stroke-dasharray: 2 3; stroke-linecap: round; cursor: pointer }
+.sl__line--grp { stroke-opacity: 0.8; stroke-width: 2.4; stroke-dasharray: none }
+.sl__line.is-on { stroke-opacity: 0.9; stroke-width: 2; stroke: var(--redstone, #c0392b) }
+.sl__line--grp.is-on { stroke-opacity: 1; stroke-width: 4 }
+.sl__line.is-off { stroke-opacity: 0.08 }
 .sl__name { font-size: 9px; fill: currentColor; opacity: 0.75; pointer-events: auto; cursor: pointer }
 .sl__name.is-on { opacity: 1; font-weight: 700; font-size: 11px }
 .sl__name.is-off { opacity: 0.2 }
@@ -20,3 +22,4 @@
 .sl-k--1 { background: color-mix(in srgb, var(--amethyst) 50%, transparent) }
 .sl-k--2 { background: color-mix(in srgb, var(--grass) 55%, transparent) }
 .sl-k--3 { background: color-mix(in srgb, var(--diamond) 60%, transparent) }
+.sl-k--0 { height: 0; border-top: 1px dashed currentColor; opacity: 0.5 }

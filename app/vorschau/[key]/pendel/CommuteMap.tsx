@@ -8,6 +8,7 @@ interface Node {
   z: number;
   owners: string[];
   players: number;
+  label?: string;
 }
 interface Edge {
   a: number;
@@ -49,7 +50,7 @@ export function CommuteMap({ nodes, edges, names, tiles, tileBase, v, pick }: { 
   const H = Math.round((z1 - z0) * s);
   const X = (x: number) => (x - x0) * s, Z = (z: number) => (z - z0) * s;
   const max = Math.max(1, ...shown.map((e) => e.trips));
-  const label = (n: Node) => (n.owners.length ? n.owners.slice(0, 2).map((p) => names[p] ?? p).join(" & ") + (n.owners.length > 2 ? ` +${n.owners.length - 2}` : "") : Math.hypot(n.x, n.z) < 400 ? "Spawn" : `Treffpunkt ${n.x} / ${n.z}`);
+  const label = (n: Node) => n.label ?? `${n.x} / ${n.z}`;
   const h = hover !== null ? shown[hover] : null;
   const load = new Map<number, number>();
   for (const e of shown) for (const n of [e.a, e.b]) load.set(n, (load.get(n) ?? 0) + e.trips);

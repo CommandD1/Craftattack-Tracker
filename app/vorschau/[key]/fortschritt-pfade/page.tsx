@@ -15,13 +15,23 @@ import "./pfade.css";
 
 export const metadata: Metadata = { title: "Fortschritts-Pfade" };
 
-const W = 1400;
-const L = 120;
-const R = 20;
-const TOP = 30;
-const ROW = 22;
-/** Mindestabstand der Beschriftungen in einer Zeile (Bildpunkte) */
-const GAP = 110;
+/** Spalten der Zeitleiste: Tage seit Beginn (ab 1), letzte offen */
+const BUCKETS: { from: number; to: number; label: string }[] = [
+  { from: 1, to: 1, label: "Tag 1" },
+  { from: 2, to: 2, label: "Tag 2" },
+  { from: 3, to: 3, label: "Tag 3" },
+  { from: 4, to: 7, label: "Tag 4–7" },
+  { from: 8, to: 14, label: "Woche 2" },
+  { from: 15, to: 30, label: "Tag 15–30" },
+  { from: 31, to: 60, label: "Tag 31–60" },
+  { from: 61, to: Infinity, label: "danach" },
+];
+const bucketOf = (day0: number) => {
+  const d = Math.floor(day0) + 1;
+  return Math.max(0, BUCKETS.findIndex((b) => d >= b.from && d <= b.to));
+};
+/** So viele feste Reihenfolgen in der Liste */
+const RULES = 14;
 
 const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 0 });
 
@@ -35,29 +45,18 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
   const mine = me ? data.times[me] : null;
   const dayOf = (ms: number) => (ms - data.start) / 86_400_000;
 
-  // x: Wurzel-Skala der Tage (der Anfang ist dicht)
-  const maxDay = Math.max(1, ...data.nodes.map((n) => n.q3));
-  const x = (d: number) => L + Math.sqrt(Math.max(0, Math.min(d, maxDay)) / maxDay) * (W - L - R);
-  // y: je Kategorie Zeilen, damit sich Beschriftungen nicht überdecken
-  const pos = new Map<string, { x: number; y: number }>();
-  let yAt = TOP;
-  const lanes: { label: string; y0: number; y1: number }[] = [];
-  for (const c of ADV_CATEGORIES) {
-    const list = data.nodes.filter((n) => n.cat === c.key).sort((a, b) => a.med - b.med);
-    if (!list.length) continue;
-    const rows: number[] = [];
-    for (const n of list) {
-      const nx = x(n.med);
-      let r = rows.findIndex((end) => nx - end >= GAP);
-      if (r < 0) r = rows.push(-Infinity) - 1;
-      rows[r] = nx;
-      pos.set(n.id, { x: nx, y: yAt + r * ROW + ROW / 2 });
+  // je Kategorie und Spalte die Fortschritte: ohne Spieler nach Median, mit Spieler nach seinem Zeitpunkt (offene am Median)
+  const rows = ADV_CATEGORIES.map((c) => {
+    const cells = BUCKETS.map(() => [] as { n: PathNode; at: number }[]);
+    for (const n of data.nodes.filter((n) => n.cat === c.key)) {
+      const at = mine?.[n.id] !== undefined ? dayOf(mine[n.id]) : n.med;
+      cells[bucketOf(at)].push({ n, at });
     }
-    lanes.push({ label: c.label, y0: yAt, y1: yAt + rows.length * ROW });
-    yAt += rows.length * ROW + 14;
-  }
-  const H = yAt + 24;
-  const ticks = [0, 1, 3, 7, 14, 30, 60, 90].filter((d) => d <= maxDay);
+    for (const l of cells) l.sort((u, v) => u.at - v.at);
+    return { ...c, cells };
+  }).filter((r) => r.cells.some((l) => l.length));
+  const before = new Map<string, string[]>();
+  for (const e of data.edges) before.set(e.b, [...(before.get(e.b) ?? []), e.a]);
 
   // Abkürzungen des gewählten Spielers: Y vor X entgegen der Regel
   const shortcuts = mine ? data.edges.filter((e) => mine[e.a] !== undefined && mine[e.b] !== undefined && mine[e.b] < mine[e.a]) : [];
@@ -78,79 +77,86 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
           <PlayerPickNav players={pick} value={me} base={base} />
         </div>
         <div className="fp-wrap">
-          <svg className="fp" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Fortschritte nach typischem Zeitpunkt mit Reihenfolge-Pfeilen">
-            <defs>
-              <marker id="fp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M0,0 L10,5 L0,10 z" className="fp__head" />
-              </marker>
-              <marker id="fp-arrow-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M0,0 L10,5 L0,10 z" className="fp__head is-x" />
-              </marker>
-            </defs>
-            {ticks.map((d) => (
-              <g key={d}>
-                <line x1={x(d)} x2={x(d)} y1={TOP - 6} y2={H - 20} className="fp__grid" />
-                <text x={x(d)} y={H - 6} textAnchor="middle" className="fp__tick">
-                  {d === 0 ? "Start" : `Tag ${d}`}
-                </text>
-              </g>
-            ))}
-            {lanes.map((l) => (
-              <g key={l.label}>
-                <rect x={0} y={l.y0 - 4} width={W} height={l.y1 - l.y0 + 8} className="fp__lane" />
-                <text x={8} y={l.y0 + 14} className="fp__lanelab">
-                  {l.label}
-                </text>
-              </g>
-            ))}
-            {data.edges.map((e) => {
-              const a = pos.get(e.a), b = pos.get(e.b);
-              if (!a || !b) return null;
-              const x2 = b.x - 6;
-              return (
-                <path key={`${e.a}|${e.b}`} d={`M${a.x + 6},${a.y} C${(a.x + x2) / 2},${a.y} ${(a.x + x2) / 2},${b.y} ${x2},${b.y}`} className="fp__edge" markerEnd="url(#fp-arrow)">
-                  <title>{`${byId.get(e.a)?.title} vor ${byId.get(e.b)?.title}: ${fmt(e.share * 100)} % von ${e.n}`}</title>
-                </path>
-              );
-            })}
-            {shortcuts.map((e) => {
-              const a = pos.get(e.b), b = pos.get(e.a);
-              if (!a || !b) return null;
-              return <path key={`x${e.a}|${e.b}`} d={`M${a.x},${a.y} Q${(a.x + b.x) / 2},${Math.min(a.y, b.y) - 30} ${b.x},${b.y}`} className="fp__edge is-x" markerEnd="url(#fp-arrow-x)" />;
-            })}
-            {data.nodes.map((n) => {
-              const p = pos.get(n.id)!;
-              const e = early(n);
-              return (
-                <a key={n.id} href={advHref(n.id, me)} className={`fp__node${mine ? (e ? ` is-${e === "früh" ? "early" : e === "spät" ? "late" : "got"}` : " is-open") : ""}`}>
-                  <line x1={x(n.q1)} x2={x(n.q3)} y1={p.y} y2={p.y} className="fp__iqr" />
-                  <circle cx={p.x} cy={p.y} r={5} />
-                  <text x={p.x + 8} y={p.y + 4}>
-                    {n.title}
-                  </text>
-                  <title>{`${n.title}: Median Tag ${fmt(n.med)} (Hälfte zwischen Tag ${fmt(n.q1)} und ${fmt(n.q3)}), ${n.n} Spieler${mine?.[n.id] !== undefined ? ` · ${name(me!)}: Tag ${fmt(dayOf(mine[n.id]))}` : ""}`}</title>
-                </a>
-              );
-            })}
-          </svg>
+          <table className="fp-tl">
+            <thead>
+              <tr>
+                <th />
+                {BUCKETS.map((b) => (
+                  <th key={b.label} scope="col">
+                    {b.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <th scope="row">{r.label}</th>
+                  {r.cells.map((l, k) => (
+                    <td key={k}>
+                      {l.map(({ n }) => {
+                        const e = early(n);
+                        const pre = (before.get(n.id) ?? []).map((id) => byId.get(id)?.title).filter(Boolean);
+                        return (
+                          <Link
+                            key={n.id}
+                            href={advHref(n.id, me)}
+                            className={`fp-ic${mine ? (e ? ` is-${e === "früh" ? "early" : e === "spät" ? "late" : "got"}` : " is-open") : ""}`}
+                            title={`${n.title}: meist Tag ${fmt(n.med + 1)} (Hälfte zwischen Tag ${fmt(n.q1 + 1)} und ${fmt(n.q3 + 1)}), ${n.n} Spieler${
+                              mine?.[n.id] !== undefined ? ` · ${name(me!)}: Tag ${fmt(dayOf(mine[n.id]) + 1)}` : mine ? ` · ${name(me!)}: noch nicht` : ""
+                            }${pre.length ? ` · meist erst nach: ${pre.join(", ")}` : ""}`}
+                          >
+                            <AdvIcon index={n.icon} size={32} />
+                          </Link>
+                        );
+                      })}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
         <ul className="fp-legend" aria-label="Legende">
-          <li><i className="fp-k fp-k--edge" /> meist vorher (≥ 85 %)</li>
-          <li><i className="fp-k fp-k--iqr" /> mittlere Hälfte der Spieler</li>
-          {me && (
+          {me ? (
             <>
               <li><i className="fp-k fp-k--early" /> früher als die meisten</li>
+              <li><i className="fp-k fp-k--got" /> üblich</li>
               <li><i className="fp-k fp-k--late" /> später</li>
-              <li><i className="fp-k fp-k--x" /> Abkürzung</li>
+              <li><i className="fp-k fp-k--open" /> noch nicht (am üblichen Tag)</li>
             </>
+          ) : (
+            <li>Spalte = Tag, an dem die Hälfte der Spieler ihn hatte</li>
           )}
         </ul>
         <Explain>
-          Nur Fortschritte mit Zeitpunkt (Feed oder im Ingame-Chat gelesen), die mindestens 10 Spieler haben. Pfeile nur, wo das Spiel die
-          Reihenfolge nicht vorgibt, kein Umweg über einen dritten Fortschritt dasselbe sagt und die Reihenfolge fester ist, als die üblichen
-          Zeitpunkte erwarten lassen. Zeitachse gestaucht: der Anfang ist dicht.
+          Nur Fortschritte mit Zeitpunkt (Feed oder im Ingame-Chat gelesen), die mindestens 10 Spieler haben. Mit Spieler stehen seine
+          Fortschritte an seinem Tag. Feste Reihenfolge nur, wo das Spiel sie nicht vorgibt und sie fester ist, als die üblichen Zeitpunkte
+          erwarten lassen.
         </Explain>
       </Section>
+      {data.edges.length > 0 && (
+        <Section tone="paper" title="Feste Reihenfolgen">
+          <ul className="fp-rules">
+            {[...data.edges]
+              .sort((x, y) => y.lift - x.lift)
+              .slice(0, RULES)
+              .map((e) => {
+                const a = byId.get(e.a), b = byId.get(e.b);
+                if (!a || !b) return null;
+                const broke = mine && mine[e.a] !== undefined && mine[e.b] !== undefined && mine[e.b] < mine[e.a];
+                return (
+                  <li key={`${e.a}|${e.b}`} className={broke ? "is-x" : undefined} title={`${fmt(e.share * 100)} % von ${e.n} Spielern`}>
+                    <Link href={advHref(a.id, me)}><AdvIcon index={a.icon} size={28} /></Link>
+                    <span aria-label="vor">→</span>
+                    <Link href={advHref(b.id, me)}><AdvIcon index={b.icon} size={28} /></Link>
+                    <span className="fp-rules__t">{a.title} vor {b.title}</span>
+                  </li>
+                );
+              })}
+          </ul>
+        </Section>
+      )}
       {me && (
         <Section tone="paper" title={`Abkürzungen von ${name(me)}`}>
           {shortcuts.length ? (

@@ -1,5 +1,5 @@
 import "server-only";
-import { getNetwork } from "../community/connections";
+import { getNetworkSummary, type NetworkScope } from "../community/networkSummary";
 import { getWorldTravel } from "../world/worldTravel";
 import { createSwrCache } from "../core/swrCache";
 
@@ -9,7 +9,8 @@ import { createSwrCache } from "../core/swrCache";
  *
  * Werte je Paar in der eigenen Einheit (Stunden, Anzahl, Tage). Vergleichbar macht sie der Rang: Anteil der Paare mit
  * Verbindung dieser Art, die schwächer sind (0 = keine Verbindung dieser Art, 1 = stärkstes Paar). Treffen in der Welt
- * aus den Minimap-Koordinaten (lib/world/worldTravel.ts), alles andere aus dem Staffel-Netz von /verbindungen.
+ * aus den Minimap-Koordinaten (lib/world/worldTravel.ts), alles andere aus dem Staffel-Netz von /verbindungen, wahlweise nur
+ * während CraftAttack oder alles.
  * Treffen und Voicechat sieht man nur, solange jemand mit Koordinaten bzw. Voicechat-Anzeige live war.
  */
 export const LAYERS = ["welt", "voice", "costream", "shared", "raid", "msgs", "title", "clan"] as const;
@@ -43,14 +44,15 @@ export interface Layers {
   seen: Record<string, number>;
 }
 
-const swr = createSwrCache("preview/layers", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const swr = createSwrCache("preview/layers", { maxEntries: 2, idleMs: 2 * 3600_000 });
 
-export function getLayers(): Promise<Layers> {
-  return swr("all", 30 * 60_000, compute);
+/** `ca`: nur, was geschah, während mindestens einer der beiden auf CraftAttack war; `alles`: alle Twitch-Daten (wie /verbindungen) */
+export function getLayers(scope: NetworkScope): Promise<Layers> {
+  return swr(scope, 30 * 60_000, () => compute(scope));
 }
 
-async function compute(): Promise<Layers> {
-  const [net, travel] = await Promise.all([getNetwork(null), getWorldTravel()]);
+async function compute(scope: NetworkScope): Promise<Layers> {
+  const [net, travel] = await Promise.all([getNetworkSummary(scope), getWorldTravel()]);
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const map = new Map<string, LayerPair>();
   const get = (a: string, b: string) => {

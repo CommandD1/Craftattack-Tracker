@@ -33,7 +33,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/pendel">) {
         <CommuteMap nodes={data.nodes} edges={data.edges} names={names} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} pick={pick} />
         <Explain>
           {total.toLocaleString("de-DE")} Wege, davon {nether.toLocaleString("de-DE")} durch den Nether. Ein Weg = an einem Ort (höchstens 96 Blöcke
-          entfernt), danach am anderen, ohne Lücke über 20 Min. in den Koordinaten. Orte: Basen (nahe Basen zusammengelegt) und Plätze, an denen
+          entfernt), danach am anderen, ohne Lücke über 20 Min. in den Koordinaten. Orte: Basen und benannte Orte von Gustafs Karte aus der Servertour, für Spieler ohne Marker ihr häufigster Ort, dazu Plätze, an denen
           viele Spieler waren. Ohne Spielerwahl nur die 60 häufigsten Wege. Nur, solange jemand mit Koordinatenanzeige live war.
         </Explain>
       </Section>
