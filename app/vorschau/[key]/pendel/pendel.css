@@ -27,3 +27,10 @@
 .pd-k--stop { width: 10px; height: 10px; background: #c9a3ff }
 .pd-list { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: 0.9rem }
 .pd-list li span { margin-left: 8px; opacity: 0.8; display: inline-flex; gap: 3px; align-items: center }
+.pd-seg, .pd-arc { vector-effect: non-scaling-stroke }
+.pd-map { cursor: grab; user-select: none }
+.pd-map:active { cursor: grabbing }
+.pd-map.is-zoomed { touch-action: none }
+.pd-zoom { display: flex; gap: 6px; align-items: center }
+.pd-zoom .btn { min-width: 2.2em }
+.pd-zoom__k { font-size: 0.8rem; opacity: 0.7; margin-left: 4px }

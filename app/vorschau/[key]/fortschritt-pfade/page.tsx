@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/PageHead";
@@ -35,6 +35,7 @@ function RangeRow({
   tag,
   title,
   lead,
+  anchor,
 }: {
   n: PathNode;
   pct: (d: number) => number;
@@ -44,9 +45,11 @@ function RangeRow({
   tag?: string;
   title: string;
   lead?: string;
+  /** id der Zeile (Sprungziel nach der Auswahl) */
+  anchor?: string;
 }) {
   return (
-    <li className={`fr${tone ? ` is-${tone}` : ""}`} title={title}>
+    <li className={`fr${tone ? ` is-${tone}` : ""}`} title={title} id={anchor}>
       {lead !== undefined && <span className="fr__lead">{lead}</span>}
       <Link href={href} className="fr__name" scroll={false}>
         <AdvIcon index={n.icon} size={22} />
@@ -138,6 +141,56 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
   const early = chron.filter((n) => dev(n) === "early").length, late = chron.filter((n) => dev(n) === "late").length;
   const open = mine ? data.nodes.filter((n) => mine[n.id] === undefined && n.med < dayOf(Math.max(...Object.values(mine)))).sort((a, b) => a.med - b.med) : [];
 
+  const anchorOf = (id: string) => `f-${advSlug(id)}`;
+  const pickHref = (o: { spieler?: string | null; f?: string | null }) => (o.f ? `${qs(o)}#f-${encodeURIComponent(o.f)}` : qs(o));
+  // Davor/danach direkt unter der angeklickten Zeile, nicht oben auf der Seite
+  const panel = sel ? (
+    <div className="fp-panel">
+      <div className="fp-sel">
+        <AdvIcon index={sel.icon} size={48} />
+        <p>
+          <b>{sel.title}</b> · Meist Tag {fmt(sel.med + 1)} · die Hälfte zwischen Tag {fmt(sel.q1 + 1)} und {fmt(sel.q3 + 1)} · {sel.n} Spieler ·{" "}
+          <Link href={advHref(sel.id, me)}>Seite</Link>
+        </p>
+        <Link href={pickHref({ spieler: me })} className="fp-close" scroll={false} aria-label="Schließen" title="Schließen">
+          ×
+        </Link>
+      </div>
+      <div className="fp-sides">
+        {[
+          { title: "Meist davor", list: before, tone: "before" },
+          { title: "Meist danach", list: after, tone: "after" },
+        ].map((g) => (
+          <div key={g.tone}>
+            <h3>{g.title}</h3>
+            {g.list.length ? (
+              <ul className="fr-list">
+                {g.list.map((o) => {
+                  const sd = side.get(o.id)!;
+                  const share = g.tone === "before" ? sd.share : 1 - sd.share;
+                  return (
+                    <RangeRow
+                      key={o.id}
+                      n={o}
+                      pct={pct}
+                      href={pickHref({ spieler: me, f: advSlug(o.id) })}
+                      tone={g.tone}
+                      tag={`${fmt(share * 100)} %`}
+                      title={`${o.title}: bei ${fmt(share * 100)} % von ${sd.n} Spielern ${g.tone === "before" ? "vor" : "nach"} ${sel.title}`}
+                    />
+                  );
+                })}
+              </ul>
+            ) : (
+              <p>Nichts mit fester Reihenfolge.</p>
+            )}
+            {treeCount[g.tone as "before" | "after"] > 0 && <p className="fp-note">+ {treeCount[g.tone as "before" | "after"]} vom Spiel vorgegeben</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <>
       <PageHead eyebrow="Vorschau" title="Fortschritts-Pfade" tone="gold">
@@ -166,50 +219,6 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
         </ul>
       </Section>
 
-      {sel && (
-        <Section tone="paper" title={sel.title}>
-          <div className="fp-sel">
-            <AdvIcon index={sel.icon} size={48} />
-            <p>
-              Meist Tag {fmt(sel.med + 1)} · die Hälfte zwischen Tag {fmt(sel.q1 + 1)} und {fmt(sel.q3 + 1)} · {sel.n} Spieler ·{" "}
-              <Link href={advHref(sel.id, me)}>Seite</Link>
-            </p>
-          </div>
-          <div className="fp-sides">
-            {[
-              { title: "Meist davor", list: before, tone: "before" },
-              { title: "Meist danach", list: after, tone: "after" },
-            ].map((g) => (
-              <div key={g.tone}>
-                <h3>{g.title}</h3>
-                {g.list.length ? (
-                  <ul className="fr-list">
-                    {g.list.map((o) => {
-                      const sd = side.get(o.id)!;
-                      const share = g.tone === "before" ? sd.share : 1 - sd.share;
-                      return (
-                        <RangeRow
-                          key={o.id}
-                          n={o}
-                          pct={pct}
-                          href={qs({ spieler: me, f: advSlug(o.id) })}
-                          tone={g.tone}
-                          tag={`${fmt(share * 100)} %`}
-                          title={`${o.title}: bei ${fmt(share * 100)} % von ${sd.n} Spielern ${g.tone === "before" ? "vor" : "nach"} ${sel.title}`}
-                        />
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p>Nichts mit fester Reihenfolge.</p>
-                )}
-                {treeCount[g.tone as "before" | "after"] > 0 && <p className="fp-note">+ {treeCount[g.tone as "before" | "after"]} vom Spiel vorgegeben</p>}
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
-
       {me ? (
         <Section tone="paper" title={`Chronik von ${name(me)}`}>
           <p className="fp-sum">
@@ -223,17 +232,20 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
               const tone = dev(n);
               const br = broken.get(n.id);
               return (
-                <RangeRow
-                  key={n.id}
-                  n={n}
-                  pct={pct}
-                  href={qs({ spieler: me, f: advSlug(n.id) })}
-                  tone={tone}
-                  dot={d}
-                  lead={when(mine![n.id])}
-                  tag={br ? `vor ${br.join(", ")}` : tone === "early" ? "früh" : tone === "late" ? "spät" : undefined}
-                  title={`${n.title}: ${name(me)} Tag ${fmt(d + 1)}, meist Tag ${fmt(n.med + 1)}${br ? ` · sonst meist erst nach ${br.join(", ")}` : ""}`}
-                />
+                <Fragment key={n.id}>
+                  <RangeRow
+                    n={n}
+                    pct={pct}
+                    anchor={anchorOf(n.id)}
+                    href={pickHref({ spieler: me, f: sel?.id === n.id ? null : advSlug(n.id) })}
+                    tone={tone}
+                    dot={d}
+                    lead={when(mine![n.id])}
+                    tag={br ? `vor ${br.join(", ")}` : tone === "early" ? "früh" : tone === "late" ? "spät" : undefined}
+                    title={`${n.title}: ${name(me)} Tag ${fmt(d + 1)}, meist Tag ${fmt(n.med + 1)}${br ? ` · sonst meist erst nach ${br.join(", ")}` : ""}`}
+                  />
+                  {sel?.id === n.id && <li className="fr-panel">{panel}</li>}
+                </Fragment>
               );
             })}
           </ol>
@@ -243,13 +255,18 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
               <ul className="fp-open">
                 {open.map((n) => (
                   <li key={n.id} title={`${n.title}: meist Tag ${fmt(n.med + 1)}`}>
-                    <Link href={qs({ spieler: me, f: advSlug(n.id) })} scroll={false}>
+                    <Link href={pickHref({ spieler: me, f: advSlug(n.id) })} scroll={false}>
                       <AdvIcon index={n.icon} size={28} />
                     </Link>
                   </li>
                 ))}
               </ul>
             </>
+          )}
+          {sel && !chron.some((n) => n.id === sel.id) && (
+            <div id={anchorOf(sel.id)} className="fr-panel">
+              {panel}
+            </div>
           )}
         </Section>
       ) : (
@@ -266,14 +283,17 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
                     const sd = side.get(n.id);
                     const tone = sel?.id === n.id ? "sel" : sd && sd.share >= SIDE ? "before" : sd && sd.share <= 1 - SIDE ? "after" : sel ? "dim" : undefined;
                     return (
-                      <RangeRow
-                        key={n.id}
-                        n={n}
-                        pct={pct}
-                        href={qs({ f: sel?.id === n.id ? null : advSlug(n.id) })}
-                        tone={tone}
-                        title={`${n.title}: meist Tag ${fmt(n.med + 1)}, die Hälfte zwischen Tag ${fmt(n.q1 + 1)} und ${fmt(n.q3 + 1)}, ${n.n} Spieler`}
-                      />
+                      <Fragment key={n.id}>
+                        <RangeRow
+                          n={n}
+                          pct={pct}
+                          anchor={anchorOf(n.id)}
+                          href={pickHref({ f: sel?.id === n.id ? null : advSlug(n.id) })}
+                          tone={tone}
+                          title={`${n.title}: meist Tag ${fmt(n.med + 1)}, die Hälfte zwischen Tag ${fmt(n.q1 + 1)} und ${fmt(n.q3 + 1)}, ${n.n} Spieler`}
+                        />
+                        {sel?.id === n.id && <li className="fr-panel">{panel}</li>}
+                      </Fragment>
                     );
                   })}
                 </ul>

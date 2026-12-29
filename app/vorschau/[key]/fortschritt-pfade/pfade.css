@@ -19,9 +19,9 @@
 .fr__name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .fr__track { position: relative; height: 18px }
 .fr__track i { position: absolute; top: 50%; transform: translateY(-50%) }
-.fr__wide { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--gold) 35%, transparent) }
-.fr__mid { height: 10px; border-radius: 3px; background: var(--gold) }
-.fr__med { width: 2px; height: 16px; margin-left: -1px; background: var(--ink) }
+.fr__wide { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--gold) 50%, transparent) }
+.fr__mid { height: 12px; border-radius: 3px; background: var(--gold) }
+.fr__med { width: 3px; height: 18px; margin-left: -1.5px; background: var(--ink) }
 .fr__dot { width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--paper) }
 .fr__tag { font-size: 0.75rem; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .fr.is-early { border-left-color: #257de0 }
@@ -48,3 +48,10 @@
 .fp-open { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px }
 .fp-open li { opacity: 0.6 }
 .fp-note { font-size: 0.8rem; opacity: 0.7; margin: 4px 0 0 }
+
+.fr__name { cursor: pointer }
+.fr:hover .fr__name span:last-child { text-decoration: underline }
+.fr-panel { list-style: none; margin: 4px 0 14px; padding: 12px 14px; border: 2px solid var(--gold); border-radius: 6px; background: color-mix(in srgb, var(--gold) 8%, var(--paper)); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12) }
+.fp-sel { position: relative; padding-right: 32px }
+.fp-close { position: absolute; top: -4px; right: 0; font-size: 1.5rem; line-height: 1; text-decoration: none; color: inherit; opacity: 0.7 }
+.fp-close:hover { opacity: 1 }
