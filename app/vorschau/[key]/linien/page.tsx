@@ -17,7 +17,8 @@ import "./linien.css";
 export const metadata: Metadata = { title: "Gemeinsam-Linien" };
 
 async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
-  const [root, sp, index] = await Promise.all([previewGate(props.params), props.searchParams, loadVoicePublicIndex()]);
+  const root = await previewGate(props.params);
+  const [sp, index] = await Promise.all([props.searchParams, loadVoicePublicIndex()]);
   const days = (index?.days ?? []).map((d) => d.day).sort();
   const day = isValidDay(sp.tag) && days.includes(sp.tag) ? sp.tag : days.at(-1);
   const base = `${root}/linien`;
