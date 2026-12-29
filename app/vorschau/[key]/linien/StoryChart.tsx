@@ -13,7 +13,7 @@ const W = 1400;
 const L = 8;
 const R = 8;
 const TOP = 22;
-const LANE = 14;
+const LANE = 18;
 const SLOTS = 288;
 const KIND = ["", "Voicechat", "In der Welt nah beieinander", "Voicechat und nah beieinander"];
 
@@ -44,7 +44,8 @@ export function StoryChart({ players, y, groups, lanes }: { players: { id: strin
 
   // Namen am Anfang jeder Online-Strecke
   const labels: { i: number; k: number; v: number }[] = [];
-  y.forEach((ys, i) => ys.forEach((v, k) => v >= 0 && (k === 0 || ys[k - 1] < 0) && labels.push({ i, k, v })));
+  // nur an Strecken ab 30 Min., sonst überdecken sich die Namen
+  y.forEach((ys, i) => ys.forEach((v, k) => v >= 0 && (k === 0 || ys[k - 1] < 0) && ys.slice(k, k + 6).every((w) => w >= 0) && labels.push({ i, k, v })));
 
   return (
     <div className="sl-wrap" onMouseLeave={() => setHover(null)}>

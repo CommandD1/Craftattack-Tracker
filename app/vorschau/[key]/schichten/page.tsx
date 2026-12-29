@@ -33,9 +33,9 @@ const GAPS: { title: string; strong: (typeof LAYERS)[number]; none: (typeof LAYE
 ];
 
 function CorrMatrix({ corr }: { corr: number[] }) {
-  const n = LAYERS.length, C = 34, LAB = 130;
+  const n = LAYERS.length, C = 34, LAB = 160;
   return (
-    <svg className="sc-corr" viewBox={`0 0 ${LAB + n * C} ${LAB + n * C}`} role="img" aria-label="Wie stark die Verbindungsarten zusammenhängen">
+    <svg className="sc-corr" viewBox={`0 0 ${LAB + n * C + 60} ${LAB + n * C}`} role="img" aria-label="Wie stark die Verbindungsarten zusammenhängen">
       {LAYERS.map((k, i) => (
         <g key={k}>
           <text x={LAB - 6} y={LAB + i * C + C * 0.62} textAnchor="end" className="sc-lab">

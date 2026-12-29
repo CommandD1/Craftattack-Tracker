@@ -124,7 +124,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/anziehung">) {
                       {rows.map((r) => (
                         <li key={r.id}>
                           <Link href={playerHref(r.id)}>{name(r.id)}</Link>
-                          <span title={`${fmt(r.o)} mal, erwartet ${fmt(r.e)}`}>×{fmt(r.l)}</span>
+                          <span title={`${fmt(r.o)} mal, erwartet ${fmt(r.e)}`}>×{r.l < 1 ? r.l.toLocaleString("de-DE", { maximumSignificantDigits: 1 }) : fmt(r.l)}</span>
                         </li>
                       ))}
                     </ol>

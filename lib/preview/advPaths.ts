@@ -10,11 +10,14 @@ import { createSwrCache } from "../core/swrCache";
  * Nur Fortschritte mit Zeitpunkt (Feed oder im Ingame-Chat gelesen), nur solche, die mindestens MIN_PLAYERS Spieler mit
  * Zeitpunkt haben. Lage: Median der Tage seit dem ersten Fortschritt der Staffel. Pfeil X → Y: Von den Spielern mit
  * beiden hatten mindestens RULE X zuerst – ohne die Paare, die das Spiel ohnehin vorgibt (Y liegt im Baum unter X), und
- * ohne Umwege (gibt es X → Z → Y, entfällt X → Y). Abkürzung eines Spielers: Y vor X gegen so eine Regel.
+ * ohne Umwege (gibt es X → Z → Y, entfällt X → Y), und nur, wenn die Reihenfolge deutlich fester ist, als die
+ * üblichen Zeitpunkte erwarten lassen (Spieler A gegen Spieler B verglichen) – sonst hieße der Pfeil nur „früh vor spät“. Abkürzung eines Spielers: Y vor X gegen so eine Regel.
  */
 const MIN_PLAYERS = 10;
 const MIN_PAIR = 8;
 const RULE = 0.85;
+/** So viel häufiger als allein durch die üblichen Zeitpunkte zu erwarten (Anteil), sonst ist die Reihenfolge nur „früh vor spät“ */
+const LIFT = 0.2;
 
 export interface PathNode {
   id: string;
@@ -85,12 +88,24 @@ async function compute(players: Record<string, PlayerState>): Promise<AdvPaths> 
     for (const b of ids) {
       if (a === b || isAncestor(a, b) || isAncestor(b, a)) continue;
       let n = 0, before = 0;
+      const ta: number[] = [], tb: number[] = [];
       for (const t of list)
         if (t[a] !== undefined && t[b] !== undefined) {
           n++;
           if (t[a] < t[b]) before++;
+          ta.push(t[a]);
+          tb.push(t[b]);
         }
-      if (n >= MIN_PAIR && before / n >= RULE) strong.set(`${a}|${b}`, { a, b, n, share: before / n });
+      if (n < MIN_PAIR || before / n < RULE) continue;
+      // Erwartung allein aus dem Zeitpunkt: a des einen Spielers vor b eines anderen
+      let x = 0, m = 0;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++)
+          if (i !== j) {
+            m++;
+            if (ta[i] < tb[j]) x++;
+          }
+      if (before / n - x / m >= LIFT) strong.set(`${a}|${b}`, { a, b, n, share: before / n });
     }
   // Umwege entfernen: X → Y fällt weg, wenn X → Z und Z → Y (Regel oder Spielbaum)
   const rel = (x: string, y: string) => strong.has(`${x}|${y}`) || isAncestor(x, y);

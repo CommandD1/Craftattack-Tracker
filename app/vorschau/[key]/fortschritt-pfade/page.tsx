@@ -147,7 +147,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/fortschritt-pfade">) {
         </ul>
         <Explain>
           Nur Fortschritte mit Zeitpunkt (Feed oder im Ingame-Chat gelesen), die mindestens 10 Spieler haben. Pfeile nur, wo das Spiel die
-          Reihenfolge nicht vorgibt und kein Umweg über einen dritten Fortschritt dasselbe sagt. Zeitachse gestaucht: der Anfang ist dicht.
+          Reihenfolge nicht vorgibt, kein Umweg über einen dritten Fortschritt dasselbe sagt und die Reihenfolge fester ist, als die üblichen
+          Zeitpunkte erwarten lassen. Zeitachse gestaucht: der Anfang ist dicht.
         </Explain>
       </Section>
       {me && (
