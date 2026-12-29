@@ -1,0 +1,22 @@
+/* /vorschau/<key>/linien */
+.sl-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 16px }
+.sl-wrap { overflow-x: auto; margin-top: 16px }
+.sl { display: block; width: 100%; min-width: 1100px; height: auto; font-family: var(--font-body) }
+.sl__grid { stroke: var(--ink); stroke-opacity: 0.08 }
+.sl__tick { font-size: 11px; fill: currentColor; opacity: 0.6 }
+.sl__band { stroke: none }
+.sl__band--1 { fill: var(--amethyst); fill-opacity: 0.35 }
+.sl__band--2 { fill: var(--grass); fill-opacity: 0.4 }
+.sl__band--3 { fill: var(--diamond); fill-opacity: 0.45 }
+.sl__line { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 2; stroke-linecap: round; cursor: pointer }
+.sl__line.is-on { stroke-opacity: 1; stroke-width: 3.5 }
+.sl__line.is-off { stroke-opacity: 0.15 }
+.sl__name { font-size: 9px; fill: currentColor; opacity: 0.75; pointer-events: auto; cursor: pointer }
+.sl__name.is-on { opacity: 1; font-weight: 700; font-size: 11px }
+.sl__name.is-off { opacity: 0.2 }
+.sl-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0; font-size: 0.85rem }
+.sl-legend li { display: inline-flex; align-items: center; gap: 6px }
+.sl-k { display: inline-block; width: 16px; height: 10px }
+.sl-k--1 { background: color-mix(in srgb, var(--amethyst) 50%, transparent) }
+.sl-k--2 { background: color-mix(in srgb, var(--grass) 55%, transparent) }
+.sl-k--3 { background: color-mix(in srgb, var(--diamond) 60%, transparent) }

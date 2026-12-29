@@ -87,3 +87,18 @@ export async function playersNear(pos: WorldPos, atMs: number, except: string): 
   }
   return hits.sort((a, b) => a[1] - b[1]).map(([p]) => p);
 }
+
+/** Punkte aller Spieler zwischen zwei Zeitpunkten (Sekunden): je Spieler [t, x, z, Dimension], nach Zeit */
+export async function pointsBetween(fromSec: number, toSec: number): Promise<Map<string, [number, number, number, number][]>> {
+  const all = await tracks();
+  const out = new Map<string, [number, number, number, number][]>();
+  if (!all) return out;
+  for (const [p, tr] of all) {
+    let i = nearest(tr, fromSec, Infinity);
+    while (i > 0 && tr.t[i] >= fromSec) i--;
+    const pts: [number, number, number, number][] = [];
+    for (; i >= 0 && i < tr.t.length && tr.t[i] < toSec; i++) if (tr.t[i] >= fromSec) pts.push([tr.t[i], tr.x[i], tr.z[i], tr.dim[i]]);
+    if (pts.length) out.set(p, pts);
+  }
+  return out;
+}

@@ -71,7 +71,7 @@ async function loadRaids(t0: number, keep: Set<string>, names: Record<string, { 
 }
 
 /** Rohdaten eines Voicechat-Spieltags (06:00–06:00) */
-async function readVoice(day: string): Promise<VoicePublicDay | null> {
+export async function readVoice(day: string): Promise<VoicePublicDay | null> {
   const raw = await readVoicePublicDay(day);
   try {
     return raw ? (JSON.parse(raw) as VoicePublicDay) : null;
@@ -85,7 +85,7 @@ async function readVoice(day: string): Promise<VoicePublicDay | null> {
  * Vortag und 6–24 Uhr aus dem eigenen. Gruppennummern werden neu vergeben; eine Gruppe, die um 6 Uhr mit denselben
  * Leuten weiterläuft, behält ihre Nummer, damit ihre Blase stehen bleibt.
  */
-function mergeVoice(t0: number, files: (VoicePublicDay | null)[]): { rows: Record<string, [number, number, number][]>; colors: number[] } {
+export function mergeVoice(t0: number, files: (VoicePublicDay | null)[]): { rows: Record<string, [number, number, number][]>; colors: number[] } {
   const rows: Record<string, [number, number, number][]> = {};
   const colors: number[] = [];
   // Mitglieder je (neuer) Gruppe am Ende der ersten Datei

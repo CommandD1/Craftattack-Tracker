@@ -1,0 +1,72 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { PageHead } from "@/components/PageHead";
+import { Section } from "@/components/Section";
+import { PageSkeleton } from "@/components/Skeletons";
+import { DayPicker } from "@/components/DayPicker";
+import { Explain } from "@/components/Explain";
+import { Fig } from "@/components/Fig";
+import { previewGate } from "@/lib/preview/preview";
+import { getStoryline, SLOTS } from "@/lib/preview/storyline";
+import { loadVoicePublicIndex } from "@/lib/voice/voiceSummary";
+import { isValidDay } from "@/lib/core/days";
+import { num } from "@/lib/ui/format";
+import { StoryChart } from "./StoryChart";
+import "./linien.css";
+
+export const metadata: Metadata = { title: "Gemeinsam-Linien" };
+
+async function Inner(props: PageProps<"/vorschau/[key]/linien">) {
+  const [root, sp, index] = await Promise.all([previewGate(props.params), props.searchParams, loadVoicePublicIndex()]);
+  const days = (index?.days ?? []).map((d) => d.day).sort();
+  const day = isValidDay(sp.tag) && days.includes(sp.tag) ? sp.tag : days.at(-1);
+  const base = `${root}/linien`;
+  const data = day ? await getStoryline(day) : null;
+  const hrefs = Object.fromEntries(days.map((d) => [d, `${base}?tag=${d}`]));
+  const together = data ? data.groups.reduce((s, g) => s + g.y1 - g.y0 + 1, 0) * 5 : 0;
+  const onMin = data ? data.y.reduce((s, ys) => s + ys.filter((v) => v >= 0).length, 0) * 5 : 0;
+  const biggest = data ? Math.max(0, ...data.groups.map((g) => g.y1 - g.y0 + 1)) : 0;
+
+  return (
+    <>
+      <PageHead eyebrow="Vorschau" title="Gemeinsam-Linien" tone="diamond">
+        <p className="lead">Ein Tag, jeder Spieler eine Linie. Wer zusammen ist, läuft nebeneinander.</p>
+      </PageHead>
+      <Section tone="paper">
+        <div className="sl-bar">{day && <DayPicker hrefs={hrefs} day={day} />}</div>
+        {!data ? (
+          <p>Keine Daten für diesen Tag.</p>
+        ) : (
+          <>
+            <dl className="grid st-figs st-figs--4">
+              <Fig label="Spieler" tone="grass">{num(data.players.length)}</Fig>
+              <Fig label="Zusammen" tone="diamond" unit="%" hint="Anteil der Online-Zeit in einer Gruppe">
+                {num(onMin ? Math.round((together / onMin) * 100) : 0)}
+              </Fig>
+              <Fig label="Größte Gruppe" tone="amethyst">{num(biggest)}</Fig>
+              <Fig label="Online gesamt" tone="gold" unit="h">{num(Math.round(onMin / 60))}</Fig>
+            </dl>
+            <StoryChart players={data.players} y={data.y} groups={data.groups} lanes={data.lanes} />
+            <ul className="sl-legend" aria-label="Legende">
+              <li><i className="sl-k sl-k--1" /> Voicechat</li>
+              <li><i className="sl-k sl-k--2" /> In der Welt beieinander</li>
+              <li><i className="sl-k sl-k--3" /> Beides</li>
+            </ul>
+            <Explain>
+              Zusammen = dieselbe Voicechat-Gruppe oder höchstens 48 Blöcke auseinander in derselben Dimension, je {1440 / SLOTS} Minuten.
+              Beides ist nur sichtbar, solange jemand mit Voicechat- bzw. Koordinatenanzeige live war; ohne Band heißt also nicht sicher allein.
+            </Explain>
+          </>
+        )}
+      </Section>
+    </>
+  );
+}
+
+export default function Page(props: PageProps<"/vorschau/[key]/linien">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Inner {...props} />
+    </Suspense>
+  );
+}
