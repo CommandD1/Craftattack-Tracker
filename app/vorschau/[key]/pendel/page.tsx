@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Pendelströme" };
 /** Raster, auf das die Wege gelegt werden (Blöcke); gleiche Abschnitte vieler Reisen werden so ein Strang */
 const GRID = 40;
 /** Ohne Spielerwahl: Abschnitte erst ab so vielen Reisen, höchstens so viele */
-const MIN_SEG = 2;
+const MIN_SEG = 3;
 const MAX_SEG = 3000;
 /** Verbindungen (Luftlinie) ohne Spielerwahl */
 const TOP_EDGES = 80;
