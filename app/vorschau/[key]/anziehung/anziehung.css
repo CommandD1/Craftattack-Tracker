@@ -4,10 +4,10 @@
 .az-tip { min-height: 1.5em; margin: 0 0 8px; font-size: 0.9rem; font-variant-numeric: tabular-nums }
 .az-wrap { overflow-x: auto }
 .az-svg { display: block; max-width: 100%; height: auto; font-family: var(--font-body) }
-.az-lab { font-size: 10px; fill: currentColor; opacity: 0.75 }
+.az-lab { font-size: 9px; fill: currentColor; opacity: 0.75 }
 .az-lab.is-on { opacity: 1; font-weight: 700 }
 .az-cell { cursor: crosshair }
-.az-cell.is-line { stroke: var(--ink); stroke-width: 0.6 }
+.az-hl rect { fill: none; stroke: var(--ink); stroke-width: 1; stroke-opacity: 0.5; pointer-events: none }
 .az-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 0.85rem }
 .az-legend li { display: inline-flex; align-items: center; gap: 6px }
 .az-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 2px }
