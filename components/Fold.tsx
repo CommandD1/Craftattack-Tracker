@@ -51,10 +51,12 @@ export function FoldScript() {
   return <script dangerouslySetInnerHTML={{ __html: js }} />;
 }
 
-export function useFolded(id: string): [boolean, (closed: boolean) => void] {
+/** `startClosed`: zu, bis der Besucher ihn einmal öffnet (gemerkt als „+id“) */
+export function useFolded(id: string, startClosed = false): [boolean, (closed: boolean) => void] {
   const raw = useSyncExternalStore(subscribe, readClosed, () => "");
-  const closed = raw.split("|").includes(id);
-  return [closed, (c) => setClosed(id, c)];
+  const set = raw.split("|");
+  if (startClosed) return [!set.includes(`+${id}`), (c) => setClosed(`+${id}`, !c)];
+  return [set.includes(id), (c) => setClosed(id, c)];
 }
 
 export function Fold({
@@ -64,6 +66,7 @@ export function Fold({
   aside,
   level = 2,
   className = "t-2",
+  startClosed = false,
   children,
 }: {
   /** Eindeutiger Schlüssel, z. B. „profil.clips“ */
@@ -74,9 +77,11 @@ export function Fold({
   aside?: ReactNode;
   level?: 2 | 3;
   className?: string;
+  /** Anfangs eingeklappt (Tiefe nur auf Wunsch, Umbau 30.12.) */
+  startClosed?: boolean;
   children: ReactNode;
 }) {
-  const [closed, setFold] = useFolded(id);
+  const [closed, setFold] = useFolded(id, startClosed);
   const live = useSyncExternalStore(noop, () => true, () => false);
   const body = useId();
   const H = level === 2 ? "h2" : "h3";
@@ -89,7 +94,7 @@ export function Fold({
         <div className="fold__side">
           {aside}
           <button type="button" className="fold__btn" aria-expanded={!closed} aria-controls={body} onClick={() => setFold(!closed)} title={closed ? "Abschnitt wieder einblenden" : "Abschnitt ausblenden"}>
-            {closed ? "Einblenden" : <span className="sr-only">Ausblenden</span>}
+            {closed ? (startClosed ? "Zeigen" : "Einblenden") : <span className="sr-only">Ausblenden</span>}
             <span aria-hidden="true">{closed ? "+" : "−"}</span>
           </button>
         </div>
