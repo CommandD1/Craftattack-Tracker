@@ -110,6 +110,11 @@ export function useMapZoom(W: number, H: number, opts: { onPoint?: (e: Pt) => vo
     P: (x: number, y: number): [number, number] => [(x - zoom.ox) * zoom.k, (y - zoom.oy) * zoom.k],
     transform: `translate(${-zoom.ox * zoom.k} ${-zoom.oy * zoom.k}) scale(${zoom.k})`,
     zoomBy: (f: number) => setZoom((z) => zoomAt(z, f, W / 2, H / 2)),
+    /** viewBox-Punkt (x, y) mittig mit Zoom k zeigen; h = Höhe der Karte, falls sie gleich wechselt */
+    focus: (x: number, y: number, k: number, h = H) => {
+      const kk = Math.max(1, Math.min(K_MAX, k));
+      setZoom({ k: kk, ox: Math.max(0, Math.min(W - W / kk, x - W / (2 * kk))), oy: Math.max(0, Math.min(h - h / kk, y - h / (2 * kk))) });
+    },
     reset: () => setZoom(Z0),
   };
 }
