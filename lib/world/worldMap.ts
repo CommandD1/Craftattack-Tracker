@@ -23,6 +23,8 @@ export interface WorldIndex {
   players: { id: string; n: number }[];
   /** [VOD-ID, Beginn in Sekunden] */
   vods: [string, number][];
+  /** Netherportale [Oberwelt x, z, Nether x, z, Durchgänge, Spieler], Endportale [x, z, Durchgänge, Spieler] (export-worldmap.mjs) */
+  portals?: { nether: number[][]; end: number[][] };
 }
 
 export const PUBLIC_DELAY_DAYS = 0;

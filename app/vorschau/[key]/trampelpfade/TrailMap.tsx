@@ -19,6 +19,9 @@ export interface TrailPortal {
   /** Oberwelt-Koordinaten */
   x: number;
   z: number;
+  /** Nether-Koordinaten */
+  nx: number;
+  nz: number;
   uses: number;
   players: number;
   label: string;
@@ -150,7 +153,7 @@ export function TrailMap(props: {
       const T = layerOf(to);
       if (!o || !T) return;
       const geo = geometry(T, flights);
-      const [bx, bz] = to === "nether" ? [o.x / 8, o.z / 8] : [o.x, o.z];
+      const [bx, bz] = to === "nether" ? [o.nx, o.nz] : [o.x, o.z];
       setMode(to);
       setPick(-1);
       setTip(null);
@@ -236,7 +239,7 @@ export function TrailMap(props: {
       <div className="pd-stage" ref={stageRef}>
         <svg
           ref={svgRef}
-          className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}${L ? " is-pick" : ""}`}
+          className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}${L ? " is-pick" : ""}${mode === "nether" ? " is-nether" : ""}`}
           viewBox={`0 0 ${W} ${H}`}
           role="img"
           aria-label={mode === "fly" ? "Elytra-Flüge auf der Weltkarte" : "Trampelpfade auf der Weltkarte"}
@@ -286,8 +289,7 @@ export function TrailMap(props: {
             })}
           {mode !== "fly" &&
             portals.map((o, i) => {
-              const f = mode === "nether" ? 8 : 1;
-              const cx = PX(o.x / f), cz = PZ(o.z / f);
+              const cx = PX(mode === "nether" ? o.nx : o.x), cz = PZ(mode === "nether" ? o.nz : o.z);
               if (cx < -10 || cx > W + 10 || cz < -10 || cz > H + 10) return null;
               return (
                 <g key={i} className="pd-portal tp-portal" data-tip={`p:${i}`} data-portal={i}>
