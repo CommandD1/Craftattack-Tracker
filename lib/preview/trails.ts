@@ -2,6 +2,7 @@ import "server-only";
 import { gunzipSync } from "node:zlib";
 import { publicWorld } from "../world/worldMap";
 import { createSwrCache } from "../core/swrCache";
+import { linePoints } from "./trailsShared";
 
 /**
  * Trampelpfade und Elytra-Flüge (/vorschau/<key>/trampelpfade) aus den Weltkarten-Punkten (Koordinaten etwa jede Minute).
@@ -32,13 +33,13 @@ const SPAWN: [number, number] = [102, 9];
 /** End-Öffnung 24.10.2026 18:00 UTC */
 const END_OPEN = Date.UTC(2026, 9, 24, 18) / 1000;
 const DIM = {
-  0: { minPlayers: 12, minCells: 8 },
+  0: { minPlayers: 5, minCells: 8 },
   1: { minPlayers: 4, minCells: 6 },
 } as const;
 const HOLE = 12;
 const SPUR = 8;
 
-/** Linien in Zellen: je Linie flach x·10, z·10, Spieler */
+/** Linien (Abschnitte zwischen Enden und Kreuzungen): je Linie [Spieler (Median), x, z, dx, dz, …] in halben Zellen (G/2 Blöcke), ab dem zweiten Punkt als Abstand zum vorigen */
 export interface TrailLayer {
   lines: number[][];
   maxPlayers: number;
@@ -78,19 +79,124 @@ interface Pts {
   by: [string, number[]][];
 }
 
+interface Loaded {
+  p: Pts;
+  flights: Flight[];
+  flown: Set<number>;
+}
+const ptsSwr = createSwrCache("preview/trails-pts", { maxEntries: 1, idleMs: 3 * 60 * 60_000 });
+
+/** Punkte der Weltkarte je Spieler mit Höhe, dazu die Flüge (für Wege und Abschnitte) */
+function loadPts(): Promise<Loaded | null> {
+  return ptsSwr("pts", 60 * 60_000, async () => {
+    const w = await publicWorld();
+    if (!w) return null;
+    const n = w.index.n;
+    const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
+    // Spalten wie in lib/world/worldMap.ts: u32 t · i32 x · i32 z · i16 y · u16 VOD · u8 Spieler · u8 Dimension
+    const p: Pts = { t: new Uint32Array(ab, 0, n), x: new Int32Array(ab, 4 * n, n), z: new Int32Array(ab, 8 * n, n), y: new Int16Array(ab, 12 * n, n), dim: new Uint8Array(ab, 17 * n, n), by: [] };
+    const pl = new Uint8Array(ab, 16 * n, n);
+    const idx = new Map<number, number[]>();
+    for (let i = 0; i < n; i++) (idx.get(pl[i]) ?? idx.set(pl[i], []).get(pl[i])!).push(i);
+    for (const [k, l] of idx) p.by.push([w.index.players[k].id, l.sort((a, b) => p.t[a] - p.t[b])]);
+    return { p, ...findFlights(p) };
+  });
+}
+
 async function compute(): Promise<Trails | null> {
-  const w = await publicWorld();
-  if (!w) return null;
-  const n = w.index.n;
-  const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
-  // Spalten wie in lib/world/worldMap.ts: u32 t · i32 x · i32 z · i16 y · u16 VOD · u8 Spieler · u8 Dimension
-  const p: Pts = { t: new Uint32Array(ab, 0, n), x: new Int32Array(ab, 4 * n, n), z: new Int32Array(ab, 8 * n, n), y: new Int16Array(ab, 12 * n, n), dim: new Uint8Array(ab, 17 * n, n), by: [] };
-  const pl = new Uint8Array(ab, 16 * n, n);
-  const idx = new Map<number, number[]>();
-  for (let i = 0; i < n; i++) (idx.get(pl[i]) ?? idx.set(pl[i], []).get(pl[i])!).push(i);
-  for (const [k, l] of idx) p.by.push([w.index.players[k].id, l.sort((a, b) => p.t[a] - p.t[b])]);
-  const { flights, flown } = findFlights(p);
-  return { g: G, ow: layer(p, 0, flown), nether: layer(p, 1, flown), flights };
+  const d = await loadPts();
+  if (!d) return null;
+  return { g: G, ow: layer(d.p, 0, d.flown), nether: layer(d.p, 1, d.flown), flights: d.flights };
+}
+
+/** Länge des Schritts a → b, wenn er als Weg zählt (unterwegs, kein Flug, kein Sprung), sonst -1 */
+function walkStep(p: Pts, a: number, b: number, dimension: number, flown: Set<number>): number {
+  const { t, x, z, dim } = p;
+  if (dim[a] !== dimension || dim[b] !== dimension || flown.has(b)) return -1;
+  const dt = t[b] - t[a];
+  if (dt <= 0 || dt > MAX_DT) return -1;
+  const d = Math.hypot(x[b] - x[a], z[b] - z[a]);
+  return d < MIN_SPEED * dt || d > (dimension ? TELEPORT : FLY_CHAIN) * dt ? -1 : d;
+}
+
+export interface SectionDetail {
+  /** Länge in Blöcken */
+  len: number;
+  players: number;
+  passes: number;
+  /** mittleres Tempo (Median, Blöcke/s) */
+  speed: number | null;
+  /** [Spieler, Durchgänge], meiste zuerst */
+  who: [string, number][];
+  /** [Tag JJJJ-MM-TT (Berlin), Durchgänge] */
+  days: [string, number][];
+  /** Durchgänge mit Aufnahme: [Spieler, von ms, bis ms], neueste zuerst */
+  visits: [string, number, number][];
+}
+const VISITS = 12;
+const dayOf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
+
+/**
+ * Wer einen Abschnitt (Linie `line` der Ebene) entlangging: Schritte, die mindestens 48 Blöcke (bei kurzen Abschnitten
+ * die halbe Länge) im Umfeld (±R Zellen) der Linie liegen; aufeinanderfolgende Schritte sind ein Durchgang.
+ */
+export async function getSectionDetail(dimension: 0 | 1, line: number): Promise<SectionDetail | null> {
+  const [d, tr] = await Promise.all([loadPts(), getTrails()]);
+  const L = dimension ? tr?.nether : tr?.ow;
+  const l = L?.lines[line];
+  if (!d || !l) return null;
+  // Zellen der Linie (zwischen den Punkten aufgefüllt) samt Umfeld
+  const cells = new Set<number>();
+  let len = 0;
+  const pts = linePoints(l);
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[Math.min(i + 1, pts.length - 1)];
+    const seg = Math.hypot(bx - ax, bz - az);
+    len += seg * G;
+    const m = Math.max(1, Math.ceil(seg * 2));
+    for (let j = 0; j <= m; j++) {
+      const cx = Math.floor(ax + ((bx - ax) * j) / m), cz = Math.floor(az + ((bz - az) * j) / m);
+      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) cells.add(key(cx + a, cz + b));
+    }
+  }
+  const along = Math.min(48, len * 0.5);
+  const { t, x, z } = d.p;
+  const who = new Map<string, number>(), days = new Map<string, number>(), speeds: number[] = [];
+  const visits: [string, number, number][] = [];
+  for (const [player, pl] of d.p.by) {
+    let open: [string, number, number] | null = null;
+    for (let k = 1; k < pl.length; k++) {
+      const a = pl[k - 1], b = pl[k];
+      const dist = walkStep(d.p, a, b, dimension, d.flown);
+      if (dist <= 0) continue;
+      let hit = 0;
+      const m = Math.ceil(dist / (G / 2));
+      for (let j = 0; j <= m; j++) if (cells.has(key(Math.floor((x[a] + ((x[b] - x[a]) * j) / m) / G), Math.floor((z[a] + ((z[b] - z[a]) * j) / m) / G)))) hit++;
+      if (hit * (G / 2) < along) continue;
+      speeds.push(dist / (t[b] - t[a]));
+      if (open && t[a] * 1000 - open[2] <= MAX_DT * 1000) open[2] = t[b] * 1000;
+      else {
+        if (open) visits.push(open);
+        open = [player, t[a] * 1000, t[b] * 1000];
+      }
+    }
+    if (open) visits.push(open);
+  }
+  for (const [p, a] of visits) {
+    who.set(p, (who.get(p) ?? 0) + 1);
+    const day = dayOf.format(a);
+    days.set(day, (days.get(day) ?? 0) + 1);
+  }
+  speeds.sort((a, b) => a - b);
+  return {
+    len: Math.round(len),
+    players: who.size,
+    passes: visits.length,
+    speed: speeds.length ? Math.round(speeds[speeds.length >> 1] * 10) / 10 : null,
+    who: [...who].sort((a, b) => b[1] - a[1]),
+    days: [...days].sort((a, b) => a[0].localeCompare(b[0])),
+    visits: visits.sort((a, b) => b[1] - a[1]).slice(0, VISITS),
+  };
 }
 
 const fromSpawn = (x: number, z: number) => Math.hypot(x - SPAWN[0], z - SPAWN[1]);
@@ -151,7 +257,7 @@ const pop = (v: number) => {
 };
 
 function layer(p: Pts, dimension: 0 | 1, flown: Set<number>): TrailLayer | null {
-  const { t, x, z, dim } = p;
+  const { x, z } = p;
   const { minPlayers, minCells } = DIM[dimension];
   // Spieler je Zelle als Bitmaske
   const ci = new Map<number, number>();
@@ -177,12 +283,10 @@ function layer(p: Pts, dimension: 0 | 1, flown: Set<number>): TrailLayer | null 
     const w = pi >> 5, bit = 1 << (pi & 31);
     for (let k = 1; k < l.length; k++) {
       const a = l[k - 1], b = l[k];
-      if (dim[a] !== dimension || dim[b] !== dimension || flown.has(b)) continue;
-      const dt = t[b] - t[a];
-      if (dt <= 0 || dt > MAX_DT) continue;
-      const dx = x[b] - x[a], dz = z[b] - z[a], d = Math.hypot(dx, dz);
-      if (d < MIN_SPEED * dt || d > (dimension ? TELEPORT : FLY_CHAIN) * dt) continue;
-      const m = Math.ceil(d / (G / 2));
+      const d = walkStep(p, a, b, dimension, flown);
+      if (d < 0) continue;
+      const dx = x[b] - x[a], dz = z[b] - z[a];
+      const m = Math.max(1, Math.ceil(d / (G / 2)));
       for (let j = 0; j <= m; j++) mask[cell(Math.floor((x[a] + (dx * j) / m) / G), Math.floor((z[a] + (dz * j) / m) / G)) * WORDS + w] |= bit;
     }
   });
@@ -318,31 +422,56 @@ function layer(p: Pts, dimension: 0 | 1, flown: Set<number>): TrailLayer | null 
   }
   lines = lines.filter((l) => l.length >= 3 || (deg(l[0]) > 2 && deg(l[l.length - 1]) > 2));
   if (!lines.length) return null;
-  // geglättet (gleitendes Mittel über 5 Punkte, Enden fest), Zellmitte = +0,5
+  // geglättet (gleitendes Mittel über 5 Punkte, Enden fest), Zellmitte = +0,5, vereinfacht, in halben Zellen
   let maxPlayers = 0;
   const xs: number[] = [], zs: number[] = [];
   const out = lines.map((l) => {
-    const P = l.map((i) => [(i % GW) + x0 + 0.5, ((i / GW) | 0) + z0 + 0.5, gp[i]]);
-    return P.flatMap((q, k) => {
-      let sx = q[0], sz = q[1];
-      if (k > 0 && k < P.length - 1) {
-        let c = 0;
-        sx = sz = 0;
-        for (let j = Math.max(0, k - 2); j <= Math.min(P.length - 1, k + 2); j++, c++) {
-          sx += P[j][0];
-          sz += P[j][1];
-        }
-        sx /= c;
-        sz /= c;
+    const P = l.map((i) => [(i % GW) + x0 + 0.5, ((i / GW) | 0) + z0 + 0.5]);
+    const sm2 = P.map((q, k) => {
+      if (k === 0 || k === P.length - 1) return q;
+      let sx = 0, sz = 0, c = 0;
+      for (let j = Math.max(0, k - 2); j <= Math.min(P.length - 1, k + 2); j++, c++) {
+        sx += P[j][0];
+        sz += P[j][1];
       }
-      maxPlayers = Math.max(maxPlayers, q[2]);
-      xs.push(sx);
-      zs.push(sz);
-      return [Math.round(sx * 10), Math.round(sz * 10), q[2]];
+      return [sx / c, sz / c];
     });
+    const pts = simplify(sm2, 0.35).map(([a, b]) => [Math.round(a * 2), Math.round(b * 2)]);
+    const ps = l.map((i) => gp[i]).sort((a, b) => a - b);
+    const players = ps[ps.length >> 1];
+    maxPlayers = Math.max(maxPlayers, players);
+    const enc = [players, pts[0][0], pts[0][1]];
+    for (let k = 1; k < pts.length; k++) enc.push(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    for (const [a, b] of pts) {
+      xs.push(a / 2);
+      zs.push(b / 2);
+    }
+    return enc;
   });
   xs.sort((a, b) => a - b);
   zs.sort((a, b) => a - b);
   const qt = (a: number[], f: number) => Math.round(a[Math.floor(f * (a.length - 1))] * G);
   return { lines: out, maxPlayers, minPlayers, box: [qt(xs, 0.01), qt(zs, 0.01), qt(xs, 0.99), qt(zs, 0.99)] };
+}
+
+/** Linie vereinfachen (Douglas-Peucker, Abweichung in Zellen) */
+function simplify(p: number[][], eps: number): number[][] {
+  if (p.length < 3) return p;
+  const keep = new Uint8Array(p.length);
+  keep[0] = keep[p.length - 1] = 1;
+  const st: [number, number][] = [[0, p.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop()!;
+    const [ax, az] = p[a], [bx, bz] = p[b], L = Math.hypot(bx - ax, bz - az) || 1;
+    let best = -1, bd = eps;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((bx - ax) * (az - p[i][1]) - (ax - p[i][0]) * (bz - az)) / L;
+      if (d > bd) [best, bd] = [i, d];
+    }
+    if (best >= 0) {
+      keep[best] = 1;
+      st.push([a, best], [best, b]);
+    }
+  }
+  return p.filter((_, i) => keep[i]);
 }

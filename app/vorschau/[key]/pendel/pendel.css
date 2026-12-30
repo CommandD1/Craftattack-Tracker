@@ -48,3 +48,10 @@
 .tp-tile { opacity: 0.45 }
 .pd-map__bg.is-nether { fill: #2a1014 }
 .tp-head { opacity: 0.9 }
+
+.tp-sel { stroke: #fff; stroke-width: 5; pointer-events: none }
+.pd-map.is-pick { cursor: pointer }
+.pd-map.is-pick:active { cursor: grabbing }
+.tp-portal { cursor: pointer }
+.tp-sec__who { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none }
+.tp-sec__who:hover { text-decoration: underline }
