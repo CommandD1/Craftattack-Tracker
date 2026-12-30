@@ -12,6 +12,7 @@ import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { loadWorldIndex } from "@/lib/world/worldMap";
 import { TrailMap, type TrailBase, type TrailPortal } from "./TrailMap";
 import type { People } from "./SectionPanel";
+import { loadRoofTiles } from "@/lib/world/roofTiles";
 import "../pendel/pendel.css";
 import "@/app/weltkarte/weltkarte.css";
 
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Trampelpfade" };
 
 async function Inner(props: PageProps<"/vorschau/[key]/trampelpfade">) {
   await previewGate(props.params);
-  const [{ state }, trails, commutes, tiles, index] = await Promise.all([loadTracker(), getTrails(), getCommutes(), loadWorldTiles(), loadWorldIndex()]);
+  const [{ state }, trails, commutes, tiles, index, roof] = await Promise.all([loadTracker(), getTrails(), getCommutes(), loadWorldTiles(), loadWorldIndex(), loadRoofTiles()]);
   if (!trails || (!trails.ow && !trails.nether)) return <p>Keine Koordinaten.</p>;
   // Basen mit Kopf zur Orientierung (nur Oberwelt)
   const bases: TrailBase[] = (commutes?.nodes ?? [])
@@ -39,7 +40,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/trampelpfade">) {
         <p className="lead">Wo viele Spieler entlanggehen – und wohin sie fliegen.</p>
       </PageHead>
       <Section tone="paper">
-        <TrailMap g={trails.g} ow={trails.ow} nether={trails.nether} flights={trails.flights} portals={portals} people={people} bases={bases} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} />
+        <TrailMap g={trails.g} ow={trails.ow} nether={trails.nether} flights={trails.flights} portals={portals} people={people} bases={bases} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} roof={roof} />
         <Explain>
           Wege: jeder Schritt zu Fuß, zu Pferd oder im Boot (2 bis 9 Blöcke/s, also nicht in der Base und keine Flüge) auf ein Raster von{" "}
           {trails.g} Blöcken gelegt. Je Stelle zählt, wie viele verschiedene Spieler dort oder in der Nähe waren; die Flächen ab{" "}
