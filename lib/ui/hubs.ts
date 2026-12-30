@@ -1,7 +1,7 @@
 import type { SourceKey } from "./sources";
 
 /**
- * Hauptnavigation: fünf Bereiche (seit 30.12. Twitch und YouTube zusammen als „Streams“), jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
+ * Hauptnavigation: fünf Bereiche (seit 30.12. Twitch und YouTube zusammen als „Content“), jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
  * die Bereiche fassen sie nur zusammen (Reiterleiste unter dem Kopf).
  *
  * Aufbau (30.11.2026): Chronik (wann), Spieler (wer), dann je Datenquelle ein Bereich in deren Farbe
@@ -62,7 +62,7 @@ export const HUBS: Hub[] = [
   },
   {
     key: "twitch",
-    label: "Streams",
+    label: "Content",
     src: "twitch",
     tabs: [
       { href: "/twitch", label: "Twitch", also: ["/live"] },
