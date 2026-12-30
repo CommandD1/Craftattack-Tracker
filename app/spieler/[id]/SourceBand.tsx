@@ -43,11 +43,11 @@ export function SourceBand({ src, title, kinds, links }: { src: SourceKey | "chr
 }
 
 /** Eine Kachel der Quellen-Übersicht im Kopf: springt zum Abschnitt der Quelle */
-export function SourceTile({ src, value, unit, sub, empty }: { src: SourceKey; value: string; unit?: string; sub: string; empty?: boolean }) {
+export function SourceTile({ src, value, unit, sub, empty, current }: { src: SourceKey; value: string; unit?: string; sub: string; empty?: boolean; current?: boolean }) {
   const s = SOURCES[src];
   const IconCmp = Icon[s.icon];
   return (
-    <a className="box src-tile" data-src={src} data-empty={empty ? "" : undefined} href={`#quelle-${src}`}>
+    <Link className="box src-tile" data-src={src} data-empty={empty ? "" : undefined} href={`?teil=${src}#reiter`} aria-current={current ? "page" : undefined} scroll={false}>
       <span className="src-tile__label">
         <IconCmp width={16} height={16} aria-hidden="true" /> {s.label}
       </span>
@@ -56,6 +56,34 @@ export function SourceTile({ src, value, unit, sub, empty }: { src: SourceKey; v
         {unit && <span className="unit"> {unit}</span>}
       </strong>
       <small className="src-tile__sub">{sub}</small>
-    </a>
+    </Link>
+  );
+}
+
+export const TEILE = [
+  { key: "uebersicht", label: "Übersicht" },
+  { key: "server", label: "Server" },
+  { key: "twitch", label: "Twitch" },
+  { key: "youtube", label: "YouTube" },
+  { key: "community", label: "Community" },
+  { key: "chronik", label: "Chronik" },
+] as const;
+export type Teil = (typeof TEILE)[number]["key"];
+export const teilOf = (v: string | string[] | undefined): Teil => (TEILE.find((t) => t.key === v)?.key ?? "uebersicht");
+
+/** Reiter des Profils (?teil=…); Anker #reiter hält die Stelle beim Wechsel */
+export function ProfileTabs({ teil }: { teil: Teil }) {
+  return (
+    <nav className="subnav pf-tabs" id="reiter" aria-label="Teile des Profils">
+      <ul className="subnav__in">
+        {TEILE.map((t) => (
+          <li key={t.key}>
+            <Link href={t.key === "uebersicht" ? "?#reiter" : `?teil=${t.key}#reiter`} scroll={false} aria-current={t.key === teil ? "page" : undefined}>
+              {t.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

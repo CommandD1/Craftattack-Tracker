@@ -1088,3 +1088,9 @@ a.rankboard__now {
 }
 .world-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0 }
 .world-links a { display: inline-flex; align-items: center; gap: 6px }
+
+/* Reiter des Profils (30.12.) */
+.pf-tabs { position: sticky; top: var(--head-h, 0px); z-index: 5; background: var(--ink-bg); color: var(--ink-fg); border-top: 0; }
+.pf-tabs .subnav__in { max-width: var(--wrap); padding-inline: var(--gutter); }
+.pf-tabs a { color: inherit; padding-block: 10px 8px; font-size: 0.95rem; }
+a.box.src-tile[aria-current="page"] { outline: 3px solid var(--src); outline-offset: 2px; }

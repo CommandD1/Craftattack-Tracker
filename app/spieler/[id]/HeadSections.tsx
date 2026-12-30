@@ -126,7 +126,7 @@ const compactViews = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 })} Mio.` : n >= 10_000 ? `${Math.round(n / 1000).toLocaleString("de-DE")} Tsd.` : num(n);
 
 /** Quellen-Übersicht unter dem Kopf: je Quelle eine Kachel mit der wichtigsten Zahl, Klick springt zum Abschnitt */
-export async function SourcesSection({ params }: { params: Params }) {
+export async function SourcesSection({ params, teil }: { params: Params; teil?: string }) {
   const { id, now, p } = await ctxFor(params);
   if (!p) return null;
   const [subs, yt, voice, net] = await Promise.all([getSubsTotals(), getYoutubeStats(id), getVoiceProfile(id), getNetworkSummary("ca")]);
@@ -140,12 +140,14 @@ export async function SourcesSection({ params }: { params: Params }) {
         <nav className="src-strip" aria-label="Zu den Abschnitten">
           <SourceTile
             src="server"
+            current={teil === "server"}
             value={playtime.seconds > 0 ? hours(playtime.seconds) : "–"}
             unit={playtime.seconds > 0 ? "h" : undefined}
             sub={`Spielzeit${p.online ? " · gerade online" : ` · zuletzt ${ago(p.lastSeen)}`}`}
           />
           <SourceTile
             src="twitch"
+            current={teil === "twitch"}
             empty={streamOn === 0}
             value={streamOn > 0 ? hours(streamOn) : "–"}
             unit={streamOn > 0 ? "h" : undefined}
@@ -153,12 +155,14 @@ export async function SourcesSection({ params }: { params: Params }) {
           />
           <SourceTile
             src="youtube"
+            current={teil === "youtube"}
             empty={!yt}
             value={yt ? num(yt.uploads) : "–"}
             sub={yt ? `CraftAttack-Uploads · ${compactViews(yt.views)} Aufrufe` : "keine CraftAttack-Uploads"}
           />
           <SourceTile
             src="community"
+            current={teil === "community"}
             empty={partners === 0}
             value={num(partners)}
             sub={`Verbindungen${voice ? ` · ${duration(Math.round(voice.hours * 3600))} Voicechat` : ""}`}

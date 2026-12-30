@@ -94,7 +94,7 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
             <Fig tone="white" label="Zeit im Voicechat" href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(sel)}`} hint={`In einer Gruppe mit mindestens einem weiteren Spieler${prof.days ? `, an ${num(prof.days)} Tagen` : ""}`}>{duration(Math.round(prof.hours * 3600))}</Fig>
             <Fig tone="white" label="Sitzungen" href={`/ereignisse?g=voice&spieler=${encodeURIComponent(sel)}`} hint={prof.longest ? `Längste: ${duration(prof.longest.seconds)} am ${shortDate(prof.longest.at)}` : "ab 10 Minuten"}>{num(prof.sessions)}</Fig>
             <Fig tone="white" label="Mitspieler" href="#paare" hint="Ab 10 Minuten zusammen">{num(prof.partners.filter(([, x]) => x >= 600).length)}</Fig>
-            <Fig tone="white" label="Spricht" href={`${playerHref(sel)}#voice-h`} hint={prof.deaf ? `Anteil der Zeit in Gruppen · hört ${prof.deaf} % nicht zu` : "Anteil der Zeit in Gruppen"}>{prof.talk == null ? "–" : `${prof.talk} %`}</Fig>
+            <Fig tone="white" label="Spricht" href={`${playerHref(sel)}?teil=community#voice-h`} hint={prof.deaf ? `Anteil der Zeit in Gruppen · hört ${prof.deaf} % nicht zu` : "Anteil der Zeit in Gruppen"}>{prof.talk == null ? "–" : `${prof.talk} %`}</Fig>
           </dl>
         ) : (
         <dl className="grid st-figs">
