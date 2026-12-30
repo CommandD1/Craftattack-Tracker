@@ -9,6 +9,7 @@ import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/core/dayRange";
 import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
+import { Fold } from "@/components/Fold";
 import { boardHref } from "@/lib/stats/leaderboards";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -369,7 +370,7 @@ async function Twitch(props: PageProps<"/twitch">) {
 
       <GewaehlterTag v={v} />
 
-      <Section id="tw-rhythmus" title="Wann gestreamt wird" tone="paper">
+      <Section id="tw-rhythmus" title="Wann gestreamt wird" tone="paper" fold={{ id: "tw.rhythmus", closed: true }}>
         <p className="yt-lead">Stream-Stunden{v.all ? "" : " auf dem Server"} nach Wochentag und Uhrzeit. Je dunkler, desto mehr.</p>
         <WeekHeatmap
           points={[...hours, ...fills].map((r) => [r.h, (v.all ? r.s : r.so) / 3600])}
@@ -736,7 +737,7 @@ async function Regal({ v }: { v: TwitchView }) {
     .sort((a, b) => b.by.length - a.by.length || b.mutual - a.mutual);
   const pairs = [...shelf.recommends].reduce((n, [a, l]) => n + l.filter((b) => a < b && (shelf.recommends.get(b) ?? []).includes(a)).length, 0);
   return (
-    <Section id="tw-regal" title="Twitch-Regal" tone="paper">
+    <Section id="tw-regal" title="Twitch-Regal" tone="paper" fold={{ id: "tw.regal", closed: true }}>
       <p className="yt-lead">
         Wen Streamer auf ihrer Twitch-Startseite empfehlen{" "}
         <Explain>
@@ -776,15 +777,19 @@ async function Chronik({ v }: { v: TwitchView }) {
   const { player, P, chronik } = v;
   return (
     <Section labelledBy="tw-chronik" tone="paper">
-      <div className="section-head">
-        <h2 className="t-2" id="tw-chronik">
-          Stream-Chronik
-        </h2>
-        <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=twitch${player ? `&spieler=${P}` : ""}`}>
-          Alle
-        </Link>
-      </div>
-      <EventFeed events={chronik} isShown={await getFeedFilter()} empty="Noch keine Twitch-Ereignisse aus CraftAttack-Streams." />
+      <Fold
+        id="tw.chronik"
+        titleId="tw-chronik"
+        title="Stream-Chronik"
+        startClosed
+        aside={
+          <Link className="btn btn--small" data-tone="white" href={`/ereignisse?g=twitch${player ? `&spieler=${P}` : ""}`}>
+            Alle
+          </Link>
+        }
+      >
+        <EventFeed events={chronik} isShown={await getFeedFilter()} empty="Noch keine Twitch-Ereignisse aus CraftAttack-Streams." />
+      </Fold>
     </Section>
   );
 }
@@ -840,7 +845,7 @@ async function Verlaeufe({ player, now }: { player: string | null; now: number }
   const [hist, subs, earn, foll] = await Promise.all([player ? null : getHistoryAll(), series("twitchSubs"), series("twitchEarnings"), player ? series("followers") : null]);
   const h = hist?.points ?? [];
   return (
-    <Section id="tw-verlauf" title="Verlauf" tone="paper">
+    <Section id="tw-verlauf" title="Verlauf" tone="paper" fold={{ id: "tw.verlauf", closed: true }}>
       <div className="grid charts__grid" style={{ "--min": "320px", marginTop: 16 } as React.CSSProperties}>
         {!player && (
           <>

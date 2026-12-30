@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { Fold } from "./Fold";
 
 /**
  * Abschnitt einer Seite in voller Breite. `title` setzt die Überschrift; mit `id` ist sie Sprungziel und benennt den
@@ -14,6 +15,7 @@ export function Section({
   className,
   wrap,
   style,
+  fold,
   children,
 }: {
   title?: ReactNode;
@@ -28,17 +30,27 @@ export function Section({
   /** Zusatzklasse des inneren Rahmens, z. B. „stack“ */
   wrap?: string;
   style?: CSSProperties;
+  /** Überschrift einklappbar (mit `title`); `closed`: anfangs zu */
+  fold?: { id: string; closed?: boolean };
   children?: ReactNode;
 }) {
   return (
     <section className={["block", tight && "block--tight", className].filter(Boolean).join(" ")} data-tone={tone} aria-labelledby={labelledBy} id={anchor} style={style}>
       <div className={wrap ? `wrap ${wrap}` : "wrap"}>
-        {title && (
-          <h2 className="t-2" id={id}>
-            {title}
-          </h2>
+        {title && fold ? (
+          <Fold id={fold.id} title={title} titleId={id} startClosed={fold.closed}>
+            {children}
+          </Fold>
+        ) : (
+          <>
+            {title && (
+              <h2 className="t-2" id={id}>
+                {title}
+              </h2>
+            )}
+            {children}
+          </>
         )}
-        {children}
       </div>
     </section>
   );

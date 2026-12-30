@@ -51,10 +51,11 @@ select {
   --ink-bg: #16120f;
   --ink-fg: #fff6e0;
   --px: 4px;
-  --outline: 0 calc(var(--px) * -1) 0 0 var(--line), 0 var(--px) 0 0 var(--line),
-    calc(var(--px) * -1) 0 0 0 var(--line), var(--px) 0 0 0 var(--line);
-  --drop: var(--px) calc(var(--px) * 2) 0 0 var(--line), calc(var(--px) * 2) var(--px) 0 0 var(--line),
-    calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--line);
+  /* Rahmen und Schatten seit 30.12. halb so kräftig (vorher 4 px + Stufenschatten 8 px): ruhiger, Inhalt vor Rahmen */
+  --ol: 2px;
+  --outline: 0 calc(var(--ol) * -1) 0 0 var(--line), 0 var(--ol) 0 0 var(--line),
+    calc(var(--ol) * -1) 0 0 0 var(--line), var(--ol) 0 0 0 var(--line);
+  --drop: 3px 4px 0 0 var(--line);
   --font-display: var(--font-monocraft), ui-monospace, "Courier New", monospace;
   --font-body: var(--font-bricolage), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --wrap: 1360px;
