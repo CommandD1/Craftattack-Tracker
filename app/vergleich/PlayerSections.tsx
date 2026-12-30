@@ -274,7 +274,7 @@ export function TogetherSection({ d }: { d: CompareData }) {
             So viel seiner Zeit war der andere dabei ({a.name} / {b.name})
           </p>
         </Link>
-        <Link href={`${playerHref(a.id)}#b-with`} prefetch={false} className="box st-fig" data-tone="paper">
+        <Link href={`${playerHref(a.id)}?teil=chronik#b-with`} prefetch={false} className="box st-fig" data-tone="paper">
           <dt>Platz als Mitspieler</dt>
           <dd className="num">
             {t.placeInA ? `#${t.placeInA}` : "–"} <span className="muted">/</span> {t.placeInB ? `#${t.placeInB}` : "–"}

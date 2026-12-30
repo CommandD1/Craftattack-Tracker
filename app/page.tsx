@@ -11,7 +11,7 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { craftFilter, loadTracker } from "@/lib/core/data";
 import { getTwitchSubscriptionBoard } from "@/lib/twitch/supportStore";
 import { BOARD_KEYS, type BoardKey } from "@/lib/core/types";
-import { num, duration } from "@/lib/ui/format";
+import { num } from "@/lib/ui/format";
 import { StatusLine } from "@/app/_start/StatusLine";
 import { EventFeed } from "@/components/EventFeed";
 import { BOARD_ICON, Icon } from "@/components/Icons";
@@ -23,7 +23,6 @@ import { getBoardRows, type BoardRow } from "@/lib/stats/boardRows";
 import { boardHref } from "@/lib/stats/leaderboards";
 import { ClipGrid } from "@/components/ClipGrid";
 import { BOARD_STYLE } from "@/lib/stats/boards";
-import { BoardValue } from "@/components/BoardValue";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
 
@@ -234,6 +233,14 @@ function ZuletztPassiert({ v }: { v: DashboardView }) {
   );
 }
 
+/** Kurzer Wert für die Top 3: Stunden, km, sonst Tausender als „k“ */
+function short(k: string, v: number) {
+  if (k === "playtimeSeconds") return `${num(Math.round(v / 3600))} h`;
+  if (k === "distance") return `${num(Math.round(v / 1000))} km`;
+  if (k === "damageDealt") v = v / 2;
+  return v >= 10_000 ? `${num(Math.round(v / 1000))}k` : num(Math.round(v));
+}
+
 /** Top 3 aller Listen, je Liste eine Zeile */
 function Listen({ v }: { v: DashboardView }) {
   const { boardRows, subscriptionBoard, trackedTime } = v;
@@ -245,10 +252,10 @@ function Listen({ v }: { v: DashboardView }) {
       icon: BOARD_ICON[k],
       title: BOARD_STYLE[k].title,
       href: boardHref(k),
-      top: (boardRows[k] ?? []).slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: <BoardValue k={k} v={e.value} /> })),
+      top: (boardRows[k] ?? []).slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: short(k, e.value) })),
     })),
-    { key: "subs", tone: METRIC_TONE.twitchSubs, icon: "gift", title: "Sub-Stars", href: boardHref("twitchSubs"), top: subscriptionBoard.slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: num(e.value) })) },
-    { key: "tracked", tone: METRIC_TONE.tracked, icon: "users", title: "Dauergäste", href: boardHref("tracked"), top: trackedTime.slice(0, 3).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, value: duration(p.seconds) })) },
+    { key: "subs", tone: METRIC_TONE.twitchSubs, icon: "gift", title: "Sub-Stars", href: boardHref("twitchSubs"), top: subscriptionBoard.slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: short("", e.value) })) },
+    { key: "tracked", tone: METRIC_TONE.tracked, icon: "users", title: "Dauergäste", href: boardHref("tracked"), top: trackedTime.slice(0, 3).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, value: short("playtimeSeconds", p.seconds) })) },
   ];
   return (
     <Section labelledBy="boards-h" tone="paper" style={{ paddingTop: 0 }}>

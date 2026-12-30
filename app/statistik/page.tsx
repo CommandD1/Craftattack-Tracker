@@ -240,7 +240,7 @@ async function PlayerStats({ p, now, picker }: { p: PlayerState; now: number; pi
     <>
       <PageHead eyebrow={<><Link href="/statistik?spieler=">Statistik</Link> · Spieler</>} title={<>{p.name} auf dem Server</>}>
         <p>
-          Verläufe und Rekorde · <Link href={`/spieler/${q}#quelle-server`}>Profil</Link> · <Link href="/bestenlisten">Bestenlisten</Link> ·{" "}
+          Verläufe und Rekorde · <Link href={`/spieler/${q}?teil=server`}>Profil</Link> · <Link href="/bestenlisten">Bestenlisten</Link> ·{" "}
           <Link href={`/zeitstrahl?spieler=${q}`}>Zeitstrahl</Link>
         </p>
       </PageHead>
