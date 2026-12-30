@@ -85,21 +85,23 @@ export function TrailMap(props: {
     const geo = geometry(L, flights);
     // je Abschnitt ein Pfad in halben Zellen (relativ), Farbe und Dicke nach Spielern
     let range: [number, number][] = [];
-    let lines: { d: string; b: number; pts: [number, number][] }[] = [];
+    let lines: { d: string; pts: [number, number][] }[] = [];
+    const paths: string[] = Array(STEPS).fill("");
     if (L) {
       const span = Math.max(1, L.maxPlayers - L.minPlayers);
       const step = (p: number) => Math.min(STEPS - 1, Math.floor(Math.sqrt(Math.max(0, p - L.minPlayers) / span) * STEPS));
       lines = L.lines.map((l) => {
         let d = `M${l[1]} ${l[2]}`;
         if (l.length > 3) d += `l${l.slice(3).join(" ")}`;
-        return { d, b: step(l[0]), pts: linePoints(l) };
+        paths[step(l[0])] += d;
+        return { d, pts: linePoints(l) };
       });
       range = Array.from({ length: STEPS }, (_, b) => {
         const f = (k: number) => Math.round(L.minPlayers + (k / STEPS) ** 2 * span);
         return [f(b), b === STEPS - 1 ? L.maxPlayers : f(b + 1) - 1];
       });
     }
-    return { ...geo, lines, range };
+    return { ...geo, lines, paths, range };
   }, [L, flights]);
   const { x0, z0, s, H } = view;
   const X = (x: number) => (x - x0) * s, Z = (z: number) => (z - z0) * s;
@@ -178,11 +180,11 @@ export function TrailMap(props: {
 
   const tipBody = (key: string) => {
     const [t, raw] = key.split(":"), i = Number(raw);
-    if (t === "l") {
-      const l = L?.lines[i];
+    if (t === "b") {
+      const [a, b] = view.range[i];
       return (
         <>
-          <b>{l?.[0]} Spieler</b>
+          <b>{a === b ? a : `${a}–${b}`} Spieler</b>
           <small>gingen hier oder direkt daneben entlang</small>
           <em>anklicken für Einzelheiten</em>
         </>
@@ -252,9 +254,7 @@ export function TrailMap(props: {
               })}
             {L && (
               <g transform={`translate(${X(0)} ${Z(0)}) scale(${(g * s) / 2})`}>
-                {view.lines.map((l, i) => (
-                  <path key={i} d={l.d} data-tip={`l:${i}`} className="tp-path" style={{ stroke: COLORS[l.b], strokeWidth: 1.4 + l.b * 0.8 }} />
-                ))}
+                {view.paths.map((d, b) => (d ? <path key={b} d={d} data-tip={`b:${b}`} className="tp-path" style={{ stroke: COLORS[b], strokeWidth: 1.4 + b * 0.8 }} /> : null))}
                 {sel && <path d={sel.d} className="tp-path tp-sel" />}
               </g>
             )}
