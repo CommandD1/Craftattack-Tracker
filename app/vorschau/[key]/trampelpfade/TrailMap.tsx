@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Seg } from "@/components/Seg";
 import { headUrl } from "@/lib/ui/format";
-import type { TrailLayer } from "@/lib/preview/trails";
+import { dMonTimeFmt } from "@/lib/ui/dateFormats";
+import type { Flight, TrailLayer } from "@/lib/preview/trails";
 import { useMapZoom, ZoomButtons } from "../pendel/mapZoom";
 
 export interface TrailBase {
@@ -18,29 +19,68 @@ const HEAD = 18;
 const STEPS = 6;
 /** dunkles bis helles Gold: schwach bis stark begangen */
 const COLORS = ["#7a6420", "#9c7f22", "#bf9a24", "#dcb22a", "#f5ca3a", "#fff0a8"];
-type Dim = "ow" | "nether";
+const FLY = { spawn: "#ffcc33", own: "#5fb3ff" };
+type View = "ow" | "nether" | "fly";
 
-export function TrailMap({ g, ow, nether, bases, tiles, tileBase, v }: { g: number; ow: TrailLayer | null; nether: TrailLayer | null; bases: TrailBase[]; tiles: string[]; tileBase: string; v: number }) {
-  const [dim, setDim] = useState<Dim>(ow ? "ow" : "nether");
-  const L = (dim === "ow" ? ow : nether)!;
+export function TrailMap(props: {
+  g: number;
+  ow: TrailLayer | null;
+  nether: TrailLayer | null;
+  flights: Flight[];
+  names: Record<string, string>;
+  bases: TrailBase[];
+  tiles: string[];
+  tileBase: string;
+  v: number;
+}) {
+  const { g, ow, nether, flights, names, bases, tiles, tileBase, v } = props;
+  const [mode, setMode] = useState<View>(ow ? "ow" : nether ? "nether" : "fly");
+  const L = mode === "ow" ? ow : mode === "nether" ? nether : null;
   const stageRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ key: string; x: number; y: number; left: boolean } | null>(null);
 
   const view = useMemo(() => {
     const pad = 150;
-    const [x0, z0, x1, z1] = [L.box[0] - pad, L.box[1] - pad, L.box[2] + pad, L.box[3] + pad];
-    const s = W / (x1 - x0);
+    let box: [number, number, number, number];
+    if (L) box = L.box;
+    else {
+      // Flüge: 2.–98. Perzentil aller Punkte
+      const xs: number[] = [], zs: number[] = [];
+      for (const f of flights)
+        for (let i = 0; i < f.pts.length; i += 2) {
+          xs.push(f.pts[i]);
+          zs.push(f.pts[i + 1]);
+        }
+      xs.sort((a, b) => a - b);
+      zs.sort((a, b) => a - b);
+      const q = (a: number[], f: number) => a[Math.floor(f * (a.length - 1))] ?? 0;
+      box = [q(xs, 0.02), q(zs, 0.02), q(xs, 0.98), q(zs, 0.98)];
+    }
+    const [x0, z0, x1, z1] = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+    const s = W / Math.max(1, x1 - x0);
     const H = Math.round((z1 - z0) * s);
-    // Läufe je Stärkestufe als ein Pfad (Rasterzellen, Mitte = +0,5)
-    const d: string[][] = Array.from({ length: STEPS }, () => []);
-    const step = (p: number) => Math.min(STEPS - 1, Math.floor(Math.sqrt((p - L.minPlayers) / Math.max(1, L.maxPlayers - L.minPlayers)) * STEPS));
-    for (let i = 0; i < L.runs.length; i += 4) d[step(L.runs[i + 3])].push(`M${L.runs[i + 1] + 0.5} ${L.runs[i] + 0.5}h${L.runs[i + 2] - 1}`);
-    const range = Array.from({ length: STEPS }, (_, b) => {
-      const f = (k: number) => Math.round(L.minPlayers + (k / STEPS) ** 2 * (L.maxPlayers - L.minPlayers));
-      return [f(b), b === STEPS - 1 ? L.maxPlayers : f(b + 1) - 1];
-    });
-    return { x0, z0, s, H, paths: d.map((x) => x.join("")), range };
-  }, [L]);
+    // Linien je Stärkestufe als ein Pfad (Zellen ·10), Stücke gleicher Stufe zusammenhängend
+    const d: string[] = Array(STEPS).fill("");
+    let range: [number, number][] = [];
+    if (L) {
+      const span = Math.max(1, L.maxPlayers - L.minPlayers);
+      const step = (p: number) => Math.min(STEPS - 1, Math.floor(Math.sqrt(Math.max(0, p - L.minPlayers) / span) * STEPS));
+      for (const l of L.lines) {
+        let last = -1;
+        for (let i = 3; i < l.length; i += 3) {
+          const b = step((l[i - 1] + l[i + 2]) / 2);
+          if (b !== last) d[b] += `M${l[i - 3]} ${l[i - 2]}`;
+          d[b] += `L${l[i]} ${l[i + 1]}`;
+          last = b;
+        }
+      }
+      range = Array.from({ length: STEPS }, (_, b) => {
+        const f = (k: number) => Math.round(L.minPlayers + (k / STEPS) ** 2 * span);
+        return [f(b), b === STEPS - 1 ? L.maxPlayers : f(b + 1) - 1];
+      });
+    }
+    return { x0, z0, s, H, paths: d, range };
+  }, [L, flights]);
   const { x0, z0, s, H } = view;
   const X = (x: number) => (x - x0) * s, Z = (z: number) => (z - z0) * s;
 
@@ -64,46 +104,79 @@ export function TrailMap({ g, ow, nether, bases, tiles, tileBase, v }: { g: numb
         </>
       );
     }
+    if (t === "f") {
+      const f = flights[i];
+      return (
+        <>
+          <b>{names[f.player] ?? f.player}</b>
+          <small>
+            {dMonTimeFmt.format(f.t * 1000)} · {f.len.toLocaleString("de-DE")} Blöcke
+          </small>
+          <em>{f.spawn ? "Spawn-Elytra" : "eigene Elytra"}</em>
+        </>
+      );
+    }
     return <b>{bases[i]?.label}</b>;
   };
 
+  const spawnN = flights.filter((f) => f.spawn).length;
+  const items: { key: View; label: string; hint?: string }[] = [];
+  if (ow) items.push({ key: "ow", label: "Wege" });
+  if (nether) items.push({ key: "nether", label: "Nether", hint: "Nether-Koordinaten, nicht umgerechnet" });
+  if (flights.length) items.push({ key: "fly", label: "Elytra-Flüge" });
   return (
     <div className="pd">
       <div className="pd-bar">
-        {ow && nether && (
-          <Seg
-            label="Dimension"
-            caption="Dimension"
-            items={[
-              { key: "ow", label: "Oberwelt" },
-              { key: "nether", label: "Nether", hint: "Nether-Koordinaten, nicht umgerechnet" },
-            ]}
-            value={dim}
-            onPick={(k) => {
-              setDim(k);
-              reset();
-              setTip(null);
-            }}
-          />
-        )}
+        <Seg
+          label="Ansicht"
+          caption="Ansicht"
+          items={items}
+          value={mode}
+          onPick={(k) => {
+            setMode(k);
+            reset();
+            setTip(null);
+          }}
+        />
         <ZoomButtons k={zoom.k} zoomBy={zoomBy} reset={reset} />
       </div>
       <div className="pd-stage" ref={stageRef}>
-        <svg ref={svgRef} className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Trampelpfade auf der Weltkarte" onMouseLeave={() => setTip(null)} {...handlers}>
-          <rect width={W} height={H} className={`pd-map__bg${dim === "nether" ? " is-nether" : ""}`} />
+        <svg
+          ref={svgRef}
+          className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}`}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={mode === "fly" ? "Elytra-Flüge auf der Weltkarte" : "Trampelpfade auf der Weltkarte"}
+          onMouseLeave={() => setTip(null)}
+          {...handlers}
+        >
+          <rect width={W} height={H} className={`pd-map__bg${mode === "nether" ? " is-nether" : ""}`} />
           <g transform={transform}>
-            {dim === "ow" &&
+            {mode !== "nether" &&
               tiles.map((t) => {
                 const [tx, tz] = t.split("_").map(Number);
                 return <image key={t} href={`${tileBase}/8_${t}?v=${v}`} x={X(tx * 4096)} y={Z(tz * 4096)} width={4096 * s} height={4096 * s} className="pd-map__tile tp-tile" preserveAspectRatio="none" />;
               })}
-            <g transform={`translate(${X(0)} ${Z(0)}) scale(${g * s})`}>
-              {view.paths.map((d, b) =>
-                d ? <path key={b} d={d} data-tip={`b:${b}`} className="tp-path" style={{ stroke: COLORS[b], strokeWidth: 1.1 + b * 0.45 }} /> : null,
-              )}
-            </g>
+            {L && (
+              <g transform={`translate(${X(0)} ${Z(0)}) scale(${(g * s) / 10})`}>
+                {view.paths.map((d, b) => (d ? <path key={b} d={d} data-tip={`b:${b}`} className="tp-path" style={{ stroke: COLORS[b], strokeWidth: 1.4 + b * 0.8 }} /> : null))}
+              </g>
+            )}
+            {mode === "fly" &&
+              flights.map((f, i) => {
+                let d = "";
+                for (let k = 0; k < f.pts.length; k += 2) d += `${k ? "L" : "M"}${X(f.pts[k]).toFixed(1)} ${Z(f.pts[k + 1]).toFixed(1)}`;
+                return <path key={i} d={d} data-tip={`f:${i}`} className="tp-path tp-fly" style={{ stroke: f.spawn ? FLY.spawn : FLY.own }} />;
+              })}
           </g>
-          {dim === "ow" &&
+          {mode === "fly" &&
+            flights.map((f, i) => {
+              // Landepunkt: Ende des Flugs
+              const cx = PX(f.pts[f.pts.length - 2]), cz = PZ(f.pts[f.pts.length - 1]);
+              if (cx < -10 || cx > W + 10 || cz < -10 || cz > H + 10) return null;
+              return <circle key={i} cx={cx} cy={cz} r={2.5 * u} data-tip={`f:${i}`} className="tp-land" style={{ fill: f.spawn ? FLY.spawn : FLY.own }} />;
+            })}
+          {mode === "ow" &&
             bases.map((n, i) => {
               const cx = PX(n.x), cz = PZ(n.z);
               if (cx < -30 || cx > W + 30 || cz < -30 || cz > H + 30) return null;
@@ -123,12 +196,28 @@ export function TrailMap({ g, ow, nether, bases, tiles, tileBase, v }: { g: numb
         )}
       </div>
       <ul className="pd-legend" aria-label="Legende">
-        {view.range.map(([a, b], i) => (
-          <li key={i}>
-            <i className="pd-k" style={{ background: COLORS[i], height: 3 + i * 2 }} /> {a === b ? a : `${a}–${b}`}
-          </li>
-        ))}
-        <li>Spieler je Weg</li>
+        {mode === "fly" ? (
+          <>
+            <li>
+              <i className="pd-k" style={{ background: FLY.spawn }} /> Spawn-Elytra ({spawnN})
+            </li>
+            <li>
+              <i className="pd-k" style={{ background: FLY.own }} /> eigene Elytra ({flights.length - spawnN})
+            </li>
+            <li>
+              <i className="pd-k pd-k--land" /> Landung
+            </li>
+          </>
+        ) : (
+          <>
+            {view.range.map(([a, b], i) => (
+              <li key={i}>
+                <i className="pd-k" style={{ background: COLORS[i], height: 2 + i }} /> {a === b ? a : `${a}–${b}`}
+              </li>
+            ))}
+            <li>Spieler je Weg</li>
+          </>
+        )}
       </ul>
     </div>
   );

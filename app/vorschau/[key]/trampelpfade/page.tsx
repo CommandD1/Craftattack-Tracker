@@ -22,19 +22,21 @@ async function Inner(props: PageProps<"/vorschau/[key]/trampelpfade">) {
   const bases: TrailBase[] = (commutes?.nodes ?? [])
     .filter((n) => n.kind === "base" && n.owners.length)
     .map((n) => ({ x: n.x, z: n.z, label: n.label, heads: n.owners.slice(0, 2).map((id) => ({ id, uuid: state.players[id]?.uuid ?? null })) }));
+  const names = Object.fromEntries([...new Set(trails.flights.map((f) => f.player))].map((id) => [id, state.players[id]?.name ?? id]));
   return (
     <>
       <PageHead eyebrow="Vorschau" title="Trampelpfade" tone="grass">
-        <p className="lead">Wo viele Spieler entlanggehen.</p>
+        <p className="lead">Wo viele Spieler entlanggehen – und wohin sie fliegen.</p>
       </PageHead>
       <Section tone="paper">
-        <TrailMap g={trails.g} ow={trails.ow} nether={trails.nether} bases={bases} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} />
+        <TrailMap g={trails.g} ow={trails.ow} nether={trails.nether} flights={trails.flights} names={names} bases={bases} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} />
         <Explain>
-          Jeder Schritt unterwegs (schneller als 2 Blöcke/s, also nicht in der Base) auf ein Raster von {trails.g} Blöcken gelegt. Je Stelle
-          zählt, wie viele verschiedene Spieler dort oder direkt daneben waren – nahe, gleich laufende Wege werden so ein Strang. Gezeigt ab{" "}
-          {trails.ow?.minPlayers ?? 10} Spielern (Nether ab {trails.nether?.minPlayers ?? 4}); Wege, die sonst niemand nimmt, fallen weg.
-          Koordinaten etwa jede Minute, dazwischen ist der Weg eine Gerade (mit Elytra oder Boot auf Eis also lang und gerade). Nur, solange
-          jemand mit Koordinatenanzeige live war.
+          Wege: jeder Schritt zu Fuß, zu Pferd oder im Boot (2 bis 9 Blöcke/s, also nicht in der Base und keine Flüge) auf ein Raster von{" "}
+          {trails.g} Blöcken gelegt. Je Stelle zählt, wie viele verschiedene Spieler dort oder in der Nähe waren; die Flächen ab{" "}
+          {trails.ow?.minPlayers ?? 12} Spielern (Nether ab {trails.nether?.minPlayers ?? 4}) werden auf ihre Mittellinie gebracht. Nahe, gleich
+          laufende Wege werden so ein Strang, Wege, die sonst niemand nimmt, fallen weg. Elytra-Flüge: mehrere Minuten schneller als 9
+          Blöcke/s. Spawn-Elytra = Start an der Spawn-Insel (Einweg-Elytra), eigene Elytra erst nach der End-Öffnung und nur in der Höhe.
+          Koordinaten etwa jede Minute, dazwischen ist der Weg eine Gerade. Nur, solange jemand mit Koordinatenanzeige live war.
         </Explain>
       </Section>
     </>
