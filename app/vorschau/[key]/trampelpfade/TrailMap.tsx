@@ -62,6 +62,19 @@ function geometry(L: TrailLayer | null, flights: Flight[]) {
   return { x0, z0, s, H: Math.round((z1 - z0) * s) };
 }
 
+/** Netherdecke: Übersicht (1 px je 8 Blöcke), beim Hineinzoomen die sichtbaren Kacheln in voller Schärfe */
+function RoofTiles({ roof, X, Z, s, h, zoom }: { roof: { one: string[]; eight: string[]; v: number }; h: number; X: (x: number) => number; Z: (z: number) => number; s: number; zoom: { k: number; ox: number; oy: number } }) {
+  const fine = zoom.k * s >= 0.5;
+  const vx0 = zoom.ox, vy0 = zoom.oy, vx1 = zoom.ox + W / zoom.k, vy1 = zoom.oy + h / zoom.k;
+  const tile = (lvl: 1 | 8, t: string) => {
+    const [tx, tz] = t.split("_").map(Number), size = lvl === 1 ? 512 : 4096;
+    const x = X(tx * size), y = Z(tz * size), w = size * s;
+    if (lvl === 1 && (x + w < vx0 || x > vx1 || y + w < vy0 || y > vy1)) return null;
+    return <image key={`${lvl}_${t}`} href={`/weltkarte/decke/${lvl}_${t}?v=${roof.v}`} x={x} y={y} width={w} height={w} className="pd-map__tile tp-roof" preserveAspectRatio="none" />;
+  };
+  return <g>{roof.eight.map((t) => tile(8, t))}{fine && roof.one.map((t) => tile(1, t))}</g>;
+}
+
 export function TrailMap(props: {
   g: number;
   ow: TrailLayer | null;
@@ -73,8 +86,10 @@ export function TrailMap(props: {
   tiles: string[];
   tileBase: string;
   v: number;
+  /** Netherdecke aus Minimap-Bildern (Kacheln unter /weltkarte/decke) */
+  roof: { one: string[]; eight: string[]; v: number } | null;
 }) {
-  const { g, ow, nether, flights, portals, people, bases, tiles, tileBase, v } = props;
+  const { g, ow, nether, flights, portals, people, bases, tiles, tileBase, v, roof } = props;
   const [mode, setMode] = useState<View>(ow ? "ow" : nether ? "nether" : "fly");
   const layerOf = (m: View) => (m === "ow" ? ow : m === "nether" ? nether : null);
   const L = layerOf(mode);
@@ -255,6 +270,7 @@ export function TrailMap(props: {
                 const [tx, tz] = t.split("_").map(Number);
                 return <image key={t} href={`${tileBase}/8_${t}?v=${v}`} x={X(tx * 4096)} y={Z(tz * 4096)} width={4096 * s} height={4096 * s} className="pd-map__tile tp-tile" preserveAspectRatio="none" />;
               })}
+            {mode === "nether" && roof && <RoofTiles roof={roof} X={X} Z={Z} s={s} h={H} zoom={zoom} />}
             {L && (
               <g transform={`translate(${X(0)} ${Z(0)}) scale(${(g * s) / 2})`}>
                 {view.paths.map((d, b) => (d ? <path key={b} d={d} data-tip={`b:${b}`} className="tp-path" style={{ stroke: COLORS[b], strokeWidth: 1.4 + b * 0.8 }} /> : null))}

@@ -56,3 +56,4 @@
 .tp-sec__who { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none }
 .tp-sec__who:hover { text-decoration: underline }
 .pd-map.is-nether { background: #2a1014 }
+.tp-roof { image-rendering: pixelated; }
