@@ -40,7 +40,11 @@
 .pd-tipbox small { opacity: 0.75; margin-bottom: 2px }
 .pd-tipbox em { font-style: normal; opacity: 0.7; margin-left: 4px }
 /* /vorschau/<key>/trampelpfade (nutzt die Pendel-Karte) */
-.tp-path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke }
+.tp-path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; vector-effect: non-scaling-stroke }
+.tp-fly { stroke-width: 1.3; stroke-opacity: 0.4 }
+.tp-fly:hover { stroke-opacity: 1; stroke-width: 3 }
+.tp-land { opacity: 0.85 }
+.pd-k--land { width: 7px; height: 7px; border-radius: 50%; background: #ccc }
 .tp-tile { opacity: 0.45 }
 .pd-map__bg.is-nether { fill: #2a1014 }
 .tp-head { opacity: 0.9 }

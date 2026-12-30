@@ -1,44 +1,65 @@
 import "server-only";
-import { getWorldTravel } from "../world/worldTravel";
-import { pointsBetween } from "../world/worldNear";
+import { gunzipSync } from "node:zlib";
+import { publicWorld } from "../world/worldMap";
 import { createSwrCache } from "../core/swrCache";
 
 /**
- * Trampelpfade (/vorschau/<key>/trampelpfade): wo viele verschiedene Spieler entlanggehen.
+ * Trampelpfade und Elytra-Flüge (/vorschau/<key>/trampelpfade) aus den Weltkarten-Punkten (Koordinaten etwa jede Minute).
  *
- * Jeder Schritt zwischen zwei Koordinaten-Bildern (höchstens MAX_DT auseinander, schneller als MIN_SPEED, also unterwegs
- * und nicht in der Base) wird in kleinen Stücken auf ein Raster von G Blöcken gelegt; je Zelle zählt, welche Spieler
- * dort waren. Gezählt wird über das Umfeld (±R Zellen), so verschmelzen nahe, gleich laufende Wege zu einem Strang.
- * Übrig bleiben Zellen mit mindestens MIN_PLAYERS Spielern, die die stärkste Stelle quer zum Weg sind (RIDGE), und nur
- * zusammenhängende Stücke ab MIN_CELLS Zellen – einzelne Wege, die sonst niemand nimmt, fallen weg.
- * Punkte etwa jede Minute: zwischen zwei Bildern ist der Weg eine Gerade.
+ * Flüge: Ketten von Schritten schneller als FLY_CHAIN Blöcke/s, mindestens einer schneller als FLY_MIN und zusammen
+ * mindestens FLY_LEN Blöcke. Spawn-Elytra = Start an der Spawn-Insel (Einweg-Elytra, mit Raketen boostbar, weg bei
+ * Bodenberührung). Eigene Elytra erst nach der End-Öffnung (END_OPEN), dann zählt nur, wer dabei über FLY_Y war (Boot
+ * auf Eis bleibt am Boden). Sprünge schneller als TELEPORT oder plötzlich am Spawn (Tod, /spawn) sind keine Flüge.
+ *
+ * Wege: Schritte unterwegs (schneller als MIN_SPEED, also nicht in der Base; in der Oberwelt höchstens FLY_CHAIN –
+ * schneller ist dort fast immer Elytra, im Nether auch Boot auf Eis) in kleinen Stücken auf ein
+ * Raster von G Blöcken gelegt; je Zelle zählt, wie viele verschiedene Spieler dort oder im Umfeld (±R Zellen) waren.
+ * Zellen ab minPlayers bilden Flächen; kleine Löcher werden gefüllt, kleine Stücke fallen weg. Die Flächen werden auf
+ * ihre Mittellinie verdünnt (Zhang-Suen), kurze Seitenäste gekappt und als Linien ausgegeben – nahe, gleich laufende
+ * Wege werden so ein Strang, Wege, die sonst niemand nimmt, verschwinden.
  */
 const G = 8;
-const R = 1;
+const R = 2;
 const MAX_DT = 180;
-/** Blöcke je Sekunde */
 const MIN_SPEED = 2;
-/** längerer Schritt: Lesefehler oder Teleport */
-const MAX_STEP = 2400;
-const RIDGE = 0.85;
+const TELEPORT = 45;
+const FLY_CHAIN = 9;
+const FLY_MIN = 14;
+const FLY_LEN = 300;
+const FLY_Y = 90;
+/** Spawn-Insel (Mitte der Punkte über y 230 am Spawn) */
+const SPAWN: [number, number] = [102, 9];
+/** End-Öffnung 24.10.2026 18:00 UTC */
+const END_OPEN = Date.UTC(2026, 9, 24, 18) / 1000;
 const DIM = {
-  0: { minPlayers: 10, minCells: 12 },
+  0: { minPlayers: 12, minCells: 8 },
   1: { minPlayers: 4, minCells: 6 },
 } as const;
+const HOLE = 12;
+const SPUR = 8;
 
-/** Zellen als Läufe je Zeile: z, x-Anfang, Länge, Spieler (Mittel über den Lauf) – flach */
+/** Linien in Zellen: je Linie flach x·10, z·10, Spieler */
 export interface TrailLayer {
-  runs: number[];
+  lines: number[][];
   maxPlayers: number;
   minPlayers: number;
-  cells: number;
-  /** Ausschnitt in Blöcken: x0, z0, x1, z1 (1.–99. Perzentil der Zellen) */
+  /** Ausschnitt in Blöcken: x0, z0, x1, z1 (1.–99. Perzentil der Punkte) */
   box: [number, number, number, number];
+}
+export interface Flight {
+  player: string;
+  /** Start (Sekunden seit 1970) */
+  t: number;
+  spawn: boolean;
+  /** Blöcke, flach x, z */
+  pts: number[];
+  len: number;
 }
 export interface Trails {
   g: number;
   ow: TrailLayer | null;
   nether: TrailLayer | null;
+  flights: Flight[];
 }
 
 const swr = createSwrCache("preview/trails", { maxEntries: 1, idleMs: 3 * 60 * 60_000 });
@@ -47,11 +68,77 @@ export function getTrails(): Promise<Trails | null> {
   return swr("all", 60 * 60_000, compute);
 }
 
+interface Pts {
+  t: Uint32Array;
+  x: Int32Array;
+  z: Int32Array;
+  y: Int16Array;
+  dim: Uint8Array;
+  /** Punkte je Spieler, zeitlich sortiert */
+  by: [string, number[]][];
+}
+
 async function compute(): Promise<Trails | null> {
-  const travel = await getWorldTravel();
-  if (!travel) return null;
-  const pts = await pointsBetween(travel.from, travel.until + 1);
-  return { g: G, ow: layer(pts, 0), nether: layer(pts, 1) };
+  const w = await publicWorld();
+  if (!w) return null;
+  const n = w.index.n;
+  const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
+  // Spalten wie in lib/world/worldMap.ts: u32 t · i32 x · i32 z · i16 y · u16 VOD · u8 Spieler · u8 Dimension
+  const p: Pts = { t: new Uint32Array(ab, 0, n), x: new Int32Array(ab, 4 * n, n), z: new Int32Array(ab, 8 * n, n), y: new Int16Array(ab, 12 * n, n), dim: new Uint8Array(ab, 17 * n, n), by: [] };
+  const pl = new Uint8Array(ab, 16 * n, n);
+  const idx = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) (idx.get(pl[i]) ?? idx.set(pl[i], []).get(pl[i])!).push(i);
+  for (const [k, l] of idx) p.by.push([w.index.players[k].id, l.sort((a, b) => p.t[a] - p.t[b])]);
+  const { flights, flown } = findFlights(p);
+  return { g: G, ow: layer(p, 0, flown), nether: layer(p, 1, flown), flights };
+}
+
+const fromSpawn = (x: number, z: number) => Math.hypot(x - SPAWN[0], z - SPAWN[1]);
+
+/** Flüge und die Indizes ihrer Punkte nach dem Start (Schritt k-1 → k gehört zum Flug, wenn k drin ist) */
+function findFlights(p: Pts): { flights: Flight[]; flown: Set<number> } {
+  const { t, x, z, y, dim } = p;
+  const flights: Flight[] = [];
+  const flown = new Set<number>();
+  for (const [player, l] of p.by) {
+    let cur: { pts: number[]; len: number; ymax: number; vmax: number } | null = null;
+    const close = () => {
+      if (!cur) return;
+      const c = cur;
+      cur = null;
+      if (c.vmax < FLY_MIN || c.len < FLY_LEN) return;
+      const s = c.pts[0];
+      const d = fromSpawn(x[s], z[s]);
+      const spawn = d < 200 || (d < 350 && y[s] >= 150);
+      if (!spawn && (t[s] < END_OPEN || c.ymax < FLY_Y)) return;
+      for (const i of c.pts.slice(1)) flown.add(i);
+      flights.push({ player, t: t[s], spawn, pts: c.pts.flatMap((i) => [x[i], z[i]]), len: Math.round(c.len) });
+    };
+    for (let k = 1; k < l.length; k++) {
+      const a = l[k - 1], b = l[k], dt = t[b] - t[a];
+      if (dt <= 0 || dt > MAX_DT || dim[a] || dim[b]) {
+        close();
+        continue;
+      }
+      const d = Math.hypot(x[b] - x[a], z[b] - z[a]), v = d / dt;
+      // Sprung: zu schnell oder plötzlich am Spawn (Tod, /spawn)
+      if (v > TELEPORT || (fromSpawn(x[b], z[b]) < 250 && d > 500 && fromSpawn(x[a], z[a]) > d * 0.6)) {
+        close();
+        continue;
+      }
+      if (v < FLY_CHAIN) {
+        close();
+        continue;
+      }
+      if (!cur) cur = { pts: [a], len: 0, ymax: y[a], vmax: 0 };
+      cur.pts.push(b);
+      cur.len += d;
+      cur.ymax = Math.max(cur.ymax, y[b]);
+      cur.vmax = Math.max(cur.vmax, v);
+    }
+    close();
+  }
+  return { flights: flights.sort((a, b) => a.t - b.t), flown };
 }
 
 const OFF = 1 << 14;
@@ -63,8 +150,10 @@ const pop = (v: number) => {
   return (((v + (v >>> 4)) & 0xf0f0f0f) * 0x1010101) >>> 24;
 };
 
-function layer(pts: Map<string, [number, number, number, number][]>, dim: 0 | 1): TrailLayer | null {
-  const { minPlayers, minCells } = DIM[dim];
+function layer(p: Pts, dimension: 0 | 1, flown: Set<number>): TrailLayer | null {
+  const { t, x, z, dim } = p;
+  const { minPlayers, minCells } = DIM[dimension];
+  // Spieler je Zelle als Bitmaske
   const ci = new Map<number, number>();
   const cx: number[] = [], cz: number[] = [];
   let mask = new Uint32Array(1 << 16);
@@ -84,26 +173,25 @@ function layer(pts: Map<string, [number, number, number, number][]>, dim: 0 | 1)
     }
     return v;
   };
-  let pi = -1;
-  for (const list of pts.values()) {
-    if (++pi >= WORDS * 32) break;
+  p.by.slice(0, WORDS * 32).forEach(([, l], pi) => {
     const w = pi >> 5, bit = 1 << (pi & 31);
-    for (let k = 1; k < list.length; k++) {
-      const [ta, xa, za, da] = list[k - 1], [tb, xb, zb, db] = list[k];
-      if (da !== dim || db !== dim) continue;
-      const dt = tb - ta;
+    for (let k = 1; k < l.length; k++) {
+      const a = l[k - 1], b = l[k];
+      if (dim[a] !== dimension || dim[b] !== dimension || flown.has(b)) continue;
+      const dt = t[b] - t[a];
       if (dt <= 0 || dt > MAX_DT) continue;
-      const dx = xb - xa, dz = zb - za, d = Math.hypot(dx, dz);
-      if (d < MIN_SPEED * dt || d > MAX_STEP) continue;
+      const dx = x[b] - x[a], dz = z[b] - z[a], d = Math.hypot(dx, dz);
+      if (d < MIN_SPEED * dt || d > (dimension ? TELEPORT : FLY_CHAIN) * dt) continue;
       const m = Math.ceil(d / (G / 2));
-      for (let j = 0; j <= m; j++) mask[cell(Math.floor((xa + (dx * j) / m) / G), Math.floor((za + (dz * j) / m) / G)) * WORDS + w] |= bit;
+      for (let j = 0; j <= m; j++) mask[cell(Math.floor((x[a] + (dx * j) / m) / G), Math.floor((z[a] + (dz * j) / m) / G)) * WORDS + w] |= bit;
     }
-  }
+  });
   const n = cx.length;
   if (!n) return null;
   // Spieler im Umfeld
   const sm = new Uint16Array(n);
   const acc = new Uint32Array(WORDS);
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (let c = 0; c < n; c++) {
     acc.fill(0);
     for (let i = -R; i <= R; i++)
@@ -111,61 +199,150 @@ function layer(pts: Map<string, [number, number, number, number][]>, dim: 0 | 1)
         const o = ci.get(key(cx[c] + i, cz[c] + j));
         if (o !== undefined) for (let q = 0; q < WORDS; q++) acc[q] |= mask[o * WORDS + q];
       }
-    let p = 0;
-    for (let q = 0; q < WORDS; q++) p += pop(acc[q]);
-    sm[c] = p;
+    let s = 0;
+    for (let q = 0; q < WORDS; q++) s += pop(acc[q]);
+    sm[c] = s;
+    if (s >= minPlayers) {
+      x0 = Math.min(x0, cx[c]);
+      x1 = Math.max(x1, cx[c]);
+      z0 = Math.min(z0, cz[c]);
+      z1 = Math.max(z1, cz[c]);
+    }
   }
-  // stärkste Stelle quer zum Weg
-  let keep: number[] = [];
-  for (let c = 0; c < n; c++) {
-    if (sm[c] < minPlayers) continue;
-    let mx = 0;
-    for (let i = -2; i <= 2; i++)
-      for (let j = -2; j <= 2; j++) {
-        const o = ci.get(key(cx[c] + i, cz[c] + j));
-        if (o !== undefined && sm[o] > mx) mx = sm[o];
-      }
-    if (sm[c] >= RIDGE * mx) keep.push(c);
-  }
-  // kleine Stücke weg
-  const ki = new Map(keep.map((c, i) => [key(cx[c], cz[c]), i]));
-  const comp = new Int32Array(keep.length).fill(-1);
-  const size: number[] = [];
-  for (let i = 0; i < keep.length; i++) {
-    if (comp[i] >= 0) continue;
-    const id = size.length, st = [i];
-    comp[i] = id;
-    let cnt = 0;
+  if (x0 === Infinity) return null;
+  // Raster mit Rand
+  x0--;
+  z0--;
+  const GW = x1 - x0 + 2, GH = z1 - z0 + 2, size = GW * GH;
+  const g = new Uint8Array(size);
+  const gp = new Uint16Array(size);
+  for (let c = 0; c < n; c++)
+    if (sm[c] >= minPlayers) {
+      const i = (cz[c] - z0) * GW + cx[c] - x0;
+      g[i] = 1;
+      gp[i] = sm[c];
+    }
+  const inGrid = (i: number, o: number) => o >= 0 && o < size && Math.abs((o % GW) - (i % GW)) <= 1;
+  const around = (i: number) => [i - GW, i - GW + 1, i + 1, i + GW + 1, i + GW, i + GW - 1, i - 1, i - GW - 1];
+  const flood = (start: number, on: number, seen: Uint8Array, diag: boolean) => {
+    const mem = [start], st = [start];
+    seen[start] = 1;
     while (st.length) {
-      const c = keep[st.pop()!];
-      cnt++;
-      for (let a = -1; a <= 1; a++)
-        for (let b = -1; b <= 1; b++) {
-          const o = ki.get(key(cx[c] + a, cz[c] + b));
-          if (o !== undefined && comp[o] < 0) {
-            comp[o] = id;
-            st.push(o);
-          }
+      const c = st.pop()!;
+      for (const o of diag ? around(c) : [c - GW, c + 1, c + GW, c - 1])
+        if (inGrid(c, o) && g[o] === on && !seen[o]) {
+          seen[o] = 1;
+          st.push(o);
+          mem.push(o);
         }
     }
-    size.push(cnt);
+    return mem;
+  };
+  // kleine Stücke weg
+  const seen = new Uint8Array(size);
+  for (let i = 0; i < size; i++)
+    if (g[i] && !seen[i]) {
+      const mem = flood(i, 1, seen, true);
+      if (mem.length < minCells) for (const o of mem) g[o] = 0;
+    }
+  // kleine Löcher füllen (Hintergrund, der den Rand nicht erreicht)
+  seen.fill(0);
+  for (let i = 0; i < size; i++) {
+    const X = i % GW, Z = (i / GW) | 0;
+    if (!g[i] && !seen[i] && (X === 0 || Z === 0 || X === GW - 1 || Z === GH - 1)) flood(i, 0, seen, false);
   }
-  keep = keep.filter((_, i) => size[comp[i]] >= minCells);
-  if (!keep.length) return null;
-  // Läufe je Zeile (gleiche Stärkestufe), damit die Seite klein bleibt
-  keep.sort((a, b) => cz[a] - cz[b] || cx[a] - cx[b]);
-  const runs: number[] = [];
+  for (let i = 0; i < size; i++)
+    if (!g[i] && !seen[i]) {
+      const mem = flood(i, 0, seen, false);
+      if (mem.length <= HOLE)
+        for (const o of mem) {
+          g[o] = 1;
+          gp[o] = minPlayers;
+        }
+    }
+  // Mittellinie (Zhang-Suen)
+  const nb = (i: number) => around(i).map((o) => (inGrid(i, o) ? g[o] : 0));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const step of [0, 1]) {
+      const del: number[] = [];
+      for (let i = 0; i < size; i++) {
+        if (!g[i]) continue;
+        const q = nb(i);
+        const B = q.reduce((s, v) => s + v, 0);
+        if (B < 2 || B > 6) continue;
+        let A = 0;
+        for (let k = 0; k < 8; k++) if (!q[k] && q[(k + 1) % 8]) A++;
+        if (A !== 1) continue;
+        if (step === 0 ? q[0] * q[2] * q[4] || q[2] * q[4] * q[6] : q[0] * q[2] * q[6] || q[0] * q[4] * q[6]) continue;
+        del.push(i);
+      }
+      for (const i of del) g[i] = 0;
+      if (del.length) changed = true;
+    }
+  }
+  // Linien zwischen Enden und Kreuzungen; kurze Seitenäste kappen
+  const nbs = (i: number) => around(i).filter((o) => inGrid(i, o) && g[o]);
+  const deg = (i: number) => nbs(i).length;
+  let lines: number[][] = [];
+  for (let pass = 0; pass < 3; pass++) {
+    lines = [];
+    const used = new Set<number>();
+    const ek = (a: number, b: number) => (a < b ? a * size + b : b * size + a);
+    const walk = (s: number, nx: number) => {
+      const l = [s, nx];
+      used.add(ek(s, nx));
+      let prev = s, cur = nx;
+      while (deg(cur) === 2) {
+        const nn = nbs(cur).find((o) => o !== prev && !used.has(ek(cur, o)));
+        if (nn === undefined) break;
+        used.add(ek(cur, nn));
+        l.push(nn);
+        prev = cur;
+        cur = nn;
+      }
+      return l;
+    };
+    for (const ends of [true, false])
+      for (let i = 0; i < size; i++) if (g[i] && (!ends || deg(i) !== 2)) for (const o of nbs(i)) if (!used.has(ek(i, o))) lines.push(walk(i, o));
+    if (pass === 2) break;
+    let cut = 0;
+    for (const l of lines) {
+      const a = deg(l[0]), b = deg(l[l.length - 1]);
+      if (l.length < SPUR && ((a === 1 && b > 2) || (b === 1 && a > 2))) {
+        for (const i of l) if (deg(i) <= 2) g[i] = 0;
+        cut++;
+      }
+    }
+    if (!cut) break;
+  }
+  lines = lines.filter((l) => l.length >= 3 || (deg(l[0]) > 2 && deg(l[l.length - 1]) > 2));
+  if (!lines.length) return null;
+  // geglättet (gleitendes Mittel über 5 Punkte, Enden fest), Zellmitte = +0,5
   let maxPlayers = 0;
-  for (let i = 0; i < keep.length; ) {
-    const c = keep[i];
-    let j = i + 1, sum = sm[c];
-    while (j < keep.length && cz[keep[j]] === cz[c] && cx[keep[j]] === cx[c] + (j - i) && Math.abs(sm[keep[j]] - sm[c]) <= 2) sum += sm[keep[j++]];
-    const avg = Math.round(sum / (j - i));
-    maxPlayers = Math.max(maxPlayers, avg);
-    runs.push(cz[c], cx[c], j - i, avg);
-    i = j;
-  }
-  const xs = keep.map((c) => cx[c]).sort((a, b) => a - b), zs = keep.map((c) => cz[c]).sort((a, b) => a - b);
-  const q = (a: number[], f: number) => a[Math.floor(f * (a.length - 1))] * G;
-  return { runs, maxPlayers, minPlayers, cells: keep.length, box: [q(xs, 0.01), q(zs, 0.01), q(xs, 0.99) + G, q(zs, 0.99) + G] };
+  const xs: number[] = [], zs: number[] = [];
+  const out = lines.map((l) => {
+    const P = l.map((i) => [(i % GW) + x0 + 0.5, ((i / GW) | 0) + z0 + 0.5, gp[i]]);
+    return P.flatMap((q, k) => {
+      let sx = q[0], sz = q[1];
+      if (k > 0 && k < P.length - 1) {
+        let c = 0;
+        sx = sz = 0;
+        for (let j = Math.max(0, k - 2); j <= Math.min(P.length - 1, k + 2); j++, c++) {
+          sx += P[j][0];
+          sz += P[j][1];
+        }
+        sx /= c;
+        sz /= c;
+      }
+      maxPlayers = Math.max(maxPlayers, q[2]);
+      xs.push(sx);
+      zs.push(sz);
+      return [Math.round(sx * 10), Math.round(sz * 10), q[2]];
+    });
+  });
+  xs.sort((a, b) => a - b);
+  zs.sort((a, b) => a - b);
+  const qt = (a: number[], f: number) => Math.round(a[Math.floor(f * (a.length - 1))] * G);
+  return { lines: out, maxPlayers, minPlayers, box: [qt(xs, 0.01), qt(zs, 0.01), qt(xs, 0.99), qt(zs, 0.99)] };
 }
