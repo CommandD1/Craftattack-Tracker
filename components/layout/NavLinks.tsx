@@ -67,16 +67,32 @@ export function HubTabs() {
   // Die Auswahl „CraftAttack / Alles“ (?ca=) bleibt beim Wechsel zwischen den Seiten, die sie kennen
   const ca = CA_FILTER_PAGES.includes(current.tab.href) ? sp.get("ca") : null;
   const keep = (href: string) => (CA_FILTER_PAGES.includes(href) && (ca === "alle" || ca === "beide") ? `?ca=${ca}` : "");
+  const shown = current.hub.tabs.filter((t) => !t.extra || t.href === current.tab.href);
+  const extra = current.hub.tabs.filter((t) => t.extra && t.href !== current.tab.href);
   return (
     <nav className="subnav" data-src={current.hub.src} aria-label={current.hub.label} data-more={more || undefined}>
       <ul className="subnav__in" ref={list}>
-        {current.hub.tabs.map((t) => (
+        {shown.map((t) => (
           <li key={t.href}>
             <Link href={t.href + keep(t.href)} aria-current={t.href === current.tab.href ? "page" : undefined}>
               {t.label}
             </Link>
           </li>
         ))}
+        {extra.length > 0 && (
+          <li className="subnav__more">
+            <details key={path}>
+              <summary>Mehr</summary>
+              <ul>
+                {extra.map((t) => (
+                  <li key={t.href}>
+                    <Link href={t.href + keep(t.href)}>{t.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        )}
       </ul>
     </nav>
   );
