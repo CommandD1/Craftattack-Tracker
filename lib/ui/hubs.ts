@@ -1,7 +1,7 @@
 import type { SourceKey } from "./sources";
 
 /**
- * Hauptnavigation: sechs Bereiche, jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
+ * Hauptnavigation: fünf Bereiche (seit 30.12. Twitch und YouTube zusammen als „Streams“), jeder mit eigenen Reitern. Die Adressen der Seiten bleiben, wie sie sind;
  * die Bereiche fassen sie nur zusammen (Reiterleiste unter dem Kopf).
  *
  * Aufbau (30.11.2026): Chronik (wann), Spieler (wer), dann je Datenquelle ein Bereich in deren Farbe
@@ -12,6 +12,8 @@ export interface HubTab {
   label: string;
   /** Weitere Pfade, die zu diesem Reiter gehören (Unterseiten) */
   also?: string[];
+  /** Nur unter „Mehr“ (für Kenner; Umbau 30.12.: neue Besucher sahen 35 gleichrangige Reiter) */
+  extra?: boolean;
 }
 export interface Hub {
   key: string;
@@ -24,14 +26,14 @@ export interface Hub {
 export const HUBS: Hub[] = [
   {
     key: "chronik",
-    label: "Chronik",
+    label: "Heute",
     tabs: [
       { href: "/", label: "Heute" },
       { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
-      { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"] },
       { href: "/rueckblick", label: "Rückblick" },
-      { href: "/quiz", label: "Quiz" },
-      { href: "/graph", label: "Graph" },
+      { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"], extra: true },
+      { href: "/quiz", label: "Quiz", extra: true },
+      { href: "/graph", label: "Graph", extra: true },
     ],
   },
   {
@@ -40,47 +42,40 @@ export const HUBS: Hub[] = [
     tabs: [
       { href: "/spieler", label: "Alle Spieler" },
       { href: "/bestenlisten", label: "Bestenlisten" },
-      { href: "/prognose", label: "Prognose" },
       { href: "/vergleich", label: "Vergleich" },
-      { href: "/spielertypen", label: "Spielertypen" },
+      { href: "/prognose", label: "Prognose", extra: true },
+      { href: "/spielertypen", label: "Spielertypen", extra: true },
     ],
   },
   {
     key: "server",
-    label: "Server",
+    label: "Welt",
     src: "server",
     tabs: [
-      { href: "/statistik", label: "Statistik" },
-      { href: "/fortschritte", label: "Fortschritte" },
-      { href: "/tode", label: "Tode" },
       { href: "/weltkarte", label: "Weltkarte", also: ["/baustellen", "/gebiete"] },
-      { href: "/unterwegs", label: "Unterwegs" },
-      { href: "/events", label: "Events" },
+      { href: "/statistik", label: "Statistik" },
+      { href: "/tode", label: "Tode" },
+      { href: "/fortschritte", label: "Fortschritte", extra: true },
+      { href: "/unterwegs", label: "Unterwegs", extra: true },
+      { href: "/events", label: "Events", extra: true },
     ],
   },
   {
     key: "twitch",
-    label: "Twitch",
+    label: "Streams",
     src: "twitch",
     tabs: [
-      { href: "/twitch", label: "Übersicht", also: ["/live"] },
-      { href: "/raids", label: "Raids" },
+      { href: "/twitch", label: "Twitch", also: ["/live"] },
+      { href: "/youtube", label: "YouTube" },
       { href: "/twitch/clips", label: "Clips" },
-      { href: "/twitch/gemeinsam", label: "Gemeinsam" },
-      { href: "/zuschauer", label: "Zuschauer" },
-    ],
-  },
-  {
-    key: "youtube",
-    label: "YouTube",
-    src: "youtube",
-    tabs: [
-      { href: "/youtube", label: "Übersicht" },
-      { href: "/youtube/videos", label: "Videos" },
-      { href: "/youtube/streams", label: "Streams" },
-      { href: "/youtube/creator", label: "Creator" },
-      { href: "/youtube/reaktionen", label: "Reaktionen" },
-      { href: "/youtube/fans", label: "Fans" },
+      { href: "/raids", label: "Raids", extra: true },
+      { href: "/twitch/gemeinsam", label: "Gemeinsam gestreamt", extra: true },
+      { href: "/zuschauer", label: "Zuschauer", extra: true },
+      { href: "/youtube/videos", label: "YouTube-Videos", extra: true },
+      { href: "/youtube/streams", label: "YouTube-Streams", extra: true },
+      { href: "/youtube/creator", label: "Creator", extra: true },
+      { href: "/youtube/reaktionen", label: "Reaktionen", extra: true },
+      { href: "/youtube/fans", label: "Fan-Kanäle", extra: true },
     ],
   },
   {
@@ -91,9 +86,9 @@ export const HUBS: Hub[] = [
       { href: "/verbindungen", label: "Verbindungen" },
       { href: "/gruppen", label: "Gruppen" },
       { href: "/treffpunkt", label: "Treffpunkt" },
-      { href: "/voicechat", label: "Voicechat" },
-      { href: "/ingame-chat", label: "Ingame-Chat" },
-      { href: "/praefixe", label: "Präfixe" },
+      { href: "/voicechat", label: "Voicechat", extra: true },
+      { href: "/ingame-chat", label: "Ingame-Chat", extra: true },
+      { href: "/praefixe", label: "Präfixe", extra: true },
     ],
   },
 ];

@@ -595,3 +595,12 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .totop:hover { background: color-mix(in srgb, var(--ink) 80%, var(--gold)); }
 .totop:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media print { .totop { display: none; } }
+
+/* „Mehr“ in der Reiterleiste: seltener genutzte Seiten (30.12.) */
+.subnav__more { position: relative; }
+.subnav__more summary { display: block; padding: 7px 12px 6px; font-weight: 700; font-size: 0.875rem; cursor: pointer; opacity: 0.8; list-style: none; white-space: nowrap; }
+.subnav__more summary::-webkit-details-marker { display: none; }
+.subnav__more summary::after { content: " ▾"; }
+.subnav__more details[open] summary { opacity: 1; }
+.subnav__more details > ul { position: fixed; z-index: 50; margin: 4px 0 0; padding: 6px 0; list-style: none; background: var(--ink-bg); color: var(--ink-fg); box-shadow: var(--outline); min-width: 180px; }
+.subnav__more details > ul a { display: block; padding: 8px 14px; border: 0; }
