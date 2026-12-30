@@ -1,6 +1,5 @@
 /* /vorschau/<key>/pendel */
 .pd-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 8px }
-.pd-tip { min-height: 1.5em; margin: 0 0 8px; font-size: 0.9rem }
 .pd-map { display: block; width: 100%; height: auto; max-height: 82vh; box-shadow: var(--outline); background: #14111c; font-family: var(--font-body) }
 .pd-map__bg { fill: #14111c }
 .pd-map__tile { image-rendering: pixelated; opacity: 0.7 }
@@ -34,3 +33,9 @@
 .pd-zoom { display: flex; gap: 6px; align-items: center }
 .pd-zoom .btn { min-width: 2.2em }
 .pd-zoom__k { font-size: 0.8rem; opacity: 0.7; margin-left: 4px }
+.pd-stage { position: relative }
+.pd-seg { pointer-events: stroke }
+.pd-tipbox { position: absolute; z-index: 3; transform: translate(14px, 14px); max-width: 280px; padding: 8px 10px; border-radius: 6px; background: rgb(20 17 28 / 0.94); color: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / 0.4); font-size: 0.82rem; line-height: 1.35; pointer-events: none; display: grid; gap: 2px }
+.pd-tipbox.is-left { transform: translate(calc(-100% - 14px), 14px) }
+.pd-tipbox small { opacity: 0.75; margin-bottom: 2px }
+.pd-tipbox em { font-style: normal; opacity: 0.7; margin-left: 4px }
