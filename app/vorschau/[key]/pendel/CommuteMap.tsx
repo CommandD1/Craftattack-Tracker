@@ -31,7 +31,6 @@ interface Portal {
 
 const W = 1400;
 const HEAD = 18;
-const FONT = 11;
 type Mode = "wege" | "luft";
 const K_MAX = 16;
 /** Ausschnitt: Vergrößerung k, linke obere Ecke (ox, oy) in Kartenpunkten der Grundansicht */
@@ -62,7 +61,6 @@ export function CommuteMap({
   v: number;
 }) {
   const [mode, setMode] = useState<Mode>("wege");
-  const [hover, setHover] = useState<number | null>(null);
 
   const view = useMemo(() => {
     const shown = nodes.map((n, i) => (n.show ? i : -1)).filter((i) => i >= 0);
@@ -81,6 +79,8 @@ export function CommuteMap({
     return { shown, s, H, X, Z, load };
   }, [nodes, edges]);
   const { shown, s, H, X, Z, load } = view;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ key: string; x: number; y: number; left: boolean } | null>(null);
   const [zoom, setZoom] = useState<Zoom>(Z0);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; z: Zoom; moved: boolean } | null>(null);
@@ -124,53 +124,84 @@ export function CommuteMap({
     return () => svg.removeEventListener("wheel", onWheel);
   });
   const onDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") pointTip(e);
     if (e.button !== 0 || (e.pointerType === "touch" && zoom.k <= 1)) return;
     drag.current = { x: e.clientX, y: e.clientY, z: zoom, moved: false };
   };
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const d = drag.current;
+    if (!d || !d.moved) pointTip(e);
     if (!d) return;
     const a = toSvg(d.x, d.y), b = toSvg(e.clientX, e.clientY);
     if (!a || !b) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
     if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
     d.moved = true;
+    setTip(null);
     setZoom(clampZoom(d.z.k, d.z.ox - (b.x - a.x) / d.z.k, d.z.oy - (b.y - a.y) / d.z.k));
   };
   const onUp = () => {
     drag.current = null;
   };
   const zoomBtn = (f: number) => setZoom((z) => zoomAt(z, f, W / 2, view.H / 2));
-  const labels = useMemo(() => {
-    const H = view.H, X = (x: number) => (view.X(x) - zoom.ox) * zoom.k, Z = (z: number) => (view.Z(z) - zoom.oy) * zoom.k;
-    const inView = shown.filter((i) => {
-      const x = X(nodes[i].x), z = Z(nodes[i].z);
-      return x >= -20 && x <= W + 20 && z >= -20 && z <= H + 20;
-    });
-    // Beschriftung: wichtigste Orte zuerst, rechts/links/oben/unten, sonst nur beim Überfahren
-    const boxes: [number, number, number, number][] = inView.map((i) => [X(nodes[i].x) - 10, Z(nodes[i].z) - 10, X(nodes[i].x) + 10, Z(nodes[i].z) + 10]);
-    const labels = new Map<number, { x: number; y: number; anchor: "start" | "end" | "middle" }>();
-    const order = [...inView].sort((a, b) => (load.get(b) ?? 0) - (load.get(a) ?? 0) || nodes[b].heads.length - nodes[a].heads.length);
-    for (const i of order) {
-      const cx = X(nodes[i].x), cz = Z(nodes[i].z), w = nodes[i].label.length * FONT * 0.56, h = FONT + 2;
-      const opts: [number, number, number, number, "start" | "end" | "middle", number, number][] = [
-        [cx + 13, cz - h / 2, cx + 13 + w, cz + h / 2, "start", cx + 13, cz + 4],
-        [cx - 13 - w, cz - h / 2, cx - 13, cz + h / 2, "end", cx - 13, cz + 4],
-        [cx - w / 2, cz - 14 - h, cx + w / 2, cz - 14, "middle", cx, cz - 17],
-        [cx - w / 2, cz + 14, cx + w / 2, cz + 14 + h, "middle", cx, cz + 25],
-      ];
-      const ok = opts.find(([a, b, c, d]) => a >= 0 && c <= W && b >= 0 && d <= H && !boxes.some(([p, q, r, t]) => a < r && c > p && b < t && d > q));
-      if (!ok) continue;
-      boxes.push([ok[0], ok[1], ok[2], ok[3]]);
-      labels.set(i, { x: ok[5], y: ok[6], anchor: ok[4] });
-    }
-    return labels;
-  }, [view, zoom, nodes, shown, load]);
   const maxSeg = Math.max(1, ...segs.map((g) => g[4]));
   const maxEdge = Math.max(1, ...edges.map((e) => e.trips));
 
-  const hn = hover !== null ? nodes[hover] : null;
-  const hEdges = hover !== null ? edges.filter((e) => e.a === hover || e.b === hover).slice(0, 5) : [];
+  const hover = tip?.key.startsWith("n:") ? Number(tip.key.slice(2)) : null;
+  // Tooltip: was unter dem Zeiger liegt (data-tip am Element), Lage relativ zur Karte
+  const pointTip = (e: { clientX: number; clientY: number; target: EventTarget }) => {
+    const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
+    const box = stageRef.current?.getBoundingClientRect();
+    if (!el || !box) return setTip(null);
+    setTip({ key: el.getAttribute("data-tip")!, x: e.clientX - box.left, y: e.clientY - box.top, left: e.clientX - box.left > box.width * 0.6 });
+  };
+  const tipBody = (key: string) => {
+    const [t, raw] = key.split(":"), i = Number(raw);
+    if (t === "n") {
+      const n = nodes[i], es = edges.filter((e) => e.a === i || e.b === i).sort((x, y) => y.trips - x.trips);
+      return (
+        <>
+          <b>{n.label}</b>
+          <small>{n.kind === "base" ? "Basis" : n.kind === "hot" ? "Platz vieler Spieler" : "Halt unterwegs"}{load.get(i) ? ` · ${load.get(i)} Reisen` : ""}</small>
+          {es.slice(0, 5).map((e) => (
+            <span key={`${e.a}-${e.b}`}>
+              ↔ {nodes[e.a === i ? e.b : e.a].label} <em>{e.trips}×</em>
+            </span>
+          ))}
+        </>
+      );
+    }
+    if (t === "e") {
+      const e = edges[i];
+      return (
+        <>
+          <b>{nodes[e.a].label} ↔ {nodes[e.b].label}</b>
+          <small>{e.trips} Reisen{e.nether ? `, ${e.nether} durch den Nether` : ""}</small>
+          {e.who.slice(0, 5).map(([p, c]) => (
+            <span key={p}>
+              {names[p] ?? p} <em>{c}×</em>
+            </span>
+          ))}
+        </>
+      );
+    }
+    if (t === "p") {
+      const o = portals[i];
+      return (
+        <>
+          <b>Nether-Portal {o.label}</b>
+          <small>{o.uses}× benutzt · {o.players} Spieler</small>
+        </>
+      );
+    }
+    const g = segs[i];
+    return g ? (
+      <>
+        <b>{g[4]} Reisen hier entlang</b>
+        {g[5] > 0 && <small>{g[5]} davon im Nether</small>}
+      </>
+    ) : null;
+  };
 
   return (
     <div className="pd">
@@ -198,23 +229,14 @@ export function CommuteMap({
           <span className="pd-zoom__k">{zoom.k > 1 ? `×${zoom.k.toFixed(1).replace(".", ",")}` : "Mausrad zoomt, ziehen verschiebt"}</span>
         </div>
       </div>
-      <p className="pd-tip" aria-live="polite">
-        {hn ? (
-          <>
-            <b>{hn.label}</b>
-            {hEdges.length > 0 && <>: {hEdges.map((e) => `${nodes[e.a === hover ? e.b : e.a].label} ${e.trips}×`).join(" · ")}</>}
-          </>
-        ) : (
-          "Ort überfahren für Details"
-        )}
-      </p>
+      <div className="pd-stage" ref={stageRef}>
       <svg
         ref={svgRef}
         className={`pd-map${zoom.k > 1 ? " is-zoomed" : ""}`}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label="Pendelströme auf der Weltkarte"
-        onMouseLeave={() => setHover(null)}
+        onMouseLeave={() => setTip(null)}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -231,9 +253,10 @@ export function CommuteMap({
           return <image key={t} href={`${tileBase}/8_${t}?v=${v}`} x={X(tx * 4096)} y={Z(tz * 4096)} width={4096 * s} height={4096 * s} className="pd-map__tile" preserveAspectRatio="none" />;
         })}
         {mode === "wege"
-          ? [...segs].reverse().map((g, i) => (
+          ? segs.map((g, i) => ({ g, i })).reverse().map(({ g, i }) => (
               <line
                 key={i}
+                data-tip={`s:${i}`}
                 x1={X(g[0])}
                 y1={Z(g[1])}
                 x2={X(g[2])}
@@ -242,7 +265,7 @@ export function CommuteMap({
                 style={{ strokeWidth: 1 + Math.sqrt(g[4] / maxSeg) * 7, strokeOpacity: 0.35 + 0.65 * Math.sqrt(g[4] / maxSeg) }}
               />
             ))
-          : edges.map((e) => {
+          : edges.map((e, ei) => {
               const A = nodes[e.a], B = nodes[e.b];
               const ax = X(A.x), az = Z(A.z), bx = X(B.x), bz = Z(B.z);
               const mx = (ax + bx) / 2 - (bz - az) * 0.15, mz = (az + bz) / 2 + (bx - ax) * 0.15;
@@ -250,28 +273,25 @@ export function CommuteMap({
               return (
                 <path
                   key={`${e.a}-${e.b}`}
+                  data-tip={`e:${ei}`}
                   d={`M${ax},${az} Q${mx},${mz} ${bx},${bz}`}
                   className={`pd-arc${e.nether * 2 >= e.trips ? " is-nether" : ""}${on ? " is-on" : hover !== null ? " is-off" : ""}`}
                   style={{ strokeWidth: 1.5 + Math.sqrt(e.trips / maxEdge) * 10 }}
-                >
-                  <title>{`${A.label} ↔ ${B.label}: ${e.trips} Reisen${e.nether ? `, ${e.nether} durch den Nether` : ""} – ${e.who.map(([p, n]) => `${names[p] ?? p} ${n}`).join(", ")}`}</title>
-                </path>
+                />
               );
             })}
         </g>
-        {portals.map((o) => (
-          <g key={`${o.x}|${o.z}`} className="pd-portal">
+        {portals.map((o, pi) => (
+          <g key={`${o.x}|${o.z}`} className="pd-portal" data-tip={`p:${pi}`}>
             <rect x={PX(o.x) - 4} y={PZ(o.z) - 6} width={8} height={12} rx={1} />
-            <title>{`Nether-Portal ${o.label}: ${o.uses}× benutzt, ${o.players} Spieler`}</title>
           </g>
         ))}
         {shown.map((i) => {
           const n = nodes[i];
           const cx = PX(n.x), cz = PZ(n.z);
           if (cx < -30 || cx > W + 30 || cz < -30 || cz > H + 30) return null;
-          const l = labels.get(i);
           return (
-            <g key={i} className={`pd-node is-${n.kind}${hover === i ? " is-on" : ""}`} onMouseEnter={() => setHover(i)}>
+            <g key={i} className={`pd-node is-${n.kind}${hover === i ? " is-on" : ""}`} data-tip={`n:${i}`}>
               {n.heads.length ? (
                 n.heads.map((h, k) => (
                   <image key={h.id} href={headUrl(h.uuid ?? undefined, 32, h.id)} x={cx - HEAD / 2 + k * 8} y={cz - HEAD / 2 - k * 4} width={HEAD} height={HEAD} className="pd-head" />
@@ -281,16 +301,16 @@ export function CommuteMap({
               ) : (
                 <circle cx={cx} cy={cz} r={n.kind === "hot" ? 8 : 6} />
               )}
-              <title>{n.label}</title>
-              {(l || hover === i) && (
-                <text x={l?.x ?? cx + 13} y={l?.y ?? cz + 4} textAnchor={l?.anchor ?? "start"}>
-                  {n.label}
-                </text>
-              )}
             </g>
           );
         })}
       </svg>
+      {tip && (
+        <div className={`pd-tipbox${tip.left ? " is-left" : ""}`} style={{ left: tip.x, top: tip.y }} role="tooltip">
+          {tipBody(tip.key)}
+        </div>
+      )}
+      </div>
       <ul className="pd-legend" aria-label="Legende">
         <li><i className="pd-k" /> Oberwelt</li>
         <li><i className="pd-k is-nether" /> durch den Nether (×8)</li>
