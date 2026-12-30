@@ -9,8 +9,8 @@ import type { View } from "./worldDraw";
  * Zuschaltbare Ebenen der Weltkarte (?ebene=gebiete,baustellen): Gebiete der Spieler mit den Bauplätzen vom 10.10.
  * (früher /gebiete) und Baustellen (früher /baustellen). Nur Rechnen und Zeichnen; Daten kommen über /weltkarte/ebene.
  */
-export type LayerKey = "gebiete" | "baustellen" | "clips" | "tour";
-export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips", "tour"];
+export type LayerKey = "gebiete" | "baustellen" | "clips" | "tour" | "pfade";
+export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips", "tour", "pfade"];
 
 /* ---------- Gebiete ---------- */
 
@@ -364,4 +364,56 @@ export function tourAt(v: View, w: number, h: number, px: number, py: number): n
   TOUR.forEach(([, , x, z], i) => near(x, z, (SH + TIP) / 2, i));
   TOUR_STOPS.forEach(([, x, z], j) => near(x, z, 0, TOUR.length + j));
   return best;
+}
+
+/* ---------- Trampelpfade ---------- */
+
+/** Wie lib/preview/trails.ts: je Linie [Spieler (Median), x, z, dx, dz, …] in halben Rasterzellen */
+export type TrailLines = { lines: number[][]; maxPlayers: number; minPlayers: number };
+export type TrailData = { g: number; ow: TrailLines | null; nether: TrailLines | null };
+const TRAIL_STEPS = 6;
+const TRAIL_COLORS = ["#7a6420", "#9c7f22", "#bf9a24", "#dcb22a", "#f5ca3a", "#fff0a8"];
+const trailCache = new WeakMap<TrailLines, Path2D[]>();
+/** Je Stufe (Spielerzahl) ein Pfad in Weltkoordinaten, einmal gebaut */
+function trailPaths(L: TrailLines, g: number) {
+  let ps = trailCache.get(L);
+  if (ps) return ps;
+  ps = Array.from({ length: TRAIL_STEPS }, () => new Path2D());
+  const span = Math.max(1, L.maxPlayers - L.minPlayers), f = g / 2;
+  for (const l of L.lines) {
+    const b = Math.min(TRAIL_STEPS - 1, Math.floor(Math.sqrt(Math.max(0, l[0] - L.minPlayers) / span) * TRAIL_STEPS));
+    let x = l[1], z = l[2];
+    ps[b].moveTo(x * f, z * f);
+    for (let i = 3; i + 1 < l.length; i += 2) {
+      x += l[i];
+      z += l[i + 1];
+      ps[b].lineTo(x * f, z * f);
+    }
+  }
+  trailCache.set(L, ps);
+  return ps;
+}
+/** Trampelpfade der Dimension (0 Oberwelt, 1 Nether); dicker und heller, je mehr Spieler den Weg nehmen */
+export function drawTrails(g: CanvasRenderingContext2D, d: TrailData, dim: number, v: View, w: number, h: number) {
+  const L = dim === 0 ? d.ow : dim === 1 ? d.nether : null;
+  if (!L) return;
+  const ps = trailPaths(L, d.g);
+  g.save();
+  g.translate(w / 2 - v.x * v.k, h / 2 - v.z * v.k);
+  g.scale(v.k, v.k);
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  // dunkler Rand, damit die Wege auf heller Landschaft lesbar bleiben
+  for (let b = 0; b < TRAIL_STEPS; b++) {
+    const px = 1.6 + b * 0.9;
+    g.strokeStyle = "rgb(0 0 0 / 0.55)";
+    g.lineWidth = (px + 2) / v.k;
+    g.stroke(ps[b]);
+  }
+  for (let b = 0; b < TRAIL_STEPS; b++) {
+    g.strokeStyle = TRAIL_COLORS[b];
+    g.lineWidth = (1.6 + b * 0.9) / v.k;
+    g.stroke(ps[b]);
+  }
+  g.restore();
 }

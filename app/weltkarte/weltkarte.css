@@ -145,3 +145,15 @@
 .bs-cat .mc-ico { margin: 0 }
 .wm-clip__title { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .bs-sites h3 { display: flex; align-items: center; gap: 8px }
+
+/* Umbau 30.12.: Landschaft als Knopf auf der Karte, seltene Ebenen unter „Mehr“, Zeitraum nur auf Wunsch */
+.wm-ov--world { top: 58px; right: 8px }
+.wm-ov--world button { min-width: 42px; min-height: 42px }
+.wm-more { display: inline-flex; align-items: center; gap: 6px }
+.wm-more > summary { cursor: pointer; font-weight: 700; padding: 6px 10px; list-style: none; white-space: nowrap }
+.wm-more > summary::-webkit-details-marker { display: none }
+.wm-more > summary::after { content: " ▾" }
+.wm-more[open] > summary::after { content: " ▴" }
+.wm-more[open] { display: inline-flex }
+.wm-when { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-weight: 700; padding: 6px 10px; background: transparent; border: 0; color: inherit; cursor: pointer }
+.wm-when[aria-expanded="true"] { text-decoration: underline }

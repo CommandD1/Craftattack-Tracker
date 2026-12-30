@@ -3,7 +3,7 @@
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, Clapperboard, ExternalLink, Eye, Flag, Flame, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -22,7 +22,7 @@ import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
-import { type BuildCell, type ClaimImage, type LayerKey, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, shownCells, shownClips, territoryAt, tourAt } from "./layers";
+import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, tourAt } from "./layers";
 import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
@@ -148,6 +148,8 @@ export function WorldMap({
   const [terr, setTerr] = useState<TerritoryData | null>(null);
   const [build, setBuild] = useState<BuildLayer | null>(null);
   const [clipData, setClipData] = useState<ClipLayer | null>(null);
+  const [trailData, setTrailData] = useState<TrailData | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
   const [clipHover, setClipHover] = useState(-1);
   const [clipSel, setClipSel] = useState(-1);
   const [tourHover, setTourHover] = useState(-1);
@@ -178,6 +180,7 @@ export function WorldMap({
   const onBuild = layers.has("baustellen") && !!build;
   const onClips = layers.has("clips") && !!clipData;
   const onTour = layers.has("tour") && dim === 0;
+  const onTrails = layers.has("pfade") && !!trailData && dim < 2;
   const idIdx = useMemo(() => new Map(players.map((p, i) => [p.id, i])), [players]);
   const clipColor = useCallback((id: string) => playerColor(idIdx.get(id) ?? 0), [idIdx]);
   const clipsShown = useMemo(() => (onClips ? shownClips(clipData.clips, dim, from, until, pickedIds) : []), [onClips, clipData, dim, from, until, pickedIds]);
@@ -263,7 +266,7 @@ export function WorldMap({
     };
   }, [endpoint, n, players.length, router]);
 
-  const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build, wantClips = layers.has("clips") && !clipData;
+  const wantTerr = layers.has("gebiete") && !terr, wantBuild = layers.has("baustellen") && !build, wantClips = layers.has("clips") && !clipData, wantTrails = layers.has("pfade") && !trailData;
   useEffect(() => {
     const stop = new AbortController();
     const load = <T,>(ebene: LayerKey, set: (d: T) => void) =>
@@ -274,8 +277,9 @@ export function WorldMap({
     if (wantTerr) void load<TerritoryData>("gebiete", setTerr);
     if (wantBuild) void load<BuildLayer>("baustellen", setBuild);
     if (wantClips) void load<ClipLayer>("clips", setClipData);
+    if (wantTrails) void load<TrailData>("pfade", setTrailData);
     return () => stop.abort();
-  }, [wantTerr, wantBuild, wantClips, initial]);
+  }, [wantTerr, wantBuild, wantClips, wantTrails, initial]);
   // Einzelheiten zum angeklickten Feld der Baustellen
   useEffect(() => {
     if (!cellPick || !build || b1 < b0) return;
@@ -350,6 +354,7 @@ export function WorldMap({
           }
         : undefined;
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
+    if (onTrails) drawTrails(g, trailData, dim, v, w, h);
     if (onClips) drawClips(g, clipData.clips, clipsShown, v, w, h, clipColor, clipSel >= 0 ? clipSel : clipHover);
     if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
@@ -366,7 +371,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -647,23 +652,30 @@ export function WorldMap({
         <div className="gb__seg" role="group" aria-label="Ansicht">
           {VIEWS.map((v) => toggle(views.has(v.key), () => toggleView(v.key), v.Icon, v.label, v.hint))}
         </div>
-        <div className="gb__seg" role="group" aria-label="Markierungen">
+        <div className="gb__seg" role="group" aria-label="Ebenen">
+          {toggle(layers.has("pfade"), () => toggleLayer("pfade"), Footprints, "Trampelpfade", "Wege, die viele verschiedene Spieler gehen: dicker und heller = mehr Spieler", dim < 2)}
           {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
           {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: der Ort, an dem ein Spieler an den meisten Tagen war (ohne Spawn und andere gemeinsame Orte)", bases.length > 0 && dim === 0)}
         </div>
-        <div className="gb__seg" role="group" aria-label="Ebenen">
-          {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
-          {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
-          {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
-          {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Route in Reihenfolge des Videos", dim === 0)}
-          {toggle(showWorld, () => setShowWorld(!showWorld), Mountain, "Landschaft", "Die Oberwelt, zusammengesetzt aus den Minimaps in den Streams; Lücken und vor dem 11.11. gefilmte Stellen aus EinfachGustafs Weltkarte (Servertour)", !!tiles && dim === 0)}
-        </div>
-        {(wantTerr || wantBuild || wantClips) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
+        <details className="wm-more" open={layers.has("gebiete") || layers.has("baustellen") || layers.has("clips") || layers.has("tour") || undefined}>
+          <summary>Mehr</summary>
+          <div className="gb__seg" role="group" aria-label="Weitere Ebenen">
+            {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
+            {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
+            {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
+            {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Route in Reihenfolge des Videos", dim === 0)}
+          </div>
+        </details>
+        <button type="button" className="wm-when" aria-expanded={timeOpen || lapseOn || d0 > 0 || d1 < days.length - 1} onClick={() => setTimeOpen(!timeOpen)} title="Zeitraum wählen">
+          <CalendarDays size={15} aria-hidden /> {d0 === 0 && d1 === days.length - 1 ? "Ganze Staffel" : spanLabel}
+        </button>
+        {(wantTerr || wantBuild || wantClips || wantTrails) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
       </div>
 
       {/* Wann: Zeitraum, dazu der Zeitraffer */}
       <div className="wm-time">
+        {(timeOpen || lapseOn || d0 > 0 || d1 < days.length - 1) && (
         <div className="wm-days">
           <label>
             <span>Von <b>{dayDmFmt.format((from + DAY / 2) * 1000)}</b></span>
@@ -674,6 +686,7 @@ export function WorldMap({
             <input type="range" min={0} max={days.length - 1} value={d1} onChange={(e) => { const k = Number(e.target.value); setD1(k); setD0(Math.min(d0, k)); reset(); }} />
           </label>
         </div>
+        )}
         {lapseOn && (
           <div className="wm-lapse">
             <div className="gb__seg">
@@ -721,6 +734,13 @@ export function WorldMap({
             </button>
           ))}
         </div>
+        {!!tiles && dim === 0 && (
+          <div className="gb__seg wm-ov wm-ov--world">
+            <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)} title="Landschaft: die Oberwelt aus den Minimaps in den Streams (Lücken aus EinfachGustafs Weltkarte)" aria-label="Landschaft">
+              <Mountain size={16} aria-hidden />
+            </button>
+          </div>
+        )}
         <div className="gb__seg wm-ov wm-ov--full">
           <button type="button" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen())}>
             {full ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
