@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -90,6 +91,9 @@ async function Inner(props: PageProps<"/vorschau/[key]/pendel">) {
       <Section tone="paper">
         <div className="pd-bar">
           <PlayerPickNav players={pick} value={me} base={base} />
+          <Link href={`${root}/trampelpfade`} className="btn btn--small" prefetch={false}>
+            Trampelpfade
+          </Link>
         </div>
         <CommuteMap nodes={nodes} segs={segList} edges={edgeList} portals={portals} names={names} tiles={tiles?.eight ?? []} tileBase="/weltkarte/kachel" v={tiles?.v ?? 0} />
         <Explain>
