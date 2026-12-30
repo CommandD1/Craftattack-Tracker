@@ -5,37 +5,27 @@ import { connection } from "next/server";
 import { trackedSecondsOf } from "@/lib/players/playtime";
 import { Fold } from "@/components/Fold";
 import { Explain } from "@/components/Explain";
-import { ShowMore } from "@/components/ShowMore";
 import Link from "next/link";
-import { Board, BoardPlace } from "@/components/Board";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import { craftFilter, loadTracker } from "@/lib/core/data";
-import { getHistoryAll } from "@/lib/stats/totals";
 import { getTwitchSubscriptionBoard } from "@/lib/twitch/supportStore";
 import { BOARD_KEYS, type BoardKey } from "@/lib/core/types";
-import { boardValue, num, duration, dateTime } from "@/lib/ui/format";
+import { num, duration } from "@/lib/ui/format";
 import { StatusLine } from "@/app/_start/StatusLine";
 import { EventFeed } from "@/components/EventFeed";
-import { Sparkline } from "@/components/Sparkline";
-import { BOARD_ICON } from "@/components/Icons";
-import { TrendChart } from "@/app/_start/TrendChart";
-import { getBoardRanksBefore } from "@/lib/stats/ranksBefore";
-import { getHistoryRange } from "@/lib/stats/statsExtras";
-import { EVENT_GROUPS } from "@/lib/events/events";
-import { TopicLabel } from "@/components/TopicLabel";
+import { BOARD_ICON, Icon } from "@/components/Icons";
+import { HeadWall, type WallPlayer } from "@/app/_start/HeadWall";
+import "@/app/_start/start.css";
 import { getFeedFilter } from "@/lib/events/feedThresholds";
 import { getTopClips } from "@/lib/twitch/clips";
-import { getBoardRows, passedPlayers, type BoardRow } from "@/lib/stats/boardRows";
-import { BoardMove } from "@/components/BoardMove";
+import { getBoardRows, type BoardRow } from "@/lib/stats/boardRows";
 import { boardHref } from "@/lib/stats/leaderboards";
 import { ClipGrid } from "@/components/ClipGrid";
 import { BOARD_STYLE } from "@/lib/stats/boards";
 import { BoardValue } from "@/components/BoardValue";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
-import { HowLink } from "@/components/HowLink";
-import { graphHref } from "@/lib/stats/graphQuery";
 
 
 /** Öffnet sofort mit Überschrift und Platzhaltern; die Daten werden nachgestreamt. */
@@ -50,10 +40,7 @@ export default function Home() {
 /** Alle Daten der Startseite */
 async function loadDashboard() {
   const { state, events, now } = await loadTracker();
-  const [histAll, trend, ranksBefore, subscriptionBoard, boardRows] = await Promise.all([
-    getHistoryAll(),
-    getHistoryRange(72),
-    getBoardRanksBefore(24),
+  const [subscriptionBoard, boardRows] = await Promise.all([
     getTwitchSubscriptionBoard(),
     // Dieselben Listen wie auf /bestenlisten (alle Spieler), hier die ersten zehn
     Promise.all(BOARD_KEYS.map((k) => getBoardRows(k, state, now))).then((lists) => Object.fromEntries(BOARD_KEYS.map((k, i) => [k, lists[i]])) as Record<BoardKey, BoardRow[]>),
@@ -65,12 +52,9 @@ async function loadDashboard() {
   const isShown = await getFeedFilter();
   // Nur CraftAttack: Twitch-Ereignisse aus Streams ohne Server-Zeit bleiben auf /ereignisse?wo=alles
   const inCa = await craftFilter(events, state, now);
-  // Von hinten suchen, bis 25 gefunden sind (nicht alle Ereignisse der Staffel filtern)
+  // Von hinten suchen, bis 8 gefunden sind (nicht alle Ereignisse der Staffel filtern)
   const recent: typeof events = [];
-  for (let i = events.length - 1; i >= 0 && recent.length < 25; i--) if (isShown(events[i]) && inCa(events[i])) recent.push(events[i]);
-  // Gesamte Laufzeit (gebündelt), nicht nur die letzten Stunden
-  const hist = histAll.points.length >= 2 ? histAll.points : state.history;
-  const trackedPlayers = Object.keys(state.players).length;
+  for (let i = events.length - 1; i >= 0 && recent.length < 8; i--) if (isShown(events[i]) && inCa(events[i])) recent.push(events[i]);
   // Vom Tracker selbst gemessene Online-Zeit – für alle Spieler, nicht nur die Top 10 der API
   const trackedTime = Object.values(state.players)
     .map((p) => ({
@@ -81,7 +65,12 @@ async function loadDashboard() {
     .sort((a, b) => b.seconds - a.seconds)
     .slice(0, 10);
 
-  return { state, s, liveList, viewers, trend, now, recent, isShown, hist, trackedPlayers, boardRows, ranksBefore, subscriptionBoard, trackedTime };
+  // Alle Spieler als Köpfe: online zuerst, sonst nach Spielzeit
+  const wall: WallPlayer[] = Object.values(state.players)
+    .map((p) => ({ p, t: trackedSecondsOf(p, now) }))
+    .sort((a, b) => Number(b.p.online) - Number(a.p.online) || b.t - a.t)
+    .map(({ p }) => ({ id: p.id, name: p.name, uuid: p.uuid, online: p.online, alias: p.twitchLogin ?? null }));
+  return { state, s, liveList, viewers, now, recent, isShown, boardRows, subscriptionBoard, trackedTime, wall };
 }
 type DashboardView = Awaited<ReturnType<typeof loadDashboard>>;
 
@@ -95,6 +84,8 @@ async function Dashboard() {
       <Kennzahlen v={v} />
 
       <GeradeOnline v={v} />
+
+      <AlleSpieler v={v} />
 
       <ZuletztPassiert v={v} />
 
@@ -111,31 +102,23 @@ async function Dashboard() {
 function Kopf({ v }: { v: DashboardView }) {
   const { state, s } = v;
   return (
-    <section className="block page-head" data-tone="diamond">
-      <div className="wrap">
-        <p className="eyebrow">Live vom Server · inoffizieller Tracker</p>
-        <h1 className="hero__logo">
-          <img
-            src="/img/ca14-wordmark.webp"
-            srcSet="/img/ca14-wordmark-480.webp 480w, /img/ca14-wordmark.webp 880w"
-            sizes="(max-width: 560px) 70vw, 360px"
-            alt="CraftAttack 14"
-            width={880}
-            height={591}
-            fetchPriority="high"
-            decoding="async"
-          />
+    <section className="block page-head st-head" data-tone="diamond">
+      <div className="wrap st-head__wrap">
+        <h1 className="st-head__logo">
+          <img src="/img/ca14-wordmark-480.webp" alt="CraftAttack 14" width={480} height={322} fetchPriority="high" decoding="async" />
         </h1>
-        <p>
-          Wer ist drauf, wer streamt, wer stirbt – und <strong>wann</strong> genau.{" "}
-          <Explain label="Wie das funktioniert">Der Tracker merkt sich jede Änderung der offiziellen Stats und macht daraus eine Chronik.</Explain>
-        </p>
-        <p>
-          <Link className="btn btn--small" data-tone="white" href="/rueckblick">
-            Staffel-Rückblick: CraftAttack 14 in Zahlen →
-          </Link>
-        </p>
-        <StatusLine state={state} />
+        <div className="st-head__text">
+          <p className="eyebrow">Inoffizieller Tracker</p>
+          <p className="st-head__lead">
+            Wer ist drauf, wer streamt, wer stirbt.{" "}
+            <Explain label="Wie das funktioniert">Der Tracker merkt sich jede Änderung der offiziellen Stats und macht daraus eine Chronik.</Explain>
+          </p>
+          <p>
+            <Link className="btn btn--small" data-tone="white" href="/rueckblick">
+              Staffel-Rückblick →
+            </Link>
+          </p>
+          <StatusLine state={state} />
         {s && !s.serverOnline && (
           <div className="box st-banner" data-tone="redstone" role="status">
             <p className="t-3 st-banner__title">Der Server ist gerade offline.</p>
@@ -148,6 +131,7 @@ function Kopf({ v }: { v: DashboardView }) {
             <p>{state.lastError} – der Tracker versucht es automatisch erneut und pausiert Anfragen bei einer Cloudflare-Sperre.</p>
           </div>
         )}
+        </div>
       </div>
     </section>
   );
@@ -217,9 +201,21 @@ function GeradeOnline({ v }: { v: DashboardView }) {
   );
 }
 
-/** Verlauf, letzte Ereignisse und Randspalte */
+/** Alle Spieler als Köpfe mit Suche */
+function AlleSpieler({ v }: { v: DashboardView }) {
+  return (
+    <Section labelledBy="wall-h" tone="white" tight>
+      <h2 className="t-2" id="wall-h">
+        Spieler <span className="num muted">{v.wall.length}</span>
+      </h2>
+      <HeadWall players={v.wall} />
+    </Section>
+  );
+}
+
+/** Die letzten Ereignisse */
 function ZuletztPassiert({ v }: { v: DashboardView }) {
-  const { trend, now, recent, isShown } = v;
+  const { recent, isShown } = v;
   return (
     <Section labelledBy="feed-h" tone="paper">
       <Fold
@@ -228,113 +224,32 @@ function ZuletztPassiert({ v }: { v: DashboardView }) {
         title="Zuletzt passiert"
         aside={
           <Link className="btn btn--small" data-tone="white" href="/ereignisse">
-            Alle Ereignisse
+            Alle
           </Link>
         }
       >
-      <div className="box trend-card" data-tone="white" style={{ marginBottom: 24 }}>
-        <div className="spark-card__head">
-          <span className="eyebrow">Verlauf</span>
-        </div>
-        <TrendChart
-          points={trend}
-          now={now}
-          hrefs={{
-            6: graphHref(["onlineCount", "liveCount", "viewers"], [], "6h"),
-            24: graphHref(["onlineCount", "liveCount", "viewers"], [], "24h"),
-            72: graphHref(["onlineCount", "liveCount", "viewers"], [], "3d"),
-          }}
-        />
-      </div>
-      <div className="tl-grid">
-        <div className="feed-col">
-          <ul className="filters" style={{ marginBottom: 12 }} aria-label="Nur eine Kategorie zeigen">
-            {EVENT_GROUPS.map((grp) => (
-              <li key={grp.key}>
-                <Link className="tag" data-tone="white" href={`/ereignisse?g=${grp.key}`}>
-                  <TopicLabel t={grp} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <ShowMore height={1300} label="Ereignisse">
-            <EventFeed events={recent} isShown={isShown} />
-          </ShowMore>
-        </div>
-        <Randspalte v={v} />
-      </div>
+        <EventFeed events={recent} isShown={isShown} />
       </Fold>
     </Section>
   );
 }
 
-/** Kurven, Tracker-Stand und Rekorde */
-function Randspalte({ v }: { v: DashboardView }) {
-  const { s, hist, viewers, now, state, trackedPlayers } = v;
-  return (
-    <aside className="stack" style={{ "--stack": "16px" } as React.CSSProperties}>
-      <div className="box spark-card" data-tone="white">
-        <div className="spark-card__head">
-          <span className="eyebrow">Online · seit Start</span>
-          <span className="num spark-card__val">{s ? num(s.onlineCount) : "–"}</span>
-        </div>
-        <Link href={graphHref("onlineCount")} className="chart-link" aria-label="Online im Graph öffnen" title="Im Graph öffnen">
-          <Sparkline points={hist.map((h) => ({ at: h.at, v: h.onlineCount }))} label="Online" />
-        </Link>
-      </div>
-      <div className="box spark-card" data-tone="white">
-        <div className="spark-card__head">
-          <span className="eyebrow">Zuschauer · seit Start</span>
-          <span className="num spark-card__val">{num(viewers)}</span>
-        </div>
-        <Link href={graphHref("viewers")} className="chart-link" aria-label="Zuschauer im Graph öffnen" title="Im Graph öffnen">
-          <Sparkline points={hist.map((h) => ({ at: h.at, v: h.viewers }))} label="Zuschauer" />
-        </Link>
-      </div>
-      <div className="box spark-card" data-tone="white">
-        <div className="spark-card__head">
-          <span className="eyebrow">Tracker</span>
-        </div>
-        <dl className="player-card__stats" style={{ borderTop: 0, paddingTop: 0 }}>
-          <dt>Läuft seit</dt>
-          <dd className="num">{duration((now - Date.parse(state.startedAt)) / 1000)}</dd>
-          <dt>Spieler erfasst</dt>
-          <dd className="num">{num(trackedPlayers)}</dd>
-          <dt>Abfragen</dt>
-          <dd className="num">{num(state.polls)}</dd>
-          <dt>Ereignisse</dt>
-          <dd className="num">{num(state.eventCount)}</dd>
-        </dl>
-      </div>
-      <div className="box spark-card" data-tone="white">
-        <div className="spark-card__head">
-          <span className="eyebrow">Rekorde seit Start</span>
-        </div>
-        <div className="records">
-          {(
-            [
-              ["peakOnline", "Gleichzeitig online"],
-              ["peakLive", "Gleichzeitig live"],
-              ["peakViewers", "Zuschauer gesamt"],
-            ] as const
-          ).map(([k, label]) => {
-            const r = state.records[k];
-            return (
-              <div className="records__row" key={k}>
-                <span>{label}</span>
-                <span className="num">{r ? num(r.value) : "–"}</span>
-                {r && <small>{dateTime(r.at)}</small>}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-/** Top 10 aller Listen */
+/** Top 3 aller Listen, je Liste eine Zeile */
 function Listen({ v }: { v: DashboardView }) {
+  const { boardRows, subscriptionBoard, trackedTime } = v;
+  type Row = { key: string; tone?: string; icon: keyof typeof Icon; title: string; href: string; top: { id: string; name: string; uuid?: string; value: React.ReactNode }[] };
+  const rows: Row[] = [
+    ...BOARD_KEYS.map((k) => ({
+      key: k,
+      tone: BOARD_STYLE[k].tone,
+      icon: BOARD_ICON[k],
+      title: BOARD_STYLE[k].title,
+      href: boardHref(k),
+      top: (boardRows[k] ?? []).slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: <BoardValue k={k} v={e.value} /> })),
+    })),
+    { key: "subs", tone: METRIC_TONE.twitchSubs, icon: "gift", title: "Sub-Stars", href: boardHref("twitchSubs"), top: subscriptionBoard.slice(0, 3).map((e) => ({ id: e.id, name: e.name, uuid: e.uuid, value: num(e.value) })) },
+    { key: "tracked", tone: METRIC_TONE.tracked, icon: "users", title: "Dauergäste", href: boardHref("tracked"), top: trackedTime.slice(0, 3).map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, value: duration(p.seconds) })) },
+  ];
   return (
     <Section labelledBy="boards-h" tone="paper" style={{ paddingTop: 0 }}>
       <Fold
@@ -343,88 +258,45 @@ function Listen({ v }: { v: DashboardView }) {
         title="Bestenlisten"
         aside={
           <Link className="btn btn--small" data-tone="white" href="/bestenlisten">
-            Mehr als Top 10
+            Alle
           </Link>
         }
       >
-      <div className="grid st-boards">
-        <ServerListen v={v} />
-        <SubListe v={v} />
-        <DauergastListe v={v} />
-      </div>
-      <HowLink section="bestenlisten" />
+        <ul className="st-pod">
+          {rows.map((r) => {
+            const I = Icon[r.icon];
+            return (
+              <li key={r.key} className="st-pod__row" data-tone={r.tone}>
+                <Link href={r.href} className="st-pod__title">
+                  <I aria-hidden="true" /> {r.title}
+                </Link>
+                <ol className="st-pod__top">
+                  {r.top.map((p, i) => (
+                    <li key={p.id}>
+                      <Link href={playerHref(p.id)} prefetch={false}>
+                        <span className="st-pod__rank num">{i + 1}</span>
+                        <Head id={p.id} uuid={p.uuid} name={p.name} size={24} />
+                        <span className="num">{p.value}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            );
+          })}
+        </ul>
       </Fold>
     </Section>
-  );
-}
-
-/** Listen aus den Server-Statistiken */
-function ServerListen({ v }: { v: DashboardView }) {
-  const { boardRows, ranksBefore } = v;
-  return BOARD_KEYS.map((key) => {
-    const b = BOARD_STYLE[key];
-    const list = boardRows[key] ?? [];
-    return (
-      <Board key={key} id={`b-${key}`} tone={b.tone} icon={BOARD_ICON[key]} title={b.title} href={boardHref(key)} sub={b.sub} empty="Noch keiner.">
-        {list.slice(0, 10).map((e, i) => {
-          const before = ranksBefore[key]?.[e.id];
-          return (
-            <BoardPlace
-              key={e.id}
-              rank={i + 1}
-              player={e}
-              value={<BoardValue k={key} v={e.value} />}
-              valueLink={
-                <span title={boardValue(key, e.value)}>
-                  <BoardValue k={key} v={e.value} />
-                </span>
-              }
-              graph={graphHref(key, [e.id])}
-              move={
-                <BoardMove
-                  diff={before === undefined ? null : before - (i + 1)}
-                  title={`Vor 24 Stunden Platz ${before}`}
-                  newTitle="Vor 24 Stunden noch nicht erfasst"
-                  href={graphHref(key, [e.id, ...passedPlayers(list, i, ranksBefore[key] ?? {})], "24h")}
-                />
-              }
-            />
-          );
-        })}
-      </Board>
-    );
-  });
-}
-
-/** Meiste Twitch-Abos */
-function SubListe({ v }: { v: DashboardView }) {
-  return (
-    <Board id="b-twitch-subs" tone={METRIC_TONE.twitchSubs} icon="gift" title="Sub-Stars" href={boardHref("twitchSubs")} sub="Twitch-Abos, während die Spieler auf dem Server online waren" empty="Noch keine Subs erfasst.">
-      {v.subscriptionBoard.slice(0, 10).map((e, i) => (
-        <BoardPlace key={e.id} rank={i + 1} player={e} value={num(e.value)} graph={graphHref("twitchSubs", [e.id])} />
-      ))}
-    </Board>
-  );
-}
-
-/** Längste Online-Zeit laut Tracker */
-function DauergastListe({ v }: { v: DashboardView }) {
-  return (
-    <Board id="b-tracked" tone={METRIC_TONE.tracked} icon="users" title="Dauergäste" href={boardHref("tracked")} sub="Online-Zeit laut Tracker, alle Spieler" empty="Noch keiner.">
-      {v.trackedTime.map((p, i) => (
-        <BoardPlace key={p.id} rank={i + 1} player={p} value={duration(p.seconds)} graph={graphHref("trackedSeconds", [p.id])} />
-      ))}
-    </Board>
   );
 }
 
 /** Meistgesehene Clips der letzten 24 Stunden (fehlen welche, die der letzten Woche) */
 async function TopClips() {
   await connection();
-  let clips = await getTopClips({ hours: 24, limit: 8, perPlayer: 2 });
+  let clips = await getTopClips({ hours: 24, limit: 4, perPlayer: 1 });
   let range = "der letzten 24 Stunden";
   if (clips.length < 4) {
-    clips = await getTopClips({ hours: 7 * 24, limit: 8, perPlayer: 2 });
+    clips = await getTopClips({ hours: 7 * 24, limit: 4, perPlayer: 1 });
     range = "der letzten 7 Tage";
   }
   if (!clips.length) return null;
@@ -435,12 +307,12 @@ async function TopClips() {
         titleId="clips-h"
         title={
           <>
-            Top-Clips <Explain>Die meistgesehenen Clips {range}, höchstens zwei je Kanal.</Explain>
+            Top-Clips <Explain>Die meistgesehenen Clips {range}, höchstens einer je Kanal.</Explain>
           </>
         }
         aside={
           <Link className="btn btn--small" data-tone="white" href="/ereignisse?t=clip">
-            Alle Clips
+            Alle
           </Link>
         }
       >

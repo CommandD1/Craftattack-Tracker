@@ -1,0 +1,24 @@
+/* Startseite (Umbau 30.12.): kompakter Kopf, Kopfwand aller Spieler, Bestenlisten als Top 3 je Zeile */
+.st-head { padding-block: 20px; }
+.st-head__wrap { display: flex; align-items: center; gap: clamp(16px, 4vw, 48px); flex-wrap: wrap; }
+.st-head__logo { margin: 0; flex: none; }
+.st-head__logo img { width: clamp(150px, 22vw, 240px); height: auto; display: block; }
+.st-head__text { flex: 1 1 260px; min-width: 0; }
+.st-head__text > p { margin: 0 0 8px; }
+.st-head__lead { font-size: 1.15rem; }
+
+.st-wall__q { width: min(100%, 320px); margin: 4px 0 12px; padding: 8px 10px; font: inherit; border: 0; box-shadow: var(--outline); background: var(--white); color: var(--ink); }
+.st-wall__list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.st-wall__p { display: flex; align-items: center; gap: 6px; text-decoration: none; color: inherit; position: relative; }
+.st-wall__p img { display: block; image-rendering: pixelated; }
+.st-wall__p:not([data-online]) img { opacity: 0.55; filter: grayscale(0.6); }
+.st-wall__p:hover img, .st-wall__p:focus-visible img { opacity: 1; filter: none; }
+.st-wall__p[data-online]::after { content: ""; position: absolute; left: 30px; top: 30px; width: 10px; height: 10px; background: var(--presence); box-shadow: 0 0 0 2px var(--white); }
+
+.st-pod { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+.st-pod__row { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.st-pod__title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: inherit; text-decoration: none; border-left: 4px solid var(--bg, var(--line)); padding-left: 6px; }
+.st-pod__title svg { width: 16px; height: 16px; flex: none; }
+.st-pod__top { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.st-pod__top a { display: flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; font-size: 0.9rem; }
+.st-pod__rank { font-size: 0.7rem; opacity: 0.6; }
