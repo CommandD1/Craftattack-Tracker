@@ -52,9 +52,11 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
       </Suspense>
       <ProfileTabs teil={teil} />
       {/* key: beim Reiterwechsel sofort der Platzhalter statt des alten Teils */}
-      <Suspense key={teil} fallback={<TeilSkeleton teil={teil} />}>
-        <Teil params={params} searchParams={searchParams} teil={teil} />
-      </Suspense>
+      <div className="pf-body">
+        <Suspense key={teil} fallback={<TeilSkeleton teil={teil} />}>
+          <Teil params={params} searchParams={searchParams} teil={teil} />
+        </Suspense>
+      </div>
     </>
   );
 }
