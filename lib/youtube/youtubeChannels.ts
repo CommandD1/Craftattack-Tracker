@@ -2,6 +2,8 @@
 // Twitch-Panels, oder im Reiter „Kanäle“ eines offiziellen Kanals mit passendem Namen) – keine Fan-Kanäle.
 // Erzeugt aus ~/craftattack-stats/data/youtube/channels.json (scripts/youtube/find-channels.mjs), Stand 24.11.2026.
 // Neue Kanäle: Zeile ergänzen (id = Kanal-ID „UC…“).
+// 31.12.2026: daedalcraft, drhassmann, timgioh, toeddchen, valle per API-Handle (@name) gefunden, belegt durch Link aufs eigene
+// Twitch in den Videobeschreibungen; paluten = offizieller Link auf craftattack.one.
 // Dazu 30.11.2026 rückwärts gefunden (~/craftattack-stats/scripts/youtube/find-reverse.mjs + confirm-reverse.mjs): Kanal verweist
 // auf das Twitch des Teilnehmers UND ein bekannter Kanal des Teilnehmers führt ihn unter „Kanäle“ (oder umgekehrt). Auf Wunsch
 // auch von Teilnehmern empfohlene Kanäle anderer Personen (Paulberger, Matteo, Eligella, Niklas Sommer, Die Crew, Richtiger Kevin).
@@ -37,6 +39,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "clayten", id: "UCclzmM6a4xcOV9V7B-so9dA", title: "Clayten Extra" },
   { player: "clym", id: "UCH6LGrDD6rytd9fPb6SLoBg", title: "Clym" },
   { player: "crocodileandy", id: "UCK6xLXZkGt4biRe7UQXOIZA", title: "Crocodileandy" },
+  { player: "daedalcraft", id: "UCKLtpOOFQr4vJcgShcuWtTA", title: "Daedal Craft" },
   { player: "debitorlp", id: "UC8yla5lHZjBv9spoj0MTuJA", title: "DebiSim" },
   { player: "debitorlp", id: "UCsoZq_TfIgycITD2CtJouDA", title: "DebitorTV" },
   { player: "debitorlp", id: "UCtDzr8FrbhqyQvyEyI1x4cg", title: "Debitor" },
@@ -47,6 +50,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "dhalucard", id: "UCZTqRQYguJre4_fwluoJhUA", title: "Dhalucard" },
   { player: "dhalucard", id: "UCjXvK5GPK-HJUC-5VOMZMZQ", title: "Dhalucard - Extra Content" },
   { player: "dimeax", id: "UCPrFGBRlTNcGkJl5-MXNpBg", title: "Dimeax" },
+  { player: "drhassmann", id: "UCL5ekwYYOzsUutQMF4ZXZHg", title: "drhassmann" },
   { player: "earliboy", id: "UCQg5mdaRHYnrvTFiYc1IqLA", title: "Earliboy - VOD" },
   { player: "earliboy", id: "UCduCAksy2I2B4AyTTCLkIkw", title: "Earli" },
   { player: "earliboy", id: "UCy_5jUtFwvkP7La8TnWy1Sg", title: "earliboy" },
@@ -178,6 +182,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "noxstasy", id: "UC-swoMULV2tAlzvCiRFdTGg", title: "Noxstasy" },
   { player: "noxstasy", id: "UCM1pCZD3JF3sJ-9ZI9CQ0rA", title: "Noxstasy Uncut" },
   { player: "ollimeee", id: "UChiWWLPtbFHmOeIjBhnptzA", title: "Ollimeee" },
+  { player: "paluten", id: "UCOzqhzAIw4JTJIMkDTfLnkg", title: "Paluten" },
   { player: "papaplatte", id: "UC7E_mZfYy4IEsnNZFczopOg", title: "Lattensepp" },
   { player: "papaplatte", id: "UCDmbhGe7-wC1a55l5ZYAZJw", title: "Papaplatte" },
   { player: "papaplatte", id: "UCpSnLiVfsNWL3N24WjsAMQA", title: "Papaplatte Clips" },
@@ -230,6 +235,8 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "thejocraft", id: "UCPKdEtnrMCm9CmvWHi3Dv-A", title: "TheJoCraft Archiv" },
   { player: "thejocraft", id: "UCt9i_ht4i8Q7vtGTO42PgTg", title: "TheJoCraft" },
   { player: "thejocraft", id: "UCDDHWJ9Azk4m2KRKo_rOGSA", title: "TheJoCraft 2" }, // Zweitkanal (Nutzer 22.12.2026)
+  { player: "timgioh", id: "UCj5VJjyUg0z7qg7PwB1_WDQ", title: "Timgioh" },
+  { player: "toeddchen", id: "UCBaQoV7aW7XUqdYK_alHhUg", title: "Toeddchen" },
   { player: "toobad", id: "UCrDI6glxHE9BOFjQZfWmQtw", title: "TooBad" },
   { player: "toobad", id: "UCxmeqbDApGewdp2agCM0uWA", title: "Mehr TooBad" },
   { player: "tridanyt", id: "UCPZNpsaGsOQ4zrIcUIDKXvQ", title: "TriDan" },
@@ -242,6 +249,7 @@ export const YOUTUBE_CHANNELS: readonly { player: string; id: string; title: str
   { player: "urutox", id: "UC9O9H8MNx8MybfFo4v6YF2A", title: "Max Urutox" },
   { player: "urutox", id: "UCIfeBu5UyAUnAl0HKcD4LZg", title: "Urutox" },
   { player: "urutox", id: "UCfGDwqlT_Re5X9EbTZeQs-A", title: "Urutox Reactions" },
+  { player: "valle", id: "UCLyFx5vDTjDgiIdvEccV-XQ", title: "HawaiiValle" },
   { player: "veni", id: "UC-4mrFsNtHeYnu9_cSPzylQ", title: "Veni" },
   { player: "veni", id: "UCNWsGe41mPyQ2AYsEx4-aGQ", title: "VeniVidiVici" },
   { player: "vollmarcant", id: "UCDbntOgyhb5nrpUIXpVeSyA", title: "MARCANT PODCAST" },
