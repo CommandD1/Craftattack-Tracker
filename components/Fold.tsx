@@ -99,8 +99,9 @@ export function Fold({
           </button>
         </div>
       </div>
+      {/* Eingeklappt wird der Inhalt gar nicht erst aufgebaut (spart DOM und Hydrieren); anfangs zu = auch auf dem Server leer */}
       <div id={body} className="fold__body" data-fold={id} data-live={live || undefined} hidden={closed}>
-        {children}
+        {closed && (live || startClosed) ? null : children}
       </div>
     </>
   );
