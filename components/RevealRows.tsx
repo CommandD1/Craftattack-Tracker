@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-/** Weitere Tabellenzeilen erst auf Klick aufbauen (lange Tabellen oben auf der Seite) */
+/** Weitere Tabellenzeilen erst auf Klick aufbauen (lange Tabellen oben auf der Seite, z. B. Statistik „Tag für Tag“) */
 export function RevealRows({ count, label, cols, children }: { count: number; label: string; cols: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (open) return <>{children}</>;
