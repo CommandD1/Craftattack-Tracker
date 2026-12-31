@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlState } from "@/lib/ui/useUrlState";
 import Link from "next/link";
 import { useState } from "react";
 import { Head } from "@/components/Head";
@@ -49,9 +50,12 @@ function Strip({ values, own, colors, label, show, teams }: { values: number[]; 
 
 /** Auswertung einer Gruppe im Vergleich: Kennzahlen, Verlauf, Beiträge, Verbindungen und Zeiten */
 export function TeamBoard({ d, others }: { d: TeamBoardData; /** z. B. „Clans“ */ others: string }) {
-  const [metric, setMetric] = useState(0);
-  const [chosen, setChosen] = useState<Basis>("kopf");
-  const [mode, setMode] = useState<"gruppen" | "mitglieder">("gruppen");
+  // Auswahl in der Adresse, damit ein geteilter Link dieselbe Ansicht zeigt
+  const [metricKey, setMetricKey] = useUrlState("kennzahl", BOARD_ORDER[0], BOARD_ORDER);
+  const metric = Math.max(0, BOARD_ORDER.indexOf(metricKey));
+  const setMetric = (i: number) => setMetricKey(BOARD_ORDER[i]);
+  const [chosen, setChosen] = useUrlState<Basis>("basis", "kopf", ["kopf", "stunde", "summe"]);
+  const [mode, setMode] = useUrlState<"gruppen" | "mitglieder">("ansicht", "gruppen", ["gruppen", "mitglieder"]);
   // Hervorgehobene Vergleichsgruppen; anfangs die zwei größten. Die Farbe gehört zur Gruppe: beim Abwählen der einen
   // behält die andere ihre
   const [slots, setSlots] = useState<(number | null)[]>(() => {

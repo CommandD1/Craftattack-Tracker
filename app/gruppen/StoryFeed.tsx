@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlState } from "@/lib/ui/useUrlState";
 import { Anchor, ArrowRight, ArrowRightLeft, DoorOpen, Link2, LogOut, Moon, Shuffle, Sparkles, Unlink, UserPlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -31,7 +32,7 @@ const FIRST = 12;
 
 /** Was passiert ist, neueste zuerst; mit gewähltem Spieler nur seine Ereignisse */
 export function StoryFeed({ events, days, groups, players, player }: { events: StoryEvent[]; days: string[]; groups: ChipGroup[]; players: Record<string, ChipPlayer>; player: string | null }) {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("alles");
+  const [filter, setFilter] = useUrlState<(typeof FILTERS)[number]["key"]>("filter", "alles", FILTERS.map((f) => f.key));
   const [all, setAll] = useState(false);
   const kinds = FILTERS.find((f) => f.key === filter)!.kinds;
   const list = events.filter((e) => (player ? "player" in e && e.player === player : kinds.includes(e.kind))).reverse();

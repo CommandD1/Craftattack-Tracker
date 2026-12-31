@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlState } from "@/lib/ui/useUrlState";
 import { Anchor, ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import { Fragment, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Seg } from "@/components/Seg";
@@ -85,7 +86,7 @@ function layout(groups: ChipGroup[], players: ChartPlayer[], days: string[], sho
 export function StoryChart({ days, missing, groups, players, pairs, selected }: { days: string[]; missing: boolean[]; groups: ChipGroup[]; players: ChartPlayer[]; pairs: Pair[]; selected: number | null }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
-  const [show, setShow] = useState<Show>("alle");
+  const [show, setShow] = useUrlState<Show>("zeigen", "alle", SHOW.map((s) => s.key));
   const [picked, setPicked] = useState<number | null>(null);
   const [cell, setCell] = useState<{ p: number; day: number } | null>(null);
   const focus = picked ?? selected;
