@@ -157,3 +157,4 @@
 .wm-more[open] { display: inline-flex }
 .wm-when { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-weight: 700; padding: 6px 10px; background: transparent; border: 0; color: inherit; cursor: pointer }
 .wm-when[aria-expanded="true"] { text-decoration: underline }
+.loadbar--map { width: 200px; margin: 4px 0; }

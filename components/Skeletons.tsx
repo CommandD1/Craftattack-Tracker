@@ -1,3 +1,4 @@
+import { LoadBar } from "@/components/LoadBar";
 function FigsSkeleton({ n = 4 }: { n?: number }) {
   return (
     <dl className={`grid st-figs${n === 6 ? " st-figs--6" : ""}`} aria-hidden="true">
@@ -35,12 +36,12 @@ function RowsSkeleton({ n = 6 }: { n?: number }) {
  * Platzhalter für eine ganze Seite: echte Überschrift und Farbe sofort, darunter Kacheln und Zeilen,
  * bis die Daten gestreamt sind. So reagiert jeder Klick auf einen Link ohne Wartezeit.
  */
-export function PageSkeleton({ eyebrow = "Lädt", title = "…", tone = "ender", figs = 4 }: { eyebrow?: string; title?: string; tone?: string; figs?: number }) {
+export function PageSkeleton({ eyebrow, title = "…", tone = "ender", figs = 4 }: { eyebrow?: string; title?: string; tone?: string; figs?: number }) {
   return (
     <>
       <section className="block page-head" data-tone={tone} aria-busy="true">
         <div className="wrap">
-          <p className="eyebrow">{eyebrow}</p>
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : <LoadBar label="Seite" />}
           <h1 className="t-1">{title}</h1>
           <span className="st-sk st-sk--text" style={{ width: "min(560px, 90%)", marginTop: 16 }} aria-hidden="true" />
           <span className="sr-only" role="status">

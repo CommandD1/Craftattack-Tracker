@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fuzzyFilter } from "@/lib/ui/fuzzy";
@@ -109,7 +110,7 @@ export function HeadSearch() {
           />
           {q.trim() !== "" && (
             <ul className="hsearch__list" id={listId} role="listbox" aria-label="Treffer">
-              {hits.length === 0 && <li className="hsearch__none">{players.length ? "Kein Spieler gefunden" : "Lädt …"}</li>}
+              {hits.length === 0 && <li className="hsearch__none">{players.length ? "Kein Spieler gefunden" : <LoadBar label="Spieler" />}</li>}
               {hits.map((p, i) => (
                 <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === sel}>
                   <a

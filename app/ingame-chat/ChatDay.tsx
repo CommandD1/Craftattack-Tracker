@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Head } from "@/components/Head";
@@ -115,7 +116,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
         {error ? (
           <p className="ic-mc__cap">{error}</p>
         ) : !entries ? (
-          <p className="ic-mc__cap">Chat wird geladen …</p>
+          <LoadBar label="Chat" />
         ) : groups.length === 0 ? (
           <p className="ic-mc__cap">Nichts gefunden.</p>
         ) : (

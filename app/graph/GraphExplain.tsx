@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { playerHref } from "@/lib/ui/playerHref";
 import { dayTimeFmt, timeFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
@@ -87,7 +88,7 @@ export function GraphExplain({
                 )}
               </p>
               {!r ? (
-                <p className="muted">Lädt …</p>
+                <LoadBar label="Erklärung" />
               ) : r === "error" ? (
                 <p className="muted">Konnte nicht geladen werden.</p>
               ) : (

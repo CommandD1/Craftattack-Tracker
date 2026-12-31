@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { type CSSProperties, useState } from "react";
 import Link from "next/link";
 import { ArrowUpDown, CalendarDays, Clapperboard, Clock, Eye, Filter, Hammer, MapPin, Pickaxe, Users, X } from "lucide-react";
@@ -355,7 +356,7 @@ export function CellPanel({ cell, x, z, span, d, people, onClose }: { cell: numb
         <button type="button" onClick={onClose} aria-label="Schließen" title="Schließen"><X size={16} aria-hidden /></button>
       </div>
       {d === undefined ? (
-        <p className="bs-cell__wait">lädt …</p>
+        <LoadBar label="Feld" />
       ) : !d ? (
         <p className="bs-cell__wait">Keine Daten.</p>
       ) : (

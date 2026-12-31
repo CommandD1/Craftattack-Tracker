@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { Section } from "@/components/Section";
 import { numberFmt } from "@/lib/ui/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -528,7 +529,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
         {view !== "netz" && (
           <div className="cg-stage cg-stage--map">
             {!g ? (
-              <p className="cg-load">Wird geladen …</p>
+              <LoadBar label="Datei" />
             ) : view === "ablauf" && root !== null ? (
               <FlowMap key={root} g={g} area={area} root={root} sel={sel ?? root} onPick={(i) => pick(i, { keep: true })} />
             ) : (
@@ -598,7 +599,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               redraw();
             }}
           />
-          {!g && <p className="cg-load">Netz wird geladen …</p>}
+          {!g && <LoadBar label="Netz" />}
           {tip && g && (
             <div className="cg-tip" style={{ left: tip.x, top: tip.y }} data-left={tip.left ? "" : undefined}>
               <b>{g.nodes[tip.i].n}</b>
