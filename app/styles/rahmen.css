@@ -604,3 +604,14 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .subnav__more details[open] summary { opacity: 1; }
 .subnav__more details > ul { position: fixed; z-index: 50; margin: 4px 0 0; padding: 6px 0; list-style: none; background: var(--ink-bg); color: var(--ink-fg); box-shadow: var(--outline); min-width: 180px; }
 .subnav__more details > ul a { display: block; padding: 8px 14px; border: 0; }
+
+/* Ladebalken bei jedem Seitenwechsel (components/layout/NavProgress.tsx) */
+.navprog { position: fixed; top: 0; left: 0; z-index: 1000; height: 3px; width: 0; background: var(--gold); opacity: 0; pointer-events: none; }
+.navprog[data-on] { opacity: 1; animation: navprog 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+@keyframes navprog { from { width: 0; } 10% { width: 30%; } to { width: 92%; } }
+@media (prefers-reduced-motion: reduce) { .navprog[data-on] { animation: none; width: 100%; opacity: 0.8; } }
+/* Link angeklickt, Ziel lädt (components/LinkPending.tsx) */
+.lp[data-pending] { animation: lp-pulse 0.9s ease-in-out infinite; }
+.lp[data-pending]::after { content: " …"; }
+@keyframes lp-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .lp[data-pending] { animation: none; opacity: 0.6; } }

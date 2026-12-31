@@ -12,7 +12,7 @@ import { TimelineSection } from "./TimelineSection";
 import { IngameChatSection, WorldSection } from "./WorldChatSections";
 import "@/app/ingame-chat/ingameChat.css";
 import { getState } from "@/lib/core/store";
-import { ProfileTabs, teilOf } from "./SourceBand";
+import { ProfileTabs, teilOf, type Teil as TeilKey } from "./SourceBand";
 
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
   // Zuerst: getState liest Date.now(), das meldet Next.js sonst als Fehler
@@ -51,12 +51,32 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
         <SourcesSection params={params} teil={teil} />
       </Suspense>
       <ProfileTabs teil={teil} />
+      {/* key: beim Reiterwechsel sofort der Platzhalter statt des alten Teils */}
+      <Suspense key={teil} fallback={<TeilSkeleton teil={teil} />}>
+        <Teil params={params} searchParams={searchParams} teil={teil} />
+      </Suspense>
+    </>
+  );
+}
+
+/** Platzhalter je Reiter */
+function TeilSkeleton({ teil }: { teil: TeilKey }) {
+  if (teil === "uebersicht") return <InsightsSkeleton />;
+  if (teil === "server") return <><TilesSkeleton /><RanksSkeleton /></>;
+  if (teil === "chronik") return <TimelineSkeleton />;
+  if (teil === "community") return <><SectionSkeleton title="Verbindungen" height={180} /><ChatSkeleton /></>;
+  return <><TilesSkeleton /><SectionSkeleton title={teil === "twitch" ? "Clips" : "Uploads"} height={240} /></>;
+}
+
+function Teil({ params, searchParams, teil }: Pick<PageProps<"/spieler/[id]">, "params" | "searchParams"> & { teil: TeilKey }) {
+  return (
+    <>
       {teil === "uebersicht" && (
         <>
           <Suspense fallback={<InsightsSkeleton />}>
             <InsightsSection params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Tageshighlights" />}>
             <HighlightsSection params={params} searchParams={searchParams} />
           </Suspense>
         </>
@@ -72,7 +92,7 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
           <Suspense fallback={<RanksSkeleton />}>
             <ActivitySection params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Prognose" />}>
             <ForecastSection params={params} />
           </Suspense>
           <Suspense fallback={<SectionSkeleton title="Fortschritte" height={360} />}>
@@ -81,7 +101,7 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
           <Suspense fallback={<DetailsSkeleton />}>
             <DetailsSection params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Weltkarte" />}>
             <WorldSection params={params} />
           </Suspense>
         </>
@@ -91,10 +111,10 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
           <Suspense fallback={null}>
             <BandFor src="twitch" params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Twitch-Kennzahlen" />}>
             <StatsSection params={params} part="twitch" />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Beliebteste Clips" />}>
             <ClipsSection params={params} />
           </Suspense>
         </>
@@ -104,7 +124,7 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
           <Suspense fallback={null}>
             <BandFor src="youtube" params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="CraftAttack-Uploads" />}>
             <YoutubeSection params={params} />
           </Suspense>
         </>
@@ -117,13 +137,13 @@ async function Parts({ params, searchParams }: Pick<PageProps<"/spieler/[id]">, 
           <Suspense fallback={<SectionSkeleton title="Verbindungen" height={180} />}>
             <NetworkSection params={params} searchParams={searchParams} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Gemeinsam gestreamt" />}>
             <CostreamSection params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Voicechat" />}>
             <VoiceSection params={params} />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SectionSkeleton title="Ingame-Chat" />}>
             <IngameChatSection params={params} />
           </Suspense>
           <Suspense fallback={<ChatSkeleton />}>
