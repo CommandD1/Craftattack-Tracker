@@ -268,7 +268,7 @@ async function clipEvents(): Promise<number> {
       uuid: r.uuid,
       where: "twitch",
       value: r.view_count,
-      meta: { title: r.title, creatorName: r.creator_name, vodUrl: r.url, clipSeconds: Math.round(r.duration) },
+      meta: { title: r.title, vodUrl: r.url, clipSeconds: Math.round(r.duration) },
     })),
   );
 }

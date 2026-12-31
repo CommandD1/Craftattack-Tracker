@@ -13,10 +13,9 @@ export interface Clip {
   seconds: number;
   url: string;
   thumbnail: string | null;
-  creator: string | null;
 }
 
-type ClipRow = { id: string; player: string; name: string; uuid: string; created_at: Date; title: string; view_count: number; duration: number; url: string; thumbnail: string | null; creator_name: string | null };
+type ClipRow = { id: string; player: string; name: string; uuid: string; created_at: Date; title: string; view_count: number; duration: number; url: string; thumbnail: string | null };
 const toClip = (r: ClipRow): Clip => ({
   id: r.id,
   player: r.player,
@@ -29,7 +28,6 @@ const toClip = (r: ClipRow): Clip => ({
   url: r.url,
   // Über den eigenen Server (app/api/clip-thumb): der Browser verbindet sich so nicht ohne Einwilligung mit Twitch
   thumbnail: r.thumbnail ? `/api/clip-thumb/${encodeURIComponent(r.id)}` : null,
-  creator: r.creator_name,
 });
 
 /**

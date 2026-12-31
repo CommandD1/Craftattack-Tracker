@@ -157,7 +157,7 @@ function Chart({ beat, name }: { beat: Beat; name: (id: string) => string }) {
       {beat.clips.map((c, i) => (
         <a key={`c${i}`} href={c.url} target="_blank" rel="noopener noreferrer">
           <circle cx={x(c.at)} cy={laneY(2) + LANE / 2 - 1} r={2 + Math.sqrt(c.views / maxClip) * 10} className="hb__clip">
-            <title>{`Clip „${c.title}“ · ${num(c.views)} Aufrufe${c.by ? ` · von ${c.by}` : ""} · ${clock.format(c.at)}`}</title>
+            <title>{`Clip „${c.title}“ · ${num(c.views)} Aufrufe · ${clock.format(c.at)}`}</title>
           </circle>
         </a>
       ))}

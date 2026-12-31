@@ -256,7 +256,6 @@ function Detail({ v, guests }: { v: GuestView; guests: Record<string, string> })
                 {c.title}
               </a>{" "}
               · {num(c.views)} Aufrufe · {dmTimeFmt.format(new Date(c.at))}
-              {c.creator ? ` · von ${c.creator}` : ""}
             </li>
           ))}
         </ol>

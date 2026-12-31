@@ -25,7 +25,7 @@ export interface GuestView {
   streams: GuestStream[];
   vods: { id: string; at: number; seconds: number; title: string; views: number; ca: boolean }[];
   followers: { first: { at: number; n: number } | null; last: { at: number; n: number } | null; days: { day: string; n: number }[] };
-  clips: { total: number; views: number; top: { id: string; at: number; title: string; views: number; creator: string | null; url: string }[] };
+  clips: { total: number; views: number; top: { id: string; at: number; title: string; views: number; url: string }[] };
   irc: { kind: string; n: number; amount: number }[];
   raids: { at: number; from: string; player: string | null; viewers: number }[];
   costream: { at: number; end: number | null; host: string; with: { login: string; player: string | null }[] }[];
@@ -81,8 +81,8 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
       [login],
     ),
     db.query<{ total: number; views: string | null }>(`SELECT count(*)::int AS total, sum(view_count) AS views FROM guest_clips WHERE login = $1`, [login]),
-    db.query<{ id: string; created_at: Date; title: string; view_count: number; creator_name: string | null; url: string }>(
-      `SELECT id, created_at, title, view_count, creator_name, url FROM guest_clips WHERE login = $1 ORDER BY view_count DESC LIMIT 15`,
+    db.query<{ id: string; created_at: Date; title: string; view_count: number; url: string }>(
+      `SELECT id, created_at, title, view_count, url FROM guest_clips WHERE login = $1 ORDER BY view_count DESC LIMIT 15`,
       [login],
     ),
     db.query<{ kind: string; n: number; amount: number }>(`SELECT kind, count(*)::int AS n, sum(amount)::int AS amount FROM guest_irc WHERE login = $1 GROUP BY kind`, [login]),
@@ -129,7 +129,7 @@ export async function getGuestView(login: string): Promise<GuestView | null> {
     clips: {
       total: clipSum.rows[0]?.total ?? 0,
       views: Number(clipSum.rows[0]?.views ?? 0),
-      top: clipTop.rows.map((r) => ({ id: r.id, at: r.created_at.getTime(), title: r.title, views: r.view_count, creator: r.creator_name, url: r.url })),
+      top: clipTop.rows.map((r) => ({ id: r.id, at: r.created_at.getTime(), title: r.title, views: r.view_count, url: r.url })),
     },
     irc: irc.rows,
     raids: raids.rows.map((r) => ({ at: r.at.getTime(), from: r.actor ?? "?", player: r.player, viewers: r.amount })),

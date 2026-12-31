@@ -17,7 +17,7 @@ export interface Beat {
   /** Abos je Minute */
   subs: { at: number; n: number }[];
   cheers: { at: number; bits: number; by: string }[];
-  clips: { at: number; title: string; views: number; url: string; by: string }[];
+  clips: { at: number; title: string; views: number; url: string }[];
   /** Server: online-Abschnitte, AFK-Abschnitte */
   online: [number, number][];
   afk: [number, number][];
@@ -65,8 +65,8 @@ export async function loadBeat(id: string, wanted?: string): Promise<Beat | null
       [id, a, b],
     ),
     db.query<{ at: Date; bits: number; by: string | null }>(`SELECT at, bits, from_name AS by FROM twitch_cheers WHERE channel_id = $1 AND at >= $2 AND at < $3 ORDER BY at`, [id, a, b]),
-    db.query<{ created_at: Date; title: string; view_count: number; url: string; vod_id: string | null; vod_offset: number | null; duration: number; creator_name: string | null }>(
-      `SELECT created_at, title, view_count, url, vod_id, vod_offset, duration, creator_name FROM twitch_clips
+    db.query<{ created_at: Date; title: string; view_count: number; url: string; vod_id: string | null; vod_offset: number | null; duration: number }>(
+      `SELECT created_at, title, view_count, url, vod_id, vod_offset, duration FROM twitch_clips
         WHERE player = $1 AND created_at >= $2 AND created_at < $3::timestamptz + interval '2 days' ORDER BY view_count DESC LIMIT 400`,
       [id, a, b],
     ),
@@ -94,7 +94,7 @@ export async function loadBeat(id: string, wanted?: string): Promise<Beat | null
   const clipRows = clips.rows.flatMap((c) => {
     const vs = c.vod_id ? vodStart.get(c.vod_id) : undefined;
     const t = vs !== undefined && c.vod_offset !== null ? vs + (c.vod_offset - c.duration / 2) * 1000 : ms(c.created_at) - (c.duration / 2) * 1000;
-    return inWin(t) ? [{ at: t, title: c.title, views: c.view_count, url: c.url, by: c.creator_name ?? "" }] : [];
+    return inWin(t) ? [{ at: t, title: c.title, views: c.view_count, url: c.url }] : [];
   });
 
   return {

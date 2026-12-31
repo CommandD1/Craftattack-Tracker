@@ -12,12 +12,11 @@ import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
 import { ShowMore } from "@/components/ShowMore";
-import { Fold } from "@/components/Fold";
 import "./clips.css";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { loadTracker } from "@/lib/core/data";
-import { getClipStats, type ClipMoment, type Clipper } from "@/lib/twitch/clipStats";
+import { getClipStats, type ClipMoment } from "@/lib/twitch/clipStats";
 import { num, bigParts } from "@/lib/ui/format";
 import "../../youtube/youtube.css";
 import "../twitch.css";
@@ -63,40 +62,6 @@ async function Clips(props: PageProps<"/twitch/clips">) {
     </li>
   );
 
-  const clipperTable = (rows: Clipper[], main: "clips" | "views" | "streamers") => {
-    const max = Math.max(1, ...rows.map((r) => (main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length)));
-    return (
-      <DataTable
-        head={[{ label: "#", num: true }, "Clipper", { label: main === "streamers" ? "Streamer" : main === "views" ? "Aufrufe" : "Clips", num: true }, "", "clippt vor allem", "bester Clip"]}
-      >
-        {rows.map((r, i) => (
-          <tr key={r.name}>
-            <td className="yt-num">{i + 1}</td>
-            <td>
-              <strong>{r.name}</strong>
-            </td>
-            <td className="yt-num">{num(main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length)}</td>
-            <td className="yt-barcell">
-              <Bar v={main === "clips" ? r.clips : main === "views" ? r.views : r.streamers.length} max={max} />
-            </td>
-            <td className="cl-heads">
-              {r.streamers.slice(0, 4).map(([id, n]) => (
-                <Link key={id} href={`/twitch/clips?spieler=${encodeURIComponent(id)}`} scroll={false} title={`${name(id)}: ${num(n)} Clips`}>
-                  <Head id={id} uuid={state.players[id]?.uuid} name={name(id)} size={20} decorative />
-                </Link>
-              ))}
-            </td>
-            <td className="cl-best">
-              <a href={r.best.url} target="_blank" rel="noopener" title={r.best.title}>
-                {r.best.title}
-              </a>
-            </td>
-          </tr>
-        ))}
-      </DataTable>
-    );
-  };
-
   const maxClippers = Math.max(1, ...all.streamers.map((s) => s.clippers));
 
   return (
@@ -118,7 +83,7 @@ async function Clips(props: PageProps<"/twitch/clips">) {
       <Section tone="ink" tight>
         <dl className="grid st-figs">
           <Fig href="#cl-momente" tone="twitch" label="Clips">{num(data.clips)}</Fig>
-          <Fig href="#cl-clipper" tone="twitch" label="Clipper">{num(data.clippers)}</Fig>
+          <Fig tone="twitch" label="Clipper" hint="Verschiedene Twitch-Konten, die geclippt haben (ohne Bots)">{num(data.clippers)}</Fig>
           <Fig href="#cl-momente" tone="twitch" label="Aufrufe" unit={bigParts(data.views)[1]}>{bigParts(data.views)[0]}</Fig>
         </dl>
       </Section>
@@ -201,23 +166,6 @@ async function Clips(props: PageProps<"/twitch/clips">) {
         </Section>
       )}
 
-      <Section id="cl-clipper" title={<>Clipper <Explain label="Wer zählt">Twitch-Konten, die {player ? `bei ${pname}` : "auf dem Server"} am meisten geclippt haben, ohne Bots.</Explain></>} tone="paper">
-        <ShowMore height={480} label="Clipper">
-          {clipperTable(data.byClips, "clips")}
-        </ShowMore>
-        <Fold id="clips.views" level={3} className="t-3" title="Meistgesehene Clips" startClosed>
-          <ShowMore height={480} label="Clipper">
-            {clipperTable(data.byViews, "views")}
-          </ShowMore>
-        </Fold>
-        {!player && (
-          <Fold id="clips.allround" level={3} className="t-3" title="Bei den meisten Streamern" startClosed>
-            <ShowMore height={480} label="Clipper">
-              {clipperTable(data.allround, "streamers")}
-            </ShowMore>
-          </Fold>
-        )}
-      </Section>
     </div>
   );
 }
