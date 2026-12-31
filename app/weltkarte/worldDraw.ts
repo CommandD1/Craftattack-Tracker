@@ -373,36 +373,59 @@ export const baseShown = (b: BasePin, s: Scene) => s.dim === 0 && shown(s, b.pl)
 
 /** Platz eines Basis-Markers (Bildpunkte) */
 const BASE_W = 26, BASE_H = 30;
+/** Zoomstufen, an denen die Ausweich-Anordnung neu berechnet wird (je Faktor √2) */
+const LAYOUT_STEP = Math.SQRT2;
+const layoutCache = new WeakMap<readonly BasePin[], Map<string, ([number, number] | null)[]>>();
+
 /**
- * Basen auf dem Bildschirm, ohne dass Marker übereinander liegen: wer an einer schon belegten Stelle steht, rückt
- * im Kreis um die echte Stelle nach außen (je Stufe ein Marker weiter). Ergebnis je Basis: [x, z] oder null (nicht gezeigt).
+ * Versatz (Bildpunkte) je Basis, damit Marker nicht übereinander liegen. Hängt nur von der Zoomstufe (gerundet nach
+ * unten auf LAYOUT_STEP) und den gezeigten Spielern ab, nicht vom Ausschnitt: beim Verschieben bleibt alles, wo es ist.
+ * Wer an einer belegten Stelle steht, rückt im Kreis um die echte Stelle nach außen, oben beginnend.
  */
-export function placeBases(bases: readonly BasePin[], s: Scene, v: View, w: number, h: number): ([number, number] | null)[] {
-  const X = (x: number) => Math.round((x - v.x) * v.k + w / 2), Z = (z: number) => Math.round((z - v.z) * v.k + h / 2);
+function baseOffsets(bases: readonly BasePin[], s: Scene, k: number): ([number, number] | null)[] {
+  const kq = LAYOUT_STEP ** Math.floor(Math.log(k) / Math.log(LAYOUT_STEP) + 1e-9);
+  const key = `${kq}|${[...s.picked].sort().join(",")}`;
+  let m = layoutCache.get(bases);
+  if (!m) layoutCache.set(bases, (m = new Map()));
+  const hit = m.get(key);
+  if (hit) return hit;
   const out: ([number, number] | null)[] = bases.map(() => null);
   const taken: [number, number][] = [];
   const free = (x: number, z: number) => taken.every(([a, b]) => Math.abs(a - x) >= BASE_W || Math.abs(b - z) >= BASE_H);
-  // Sichere zuerst (Servertour), dann nach Tagen; so bleiben die Marker beim Zoomen an derselben Reihenfolge
+  // Sichere zuerst (Servertour), dann nach Tagen: wer zuerst steht, bleibt an seiner echten Stelle
   const order = bases.map((_, i) => i).sort((a, b) => Number(!!bases[b].tour) - Number(!!bases[a].tour) || (bases[b].days ?? 0) - (bases[a].days ?? 0) || a - b);
   for (const i of order) {
     const b = bases[i];
     if (!baseShown(b, s)) continue;
-    const x0 = X(b.x), z0 = Z(b.z);
-    if (x0 < -60 || z0 < -60 || x0 > w + 60 || z0 > h + 60) continue;
-    let at: [number, number] = [x0, z0];
-    search: for (let r = 1; r <= 4 && !free(at[0], at[1]); r++)
-      for (let k = 0; k < 6 * r; k++) {
-        const a = (k / (6 * r)) * 2 * Math.PI;
-        const c: [number, number] = [Math.round(x0 + Math.cos(a) * BASE_W * r), Math.round(z0 + Math.sin(a) * BASE_H * r)];
-        if (free(c[0], c[1])) {
-          at = c;
+    const x0 = b.x * kq, z0 = b.z * kq;
+    let d: [number, number] = [0, 0];
+    search: for (let r = 1; r <= 5 && !free(x0, z0); r++)
+      for (let n = 6 * r, j = 0; j < n; j++) {
+        // abwechselnd links/rechts von oben aus: der Fächer bleibt symmetrisch
+        const a = -Math.PI / 2 + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * ((2 * Math.PI) / n);
+        const c: [number, number] = [Math.cos(a) * BASE_W * 1.15 * r, Math.sin(a) * BASE_H * 1.1 * r];
+        if (free(x0 + c[0], z0 + c[1])) {
+          d = c;
           break search;
         }
       }
-    taken.push(at);
-    out[i] = at;
+    taken.push([x0 + d[0], z0 + d[1]]);
+    out[i] = [Math.round(d[0]), Math.round(d[1])];
   }
+  if (m.size > 20) m.clear();
+  m.set(key, out);
   return out;
+}
+
+/** Basen auf dem Bildschirm: [x, z, verschoben] oder null (nicht gezeigt oder weit außerhalb) */
+export function placeBases(bases: readonly BasePin[], s: Scene, v: View, w: number, h: number): ([number, number, boolean] | null)[] {
+  const off = baseOffsets(bases, s, v.k);
+  return bases.map((b, i) => {
+    const d = off[i];
+    if (!d) return null;
+    const x = Math.round((b.x - v.x) * v.k + w / 2) + d[0], z = Math.round((b.z - v.z) * v.k + h / 2) + d[1];
+    return x < -60 || z < -60 || x > w + 60 || z > h + 60 ? null : [x, z, d[0] !== 0 || d[1] !== 0];
+  });
 }
 
 /** Markierung unter der Maus (Bildpunkte), Basen vor Toden */
@@ -452,22 +475,36 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
     g.font = "11px ui-monospace, monospace";
     const at = placeBases(bases, s, v, w, h);
     const labels: [number, number, number][] = [];
+    // erst alle Linien der verschobenen Marker (weiß mit dunklem Rand, auf jedem Grund lesbar), damit keine über einem Marker liegt
+    g.lineCap = "round";
     bases.forEach((b, i) => {
-      if (!at[i]) return;
-      const [x, z] = at[i]!, x0 = X(b.x), z0 = Z(b.z);
+      const q = at[i];
+      if (!q?.[2]) return;
+      const x0 = X(b.x), z0 = Z(b.z);
+      g.beginPath();
+      g.moveTo(x0, z0);
+      g.lineTo(q[0], q[1] + 2);
+      g.strokeStyle = "rgb(0 0 0 / 0.55)";
+      g.lineWidth = 3.5;
+      g.stroke();
+      g.strokeStyle = "#fff";
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.beginPath();
+      g.arc(x0, z0, 3.5, 0, 2 * Math.PI);
+      g.fillStyle = "#fff";
+      g.fill();
+      g.beginPath();
+      g.arc(x0, z0, 2.2, 0, 2 * Math.PI);
+      g.fillStyle = playerColor(b.pl);
+      g.fill();
+    });
+    bases.forEach((b, i) => {
+      const q = at[i];
+      if (!q) return;
+      const [x, z] = q;
       if (out(x, z)) return;
       const on = sel?.kind === "basis" && sel.i === i, S = 16;
-      // verschoben: dünne Linie zur echten Stelle, dort ein Punkt
-      if (x !== x0 || z !== z0) {
-        g.strokeStyle = "rgb(0 0 0 / 0.75)";
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(x0, z0);
-        g.lineTo(x, z);
-        g.stroke();
-        g.fillStyle = playerColor(b.pl);
-        g.fillRect(x0 - 2, z0 - 2, 4, 4);
-      }
       // Rahmen in der Farbe des Spielers, darin der Kopf; das Dach in der Farbe seines Präfixes (sonst wie der Rahmen)
       g.fillStyle = on ? "#fff" : (b.pf?.color ?? playerColor(b.pl));
       g.beginPath();
