@@ -381,7 +381,7 @@ function luminance(hex: string): number {
   const c = [0, 2, 4].map((o) => parseInt(m[1].slice(o, o + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
-/** Kontrast des Präfix zum dunklen Schild (≈ #1b1b1b); darunter bekommt das Schild einen hellen Grund (Dunkelrot, Dunkelblau …) */
+/** Dunkle Präfixfarbe (Kontrast zu Schwarz unter 4,5): Schrift auf dem Abzeichen weiß, sonst schwarz */
 const darkTag = (hex: string) => (luminance(hex) + 0.05) / (0.011 + 0.05) < 4.5;
 
 /** Platz eines Basis-Markers (Bildpunkte) bei voller Größe */
@@ -610,31 +610,31 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       const b = bases[i], q = at[i]!, on = sel?.kind === "basis" && sel.i === i;
       if (out(q[0], q[1])) continue;
       const name = players[b.pl].name;
-      // dunkles Präfix: helles Schild, Name und Klammern dunkel; sonst dunkles Schild wie bisher
-      const light = !!b.pf && darkTag(b.pf.color);
-      const ink = light ? "#1b1b1b" : "#fff", br = light ? "#555" : (b.pf?.bracket ?? "#aaa");
-      const parts: [string, string, boolean][] = b.pf ? [["[", br, false], [b.pf.text, b.pf.color, !!b.pf.bold], ["] ", br, false], [name, ink, false]] : [[name, ink, false]];
-      const font = (bold: boolean) => `${bold ? "bold " : ""}11px ui-monospace, monospace`;
-      const widths = parts.map(([t, , bold]) => ((g.font = font(bold)), g.measureText(t).width));
-      const tw = widths.reduce((t, w) => t + w, 0) + 8, th = 15;
+      // ein Schild für alle: dunkel, Name weiß; das Präfix als Abzeichen in seiner Farbe, Schrift darauf schwarz oder weiß
+      // (je nachdem, was auf der Farbe besser lesbar ist) – so sind Dunkelrot und Gelb gleich gut zu lesen
+      g.font = "11px ui-monospace, monospace";
+      const nw = g.measureText(name).width;
+      const tag = b.pf ? b.pf.text : "";
+      g.font = "bold 10px ui-monospace, monospace";
+      const gw = tag ? g.measureText(tag).width + 8 : 0;
+      const th = 16, tw = Math.round((tag ? gw + 2 : 3) + nw + 6);
       const lx = Math.round(q[0] - tw / 2), ly = Math.round(q[1] + ((on ? 1 : f) * S0) / 2 + 5);
       const hit = (x: number, y: number, w: number, h: number) => lx < x + w && x < lx + tw && ly < y + h && y < ly + th;
       if (!on && (labels.some(([x, y, w]) => hit(x, y, w, th)) || at.some((o, j) => o && j !== i && hit(...box(o))))) continue;
       labels.push([lx, ly, tw]);
-      g.fillStyle = light ? "rgb(255 255 255 / 0.92)" : "rgb(0 0 0 / 0.72)";
+      g.fillStyle = "rgb(0 0 0 / 0.72)";
       g.fillRect(lx, ly, tw, th);
-      if (light) {
-        g.strokeStyle = "rgb(0 0 0 / 0.55)";
-        g.lineWidth = 1;
-        g.strokeRect(lx + 0.5, ly + 0.5, tw - 1, th - 1);
+      let cx = lx + 3;
+      if (tag) {
+        g.fillStyle = b.pf!.color;
+        g.fillRect(lx + 2, ly + 2, gw, th - 4);
+        g.fillStyle = darkTag(b.pf!.color) ? "#fff" : "#111";
+        g.fillText(tag, lx + 6, ly + 11.5);
+        cx = lx + 2 + gw + 4;
       }
-      let cx = lx + 4;
-      parts.forEach(([t, c, bold], k) => {
-        g.font = font(bold);
-        g.fillStyle = c;
-        g.fillText(t, cx, ly + 11);
-        cx += widths[k];
-      });
+      g.font = "11px ui-monospace, monospace";
+      g.fillStyle = "#fff";
+      g.fillText(name, cx, ly + 12);
     }
     g.font = "11px ui-monospace, monospace";
   }
