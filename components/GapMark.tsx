@@ -25,5 +25,6 @@ export function gapMinutesByDay(gaps: { from: number; to: number }[]): Record<st
   return out;
 }
 
-export const gapText = (minutes: number) =>
-  `${minutes >= 60 ? `${Math.floor(minutes / 60)} Std ${Math.round(minutes % 60)} Min` : `${Math.round(minutes)} Min`} ohne Tracker-Daten – Werte zu niedrig`;
+/** „2 Std 13 Min ohne Tracker-Daten – Werte zu niedrig“; `what` ersetzt den Teil nach dem Strich */
+export const gapText = (minutes: number, what = "Werte zu niedrig") =>
+  `${minutes >= 60 ? `${Math.floor(minutes / 60)} Std ${Math.round(minutes % 60)} Min` : `${Math.round(minutes)} Min`} ohne Tracker-Daten – ${what}`;

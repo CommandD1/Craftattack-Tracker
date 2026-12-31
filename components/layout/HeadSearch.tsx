@@ -7,13 +7,16 @@ import { fuzzyFilter } from "@/lib/ui/fuzzy";
 import { playerHref } from "@/lib/ui/playerHref";
 import { headUrl } from "@/lib/ui/format";
 import { HUBS } from "@/lib/ui/hubs";
+import { HUB_ICONS } from "@/components/layout/HubMenu";
 
 type P = { id: string; name: string; uuid: string | null; alias: string | null; online: boolean };
 type Pre = { id: string; text: string; color: string; now: number };
 /** Ein Treffer: Spieler, Seite, Präfix oder Tag */
-type Hit = { key: string; href: string; label: string; sub?: string; img?: string; online?: boolean; color?: string };
+type Hit = { key: string; href: string; label: string; sub?: string; img?: string; online?: boolean; color?: string; icon?: string };
 
-const PAGES = HUBS.flatMap((h) => h.tabs.map((t) => ({ href: t.href, label: t.label, hint: t.hint ?? "", hub: h.label })));
+const PAGES = HUBS.flatMap((h) => h.tabs.map((t) => ({ href: t.href, label: t.label, hint: t.hint ?? "", hub: h.label, icon: t.icon })));
+/** Seiten und Präfixe nur bei Wortteil-Treffern (unscharfe Suche bringt dort zu viel Rauschen) */
+const has = (q: string, ...xs: string[]) => xs.some((x) => x.toLowerCase().includes(q.trim().toLowerCase()));
 
 let pre: Promise<Pre[]> | null = null;
 const loadPre = () =>
@@ -100,8 +103,8 @@ export function HeadSearch() {
     }
     const ps = fuzzyFilter(players, q, (p) => [p.name, p.id, p.alias], (a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, "de")).slice(0, 6);
     for (const p of ps) out.push({ key: `p${p.id}`, href: playerHref(p.id), label: p.name, img: headUrl(p.uuid ?? undefined, 32, p.id), online: p.online });
-    for (const x of fuzzyFilter(prefixes, q, (x) => [x.text]).slice(0, 3)) out.push({ key: `c${x.id}`, href: `/praefixe/${x.id}`, label: `[${x.text}]`, sub: `${x.now} Spieler`, color: x.color });
-    for (const pg of fuzzyFilter(PAGES, q, (pg) => [pg.label, pg.hint]).slice(0, 4)) out.push({ key: `s${pg.href}`, href: pg.href, label: pg.label, sub: pg.hub });
+    for (const x of prefixes.filter((x) => has(q, x.text)).slice(0, 3)) out.push({ key: `c${x.id}`, href: `/praefixe/${x.id}`, label: `[${x.text}]`, sub: `${x.now} Spieler`, color: x.color });
+    for (const pg of PAGES.filter((pg) => has(q, pg.label, pg.hint)).slice(0, 4)) out.push({ key: `s${pg.href}`, href: pg.href, label: pg.label, sub: pg.hub, icon: pg.icon });
     return out;
   }, [players, prefixes, q]);
   const go = (h: Hit | undefined) => {
@@ -160,7 +163,11 @@ export function HeadSearch() {
                     }}
                     onPointerEnter={() => setSel(i)}
                   >
-                    {h.img ? <img src={h.img} alt="" width={24} height={24} loading="lazy" /> : <span className="hsearch__dot" style={h.color ? { background: h.color } : undefined} aria-hidden="true" />}
+                    {h.img ? (
+                      <img src={h.img} alt="" width={24} height={24} loading="lazy" />
+                    ) : (
+                      <SearchIcon hit={h} />
+                    )}
                     <span>{h.label}</span>
                     {h.online && <span className="hsearch__on">online</span>}
                     {h.sub && <span className="hsearch__sub">{h.sub}</span>}
@@ -173,4 +180,11 @@ export function HeadSearch() {
       )}
     </div>
   );
+}
+
+/** Symbol für Treffer ohne Kopf: Seiten-Symbol, Präfix-Farbe oder Kalender (Tag) */
+function SearchIcon({ hit }: { hit: Hit }) {
+  const I = hit.icon ? HUB_ICONS[hit.icon] : hit.sub === "Tag" ? HUB_ICONS.History : undefined;
+  if (I) return <I className="hsearch__ic" width={18} height={18} aria-hidden="true" />;
+  return <span className="hsearch__dot" style={hit.color ? { background: hit.color } : undefined} aria-hidden="true" />;
 }
