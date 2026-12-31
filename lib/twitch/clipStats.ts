@@ -28,7 +28,6 @@ export interface ClipRef {
   url: string;
   thumb: string | null;
   views: number;
-  creator: string | null;
 }
 export interface ClipMoment {
   player: string;
@@ -55,14 +54,6 @@ export interface ClipStreamer {
   /** Momente mit mindestens 5 Clippern */
   bigMoments: number;
 }
-export interface Clipper {
-  name: string;
-  clips: number;
-  views: number;
-  /** Streamer mit Anzahl, meiste zuerst */
-  streamers: [string, number][];
-  best: ClipRef & { player: string };
-}
 export interface ClipStats {
   clips: number;
   clippers: number;
@@ -73,9 +64,6 @@ export interface ClipStats {
   topMoments: ClipMoment[];
   shared: SharedMoment[];
   streamers: ClipStreamer[];
-  byClips: Clipper[];
-  byViews: Clipper[];
-  allround: Clipper[];
 }
 
 type Row = { id: string; player: string; t: number; title: string; v: number; c: string | null; url: string; thumb: boolean };
@@ -87,7 +75,6 @@ const ref = (r: Row): ClipRef => ({
   // über den eigenen Server (app/api/clip-thumb), der Browser verbindet sich nicht mit Twitch
   thumb: r.thumb ? `/api/clip-thumb/${encodeURIComponent(r.id)}` : null,
   views: r.v,
-  creator: r.c,
 });
 
 function compute(rows: Row[], player: string | null): ClipStats {
@@ -148,31 +135,15 @@ function compute(rows: Row[], player: string | null): ClipStats {
   const mine = player ? rows.filter((r) => r.player === player) : rows;
   const mineMs = player ? ms.filter((m) => m.player === player) : ms;
 
-  // Clipper
-  const cl = new Map<string, { name: string; clips: number; views: number; per: Map<string, number>; best: Row }>();
+  // Clipper: nur gezählt, keine Namen nach außen (Nutzer 31.12.2026)
+  const cl = new Set<string>();
   let botClips = 0;
   for (const r of mine) {
     if (!r.c) continue;
     const k = r.c.toLowerCase();
-    if (isBot(k)) {
-      botClips++;
-      continue;
-    }
-    const e = cl.get(k) ?? cl.set(k, { name: r.c, clips: 0, views: 0, per: new Map(), best: r }).get(k)!;
-    e.clips++;
-    e.views += r.v;
-    e.per.set(r.player, (e.per.get(r.player) ?? 0) + 1);
-    if (r.v > e.best.v) e.best = r;
+    if (isBot(k)) botClips++;
+    else cl.add(k);
   }
-  const clippers = [...cl.values()].map((e) => ({ name: e.name, e }));
-  const toClipper = ({ name, e }: (typeof clippers)[number]): Clipper => ({
-    name,
-    clips: e.clips,
-    views: e.views,
-    streamers: [...e.per].sort((a, b) => b[1] - a[1]),
-    best: { ...ref(e.best), player: e.best.player },
-  });
-  const top = (cmp: (a: (typeof clippers)[number], b: (typeof clippers)[number]) => number, n = 20) => [...clippers].sort(cmp).slice(0, n).map(toClipper);
 
   // Streamer
   const streamers: ClipStreamer[] = [];
@@ -212,9 +183,6 @@ function compute(rows: Row[], player: string | null): ClipStats {
     topMoments: [...mineMs].sort((a, b) => b.who - a.who || b.views - a.views).slice(0, 24).map(toMoment),
     shared,
     streamers,
-    byClips: top((a, b) => b.e.clips - a.e.clips),
-    byViews: top((a, b) => b.e.views - a.e.views),
-    allround: top((a, b) => b.e.per.size - a.e.per.size || b.e.clips - a.e.clips, 12),
   };
 }
 

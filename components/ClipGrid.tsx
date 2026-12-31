@@ -27,7 +27,6 @@ export function ClipGrid({ clips, showPlayer = true }: { clips: Clip[]; showPlay
                 </Link>
               )}{" "}
               {ago(c.at)}
-              {c.creator ? ` · geclippt von ${c.creator}` : ""}
             </p>
           </div>
         </li>

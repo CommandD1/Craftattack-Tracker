@@ -135,7 +135,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                       )}
                     </p>
                     <small className="muted">
-                      geclippt von {p.c!.creator ?? "?"} · {dmTimeFmt.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
+                      {dmTimeFmt.format(new Date(p.c!.at))} · {num(p.c!.views)} Aufrufe auf Twitch · {gap(p.c!.at, p.s.at)} bis zum Upload
                       {p.method === "ton" && p.offS != null && ` · im Upload ab ${mmss(p.offS)}`}
                       {p.alsoClips ? ` · ${p.alsoClips} weitere Clips desselben Moments` : ""}
                     </small>
@@ -165,8 +165,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/short-clips">) {
                     <b>{a.title}</b> <small className="muted">{a.handle ?? ""}</small>
                   </td>
                   <td className="yt-num">{num(a.uploads)}</td>
-                  <td>{a.own ? `${a.own.name} (${num(a.own.clips)} Clips, Namensähnlichkeit ${Math.round(a.own.sim * 100)} %)` : <span className="muted">–</span>}</td>
-                  <td>{a.linked.length ? a.linked.map(([n, c]) => `${n}${c > 1 ? ` ${c}×` : ""}`).join(", ") : <span className="muted">–</span>}</td>
+                  <td>{a.own ? `ja (${num(a.own.clips)} Clips, Namensähnlichkeit ${Math.round(a.own.sim * 100)} %)` : <span className="muted">–</span>}</td>
+                  <td>{a.linked.length ? `${num(a.linked.length)} Clipper, ${num(a.linked.reduce((t, [, c]) => t + c, 0))} Clips` : <span className="muted">–</span>}</td>
                 </tr>
               ))}
             </DataTable>

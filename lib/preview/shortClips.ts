@@ -15,7 +15,7 @@ export interface ShortClipPair {
   /** nur „ton“: Stelle im Upload, an der der Clip beginnt (Sekunden, kann leicht negativ sein) */
   offS?: number;
   s: { id: string; title: string; channel: string; ch: string; at: string; format: string; views: number };
-  c: { id: string; player: string; title: string; views: number; at: string; creator: string | null; url: string; thumb: boolean } | null;
+  c: { id: string; player: string; title: string; views: number; at: string; url: string; thumb: boolean } | null;
 }
 export interface ShortClipOpen {
   s: { id: string; title: string; channel: string; ch: string; at: string; format: string; views: number; dur: number | null; players: string[] };

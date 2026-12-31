@@ -49,8 +49,8 @@ export async function handPairs(data: ShortClips, review: Record<string, ShortRe
   const slugs = items.flatMap((o) => review[o.s.id].clips);
   if (!slugs.length) return [];
   const db = await getDb();
-  const { rows } = await db.query<{ id: string; player: string; title: string; view_count: number; created_at: Date; creator_name: string | null; url: string; thumb: boolean }>(
-    `SELECT id, player, title, view_count, created_at, creator_name, url, thumbnail IS NOT NULL AS thumb FROM twitch_clips WHERE id = ANY($1)`,
+  const { rows } = await db.query<{ id: string; player: string; title: string; view_count: number; created_at: Date; url: string; thumb: boolean }>(
+    `SELECT id, player, title, view_count, created_at, url, thumbnail IS NOT NULL AS thumb FROM twitch_clips WHERE id = ANY($1)`,
     [slugs],
   );
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -65,8 +65,8 @@ export async function handPairs(data: ShortClips, review: Record<string, ShortRe
         second: null,
         s: { id: o.s.id, title: o.s.title, channel: o.s.channel, ch: o.s.ch, at: o.s.at, format: o.s.format, views: o.s.views },
         c: c
-          ? { id: c.id, player: c.player, title: c.title, views: c.view_count, at: c.created_at.toISOString(), creator: c.creator_name, url: c.url, thumb: c.thumb }
-          : { id: slug, player: "", title: "(Clip nicht in der Datenbank)", views: 0, at: o.s.at, creator: null, url: `https://clips.twitch.tv/${slug}`, thumb: false },
+          ? { id: c.id, player: c.player, title: c.title, views: c.view_count, at: c.created_at.toISOString(), url: c.url, thumb: c.thumb }
+          : { id: slug, player: "", title: "(Clip nicht in der Datenbank)", views: 0, at: o.s.at, url: `https://clips.twitch.tv/${slug}`, thumb: false },
       };
     }),
   );

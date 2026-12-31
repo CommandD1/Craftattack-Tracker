@@ -277,7 +277,6 @@ export const EVENT_META: Record<EventType, EventMeta> = {
     sub: (e) =>
       [
         e.value !== undefined ? `${num(e.value)} Aufrufe` : null,
-        typeof e.meta?.creatorName === "string" ? `Clip von ${e.meta.creatorName}` : null,
         typeof e.meta?.clipSeconds === "number" ? `${e.meta.clipSeconds} s` : null,
       ]
         .filter(Boolean)
