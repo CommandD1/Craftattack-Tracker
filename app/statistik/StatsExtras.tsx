@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { RevealRows } from "@/components/RevealRows";
 import { GapMark, gapText } from "@/components/GapMark";
 import { WEEKDAYS, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
@@ -9,7 +10,6 @@ import { Sparkline } from "@/components/Sparkline";
 import { METRIC_TONE } from "@/lib/ui/statTone";
 import { Head } from "@/components/Head";
 import { graphHref } from "@/lib/stats/graphQuery";
-import { ShowMore } from "@/components/ShowMore";
 import { boardHref } from "@/lib/stats/leaderboards";
 
 const dayLabel = (day: string) => dayDmFmt.format(new Date(`${day}T12:00:00Z`));
@@ -136,7 +136,6 @@ export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: stri
 
       <div className="grid stat-grid" style={{ "--min": "340px" } as React.CSSProperties}>
         <Card title="Tag für Tag" sub="Jeder Tag der Staffel, soweit der Tracker ihn gesehen hat – neueste zuerst" wide>
-          <ShowMore height={420} label="Tage">
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
@@ -152,7 +151,7 @@ export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: stri
                 </tr>
               </thead>
               <tbody>
-                {[...d.days].reverse().map((r) => (
+                {[...d.days].reverse().slice(0, 10).map((r) => (
                   <tr key={r.day}>
                     <td>
                       Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
@@ -169,10 +168,31 @@ export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: stri
                     </td>
                   </tr>
                 ))}
+                {d.days.length > 10 && (
+                  <RevealRows count={d.days.length - 10} label="Tage" cols={8}>
+                    {[...d.days].reverse().slice(10).map((r) => (
+                  <tr key={r.day}>
+                    <td>
+                      Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
+                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
+                    </td>
+                    <td className="num">{num(r.players)}</td>
+                    <td className="num">{num(r.maxOnline)}</td>
+                    <td className="num">{num(r.playerHours)}</td>
+                    <td className="num">{r.afkHours > 0 ? `${num(r.afkHours)} h` : "–"}</td>
+                    <td className="num">{num(r.deaths)}</td>
+                    <td className="num">{num(r.maxViewers)}</td>
+                    <td>
+                      <Link href={`/zeitstrahl?tag=${r.day}`}>Zeitstrahl</Link>
+                    </td>
+                  </tr>
+                    ))}
+                  </RevealRows>
+                )}
               </tbody>
             </table>
           </div>
-          </ShowMore>
+          
         </Card>
 
         <Defer height={1800}>
