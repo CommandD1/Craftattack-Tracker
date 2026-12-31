@@ -51,11 +51,14 @@ const KEEP_IN_MEMORY = new Set<TrackerEvent["type"]>([
   "tracker_start",
 ]);
 
+/** Bleibt für die ganze Staffel im Speicher: seltene Arten und Join/Leave, die aus dem Ingame-Chat nachgetragen wurden (gut 80) */
+const keepInMemory = (e: TrackerEvent) => KEEP_IN_MEMORY.has(e.type) || e.meta?.source === "chat";
+
 /** Kürzt die (chronologisch sortierte) Liste auf die letzten MAX_EVENTS_IN_MEMORY, seltene Arten bleiben alle */
 export function trimEvents(events: TrackerEvent[]): TrackerEvent[] {
   if (events.length <= MAX_EVENTS_IN_MEMORY) return events;
   const cut = events.length - MAX_EVENTS_IN_MEMORY;
-  return events.filter((e, i) => i >= cut || KEEP_IN_MEMORY.has(e.type));
+  return events.filter((e, i) => i >= cut || keepInMemory(e));
 }
 const MAX_HISTORY_POINTS = 2880; // 24 h bei 30 s
 const MIN_VISIBLE_SUBSCRIPTION_COUNT = 10;
@@ -142,12 +145,13 @@ async function loadFromDb() {
     );
   }
 
-  // Die letzten MAX_EVENTS_IN_MEMORY Ereignisse plus alle älteren der seltenen Arten
+  // Die letzten MAX_EVENTS_IN_MEMORY Ereignisse plus alle älteren der seltenen Arten und die aus dem Chat nachgetragenen
+  // Join/Leave aus Tracker-Lücken (keepInMemory)
   const events = (
     await db.query<EventRow>(
       `SELECT * FROM (SELECT * FROM events ORDER BY at DESC, id DESC LIMIT $1) recent
        UNION
-       SELECT * FROM events WHERE type = ANY($2)
+       SELECT * FROM events WHERE type = ANY($2) OR meta->>'source' = 'chat'
        ORDER BY at, id`,
       [MAX_EVENTS_IN_MEMORY, [...KEEP_IN_MEMORY]],
     )
