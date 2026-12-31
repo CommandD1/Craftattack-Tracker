@@ -522,7 +522,7 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
   if (bases && s.dim === 0) {
     const named = v.k >= 0.25;
     g.font = "11px ui-monospace, monospace";
-    const at = placeBases(bases, s, v, w, h), f = baseScale(layoutK(v.k));
+    const at = placeBases(bases, s, v, w, h), f = baseScale(layoutK(v.k)), S0 = 16;
     const labels: [number, number, number][] = [];
     // erst alle Linien der verschobenen Marker (weiß mit dunklem Rand, auf jedem Grund lesbar), damit keine über einem Marker liegt
     g.lineCap = "round";
@@ -587,19 +587,35 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       const im = headImage(players[b.pl], redraw);
       if (im) g.drawImage(im, -S / 2, -S / 2 + 2, S, S);
       g.restore();
-      if (named || on) {
-        const t = b.pf ? `[${b.pf.text}] ${players[b.pl].name}` : players[b.pl].name;
-        const tw = g.measureText(t).width + 6, lx = x + S / 2 + 5;
-        // Namen nicht über andere Namen oder Marker legen (ausgewählt immer)
-        const hit = (a: number, bz: number, aw: number) => lx < a + aw && a < lx + tw && Math.abs(bz - z) < 16;
-        if (!on && (labels.some(([a, bz, aw]) => hit(a, bz, aw)) || at.some((q, j) => q && j !== i && hit(q[0] - S / 2 - 4, q[1], S + 8)))) return;
-        labels.push([lx, z, tw]);
-        g.fillStyle = "rgb(0 0 0 / 0.7)";
-        g.fillRect(lx, z - 6, tw, 16);
-        g.fillStyle = "#fff";
-        g.fillText(t, x + S / 2 + 8, z + 6);
-      }
     });
+    // Namen unter dem Kopf, mittig; Präfix in seiner Farbe (Klammern in ihrer). Erst nach allen Markern, damit kein Marker
+    // einen Namen verdeckt; ein Name, der auf einen anderen Namen oder Marker träfe, entfällt (ausgewählt immer zuerst)
+    const box = (q: readonly [number, number, boolean]) => [q[0] - (S0 / 2 + 4) * f, q[1] - (S0 / 2 + 8) * f, (S0 + 8) * f, (S0 + 12) * f] as const;
+    const order = at.map((_, i) => i).filter((i) => at[i] && (named || (sel?.kind === "basis" && sel.i === i)));
+    order.sort((i, j) => Number(sel?.kind === "basis" && sel.i === j) - Number(sel?.kind === "basis" && sel.i === i));
+    for (const i of order) {
+      const b = bases[i], q = at[i]!, on = sel?.kind === "basis" && sel.i === i;
+      if (out(q[0], q[1])) continue;
+      const name = players[b.pl].name;
+      const parts: [string, string, boolean][] = b.pf ? [["[", b.pf.bracket, false], [b.pf.text, b.pf.color, !!b.pf.bold], ["] ", b.pf.bracket, false], [name, "#fff", false]] : [[name, "#fff", false]];
+      const font = (bold: boolean) => `${bold ? "bold " : ""}11px ui-monospace, monospace`;
+      const widths = parts.map(([t, , bold]) => ((g.font = font(bold)), g.measureText(t).width));
+      const tw = widths.reduce((t, w) => t + w, 0) + 8, th = 15;
+      const lx = Math.round(q[0] - tw / 2), ly = Math.round(q[1] + ((on ? 1 : f) * S0) / 2 + 5);
+      const hit = (x: number, y: number, w: number, h: number) => lx < x + w && x < lx + tw && ly < y + h && y < ly + th;
+      if (!on && (labels.some(([x, y, w]) => hit(x, y, w, th)) || at.some((o, j) => o && j !== i && hit(...box(o))))) continue;
+      labels.push([lx, ly, tw]);
+      g.fillStyle = "rgb(0 0 0 / 0.72)";
+      g.fillRect(lx, ly, tw, th);
+      let cx = lx + 4;
+      parts.forEach(([t, c, bold], k) => {
+        g.font = font(bold);
+        g.fillStyle = c;
+        g.fillText(t, cx, ly + 11);
+        cx += widths[k];
+      });
+    }
+    g.font = "11px ui-monospace, monospace";
   }
 }
 
