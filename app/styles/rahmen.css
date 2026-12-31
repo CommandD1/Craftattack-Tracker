@@ -617,3 +617,21 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 @media (prefers-reduced-motion: reduce) { .lp[data-pending] { animation: none; opacity: 0.6; } }
 
 .defer { grid-column: 1 / -1; }
+
+/* Menü beim Überfahren eines Bereichs (components/layout/HubMenu.tsx): nur mit Maus und ab Tablet-Breite */
+.hubmenu { display: none; }
+@media (hover: hover) and (pointer: fine) and (width > 760px) {
+  .nav__hub { position: relative; }
+  .hubmenu { position: absolute; top: 100%; right: 0; z-index: 60; padding-top: 6px; }
+  .nav__hub:hover > .hubmenu, .nav__hub:focus-within > .hubmenu { display: block; }
+  .nav__hub:last-child .hubmenu, .nav__hub:nth-last-child(2) .hubmenu { right: 0; }
+  .hubmenu__grid { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 4px; background: var(--ink-bg); color: var(--ink-fg); box-shadow: var(--outline), var(--drop); }
+  .nav .nav__hub .hubmenu__tile { display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; align-items: center; padding: 8px 10px; text-transform: none; font-family: var(--font-body); letter-spacing: 0; white-space: normal; background: none; color: inherit; }
+  .nav .nav__hub .hubmenu__tile:hover, .nav .nav__hub .hubmenu__tile:focus-visible { background: color-mix(in srgb, var(--ink-fg) 12%, transparent); color: inherit; }
+  .hubmenu__ic { grid-row: span 2; opacity: 0.85; }
+  .hubmenu__label { font-weight: 700; font-size: 0.875rem; }
+  .hubmenu__hint { font-size: 0.75rem; opacity: 0.65; font-weight: 400; }
+}
+.hsearch__dot { flex: none; width: 24px; height: 24px; display: inline-block; background: color-mix(in srgb, currentColor 18%, transparent); }
+.hsearch__sub { margin-left: auto; font-size: 0.75rem; opacity: 0.6; white-space: nowrap; }
+.hsearch__on + .hsearch__sub { margin-left: 8px; }

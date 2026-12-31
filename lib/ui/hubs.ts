@@ -12,6 +12,9 @@ export interface HubTab {
   label: string;
   /** Weitere Pfade, die zu diesem Reiter gehören (Unterseiten) */
   also?: string[];
+  /** Symbol (lucide-Name, components/layout/HubMenu.tsx) und Stichwort fürs Menü beim Überfahren */
+  icon?: string;
+  hint?: string;
   /** Nur unter „Mehr“ (für Kenner; Umbau 30.12.: neue Besucher sahen 35 gleichrangige Reiter) */
   extra?: boolean;
 }
@@ -28,23 +31,23 @@ export const HUBS: Hub[] = [
     key: "chronik",
     label: "Heute",
     tabs: [
-      { href: "/", label: "Heute" },
-      { href: "/ereignisse", label: "Ereignisse", also: ["/ereignis"] },
-      { href: "/rueckblick", label: "Rückblick" },
-      { href: "/zeitstrahl", label: "Zeitstrahl", also: ["/zeitraffer"], extra: true },
-      { href: "/quiz", label: "Quiz", extra: true },
-      { href: "/graph", label: "Graph", extra: true },
+      { href: "/", label: "Heute", icon: "Sun", hint: "Was gerade los ist" },
+      { href: "/ereignisse", label: "Ereignisse", icon: "ListOrdered", hint: "Alles der Reihe nach", also: ["/ereignis"] },
+      { href: "/rueckblick", label: "Rückblick", icon: "History", hint: "Tage und Wochen" },
+      { href: "/zeitstrahl", label: "Zeitstrahl", icon: "GanttChart", hint: "Staffel im Zeitraffer", also: ["/zeitraffer"], extra: true },
+      { href: "/quiz", label: "Quiz", icon: "CircleHelp", hint: "Täglich raten", extra: true },
+      { href: "/graph", label: "Graph", icon: "ChartLine", hint: "Eigene Diagramme", extra: true },
     ],
   },
   {
     key: "spieler",
     label: "Spieler",
     tabs: [
-      { href: "/spieler", label: "Alle Spieler" },
-      { href: "/bestenlisten", label: "Bestenlisten" },
-      { href: "/vergleich", label: "Vergleich" },
-      { href: "/prognose", label: "Prognose", extra: true },
-      { href: "/spielertypen", label: "Spielertypen", extra: true },
+      { href: "/spieler", label: "Alle Spieler", icon: "Users", hint: "Profile aller" },
+      { href: "/bestenlisten", label: "Bestenlisten", icon: "Trophy", hint: "Wer vorne liegt" },
+      { href: "/vergleich", label: "Vergleich", icon: "Scale", hint: "Zwei nebeneinander" },
+      { href: "/prognose", label: "Prognose", icon: "TrendingUp", hint: "Wer überholt wen", extra: true },
+      { href: "/spielertypen", label: "Spielertypen", icon: "Shapes", hint: "Wie gespielt wird", extra: true },
     ],
   },
   {
@@ -52,12 +55,12 @@ export const HUBS: Hub[] = [
     label: "Welt",
     src: "server",
     tabs: [
-      { href: "/weltkarte", label: "Weltkarte", also: ["/baustellen", "/gebiete"] },
-      { href: "/statistik", label: "Statistik" },
-      { href: "/tode", label: "Tode" },
-      { href: "/fortschritte", label: "Fortschritte", extra: true },
-      { href: "/unterwegs", label: "Unterwegs", extra: true },
-      { href: "/events", label: "Events", extra: true },
+      { href: "/weltkarte", label: "Weltkarte", icon: "Map", hint: "Basen, Wege, Tode", also: ["/baustellen", "/gebiete"] },
+      { href: "/statistik", label: "Statistik", icon: "ChartColumn", hint: "Server in Zahlen" },
+      { href: "/tode", label: "Tode", icon: "Skull", hint: "Wie gestorben wird" },
+      { href: "/fortschritte", label: "Fortschritte", icon: "Award", hint: "Erfolge im Spiel", extra: true },
+      { href: "/unterwegs", label: "Unterwegs", icon: "Footprints", hint: "Wer wohin läuft", extra: true },
+      { href: "/events", label: "Events", icon: "PartyPopper", hint: "Server-Events", extra: true },
     ],
   },
   {
@@ -65,17 +68,17 @@ export const HUBS: Hub[] = [
     label: "Content",
     src: "twitch",
     tabs: [
-      { href: "/twitch", label: "Twitch", also: ["/live"] },
-      { href: "/youtube", label: "YouTube" },
-      { href: "/twitch/clips", label: "Clips" },
-      { href: "/raids", label: "Raids", extra: true },
-      { href: "/twitch/gemeinsam", label: "Gemeinsam gestreamt", extra: true },
-      { href: "/zuschauer", label: "Zuschauer", extra: true },
-      { href: "/youtube/videos", label: "YouTube-Videos", extra: true },
-      { href: "/youtube/streams", label: "YouTube-Streams", extra: true },
-      { href: "/youtube/creator", label: "Creator", extra: true },
-      { href: "/youtube/reaktionen", label: "Reaktionen", extra: true },
-      { href: "/youtube/fans", label: "Fan-Kanäle", extra: true },
+      { href: "/twitch", label: "Twitch", icon: "Tv", hint: "Streams und Zuschauer", also: ["/live"] },
+      { href: "/youtube", label: "YouTube", icon: "Play", hint: "Videos und Kanäle" },
+      { href: "/twitch/clips", label: "Clips", icon: "Clapperboard", hint: "Beste Momente" },
+      { href: "/raids", label: "Raids", icon: "Swords", hint: "Wer wen schickt", extra: true },
+      { href: "/twitch/gemeinsam", label: "Gemeinsam gestreamt", icon: "UsersRound", hint: "Zusammen live", extra: true },
+      { href: "/zuschauer", label: "Zuschauer", icon: "Eye", hint: "Wohin Zuschauer ziehen", extra: true },
+      { href: "/youtube/videos", label: "YouTube-Videos", icon: "Film", hint: "Alle Videos", extra: true },
+      { href: "/youtube/streams", label: "YouTube-Streams", icon: "Radio", hint: "Live auf YouTube", extra: true },
+      { href: "/youtube/creator", label: "Creator", icon: "Sparkles", hint: "Kanäle im Überblick", extra: true },
+      { href: "/youtube/reaktionen", label: "Reaktionen", icon: "MessageCircle", hint: "Reaktions-Videos", extra: true },
+      { href: "/youtube/fans", label: "Fan-Kanäle", icon: "Heart", hint: "Fan-Kanäle", extra: true },
     ],
   },
   {
@@ -83,12 +86,12 @@ export const HUBS: Hub[] = [
     label: "Community",
     src: "community",
     tabs: [
-      { href: "/verbindungen", label: "Verbindungen" },
-      { href: "/gruppen", label: "Gruppen" },
-      { href: "/treffpunkt", label: "Treffpunkt" },
-      { href: "/voicechat", label: "Voicechat", extra: true },
-      { href: "/ingame-chat", label: "Ingame-Chat", extra: true },
-      { href: "/praefixe", label: "Präfixe", extra: true },
+      { href: "/verbindungen", label: "Verbindungen", icon: "Network", hint: "Wer mit wem" },
+      { href: "/gruppen", label: "Gruppen", icon: "Group", hint: "Clans und Teams" },
+      { href: "/treffpunkt", label: "Treffpunkt", icon: "MapPin", hint: "Wo man sich trifft" },
+      { href: "/voicechat", label: "Voicechat", icon: "Headphones", hint: "Wer redet mit wem", extra: true },
+      { href: "/ingame-chat", label: "Ingame-Chat", icon: "MessagesSquare", hint: "Chat im Spiel", extra: true },
+      { href: "/praefixe", label: "Präfixe", icon: "Tag", hint: "Tags der Spieler", extra: true },
     ],
   },
 ];

@@ -5,16 +5,18 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CA_FILTER_PAGES, HUBS, hubOf } from "@/lib/ui/hubs";
 import { LinkPending } from "@/components/LinkPending";
+import { HubMenu } from "@/components/layout/HubMenu";
 
 function List({ path }: { path: string | null }) {
   const current = hubOf(path);
   return (
     <ul className="nav">
       {HUBS.map((h) => (
-        <li key={h.key}>
+        <li key={h.key} className="nav__hub">
           <Link href={h.tabs[0].href} data-src={h.src} aria-current={current?.hub.key === h.key ? "page" : undefined}>
             <LinkPending>{h.label}</LinkPending>
           </Link>
+          {h.tabs.length > 1 && <HubMenu hub={h} />}
         </li>
       ))}
     </ul>
