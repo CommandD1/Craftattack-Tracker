@@ -371,46 +371,95 @@ export type MarkSel = { kind: "tod"; i: number } | { kind: "basis"; i: number } 
 export const deathShown = (d: DeathPin, s: Scene) => d.dim === s.dim && d.t >= s.from && d.t < s.until && shown(s, d.pl);
 export const baseShown = (b: BasePin, s: Scene) => s.dim === 0 && shown(s, b.pl);
 
-/** Platz eines Basis-Markers (Bildpunkte) */
+/** Platz eines Basis-Markers (Bildpunkte) bei voller Größe */
 const BASE_W = 26, BASE_H = 30;
+/** Weit herausgezoomt werden die Marker kleiner (bis zur Hälfte), sonst passen die Basen nicht nebeneinander */
+export const baseScale = (k: number) => Math.max(0.5, Math.min(1, k / 0.4));
 /** Zoomstufen, an denen die Ausweich-Anordnung neu berechnet wird (je Faktor √2) */
 const LAYOUT_STEP = Math.SQRT2;
+/** Größte Gruppe, die sich als Kreis legt; weit herausgezoomt würden sonst alle Basen ein Riesenkreis */
+const MAX_GROUP = 9;
+/** Zoomstufe der Anordnung */
+const layoutK = (k: number) => LAYOUT_STEP ** Math.floor(Math.log(k) / Math.log(LAYOUT_STEP) + 1e-9);
 const layoutCache = new WeakMap<readonly BasePin[], Map<string, ([number, number] | null)[]>>();
 
 /**
  * Versatz (Bildpunkte) je Basis, damit Marker nicht übereinander liegen. Hängt nur von der Zoomstufe (gerundet nach
  * unten auf LAYOUT_STEP) und den gezeigten Spielern ab, nicht vom Ausschnitt: beim Verschieben bleibt alles, wo es ist.
- * Wer an einer belegten Stelle steht, rückt im Kreis um die echte Stelle nach außen, oben beginnend.
+ * Marker, die sich überdecken, bilden eine Gruppe; die Gruppe legt sich als Kreis um ihren Mittelpunkt. Jeder bekommt
+ * den Platz in der Richtung seiner echten Stelle (gleiche Reihenfolge rundherum) – so kreuzen sich die Linien nicht und
+ * die Lage zueinander bleibt. Gruppen, deren Kreise sich berühren würden, werden zusammengelegt.
  */
 function baseOffsets(bases: readonly BasePin[], s: Scene, k: number): ([number, number] | null)[] {
-  const kq = LAYOUT_STEP ** Math.floor(Math.log(k) / Math.log(LAYOUT_STEP) + 1e-9);
+  const kq = layoutK(k);
   const key = `${kq}|${[...s.picked].sort().join(",")}`;
   let m = layoutCache.get(bases);
   if (!m) layoutCache.set(bases, (m = new Map()));
   const hit = m.get(key);
   if (hit) return hit;
   const out: ([number, number] | null)[] = bases.map(() => null);
-  const taken: [number, number][] = [];
-  const free = (x: number, z: number) => taken.every(([a, b]) => Math.abs(a - x) >= BASE_W || Math.abs(b - z) >= BASE_H);
-  // Sichere zuerst (Servertour), dann nach Tagen: wer zuerst steht, bleibt an seiner echten Stelle
-  const order = bases.map((_, i) => i).sort((a, b) => Number(!!bases[b].tour) - Number(!!bases[a].tour) || (bases[b].days ?? 0) - (bases[a].days ?? 0) || a - b);
-  for (const i of order) {
-    const b = bases[i];
-    if (!baseShown(b, s)) continue;
-    const x0 = b.x * kq, z0 = b.z * kq;
-    let d: [number, number] = [0, 0];
-    search: for (let r = 1; r <= 5 && !free(x0, z0); r++)
-      for (let n = 6 * r, j = 0; j < n; j++) {
-        // abwechselnd links/rechts von oben aus: der Fächer bleibt symmetrisch
-        const a = -Math.PI / 2 + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * ((2 * Math.PI) / n);
-        const c: [number, number] = [Math.cos(a) * BASE_W * 1.15 * r, Math.sin(a) * BASE_H * 1.1 * r];
-        if (free(x0 + c[0], z0 + c[1])) {
-          d = c;
-          break search;
+  const ids = bases.flatMap((b, i) => (baseShown(b, s) ? [i] : []));
+  // ganz weit draußen (Überblick): keine Kreise, alle an ihrer echten Stelle
+  if (kq < 0.09) {
+    for (const i of ids) out[i] = [0, 0];
+    m.set(key, out);
+    return out;
+  }
+  const px = (i: number) => bases[i].x * kq, pz = (i: number) => bases[i].z * kq;
+  const f = baseScale(kq), BW = BASE_W * f, BH = BASE_H * f;
+  // Abstand zweier Plätze auf dem Kreis (Bildpunkte)
+  const SP = Math.hypot(BW, BH) * 0.82;
+  // Gruppen: zuerst alle, die sich überdecken
+  let groups: number[][] = [];
+  for (const i of ids) {
+    const touch = groups.filter((g) => g.some((j) => Math.abs(px(i) - px(j)) < BW && Math.abs(pz(i) - pz(j)) < BH));
+    groups = groups.filter((g) => !touch.includes(g));
+    groups.push([i, ...touch.flat()]);
+  }
+  const shape = (g: number[]) => {
+    const cx = g.reduce((t, i) => t + px(i), 0) / g.length, cz = g.reduce((t, i) => t + pz(i), 0) / g.length;
+    return { cx, cz, r: g.length > 1 ? Math.max(SP * 0.85, (g.length * SP) / (2 * Math.PI)) : 0 };
+  };
+  // Kreise, die sich mit anderen Gruppen überschneiden würden: zusammenlegen, bis nichts mehr stößt
+  for (let merged = true, guard = 0; merged && guard < 200; guard++) {
+    merged = false;
+    const sh = groups.map(shape);
+    outer: for (let a = 0; a < groups.length; a++)
+      for (let b = a + 1; b < groups.length; b++) {
+        if ((!sh[a].r && !sh[b].r) || groups[a].length + groups[b].length > MAX_GROUP) continue;
+        if (Math.hypot(sh[a].cx - sh[b].cx, sh[a].cz - sh[b].cz) < sh[a].r + sh[b].r + SP) {
+          groups[a] = [...groups[a], ...groups[b]];
+          groups.splice(b, 1);
+          merged = true;
+          break outer;
         }
       }
-    taken.push([x0 + d[0], z0 + d[1]]);
-    out[i] = [Math.round(d[0]), Math.round(d[1])];
+  }
+  for (const g of groups) {
+    if (g.length === 1) {
+      out[g[0]] = [0, 0];
+      continue;
+    }
+    const { cx, cz, r } = shape(g);
+    const n = g.length, step = (2 * Math.PI) / n;
+    // Richtung der echten Stelle vom Mittelpunkt aus; liegen alle auf einem Fleck, von oben im Uhrzeigersinn nach Reihenfolge
+    const ang = (i: number) => (Math.hypot(px(i) - cx, pz(i) - cz) < 0.5 ? -Math.PI / 2 + g.indexOf(i) * step : Math.atan2(pz(i) - cz, px(i) - cx));
+    const sorted = [...g].sort((a, b) => ang(a) - ang(b) || a - b);
+    // Drehung des Kreises so, dass jeder möglichst in seiner Richtung sitzt
+    let best = 0, bestErr = Infinity;
+    for (let t = 0; t < 48; t++) {
+      const rot = (t / 48) * step;
+      let err = 0;
+      sorted.forEach((i, q) => {
+        const d = Math.abs(((((ang(i) - (rot + q * step - Math.PI) + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI);
+        err += d * d;
+      });
+      if (err < bestErr) [bestErr, best] = [err, rot];
+    }
+    sorted.forEach((i, q) => {
+      const a = best + q * step - Math.PI;
+      out[i] = [Math.round(cx + Math.cos(a) * r - px(i)), Math.round(cz + Math.sin(a) * r - pz(i))];
+    });
   }
   if (m.size > 20) m.clear();
   m.set(key, out);
@@ -473,51 +522,71 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
   if (bases && s.dim === 0) {
     const named = v.k >= 0.25;
     g.font = "11px ui-monospace, monospace";
-    const at = placeBases(bases, s, v, w, h);
+    const at = placeBases(bases, s, v, w, h), f = baseScale(layoutK(v.k));
     const labels: [number, number, number][] = [];
     // erst alle Linien der verschobenen Marker (weiß mit dunklem Rand, auf jedem Grund lesbar), damit keine über einem Marker liegt
     g.lineCap = "round";
-    bases.forEach((b, i) => {
-      const q = at[i];
-      if (!q?.[2]) return;
+    const lead = (b: BasePin, q: [number, number, boolean], on: boolean) => {
       const x0 = X(b.x), z0 = Z(b.z);
+      if (q[2]) {
+        g.beginPath();
+        g.moveTo(x0, z0);
+        g.lineTo(q[0], q[1] + 2);
+        g.strokeStyle = on ? "rgb(0 0 0 / 0.8)" : "rgb(0 0 0 / 0.55)";
+        g.lineWidth = on ? 6 : 3.5;
+        g.stroke();
+        g.strokeStyle = on ? "#ffd84a" : "#fff";
+        g.lineWidth = on ? 3 : 1.5;
+        g.stroke();
+      }
+      if (!q[2] && !on) return;
+      // echte Stelle: Punkt in Spielerfarbe mit Ring (ausgewählt groß und gold)
       g.beginPath();
-      g.moveTo(x0, z0);
-      g.lineTo(q[0], q[1] + 2);
-      g.strokeStyle = "rgb(0 0 0 / 0.55)";
-      g.lineWidth = 3.5;
-      g.stroke();
-      g.strokeStyle = "#fff";
-      g.lineWidth = 1.5;
-      g.stroke();
-      g.beginPath();
-      g.arc(x0, z0, 3.5, 0, 2 * Math.PI);
-      g.fillStyle = "#fff";
+      g.arc(x0, z0, on ? 7 : 3.5, 0, 2 * Math.PI);
+      g.fillStyle = on ? "#ffd84a" : "#fff";
       g.fill();
+      if (on) {
+        g.strokeStyle = "rgb(0 0 0 / 0.8)";
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
       g.beginPath();
-      g.arc(x0, z0, 2.2, 0, 2 * Math.PI);
+      g.arc(x0, z0, on ? 4 : 2.2, 0, 2 * Math.PI);
       g.fillStyle = playerColor(b.pl);
       g.fill();
+    };
+    let chosen = -1;
+    bases.forEach((b, i) => {
+      const q = at[i];
+      if (!q) return;
+      if (sel?.kind === "basis" && sel.i === i) chosen = i;
+      else lead(b, q, false);
     });
+    if (chosen >= 0) lead(bases[chosen], at[chosen]!, true);
     bases.forEach((b, i) => {
       const q = at[i];
       if (!q) return;
       const [x, z] = q;
       if (out(x, z)) return;
       const on = sel?.kind === "basis" && sel.i === i, S = 16;
-      // Rahmen in der Farbe des Spielers, darin der Kopf; das Dach in der Farbe seines Präfixes (sonst wie der Rahmen)
+      // Rahmen in der Farbe des Spielers, darin der Kopf; das Dach in der Farbe seines Präfixes (sonst wie der Rahmen).
+      // Weit herausgezoomt kleiner (baseScale), ausgewählt immer in voller Größe
+      g.save();
+      g.translate(x, z);
+      g.scale(on ? 1 : f, on ? 1 : f);
       g.fillStyle = on ? "#fff" : (b.pf?.color ?? playerColor(b.pl));
       g.beginPath();
-      g.moveTo(x - S / 2 - 4, z - S / 2 + 1);
-      g.lineTo(x, z - S / 2 - 8);
-      g.lineTo(x + S / 2 + 4, z - S / 2 + 1);
+      g.moveTo(-S / 2 - 4, -S / 2 + 1);
+      g.lineTo(0, -S / 2 - 8);
+      g.lineTo(S / 2 + 4, -S / 2 + 1);
       g.closePath();
       g.fill();
       g.fillStyle = on ? "#fff" : playerColor(b.pl);
-      g.fillRect(x - S / 2 - 2, z - S / 2, S + 4, S + 4);
+      g.fillRect(-S / 2 - 2, -S / 2, S + 4, S + 4);
       g.imageSmoothingEnabled = false;
       const im = headImage(players[b.pl], redraw);
-      if (im) g.drawImage(im, x - S / 2, z - S / 2 + 2, S, S);
+      if (im) g.drawImage(im, -S / 2, -S / 2 + 2, S, S);
+      g.restore();
       if (named || on) {
         const t = b.pf ? `[${b.pf.text}] ${players[b.pl].name}` : players[b.pl].name;
         const tw = g.measureText(t).width + 6, lx = x + S / 2 + 5;
