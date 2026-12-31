@@ -1,3 +1,4 @@
+import { LoadBar } from "@/components/LoadBar";
 import Link from "next/link";
 import { BOARD_ORDER, BOARD_STYLE } from "@/lib/stats/boards";
 
@@ -11,12 +12,9 @@ const Bar = ({ w = "60%", h = "0.9em", style }: { w?: string | number; h?: strin
   <span className="st-sk" style={{ width: w, height: h, ...style }} aria-hidden="true" />
 );
 
+/** Screenreader-Hinweis und Balken oben am Rand, solange der Platzhalter steht */
 function Loading({ label }: { label: string }) {
-  return (
-    <span className="sr-only" role="status">
-      {label} wird geladen …
-    </span>
-  );
+  return <LoadBar label={`${label} wird geladen`} />;
 }
 
 export function HeadSkeleton() {
