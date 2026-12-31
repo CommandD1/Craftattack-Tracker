@@ -373,8 +373,8 @@ export default function Datenschutz() {
               <li>
                 Aus den öffentlichen <strong>Twitch-Chats</strong> der Teilnehmer: Nachrichten, die ein Teilnehmer im Chat eines
                 anderen Teilnehmers schreibt (Inhalt angezeigt unter „Treffpunkt“); bei Cheers (Bits) und Abo-Meldungen der Twitch-Name des Absenders und der Umfang
-                der Unterstützung; bei Clips der Twitch-Name des Erstellers. Unter „Clips“ zeigen wir, wer wie viele Clips
-                erstellt hat, mit diesem öffentlichen Twitch-Namen
+                der Unterstützung; bei Clips der Twitch-Name des Erstellers. Den Namen nutzen wir nur, um verschiedene Clipper zu zählen; angezeigt
+                wird er nirgends
               </li>
               <li>
                 <strong>Fan-Kanäle auf YouTube:</strong> Kanäle, die keine Teilnehmer sind, aber öffentlich Videos zu
