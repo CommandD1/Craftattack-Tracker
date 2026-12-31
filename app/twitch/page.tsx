@@ -13,6 +13,7 @@ import { Fold } from "@/components/Fold";
 import { boardHref } from "@/lib/stats/leaderboards";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { Defer } from "@/components/Defer";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
@@ -381,6 +382,7 @@ async function Twitch(props: PageProps<"/twitch">) {
         />
       </Section>
 
+      <Defer height={1600}>
       <StreamerTabelle v={v} />
 
       <StreamListe v={v} />
@@ -407,6 +409,8 @@ async function Twitch(props: PageProps<"/twitch">) {
 
       {!v.player && <Regal v={v} />}
       <Chronik v={v} />
+
+      </Defer>
 
       <MehrZuTwitch v={v} />
     </div>

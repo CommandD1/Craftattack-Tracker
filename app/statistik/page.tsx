@@ -3,6 +3,7 @@ import { Section } from "@/components/Section";
 import Link from "next/link";
 import { trackedSecondsOf } from "@/lib/players/playtime";
 import { Fold } from "@/components/Fold";
+import { Defer } from "@/components/Defer";
 import { Explain } from "@/components/Explain";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -166,6 +167,7 @@ async function Stats(props: PageProps<"/statistik">) {
         <HowLink section="zeitstrahl">Wie Rekorde entstehen</HowLink>
       </Section>
 
+      <Defer height={1400}>
       <Section labelledBy="server-h" tone="paper">
         <Fold id="statistik.server-h" titleId="server-h" title="Server" aside={<p className="muted num">{num(h.length)} Punkte · {hist.bucketMinutes} Min je Punkt</p>}>
         <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
@@ -192,6 +194,7 @@ async function Stats(props: PageProps<"/statistik">) {
         <HowLink section="zeitstrahl" />
         </Fold>
       </Section>
+      </Defer>
     </>
   );
 }

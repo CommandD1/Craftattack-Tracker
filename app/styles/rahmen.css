@@ -616,3 +616,4 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 @keyframes lp-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .lp[data-pending] { animation: none; opacity: 0.6; } }
 
+.defer { grid-column: 1 / -1; }

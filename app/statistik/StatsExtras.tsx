@@ -1,6 +1,7 @@
 import { playerHref } from "@/lib/ui/playerHref";
 import { WEEKDAYS, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
+import { Defer } from "@/components/Defer";
 import type { StatsExtras as Data } from "@/lib/stats/statsExtras";
 import { dateTime, duration, num } from "@/lib/ui/format";
 import { Sparkline } from "@/components/Sparkline";
@@ -172,6 +173,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
           </ShowMore>
         </Card>
 
+        <Defer height={1800}>
         <Card title="Wann ist der Server voll?" sub="Ø Spieler online je Wochentag und Stunde (Berliner Zeit) – je grauer, desto mehr davon AFK">
           <ChartLink href={graphHref("onlineCount", [], "7d")} title="Spieler online im Graphen öffnen">
             <Heatmap values={d.heatmap} afk={d.heatmapAfk} />
@@ -349,6 +351,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
             </>
           )}
         </Card>
+        </Defer>
       </div>
     </>
   );
