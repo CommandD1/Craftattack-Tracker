@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { Hub } from "@/lib/ui/hubs";
 
-const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
+export const HUB_ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   Award, ChartColumn, ChartLine, CircleHelp, Clapperboard, Eye, Film, Footprints, GanttChart, Group, Headphones, Heart, History, ListOrdered,
   Map, MapPin, MessageCircle, MessagesSquare, Network, PartyPopper, Play, Radio, Scale, Shapes, Skull, Sparkles, Sun, Swords, Tag, TrendingUp,
   Trophy, Tv, Users, UsersRound,
@@ -22,7 +22,7 @@ export function HubMenu({ hub }: { hub: Hub }) {
     <div className="hubmenu" data-src={hub.src}>
       <ul className="hubmenu__grid">
         {hub.tabs.map((t) => {
-          const I = t.icon ? ICONS[t.icon] : undefined;
+          const I = t.icon ? HUB_ICONS[t.icon] : undefined;
           return (
             <li key={t.href}>
               <Link href={t.href} prefetch={false} className="hubmenu__tile">

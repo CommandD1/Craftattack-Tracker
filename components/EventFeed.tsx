@@ -503,7 +503,7 @@ export function EventFeed({
       out.push(
         <li key={`day-${k}`} className="feed__day">
           <span aria-hidden="true">{dayLongFmt.format(d)}</span>
-          {(gapDays?.[k] ?? 0) >= 15 && <GapMark text={`${gapText(gapDays![k])}: Ereignisse fehlen`} />}
+          {(gapDays?.[k] ?? 0) >= 15 && <GapMark text={gapText(gapDays![k], "Ereignisse fehlen")} />}
         </li>,
       );
     }
