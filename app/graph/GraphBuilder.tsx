@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { Seg, SegCaption } from "@/components/Seg";
 import { playerHref } from "@/lib/ui/playerHref";
 import { timeFmt, dayShortFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
@@ -1382,7 +1383,7 @@ function Diagramm({ v }: { v: GraphView }) {
           {(q.modus === "zuwachs" || q.ansicht === "tag") && anyCounter && " · Zuwachs"}
           {bucket !== undefined && <span className="muted"> · {bucket >= 60 ? `${bucket / 60} Std` : `${bucket} Min`} je Punkt</span>}
         </span>
-        {loading && !error && <span className="muted gb__loading">Lädt …</span>}
+        {loading && !error && <LoadBar small label="Diagramm" />}
         {error && <span className="gb__loading">Fehler: {error}</span>}
       </div>
       <Zeichnung v={v} />
@@ -1458,8 +1459,10 @@ function Zeichnung({ v }: { v: GraphView }) {
         />
         {explain && <GraphExplain target={explain} metrics={explainMetrics} players={q.spieler} onClose={() => setExplain(null)} />}
       </>
+    ) : error ? (
+      <p className="chart__empty">Fehler: {error}</p>
     ) : (
-      <p className="chart__empty">{error ? `Fehler: ${error}` : "Lädt …"}</p>
+      <LoadBar label="Diagramm" />
     )
   );
 }

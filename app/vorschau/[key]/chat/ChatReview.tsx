@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { postJson } from "@/lib/ui/postJson";
 import { numberFmt } from "@/lib/ui/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -335,7 +336,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
             Zufällig verteilte Ereignisse, die das Skript selbst zugeordnet hat. Falsche bitte einzeln korrigieren – häufen sich Fehler bei einem Namen, wird
             die Regel im Skript strenger.
           </p>
-          {!sample ? <p className="cr-muted">lade …</p> : <ul className="cr-evs">{sample.map((e) => <EventRow key={e.id} e={e} bundleKey={null} />)}</ul>}
+          {!sample ? <LoadBar label="Beispiele" /> : <ul className="cr-evs">{sample.map((e) => <EventRow key={e.id} e={e} bundleKey={null} />)}</ul>}
         </div>
       ) : (
         <div className="cr-list">
@@ -421,7 +422,7 @@ export function ChatReview({ made, stats, players, bundles, endpoint, initialKin
                 {isOpen && (
                   <div className="cr-events">
                     {ev === "loading" || !ev ? (
-                      <p className="cr-muted">lade …</p>
+                      <LoadBar label="Nachrichten" />
                     ) : (
                       <>
                         <ul className="cr-evs">

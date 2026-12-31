@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import Link from "next/link";
 import { CalendarDays, Footprints, Gauge, Repeat, Users, X } from "lucide-react";
 import { momentHrefAt } from "@/lib/media/momentHref";
@@ -31,7 +32,7 @@ export function SectionPanel({ d, people, nether, onClose }: { d: SectionDetail 
         </button>
       </div>
       {d === undefined ? (
-        <p className="bs-cell__wait">lädt …</p>
+        <LoadBar label="Abschnitt" />
       ) : !d || !d.passes ? (
         <p className="bs-cell__wait">Keine Durchgänge gefunden.</p>
       ) : (

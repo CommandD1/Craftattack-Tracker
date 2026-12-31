@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadBar } from "@/components/LoadBar";
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -22,7 +23,7 @@ import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
-import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, tourAt } from "./layers";
+import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, buildRaster, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, topValue, tourAt } from "./layers";
 import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
@@ -202,12 +203,13 @@ export function WorldMap({
     return a;
   }, [raw]);
   // Farbskala über die ganze Staffel (sonst wird jeder frühe Tag gleich „heiß“), für einen einzelnen Tag niedriger
-  const top = useMemo(() => {
+  const topAll = useMemo(() => {
     if (!onBuild) return 1;
-    let all = 1;
-    for (const c of shownCells(buildCells(build, dim, 0, build.days.length - 1), off).values()) all = Math.max(all, c.val);
-    return d0 === d1 ? all / 8 : all;
-  }, [onBuild, build, dim, off, d0, d1]);
+    // ganze Staffel gewählt: dieselben Zellen, nicht noch einmal rechnen
+    return b0 <= 0 && b1 >= build.days.length - 1 ? topValue(cells) : topValue(shownCells(buildCells(build, dim, 0, build.days.length - 1), off));
+  }, [onBuild, build, dim, off, b0, b1, cells]);
+  const top = d0 === d1 ? topAll / 8 : topAll;
+  const raster = useMemo(() => (onBuild ? buildRaster(cells, top) : null), [onBuild, cells, top]);
   const owner = useMemo(() => new Map((terr?.cells ?? []).map(([x, z, p]) => [`${x},${z}`, p])), [terr]);
   const claimMark = terrHover?.startsWith("c:") ? terrHover.slice(2) : null;
   const claimImg = useMemo<ClaimImage | null>(() => (onTerr && showClaims && typeof document !== "undefined" ? claimImage(terr.claims, claimMark) : null), [onTerr, showClaims, terr, claimMark]);
@@ -350,7 +352,7 @@ export function WorldMap({
       onTerr || onBuild
         ? () => {
             if (onTerr) drawTerritory(g, terr, v, w, h, { only: pickedIds, hover: terrHover, claims: claimImg, name: (id) => people[id]?.name ?? id });
-            if (onBuild) drawBuild(g, build, cells, v, w, h, { top, hover: cellHover, pick: cellPick });
+            if (onBuild) drawBuild(g, build, raster, v, w, h, { hover: cellHover, pick: cellPick });
           }
         : undefined;
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
@@ -371,7 +373,7 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, cells, top, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, raster, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -669,7 +671,7 @@ export function WorldMap({
         <button type="button" className="wm-when" aria-expanded={timeOpen || lapseOn || d0 > 0 || d1 < days.length - 1} onClick={() => setTimeOpen(!timeOpen)} title="Zeitraum wählen">
           <CalendarDays size={15} aria-hidden /> {d0 === 0 && d1 === days.length - 1 ? "Ganze Staffel" : spanLabel}
         </button>
-        {(wantTerr || wantBuild || wantClips || wantTrails) && !layerFail && <span className="wm-layers__wait">lädt …</span>}
+        {(wantTerr || wantBuild || wantClips || wantTrails) && !layerFail && <LoadBar small label="Ebene" />}
         {layerFail && <span className="wm-layers__wait">Ebene konnte nicht geladen werden.</span>}
       </div>
 
@@ -725,7 +727,7 @@ export function WorldMap({
 
       <div className={`wm-map${full ? " is-full" : ""}`} ref={box}>
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
-        {!points && <p className="wm-note">{failed ? "Die Karte konnte nicht geladen werden." : "Karte wird geladen …"}</p>}
+        {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <span className="wm-note"><LoadBar label="Karte" className="loadbar--map" /></span>)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
         <div className="gb__seg wm-ov wm-ov--dim" role="group" aria-label="Dimension">
           {DIMS.map((d) => (

@@ -131,25 +131,26 @@ export function territoryAt(d: TerritoryData, owner: Map<string, string>, x: num
 
 /* ---------- Baustellen ---------- */
 
-/** Eine Zelle der Ansicht: gebaut/abgebaut, mittlere Höhe beim Bauen/Abbau, Blöcke je Kategorie (Index in BUILD_CATS) */
-export type BuildCell = { p: number; b: number; yp: number | null; yb: number | null; v: number[] };
+/** Eine Zelle der Ansicht: gebaut/abgebaut, mittlere Höhe beim Bauen/Abbau, Blöcke je Kategorie (Index in BUILD_CATS), Lage */
+export type BuildCell = { p: number; b: number; yp: number | null; yb: number | null; v: number[]; cx: number; cz: number };
 /** Zellen der Ansicht „cx,cz“; Tage als Index in `b.days`. Gebaut und abgebaut werden nach den Anteilen der Blockarten im Gebiet (MINE) auf die Kategorien verteilt. */
 export function buildCells(b: BuildLayer, dim: number, d0: number, d1: number): Map<string, BuildCell> {
-  const m = new Map<string, [number, number, number, number]>();
+  // Zahl statt Text als Schlüssel beim Zusammenzählen (viele Tausend Einträge)
+  const m = new Map<number, [number, number, number, number, number, number]>();
   const c = b.cells;
   for (let i = 0; i < c.length; i += 8) {
     if (c[i + 1] !== dim || c[i] < d0 || c[i] > d1) continue;
-    const key = `${c[i + 2]},${c[i + 3]}`;
-    const e = m.get(key) ?? m.set(key, [0, 0, 0, 0]).get(key)!;
+    const key = (c[i + 2] + 32768) * 65536 + (c[i + 3] + 32768);
+    let e = m.get(key);
+    if (!e) m.set(key, (e = [0, 0, 0, 0, c[i + 2], c[i + 3]]));
     e[0] += c[i + 4];
     e[1] += c[i + 5];
     e[2] += c[i + 4] * c[i + 6];
     e[3] += c[i + 5] * c[i + 7];
   }
   const out = new Map<string, BuildCell>();
-  for (const [key, [p, br, yp, yb]] of m) {
+  for (const [p, br, yp, yb, cx, cz] of m.values()) {
     if (!p && !br) continue;
-    const [cx, cz] = key.split(",").map(Number);
     const share = b.cats[`${dim},${Math.floor((cx * b.cell) / MINE)},${Math.floor((cz * b.cell) / MINE)}`] ?? [];
     const v = new Array<number>(BUILD_CATS.length).fill(0);
     for (const [side, n] of [["p", p], ["b", br]] as const) {
@@ -163,15 +164,16 @@ export function buildCells(b: BuildLayer, dim: number, d0: number, d1: number): 
       // Rest (kleine Blockarten unter 1 ‰) oder gar nichts bekannt
       if (got < 1000) v[got ? catOther(side) : CAT_UNKNOWN[side]] += (n * (1000 - got)) / 1000;
     }
-    out.set(key, { p, b: br, yp: p ? Math.round(yp / p) : null, yb: br ? Math.round(yb / br) : null, v });
+    out.set(`${cx},${cz}`, { p, b: br, yp: p ? Math.round(yp / p) : null, yb: br ? Math.round(yb / br) : null, v, cx, cz });
   }
   return out;
 }
 const catOther = (side: "p" | "b") => BUILD_CATS.findIndex((c) => c.key === `${side}-sonst`);
 const RGB = BUILD_CATS.map((c) => [1, 3, 5].map((i) => parseInt(c.color.slice(i, i + 2), 16)));
 /** Wert (Blöcke der eingeschalteten Kategorien) und Mischfarbe je Zelle */
-export function shownCells(cells: Map<string, BuildCell>, off: ReadonlySet<number>): Map<string, { val: number; rgb: number[] }> {
-  const out = new Map<string, { val: number; rgb: number[] }>();
+export type ShownCell = { val: number; rgb: number[]; cx: number; cz: number };
+export function shownCells(cells: Map<string, BuildCell>, off: ReadonlySet<number>): Map<string, ShownCell> {
+  const out = new Map<string, ShownCell>();
   for (const [key, cell] of cells) {
     // Gewicht n² statt n: die stärkste Kategorie überwiegt, sonst mitteln sich viele Farben zu Grau
     let val = 0, wsum = 0;
@@ -182,9 +184,46 @@ export function shownCells(cells: Map<string, BuildCell>, off: ReadonlySet<numbe
       wsum += n * n;
       for (let j = 0; j < 3; j++) rgb[j] += RGB[ci][j] * n * n;
     });
-    if (val >= 0.5) out.set(key, { val, rgb: saturate(rgb.map((x) => x / wsum)) });
+    if (val >= 0.5) out.set(key, { val, rgb: saturate(rgb.map((x) => x / wsum)), cx: cell.cx, cz: cell.cz });
   }
   return out;
+}
+
+/** Größter Wert einer Zelle (Farbskala) */
+export const topValue = (cells: Map<string, ShownCell>) => {
+  let t = 1;
+  for (const c of cells.values()) t = Math.max(t, c.val);
+  return t;
+};
+
+/** Zellen einmal als Bild (1 Bildpunkt je Zelle); beim Zeichnen wird es nur noch skaliert statt jede Zelle einzeln gemalt */
+export type BuildRaster = { img: HTMLCanvasElement; cx0: number; cz0: number };
+export function buildRaster(cells: Map<string, ShownCell>, top: number): BuildRaster | null {
+  if (!cells.size || typeof document === "undefined") return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const c of cells.values()) {
+    if (c.cx < x0) x0 = c.cx;
+    if (c.cx > x1) x1 = c.cx;
+    if (c.cz < z0) z0 = c.cz;
+    if (c.cz > z1) z1 = c.cz;
+  }
+  const W = x1 - x0 + 1, H = z1 - z0 + 1;
+  if (W * H > 16e6) return null;
+  const img = document.createElement("canvas");
+  img.width = W;
+  img.height = H;
+  const g = img.getContext("2d");
+  if (!g) return null;
+  const px = g.createImageData(W, H), ref = Math.log1p(top);
+  for (const { val, rgb, cx, cz } of cells.values()) {
+    const o = ((cz - z0) * W + (cx - x0)) * 4, f = Math.min(1, Math.log1p(val) / ref);
+    px.data[o] = rgb[0];
+    px.data[o + 1] = rgb[1];
+    px.data[o + 2] = rgb[2];
+    px.data[o + 3] = Math.round((0.3 + f * 0.65) * 255);
+  }
+  g.putImageData(px, 0, 0);
+  return { img, cx0: x0, cz0: z0 };
 }
 
 /** Mischfarbe kräftig halten: Sättigung (HSL) mindestens 65 %, Helligkeit 35–65 % */
@@ -201,32 +240,31 @@ function saturate([r, g, b]: number[]): number[] {
   return [a, bb, cc].map((v) => Math.round((v + m) * 255));
 }
 
-/** Zellen einfärben: Mischfarbe der Kategorien, deckender je mehr Blöcke; `top` = Wert für volle Farbe */
+/** Zellen einfärben: das vorbereitete Bild (buildRaster) skaliert, darüber Rahmen für Auswahl und Maus */
 export function drawBuild(
   g: CanvasRenderingContext2D,
   b: BuildLayer,
-  cells: Map<string, { val: number; rgb: number[] }>,
+  raster: BuildRaster | null,
   v: View,
   w: number,
   h: number,
-  o: { top: number; hover: { x: number; z: number } | null; pick: { x: number; z: number } | null },
+  o: { hover: { x: number; z: number } | null; pick: { x: number; z: number } | null },
 ) {
   const fade = v.k >= 1 ? 0.55 : v.k >= 0.4 ? 0.8 : 1;
-  const s = Math.max(1.5, b.cell * v.k), ref = Math.log1p(o.top);
+  const s = b.cell * v.k;
   const X = (cx: number) => (cx * b.cell - v.x) * v.k + w / 2, Z = (cz: number) => (cz * b.cell - v.z) * v.k + h / 2;
-  for (const [key, { val, rgb }] of cells) {
-    const [cx, cz] = key.split(",").map(Number);
-    const px = X(cx), pz = Z(cz);
-    if (px + s < 0 || pz + s < 0 || px > w || pz > h) continue;
-    const f = Math.min(1, Math.log1p(val) / ref);
-    g.fillStyle = `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]} / ${(0.3 + f * 0.65) * fade})`;
-    g.fillRect(px, pz, s, s);
+  if (raster) {
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.globalAlpha = fade;
+    g.drawImage(raster.img, X(raster.cx0), Z(raster.cz0), raster.img.width * s, raster.img.height * s);
+    g.restore();
   }
   for (const [c, col, lw] of [[o.pick, "#ffd23f", 3], [o.hover, "#fff", 2]] as const) {
     if (!c) continue;
     g.strokeStyle = col;
     g.lineWidth = lw;
-    g.strokeRect(X(c.x), Z(c.z), s, s);
+    g.strokeRect(X(c.x), Z(c.z), Math.max(1.5, s), Math.max(1.5, s));
   }
 }
 
