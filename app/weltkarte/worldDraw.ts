@@ -357,8 +357,11 @@ export interface BasePin {
   pl: number;
   x: number;
   z: number;
-  hours: number;
-  days: number;
+  hours: number | null;
+  days: number | null;
+  /** Marker auf Gustafs Karte (Servertour) */
+  tour?: boolean;
+  note?: string;
   /** Zuletzt getragenes Präfix im Ingame-Chat (lib/players/prefixHistory.ts): färbt das Dach, steht vor dem Namen */
   pf?: { text: string; color: string; bracket: string; bold?: boolean };
 }
@@ -368,13 +371,47 @@ export type MarkSel = { kind: "tod"; i: number } | { kind: "basis"; i: number } 
 export const deathShown = (d: DeathPin, s: Scene) => d.dim === s.dim && d.t >= s.from && d.t < s.until && shown(s, d.pl);
 export const baseShown = (b: BasePin, s: Scene) => s.dim === 0 && shown(s, b.pl);
 
+/** Platz eines Basis-Markers (Bildpunkte) */
+const BASE_W = 26, BASE_H = 30;
+/**
+ * Basen auf dem Bildschirm, ohne dass Marker übereinander liegen: wer an einer schon belegten Stelle steht, rückt
+ * im Kreis um die echte Stelle nach außen (je Stufe ein Marker weiter). Ergebnis je Basis: [x, z] oder null (nicht gezeigt).
+ */
+export function placeBases(bases: readonly BasePin[], s: Scene, v: View, w: number, h: number): ([number, number] | null)[] {
+  const X = (x: number) => Math.round((x - v.x) * v.k + w / 2), Z = (z: number) => Math.round((z - v.z) * v.k + h / 2);
+  const out: ([number, number] | null)[] = bases.map(() => null);
+  const taken: [number, number][] = [];
+  const free = (x: number, z: number) => taken.every(([a, b]) => Math.abs(a - x) >= BASE_W || Math.abs(b - z) >= BASE_H);
+  // Sichere zuerst (Servertour), dann nach Tagen; so bleiben die Marker beim Zoomen an derselben Reihenfolge
+  const order = bases.map((_, i) => i).sort((a, b) => Number(!!bases[b].tour) - Number(!!bases[a].tour) || (bases[b].days ?? 0) - (bases[a].days ?? 0) || a - b);
+  for (const i of order) {
+    const b = bases[i];
+    if (!baseShown(b, s)) continue;
+    const x0 = X(b.x), z0 = Z(b.z);
+    if (x0 < -60 || z0 < -60 || x0 > w + 60 || z0 > h + 60) continue;
+    let at: [number, number] = [x0, z0];
+    search: for (let r = 1; r <= 4 && !free(at[0], at[1]); r++)
+      for (let k = 0; k < 6 * r; k++) {
+        const a = (k / (6 * r)) * 2 * Math.PI;
+        const c: [number, number] = [Math.round(x0 + Math.cos(a) * BASE_W * r), Math.round(z0 + Math.sin(a) * BASE_H * r)];
+        if (free(c[0], c[1])) {
+          at = c;
+          break search;
+        }
+      }
+    taken.push(at);
+    out[i] = at;
+  }
+  return out;
+}
+
 /** Markierung unter der Maus (Bildpunkte), Basen vor Toden */
 export function nearestMark(deaths: readonly DeathPin[] | null, bases: readonly BasePin[] | null, s: Scene, v: View, w: number, h: number, px: number, py: number): MarkSel {
   const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
   let best: MarkSel = null, d = 14 * 14;
-  bases?.forEach((b, i) => {
-    if (!baseShown(b, s)) return;
-    const e = (X(b.x) - px) ** 2 + (Z(b.z) - 4 - py) ** 2;
+  if (bases) placeBases(bases, s, v, w, h).forEach((at, i) => {
+    if (!at) return;
+    const e = (at[0] - px) ** 2 + (at[1] - 4 - py) ** 2;
     if (e < d) { d = e; best = { kind: "basis", i }; }
   });
   if (best) return best;
@@ -413,11 +450,24 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
   if (bases && s.dim === 0) {
     const named = v.k >= 0.25;
     g.font = "11px ui-monospace, monospace";
+    const at = placeBases(bases, s, v, w, h);
+    const labels: [number, number, number][] = [];
     bases.forEach((b, i) => {
-      if (!baseShown(b, s)) return;
-      const x = X(b.x), z = Z(b.z);
+      if (!at[i]) return;
+      const [x, z] = at[i]!, x0 = X(b.x), z0 = Z(b.z);
       if (out(x, z)) return;
       const on = sel?.kind === "basis" && sel.i === i, S = 16;
+      // verschoben: dünne Linie zur echten Stelle, dort ein Punkt
+      if (x !== x0 || z !== z0) {
+        g.strokeStyle = "rgb(0 0 0 / 0.75)";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x0, z0);
+        g.lineTo(x, z);
+        g.stroke();
+        g.fillStyle = playerColor(b.pl);
+        g.fillRect(x0 - 2, z0 - 2, 4, 4);
+      }
       // Rahmen in der Farbe des Spielers, darin der Kopf; das Dach in der Farbe seines Präfixes (sonst wie der Rahmen)
       g.fillStyle = on ? "#fff" : (b.pf?.color ?? playerColor(b.pl));
       g.beginPath();
@@ -433,8 +483,13 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       if (im) g.drawImage(im, x - S / 2, z - S / 2 + 2, S, S);
       if (named || on) {
         const t = b.pf ? `[${b.pf.text}] ${players[b.pl].name}` : players[b.pl].name;
+        const tw = g.measureText(t).width + 6, lx = x + S / 2 + 5;
+        // Namen nicht über andere Namen oder Marker legen (ausgewählt immer)
+        const hit = (a: number, bz: number, aw: number) => lx < a + aw && a < lx + tw && Math.abs(bz - z) < 16;
+        if (!on && (labels.some(([a, bz, aw]) => hit(a, bz, aw)) || at.some((q, j) => q && j !== i && hit(q[0] - S / 2 - 4, q[1], S + 8)))) return;
+        labels.push([lx, z, tw]);
         g.fillStyle = "rgb(0 0 0 / 0.7)";
-        g.fillRect(x + S / 2 + 5, z - 6, g.measureText(t).width + 6, 16);
+        g.fillRect(lx, z - 6, tw, 16);
         g.fillStyle = "#fff";
         g.fillText(t, x + S / 2 + 8, z + 6);
       }

@@ -1097,3 +1097,12 @@ a.box.src-tile[aria-current="page"] { outline: 3px solid var(--src); outline-off
 /* Reiter angeklickt: alter Inhalt sofort abgeblendet, bis der neue da ist */
 .pf-body { transition: opacity 0.15s; }
 body:has(.pf-tabs .lp[data-pending], .src-strip .lp[data-pending]) .pf-body { opacity: 0.3; pointer-events: none; }
+/* Weltkarte im Profil: Text links, Bild der Basis rechts (WorldChatSections.tsx) */
+.pf-world { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; justify-content: space-between; }
+.pf-world > div { flex: 1 1 260px; min-width: 0; }
+.pf-base { position: relative; display: block; flex: 0 1 264px; max-width: 100%; overflow: hidden; background: #2b2b2b; border: var(--ol) solid var(--line); box-shadow: var(--drop); }
+.pf-base img { position: absolute; max-width: none; height: auto; image-rendering: pixelated; }
+.pf-base__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; color: #fff; filter: drop-shadow(0 1px 1px #000); }
+.pf-base__pin img { position: static; border: 2px solid #fff; }
+.pf-base__xz { position: absolute; right: 4px; bottom: 3px; font-size: 11px; color: #fff; background: rgb(0 0 0 / 0.6); padding: 0 4px; }
+.pf-base:hover, .pf-base:focus-visible { outline: var(--ol) solid var(--gold); }
