@@ -93,8 +93,13 @@ function voiceWith(e: TrackerEvent): string {
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} und ${names.at(-1)}`;
 }
 
+/** Join/Leave aus einer Tracker-Lücke, nachträglich aus dem Ingame-Chat der Streams gelesen (meta.source = "chat") */
+function chatSourced(e: TrackerEvent): string | null {
+  return e.meta?.source === "chat" ? "Aus dem Ingame-Chat (Tracker-Lücke)" : null;
+}
+
 export const EVENT_META: Record<EventType, EventMeta> = {
-  join: { label: "Join", tone: "white", text: () => "ist auf den Server gekommen" },
+  join: { label: "Join", tone: "white", text: () => "ist auf den Server gekommen", sub: (e) => chatSourced(e) },
   afk_start: {
     label: "AFK",
     tone: METRIC_TONE.afkSeconds,
@@ -141,7 +146,7 @@ export const EVENT_META: Record<EventType, EventMeta> = {
     text: () => "hat den Server verlassen",
     sub: (e) => {
       const s = Number(e.meta?.sessionSeconds ?? 0);
-      return s > 0 ? `Session: ${duration(s)}` : null;
+      return [s > 0 ? `Session: ${duration(s)}` : null, chatSourced(e)].filter(Boolean).join(" · ") || null;
     },
   },
   death: {
