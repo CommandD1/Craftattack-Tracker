@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { GapMark, gapText } from "@/components/GapMark";
 import { dayLongFmt, isoDayFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { BOARD_KEYS, type BoardKey, type EventType, type TrackerEvent } from "@/lib/core/types";
@@ -436,6 +437,7 @@ export function EventFeed({
   getTimeState,
   isShown = isShownEvent,
   hrefFor,
+  gapDays,
 }: {
   events: TrackerEvent[];
   /** Spieler, um den es auf der Seite geht: sein eigener Kopf entfällt, wenn er selbst handelt */
@@ -448,6 +450,8 @@ export function EventFeed({
   isShown?: (e: TrackerEvent) => boolean;
   /** Ziel beim Klick auf eine Kachel (Standard: Detailseite des Ereignisses, lib/events/events.ts eventDetailHref) */
   hrefFor?: (e: TrackerEvent) => string;
+  /** Minuten ohne Tracker-Daten je Tag (JJJJ-MM-TT): Hinweis an der Tagesüberschrift */
+  gapDays?: Record<string, number>;
 }) {
   const shown = events.filter(isShown);
   if (shown.length === 0) return <p className="st-online__empty">{empty}</p>;
@@ -497,8 +501,9 @@ export function EventFeed({
     if (k !== lastDay) {
       lastDay = k;
       out.push(
-        <li key={`day-${k}`} className="feed__day" aria-hidden="true">
-          {dayLongFmt.format(d)}
+        <li key={`day-${k}`} className="feed__day">
+          <span aria-hidden="true">{dayLongFmt.format(d)}</span>
+          {(gapDays?.[k] ?? 0) >= 15 && <GapMark text={`${gapText(gapDays![k])}: Ereignisse fehlen`} />}
         </li>,
       );
     }

@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { GapMark, gapText } from "@/components/GapMark";
 import { WEEKDAYS, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { Defer } from "@/components/Defer";
@@ -100,7 +101,7 @@ function HourBars({ values, unit, tone = "redstone" }: { values: { hour: number;
   );
 }
 
-export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number }) {
+export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: string) => number; /** Minuten ohne Tracker-Daten je Tag */ gapDays?: Record<string, number> }) {
   return (
     <>
       <dl className="grid st-figs st-figs--6" style={{ marginBottom: 32 }}>
@@ -155,6 +156,7 @@ export function StatsExtras({ d, tag }: { d: Data; tag: (day: string) => number 
                   <tr key={r.day}>
                     <td>
                       Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
+                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
                     </td>
                     <td className="num">{num(r.players)}</td>
                     <td className="num">{num(r.maxOnline)}</td>

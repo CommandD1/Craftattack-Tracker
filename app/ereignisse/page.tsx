@@ -1,4 +1,6 @@
 import { PageHead } from "@/components/PageHead";
+import { getTrackerGaps } from "@/lib/players/sessions";
+import { gapMinutesByDay } from "@/components/GapMark";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -77,7 +79,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
   const q: Query = { g, t, wo: where, spieler: players.join(",") || undefined };
 
   // Basisfilter (ohne Kategorie), damit die Zusammenfassung pro Kategorie stimmt
-  const isShown = await getFeedFilter();
+  const [isShown, gapDays] = await Promise.all([getFeedFilter(), getTrackerGaps().then(gapMinutesByDay)]);
   let base = [...events].reverse().filter(isShown);
   if (scope === "ca") {
     const inCa = await craftFilter(events, state, now);
@@ -234,7 +236,7 @@ async function Events({ searchParams }: { searchParams: PageProps<"/ereignisse">
           )}
         </div>
 
-        <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? focusId : undefined} getTimeState={getTimeState} isShown={isShown} />
+        <EventFeed events={slice} focus={player} highlight={evIndex >= 0 ? focusId : undefined} getTimeState={getTimeState} isShown={isShown} gapDays={gapDays} />
         {evIndex >= 0 && <ScrollToHighlight id={`ev-${focusId}`} />}
         {player && (
           <PresenceLegend />

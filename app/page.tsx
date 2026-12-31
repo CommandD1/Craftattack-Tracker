@@ -1,4 +1,5 @@
 import { playerHref } from "@/lib/ui/playerHref";
+import { SinceVisit } from "@/components/SinceVisit";
 import { Fig } from "@/components/Fig";
 import { Section } from "@/components/Section";
 import { connection } from "next/server";
@@ -118,6 +119,7 @@ function Kopf({ v }: { v: DashboardView }) {
             </Link>
           </p>
           <StatusLine state={state} />
+          <SinceVisit />
         {s && !s.serverOnline && (
           <div className="box st-banner" data-tone="redstone" role="status">
             <p className="t-3 st-banner__title">Der Server ist gerade offline.</p>

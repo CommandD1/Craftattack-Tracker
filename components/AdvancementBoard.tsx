@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlState } from "@/lib/ui/useUrlState";
 import { dMonTimeFmt } from "@/lib/ui/dateFormats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
@@ -100,21 +101,9 @@ export function AdvancementBoard({
   const router = useRouter();
   const hrefOf = (id: string) => advHref(id, player);
   const nodeState = (id: string): State => (overview ? shareState(others[id]) : stateOf(mine[id]));
-  const [cat, setCatState] = useState<AdvCategory>("story");
-  // Gewählten Reiter über Neuladen hinweg behalten (z. B. wenn eine neue Version der Website kommt)
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("ac.adv.tab") as AdvCategory | null;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- gespeicherte Auswahl erst nach dem Hydrieren lesen
-      if (saved && ADV_CATEGORIES.some((c) => c.key === saved)) setCatState(saved);
-    } catch {}
-  }, []);
-  const setCat = (c: AdvCategory) => {
-    setCatState(c);
-    try {
-      sessionStorage.setItem("ac.adv.tab", c);
-    } catch {}
-  };
+  // Gewählter Reiter in der Adresse (?reiter=): bleibt beim Neuladen und lässt sich teilen
+  const [cat, setCat] = useUrlState<AdvCategory>("reiter", "story", ADV_CATEGORIES.map((c) => c.key));
+
   const [tip, setTip] = useState<{ id: string; pinned: boolean } | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; sl: number; st: number; moved: boolean } | null>(null);

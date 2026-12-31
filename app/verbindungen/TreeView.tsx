@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useUrlState } from "@/lib/ui/useUrlState";
+import { useMemo } from "react";
 import { Seg } from "@/components/Seg";
 import { headUrl, num } from "@/lib/ui/format";
 import type { LinkKind } from "@/lib/community/connectionWeights";
@@ -230,8 +231,8 @@ function place(t: Map<string, TNode>, form: Form) {
 }
 
 export default function TreeView({ c }: { c: CommunityCtx }) {
-  const [kind, setKind] = useState<Kind>("staerkste");
-  const [form, setForm] = useState<Form>("hierarchie");
+  const [kind, setKind] = useUrlState<Kind>("baum", "staerkste", ["staerkste", "spannbaum"]);
+  const [form, setForm] = useUrlState<Form>("form", "hierarchie", ["hierarchie", "radial"]);
   const tree = useMemo(() => buildTree(c, kind), [c.weighted, c.focus, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const { pos, groups, named, w, h, ox, oy } = useMemo(() => place(tree, form), [tree, form]);
   const maxW = Math.max(1, ...[...tree.values()].map((n) => n.weight));

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlState } from "@/lib/ui/useUrlState";
 import { Seg } from "@/components/Seg";
 import Link from "next/link";
 import { playerHref } from "@/lib/ui/playerHref";
@@ -168,7 +169,7 @@ export function GroupDetail({ c }: { c: CommunityCtx }) {
   const { analysis, weights, counts, byId, name, focus: member } = c;
   const hover = c.hover;
   const setHover = c.setHover;
-  const [sort, setSort] = useState<"rolle" | "zugehoerigkeit" | "rang">("rolle");
+  const [sort, setSort] = useUrlState<"rolle" | "zugehoerigkeit" | "rang">("sortierung", "rolle", ["rolle", "zugehoerigkeit", "rang"]);
 
   const gi = analysis.groupOf.get(member);
   const g = gi === undefined ? null : analysis.groups[gi];
