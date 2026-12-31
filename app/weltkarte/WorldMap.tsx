@@ -655,7 +655,7 @@ export function WorldMap({
         <div className="gb__seg" role="group" aria-label="Ebenen">
           {toggle(layers.has("pfade"), () => toggleLayer("pfade"), Footprints, "Trampelpfade", "Wege, die viele verschiedene Spieler gehen: dicker und heller = mehr Spieler", dim < 2)}
           {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
-          {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: der Ort, an dem ein Spieler an den meisten Tagen war (ohne Spawn und andere gemeinsame Orte)", bases.length > 0 && dim === 0)}
+          {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: Marker auf Gustafs Karte (Servertour), sonst der Ort an den meisten Tagen", bases.length > 0 && dim === 0)}
         </div>
         <details className="wm-more" open={layers.has("gebiete") || layers.has("baustellen") || layers.has("clips") || layers.has("tour") || undefined}>
           <summary>Mehr</summary>
@@ -879,8 +879,9 @@ function BaseInfo({ b, p, people }: { b: BasePin; p: MapPlayer; people: People }
       )}
       <PHead id={p.id} people={people} size={24} />
       <span title="Position"><MapPin size={14} aria-hidden /> {b.x}, {b.z}</span>
-      <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h · {num(b.days)} Tage</span>
-      <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} title="Orte und Treffen"><MapPin size={14} aria-hidden /> Unterwegs</Link>
+      {b.hours !== null && b.days !== null && <span title="Beobachtete Zeit an diesem Ort, solange live">{num(Math.round(b.hours))} h · {num(b.days)} Tage</span>}
+      {b.tour && <span title="Marker auf Gustafs Karte in seiner Servertour (12.11.)">Servertour{b.note ? ` · ${b.note}` : ""}</span>}
+      {p.n > 0 && <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} title="Orte und Treffen"><MapPin size={14} aria-hidden /> Unterwegs</Link>}
     </span>
   );
 }

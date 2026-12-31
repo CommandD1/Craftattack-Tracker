@@ -33,6 +33,8 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   const dayKeys: string[] = [];
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) dayKeys.push(d);
   const players = (index?.players ?? []).map((p) => ({ ...p, name: state.players[p.id]?.name ?? p.id, uuid: state.players[p.id]?.uuid ?? null }));
+  // Spieler ohne Positionen, aber mit Basis aus der Servertour: hinten anhängen (die Punkte zählen nur die vorderen)
+  for (const b of marks?.bases ?? []) if (!players.some((p) => p.id === b.p) && state.players[b.p]) players.push({ id: b.p, n: 0, name: state.players[b.p].name, uuid: state.players[b.p].uuid ?? null });
   // Mehrere Spieler: `spieler=a,b`
   const chosen = typeof sp.spieler === "string" ? [...new Set(sp.spieler.split(",").map((x) => x.trim().toLowerCase()))] : [];
   const sel = chosen.filter((id) => players.some((p) => p.id === id && p.n > 0));
@@ -51,7 +53,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
     const k = ph ? currentPrefix(ph, id) : null;
     return k && ph!.styles[k] ? ph!.styles[k] : undefined;
   };
-  const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days, pf: pfOf(b.p) }] : []));
+  const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days, tour: b.src === "tour", note: b.note, pf: pfOf(b.p) }] : []));
   // Angesteuerte Stelle: ?tod=<Ereignis>, ?basis=<Spieler> oder ?x=&z=(&dim=)
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const di = one("tod") ? deaths.findIndex((d) => d.id === one("tod")) : -1;

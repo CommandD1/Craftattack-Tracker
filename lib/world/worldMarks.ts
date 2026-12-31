@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { getDb } from "../core/db";
 import { createSwrCache } from "../core/swrCache";
 import { publicWorld } from "./worldMap";
+import { TOUR } from "./serverTour";
 import { getWorldTravel } from "./worldTravel";
 
 /**
@@ -33,8 +34,31 @@ export interface BaseMark {
   p: string;
   x: number;
   z: number;
-  hours: number;
-  days: number;
+  /** Beobachtete Zeit an der Basis (nur wenn die Positionen sie bestätigen) */
+  hours: number | null;
+  days: number | null;
+  /** tour = Marker auf Gustafs Karte (Servertour 12.11.), pos = nur aus den Positionen */
+  src: "tour" | "pos";
+  note?: string;
+}
+
+/** Berechnete Basis so nah am Marker der Servertour: dieselbe (Zeit und Tage gelten für den Marker) */
+const SAME_BASE = 150;
+
+/**
+ * Basen: Marker der Servertour (sichere Zuordnung, je Spieler der erste) vor der berechneten Basis – die liegt sonst
+ * mitunter bei einem Nachbarn, den der Spieler oft besucht. Spieler ohne Marker behalten die berechnete.
+ */
+export function mergeBases(computed: { p: string; x: number; z: number; hours: number; days: number }[]): BaseMark[] {
+  const tour = new Map<string, BaseMark>();
+  for (const [, , x, z, p, sure, , note] of TOUR) if (p && sure === 2 && !tour.has(p)) tour.set(p, { p, x, z, hours: null, days: null, src: "tour", note });
+  const out: BaseMark[] = [];
+  for (const c of computed) {
+    const t = tour.get(c.p);
+    if (!t) out.push({ ...c, src: "pos" });
+    else if (Math.hypot(c.x - t.x, c.z - t.z) <= SAME_BASE) Object.assign(t, { hours: c.hours, days: c.days });
+  }
+  return [...tour.values(), ...out];
 }
 export interface WorldMarks {
   deaths: DeathMark[];
@@ -57,7 +81,7 @@ export async function getWorldMarks(): Promise<WorldMarks | null> {
            FROM events e WHERE e.type = 'death' AND e.player IS NOT NULL`,
       )
     ).rows;
-    return { deaths: locate(rows, w.index.players.map((p) => p.id), gunzipSync(w.gz), w.index.n), bases: (travel?.players ?? []).flatMap((p) => (p.base ? [{ p: p.id, x: p.base.x, z: p.base.z, hours: p.base.hours, days: p.base.days }] : [])) };
+    return { deaths: locate(rows, w.index.players.map((p) => p.id), gunzipSync(w.gz), w.index.n), bases: mergeBases((travel?.players ?? []).flatMap((p) => (p.base ? [{ p: p.id, x: p.base.x, z: p.base.z, hours: p.base.hours, days: p.base.days }] : []))) };
   });
 }
 
