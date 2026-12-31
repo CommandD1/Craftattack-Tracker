@@ -1,4 +1,6 @@
 import { PageHead } from "@/components/PageHead";
+import { getTrackerGaps } from "@/lib/players/sessions";
+import { gapMinutesByDay } from "@/components/GapMark";
 import { Section } from "@/components/Section";
 import Link from "next/link";
 import { trackedSecondsOf } from "@/lib/players/playtime";
@@ -56,8 +58,8 @@ async function Stats(props: PageProps<"/statistik">) {
     </PickBand>
   );
   if (chosen) return <PlayerStats p={chosen} now={now} picker={picker} />;
-  const [extras, hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
-    getStatsExtras(),
+  const [[extras, gapDays], hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
+    Promise.all([getStatsExtras(), getTrackerGaps().then(gapMinutesByDay)]),
     getHistoryAll(),
     getBoardTotalsOverTime(),
     getBiggestEvents("diamonds"),
@@ -116,7 +118,7 @@ async function Stats(props: PageProps<"/statistik">) {
             </>
           }
         >
-        <StatsExtras d={extras} tag={tagNr} />
+        <StatsExtras d={extras} tag={tagNr} gapDays={gapDays} />
         </Fold>
       </Section>
 
