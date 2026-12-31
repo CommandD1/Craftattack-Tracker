@@ -727,7 +727,7 @@ export function WorldMap({
 
       <div className={`wm-map${full ? " is-full" : ""}`} ref={box}>
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
-        {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <span className="wm-note"><LoadBar label="Karte" className="loadbar--map" /></span>)}
+        {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
         <div className="gb__seg wm-ov wm-ov--dim" role="group" aria-label="Dimension">
           {DIMS.map((d) => (

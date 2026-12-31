@@ -41,12 +41,10 @@ export function PageSkeleton({ eyebrow, title = "…", tone = "ender", figs = 4 
     <>
       <section className="block page-head" data-tone={tone} aria-busy="true">
         <div className="wrap">
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : <LoadBar label="Seite" />}
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1 className="t-1">{title}</h1>
           <span className="st-sk st-sk--text" style={{ width: "min(560px, 90%)", marginTop: 16 }} aria-hidden="true" />
-          <span className="sr-only" role="status">
-            {title} wird geladen …
-          </span>
+          <LoadBar label={`${title} wird geladen`} />
         </div>
       </section>
       <section className="block block--tight" data-tone="ink" aria-hidden="true">
