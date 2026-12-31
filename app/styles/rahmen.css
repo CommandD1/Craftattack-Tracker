@@ -635,3 +635,4 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .hsearch__dot { flex: none; width: 24px; height: 24px; display: inline-block; background: color-mix(in srgb, currentColor 18%, transparent); }
 .hsearch__sub { margin-left: auto; font-size: 0.75rem; opacity: 0.6; white-space: nowrap; }
 .hsearch__on + .hsearch__sub { margin-left: 8px; }
+.since { margin: 6px 0 0; font-size: 0.8125rem; } .since a { color: inherit; }
