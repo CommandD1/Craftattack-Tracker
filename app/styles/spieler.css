@@ -1094,3 +1094,6 @@ a.rankboard__now {
 .pf-tabs .subnav__in { max-width: var(--wrap); padding-inline: var(--gutter); }
 .pf-tabs a { color: inherit; padding-block: 10px 8px; font-size: 0.95rem; }
 a.box.src-tile[aria-current="page"] { outline: 3px solid var(--src); outline-offset: 2px; }
+/* Reiter angeklickt: alter Inhalt sofort abgeblendet, bis der neue da ist */
+.pf-body { transition: opacity 0.15s; }
+body:has(.pf-tabs .lp[data-pending], .src-strip .lp[data-pending]) .pf-body { opacity: 0.3; pointer-events: none; }
