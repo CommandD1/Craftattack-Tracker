@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Icon } from "@/components/Icons";
+import { LinkPending } from "@/components/LinkPending";
 import { SOURCES, type SourceKey } from "@/lib/ui/sources";
 
 /**
@@ -49,7 +50,7 @@ export function SourceTile({ src, value, unit, sub, empty, current }: { src: Sou
   return (
     <Link className="box src-tile" data-src={src} data-empty={empty ? "" : undefined} href={`?teil=${src}#reiter`} aria-current={current ? "page" : undefined} scroll={false}>
       <span className="src-tile__label">
-        <IconCmp width={16} height={16} aria-hidden="true" /> {s.label}
+        <IconCmp width={16} height={16} aria-hidden="true" /> <LinkPending>{s.label}</LinkPending>
       </span>
       <strong className="num src-tile__val">
         {value}
@@ -79,7 +80,7 @@ export function ProfileTabs({ teil }: { teil: Teil }) {
         {TEILE.map((t) => (
           <li key={t.key}>
             <Link href={t.key === "uebersicht" ? "?#reiter" : `?teil=${t.key}#reiter`} scroll={false} aria-current={t.key === teil ? "page" : undefined}>
-              {t.label}
+              <LinkPending>{t.label}</LinkPending>
             </Link>
           </li>
         ))}

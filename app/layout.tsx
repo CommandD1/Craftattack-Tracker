@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -9,6 +10,7 @@ import { ScrollKeeper } from "@/components/layout/ScrollKeeper";
 import { HeadTip } from "@/components/layout/HeadTip";
 import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
+import { NavProgress } from "@/components/layout/NavProgress";
 import { TableSort } from "@/components/TableSort";
 import { EstimateBanner, EstimateProvider } from "@/components/Estimates";
 import { ESTIMATE } from "@/lib/core/estimateMode";
@@ -79,6 +81,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </>
         )}
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
         <AutoRefresh intervalMs={60_000} />
         <ToTop />
         <ScrollKeeper />

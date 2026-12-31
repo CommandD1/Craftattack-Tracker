@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CA_FILTER_PAGES, HUBS, hubOf } from "@/lib/ui/hubs";
+import { LinkPending } from "@/components/LinkPending";
 
 function List({ path }: { path: string | null }) {
   const current = hubOf(path);
@@ -12,7 +13,7 @@ function List({ path }: { path: string | null }) {
       {HUBS.map((h) => (
         <li key={h.key}>
           <Link href={h.tabs[0].href} data-src={h.src} aria-current={current?.hub.key === h.key ? "page" : undefined}>
-            {h.label}
+            <LinkPending>{h.label}</LinkPending>
           </Link>
         </li>
       ))}
@@ -75,7 +76,7 @@ export function HubTabs() {
         {shown.map((t) => (
           <li key={t.href}>
             <Link href={t.href + keep(t.href)} aria-current={t.href === current.tab.href ? "page" : undefined}>
-              {t.label}
+              <LinkPending>{t.label}</LinkPending>
             </Link>
           </li>
         ))}
@@ -86,7 +87,9 @@ export function HubTabs() {
               <ul>
                 {extra.map((t) => (
                   <li key={t.href}>
-                    <Link href={t.href + keep(t.href)}>{t.label}</Link>
+                    <Link href={t.href + keep(t.href)}>
+                      <LinkPending>{t.label}</LinkPending>
+                    </Link>
                   </li>
                 ))}
               </ul>
