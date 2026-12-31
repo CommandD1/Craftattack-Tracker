@@ -371,6 +371,19 @@ export type MarkSel = { kind: "tod"; i: number } | { kind: "basis"; i: number } 
 export const deathShown = (d: DeathPin, s: Scene) => d.dim === s.dim && d.t >= s.from && d.t < s.until && shown(s, d.pl);
 export const baseShown = (b: BasePin, s: Scene) => s.dim === 0 && shown(s, b.pl);
 
+/** Farbe eines Basis-Markers: die des zuletzt getragenen Präfix, sonst die des Spielers */
+const baseColor = (b: BasePin) => b.pf?.color ?? playerColor(b.pl);
+
+/** Relative Helligkeit (WCAG) einer #rrggbb-Farbe */
+function luminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return 1;
+  const c = [0, 2, 4].map((o) => parseInt(m[1].slice(o, o + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+/** Kontrast des Präfix zum dunklen Schild (≈ #1b1b1b); darunter bekommt das Schild einen hellen Grund (Dunkelrot, Dunkelblau …) */
+const darkTag = (hex: string) => (luminance(hex) + 0.05) / (0.011 + 0.05) < 4.5;
+
 /** Platz eines Basis-Markers (Bildpunkte) bei voller Größe */
 const BASE_W = 26, BASE_H = 30;
 /** Weit herausgezoomt werden die Marker kleiner (bis zur Hälfte), sonst passen die Basen nicht nebeneinander */
@@ -552,7 +565,7 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       }
       g.beginPath();
       g.arc(x0, z0, on ? 4 : 2.2, 0, 2 * Math.PI);
-      g.fillStyle = playerColor(b.pl);
+      g.fillStyle = baseColor(b);
       g.fill();
     };
     let chosen = -1;
@@ -574,14 +587,14 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       g.save();
       g.translate(x, z);
       g.scale(on ? 1 : f, on ? 1 : f);
-      g.fillStyle = on ? "#fff" : (b.pf?.color ?? playerColor(b.pl));
+      g.fillStyle = on ? "#fff" : baseColor(b);
       g.beginPath();
       g.moveTo(-S / 2 - 4, -S / 2 + 1);
       g.lineTo(0, -S / 2 - 8);
       g.lineTo(S / 2 + 4, -S / 2 + 1);
       g.closePath();
       g.fill();
-      g.fillStyle = on ? "#fff" : playerColor(b.pl);
+      g.fillStyle = on ? "#fff" : baseColor(b);
       g.fillRect(-S / 2 - 2, -S / 2, S + 4, S + 4);
       g.imageSmoothingEnabled = false;
       const im = headImage(players[b.pl], redraw);
@@ -597,7 +610,10 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       const b = bases[i], q = at[i]!, on = sel?.kind === "basis" && sel.i === i;
       if (out(q[0], q[1])) continue;
       const name = players[b.pl].name;
-      const parts: [string, string, boolean][] = b.pf ? [["[", b.pf.bracket, false], [b.pf.text, b.pf.color, !!b.pf.bold], ["] ", b.pf.bracket, false], [name, "#fff", false]] : [[name, "#fff", false]];
+      // dunkles Präfix: helles Schild, Name und Klammern dunkel; sonst dunkles Schild wie bisher
+      const light = !!b.pf && darkTag(b.pf.color);
+      const ink = light ? "#1b1b1b" : "#fff", br = light ? "#555" : (b.pf?.bracket ?? "#aaa");
+      const parts: [string, string, boolean][] = b.pf ? [["[", br, false], [b.pf.text, b.pf.color, !!b.pf.bold], ["] ", br, false], [name, ink, false]] : [[name, ink, false]];
       const font = (bold: boolean) => `${bold ? "bold " : ""}11px ui-monospace, monospace`;
       const widths = parts.map(([t, , bold]) => ((g.font = font(bold)), g.measureText(t).width));
       const tw = widths.reduce((t, w) => t + w, 0) + 8, th = 15;
@@ -605,8 +621,13 @@ export function drawMarks(g: CanvasRenderingContext2D, players: MapPlayer[], s: 
       const hit = (x: number, y: number, w: number, h: number) => lx < x + w && x < lx + tw && ly < y + h && y < ly + th;
       if (!on && (labels.some(([x, y, w]) => hit(x, y, w, th)) || at.some((o, j) => o && j !== i && hit(...box(o))))) continue;
       labels.push([lx, ly, tw]);
-      g.fillStyle = "rgb(0 0 0 / 0.72)";
+      g.fillStyle = light ? "rgb(255 255 255 / 0.92)" : "rgb(0 0 0 / 0.72)";
       g.fillRect(lx, ly, tw, th);
+      if (light) {
+        g.strokeStyle = "rgb(0 0 0 / 0.55)";
+        g.lineWidth = 1;
+        g.strokeRect(lx + 0.5, ly + 0.5, tw - 1, th - 1);
+      }
       let cx = lx + 4;
       parts.forEach(([t, c, bold], k) => {
         g.font = font(bold);
