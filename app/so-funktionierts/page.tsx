@@ -320,7 +320,7 @@ export default function HowItWorks() {
             Weltkarte
           </h2>
           <p>
-            Viele Streamer blenden unter der Minimap ihre Koordinaten ein. Die werden alle zehn Sekunden aus den VODs gelesen; jeder Punkt ist eine Position eines
+            Viele Streamer blenden unter der Minimap ihre Koordinaten ein. Die werden etwa einmal pro Minute aus den VODs gelesen; jeder Punkt ist eine Position eines
             Spielers zu einem Zeitpunkt.
           </p>
           <dl className="how__facts">
@@ -338,7 +338,8 @@ export default function HowItWorks() {
             </dd>
             <dt>Basen</dt>
             <dd>
-              Das 64 × 64 Blöcke große Feld der Oberwelt, in dem ein Spieler an den meisten Tagen war (mindestens drei Tage und eine Stunde), ohne Spawn und andere
+              Zuerst zählt der Marker auf EinfachGustafs Karte aus seiner Servertour (Video vom 12.11.), wenn klar ist, wem er gehört. Sonst das 64 × 64 Blöcke
+              große Feld der Oberwelt, in dem ein Spieler an den meisten Tagen war (mindestens drei Tage und eine Stunde), ohne Spawn und andere
               Orte, an denen viele Spieler sind. Gezählt wird nur Zeit, in der er live war.
             </dd>
             <dt>Landschaft</dt>

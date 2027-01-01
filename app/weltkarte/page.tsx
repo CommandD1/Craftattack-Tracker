@@ -84,7 +84,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
         <p className="lead">
           Wo auf CraftAttack gespielt wurde.{" "}
           <Explain label="Woher die Positionen kommen">
-            Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, alle zehn Sekunden. Zu sehen sind nur Spieler, die ihre Koordinaten
+            Gelesen aus der Koordinatenanzeige unter der Minimap in den Stream-Aufnahmen, etwa einmal pro Minute. Zu sehen sind nur Spieler, die ihre Koordinaten
             einblenden, und nur, während sie live waren.
           </Explain>
         </p>
