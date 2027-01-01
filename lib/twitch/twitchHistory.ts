@@ -43,8 +43,22 @@ interface VodRow {
   title: string;
 }
 
-/** Alle Archiv-VODs (und mit `withClips` die Clips) der Spieler seit Staffelbeginn holen und speichern */
-async function fetchHistory(withClips = true): Promise<{ vods: number; clips: number }> {
+/** So viele Kanäle in Folge ohne Antwort: Twitch ist gestört, nicht jeden einzeln in den Timeout laufen lassen */
+const MAX_FAILS_IN_ROW = 5;
+
+interface Fetched {
+  vods: number;
+  clips: number;
+  players: number;
+  /** Kanäle, die auch beim zweiten Versuch nicht geklappt haben (Logins) */
+  failed: string[];
+}
+
+/**
+ * Alle Archiv-VODs (und mit `withClips` die Clips) der Spieler seit Staffelbeginn holen und speichern. Ein Fehler kostet
+ * nur diesen Kanal; am Ende bekommt er einen zweiten Versuch. Wirft erst, wenn mehrere in Folge scheitern.
+ */
+async function fetchHistory(withClips = true): Promise<Fetched> {
   const db = await getDb();
   const players = (await db.query<{ id: string; twitch_login: string }>(`SELECT id, twitch_login FROM players WHERE twitch_login IS NOT NULL AND twitch_login <> ''`)).rows;
   const lastClip = new Map(
@@ -52,9 +66,9 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
   );
   let vods = 0;
   let clips = 0;
-  for (const p of players) {
-    const uid = await userId(p.twitch_login).catch(() => null);
-    if (!uid) continue;
+  const fetchPlayer = async (p: (typeof players)[number]) => {
+    const uid = await userId(p.twitch_login);
+    if (!uid) return;
     // VODs: neueste zuerst, bis vor PRE_FROM (ältere als Staffelbeginn nur in twitch_vods_pre)
     let cursor: string | null = null;
     for (let page = 0; page < 10; page++) {
@@ -85,10 +99,7 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
       if (!cursor || res.data.some((v) => Date.parse(v.created_at) < PRE_FROM)) break;
       await pause(150);
     }
-    if (!withClips) {
-      await pause(150);
-      continue;
-    }
+    if (!withClips) return;
     // Clips: ab dem letzten bekannten (zwei Tage zurück, Aufrufe ändern sich noch) bzw. ab Staffelbeginn
     const from = Math.max(SEASON_START_MS, (lastClip.get(p.id) ?? 0) - 2 * 86400_000);
     cursor = null;
@@ -113,10 +124,28 @@ async function fetchHistory(withClips = true): Promise<{ vods: number; clips: nu
       if (!cursor || res.data.length === 0) break;
       await pause(150);
     }
-    await pause(150);
-  }
-  return { vods, clips };
+  };
+  let inRow = 0;
+  const pass = async (list: typeof players) => {
+    const failed: typeof players = [];
+    for (const p of list) {
+      try {
+        await fetchPlayer(p);
+        inRow = 0;
+      } catch (err) {
+        failed.push(p);
+        if (++inRow >= MAX_FAILS_IN_ROW) throw new Error(`${inRow} Kanäle in Folge ohne Antwort, zuletzt ${p.twitch_login}: ${err instanceof Error ? err.message : err}`);
+      }
+      await pause(150);
+    }
+    return failed;
+  };
+  const failed = await pass(await pass(players));
+  return { vods, clips, players: players.length, failed: failed.map((p) => p.twitch_login) };
 }
+
+/** „118 Spielern“ bzw. „117 von 118 Spielern (ohne x)“ */
+const coverage = (f: Fetched) => (f.failed.length ? `${f.players - f.failed.length} von ${f.players} Spielern (ohne ${f.failed.join(", ")})` : `${f.players} Spielern`);
 
 interface ClipApi {
   id: string;
@@ -280,7 +309,7 @@ export async function syncTwitchHistory() {
   const streams = await streamEventsFromVods();
   const clips = await clipEvents();
   console.log(
-    `[twitch] Verlauf: ${fetched.vods} VODs, ${fetched.clips} Clips abgeglichen · ${streams.added} Stream-Ereignisse aus VODs, ${streams.corrected} Stream-Enden korrigiert · ${clips} neue Clip-Ereignisse (${Math.round((Date.now() - t0) / 1000)} s)`,
+    `[twitch] Verlauf: ${fetched.vods} VODs, ${fetched.clips} Clips von ${coverage(fetched)} abgeglichen · ${streams.added} Stream-Ereignisse aus VODs, ${streams.corrected} Stream-Enden korrigiert · ${clips} neue Clip-Ereignisse (${Math.round((Date.now() - t0) / 1000)} s)`,
   );
 }
 
@@ -296,12 +325,14 @@ export function startTwitchHistorySync() {
     running = true;
     try {
       if (Date.now() - lastFull >= SYNC_MS) {
-        lastFull = Date.now();
+        // Erst nach Erfolg merken: Sonst käme der nächste volle Abgleich erst in drei Stunden
+        const started = Date.now();
         await syncTwitchHistory();
+        lastFull = started;
       } else {
         const t0 = Date.now();
-        const { vods } = await fetchHistory(false);
-        console.log(`[twitch] VOD-Liste: ${vods} VODs abgeglichen (${Math.round((Date.now() - t0) / 1000)} s)`);
+        const fetched = await fetchHistory(false);
+        console.log(`[twitch] VOD-Liste: ${fetched.vods} VODs von ${coverage(fetched)} abgeglichen (${Math.round((Date.now() - t0) / 1000)} s)`);
       }
     } catch (err) {
       console.warn("[twitch] Verlauf-Abgleich fehlgeschlagen:", err instanceof Error ? err.message : err);
