@@ -644,21 +644,43 @@ function promote(entry) {
   botBytes -= entry.body.length;
 }
 
-/** Art einer Anfrage aus dem Schlüssel (Host, URL, VARY-Header): Seite, Navigation (RSC), Vorabladen, Segment */
+/** Antworten, die keine Seite sind: API, Kartendaten, Bilder und Dateien */
+const DATA_URL = /^\/(api\/|weltkarte\/(daten|ebene)\b)|\/(opengraph|twitter)-image|\/(apple-)?icon\b|\.[a-z0-9]{2,5}$/;
+/** Art einer Anfrage aus dem Schlüssel (Host, URL, VARY-Header): Seite, Daten/Bild, Navigation (RSC), Vorabladen, Segment */
 function kindOf(key) {
-  const [, , rsc, tree, prefetch, segment] = key.split("\n");
+  const [, url, rsc, tree, prefetch, segment] = key.split("\n");
   if (segment) return "segment";
   if (prefetch) return "vorab";
   if (rsc) return tree ? "rsc+baum" : "rsc";
-  return "html";
+  return DATA_URL.test(url.split("?")[0]) ? "daten" : "html";
 }
 /** Treffer/Neu-Rendern je Art seit der letzten Meldung */
 const hitsBy = new Map();
-function countHit(key, state) {
-  const k = kindOf(key);
-  const c = hitsBy.get(k) ?? { HIT: 0, STALE: 0, MISS: 0 };
+/** Nur ganze Seiten (html), je Gruppe: Besucher, Google, Crawler, eigene Prüfungen */
+const hitsWho = new Map();
+/** Seiten ohne Kopie für Besucher: Seitenart samt Namen der Parameter, ohne Werte → Anzahl */
+const missFor = new Map();
+const MISS_MAX = 300;
+const zero = () => ({ HIT: 0, STALE: 0, MISS: 0, 429: 0, 503: 0 });
+const whoIs = (req) => (OWN_UA.test(String(req.headers["user-agent"] ?? "")) ? "eigene" : isBrowser(req) ? "Besucher" : isGoogle(req) ? "Google" : "Crawler");
+const bump = (map, k, state) => {
+  const c = map.get(k) ?? zero();
   c[state]++;
-  hitsBy.set(k, c);
+  map.set(k, c);
+};
+/** state: HIT, STALE, MISS; eine abgewiesene Anfrage zählt als MISS und dazu als 429 bzw. 503 */
+function countHit(key, state, req) {
+  const kind = kindOf(key);
+  bump(hitsBy, kind, state);
+  if (kind !== "html") return;
+  const who = whoIs(req);
+  bump(hitsWho, who, state);
+  if (state !== "MISS" || who !== "Besucher") return;
+  const [path, query = ""] = key.split("\n")[1].split("?");
+  const [, first = "", ...rest] = path.split("/");
+  const names = [...new Set(query.split("&").map((kv) => kv.split("=")[0]).filter((n) => /^[a-z_]{1,20}$/i.test(n)))].sort();
+  const k = `/${first}${rest.length ? "/*" : ""}${names.length ? `?${names.join("&")}` : ""}`.slice(0, 80);
+  if (missFor.has(k) || missFor.size < MISS_MAX) missFor.set(k, (missFor.get(k) ?? 0) + 1);
 }
 /**
  * Schlüssel einer Anfrage: Adresse plus die Kopfzeilen aus VARY. Beim Vorabladen (Prefetch, Seitenteile) schickt der
@@ -695,7 +717,16 @@ function reportKinds() {
     return `${kind} ${b.n} (${(b.bytes / 1048576).toFixed(1)} MB, ${b.urls.size} Pfade) Treffer ${h.HIT + h.STALE}/Neu ${h.MISS}`;
   });
   log(`Cache nach Art: ${parts.join(" · ")}`);
+  const who = [...hitsWho].map(([w, h]) => {
+    const all = h.HIT + h.STALE + h.MISS;
+    return `${w} ${h.HIT + h.STALE} von ${all} (${Math.round(((h.HIT + h.STALE) / all) * 100)} %)${h[429] ? `, 429: ${h[429]}` : ""}${h[503] ? `, 503: ${h[503]}` : ""}`;
+  });
+  if (who.length) log(`Seiten aus dem Cache: ${who.join(" · ")}`);
+  const top = [...missFor].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  if (top.length) log(`Besucher ohne Kopie: ${top.map(([k, n]) => `${k} ${n}`).join(" · ")}`);
   hitsBy.clear();
+  hitsWho.clear();
+  missFor.clear();
 }
 setTimeout(reportKinds, 20 * 60_000).unref();
 setInterval(() => {
@@ -954,19 +985,21 @@ const server = http.createServer(async (req, res) => {
     cache.set(key, hit);
     if (isBrowser(req)) promote(hit);
     if (age >= FRESH_MS) render(key, req, true).catch(() => {});
-    countHit(key, age < FRESH_MS ? "HIT" : "STALE");
+    countHit(key, age < FRESH_MS ? "HIT" : "STALE", req);
     return send(req, res, hit, age < FRESH_MS ? "HIT" : "STALE");
   }
-  countHit(key, "MISS");
+  countHit(key, "MISS", req);
   try {
     if (req.method === "GET" && isBrowser(req) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) await sendLive(req, res, key);
     else send(req, res, await render(key, req), "MISS");
   } catch (err) {
     // Crawler: 429 mit langer Pause, damit sie langsamer werden statt sofort neu zu fragen
     if (err?.lane) {
+      if (kindOf(key) === "html") bump(hitsWho, whoIs(req), 429);
       res.writeHead(429, { "content-type": "text/plain; charset=utf-8", "retry-after": "60" });
       return res.end("Zu viele Abrufe, bitte langsamer.");
     }
+    if (kindOf(key) === "html") bump(hitsWho, whoIs(req), 503);
     res.writeHead(503, { "content-type": "text/plain; charset=utf-8", "retry-after": "5" });
     res.end(err?.busy ? "Gerade sehr viele Besucher, bitte in ein paar Sekunden neu laden." : "Website startet gerade, bitte gleich neu laden.");
   }
