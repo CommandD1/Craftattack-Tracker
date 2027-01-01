@@ -7,6 +7,7 @@ import { CA_FILTER_PAGES, HUBS, hubOf } from "@/lib/ui/hubs";
 import { LinkPending } from "@/components/LinkPending";
 import { HubMenu } from "@/components/layout/HubMenu";
 import { PageIcon } from "@/components/PageIcon";
+import { MoreMenu } from "@/components/layout/MoreMenu";
 
 function List({ path }: { path: string | null }) {
   const current = hubOf(path);
@@ -86,19 +87,7 @@ export function HubTabs() {
         ))}
         {extra.length > 0 && (
           <li className="subnav__more">
-            <details key={path}>
-              <summary>Mehr</summary>
-              <ul>
-                {extra.map((t) => (
-                  <li key={t.href}>
-                    <Link href={t.href + keep(t.href)}>
-                      <PageIcon href={t.href} size={14} />
-                      <LinkPending>{t.label}</LinkPending>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <MoreMenu key={path} items={extra.map((t) => ({ href: t.href + keep(t.href), label: t.label }))} />
           </li>
         )}
       </ul>
