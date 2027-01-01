@@ -307,8 +307,15 @@ export function WorldMap({
     setSel(-1);
     setClipSel(-1);
     setTourSel(-1);
+    setBwSel(-1);
     setHover(-1);
     setMark(null);
+  };
+  // Etwas anderes wird ausgewählt: auch die Auswertung der Stelle und das Baustellen-Feld schließen
+  const resetAll = () => {
+    reset();
+    setArea(null);
+    setCellPick(null);
   };
   const toggleLayer = (k: LayerKey) => {
     const next = new Set(layers);
@@ -316,6 +323,10 @@ export function WorldMap({
     else next.add(k);
     setLayers(next);
     setLayerFail(null);
+    // Kästchen einer ausgeblendeten Ebene nicht beim Einblenden wieder öffnen
+    setBwSel(-1);
+    setClipSel(-1);
+    setTourSel(-1);
     setCellPick(null);
     setCellHover(null);
     setTerrHover(null);
@@ -334,9 +345,7 @@ export function WorldMap({
   };
   const setDim = (k: number) => {
     setDimState(k);
-    reset();
-    setArea(null);
-    setCellPick(null);
+    resetAll();
     setParam("dim", k ? String(k) : null);
   };
 
@@ -594,13 +603,13 @@ export function WorldMap({
 
   const goTo = (x: number, z: number, m: MarkSel) => {
     view.current = { x, z, k: Math.max(view.current.k, 1) };
-    setSel(-1);
+    resetAll();
     setMark(m);
     repaint();
   };
   const goArea = (x: number, z: number) => {
     view.current = { x, z, k: Math.max(view.current.k, 0.6) };
-    reset();
+    resetAll();
     setArea({ x, z, r: 64 });
     repaint();
     box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -628,11 +637,7 @@ export function WorldMap({
   // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
   const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null, ht = onTour && tourHover >= 0 && tourHover < TOUR.length ? TOUR[tourHover] : null, hs = onTour && tourHover >= TOUR.length ? TOUR_STOPS[tourHover - TOUR.length] : null;
   const hb = onBw && bwHover >= 0 ? BUILDINGS[bwHover] : null;
-  const readout: ReactNode = hb && !hc && !ht && !hs ? (
-    <>
-      <Landmark size={13} aria-hidden /> {hb.name}
-    </>
-  ) : hs ? (
+  const under: ReactNode = hs ? (
     <>
       <Signpost size={13} aria-hidden /> {face(hs[0])} {people[hs[0]]?.name ?? hs[0]} · {clock(hs[3])}
     </>
@@ -675,6 +680,14 @@ export function WorldMap({
     `x ${Math.round(cursor.x)}, z ${Math.round(cursor.z)}`
   ) : (
     "Norden ist oben"
+  );
+  // Im Umriss eines Bauwerks dessen Namen davor: Spieler, Zeit und Koordinaten bleiben lesbar
+  const readout: ReactNode = hb && !hc && !ht && !hs ? (
+    <>
+      <Landmark size={13} aria-hidden /> {hb.name} · {under}
+    </>
+  ) : (
+    under
   );
   const siteLists: [string, Site[]][] = onBuild
     ? ([
@@ -861,7 +874,7 @@ export function WorldMap({
       {showDeaths && picked.size > 0 && picked.size <= 3 && (
         <DeathList list={deaths.map((d, i) => ({ d, i })).filter(({ d }) => deathShown(d, scene))} players={players} people={people} sel={mark?.kind === "tod" ? mark.i : -1} onPick={(i) => goTo(deaths[i].x, deaths[i].z, { kind: "tod", i })} />
       )}
-      {onClips && <ClipList list={clipsShown.slice(-8).reverse().map((i) => clipData.clips[i])} people={people} onPick={(c) => { view.current = { x: c[3], z: c[4], k: Math.max(view.current.k, 1) }; reset(); setClipSel(clipData.clips.indexOf(c)); repaint(); }} />}
+      {onClips && <ClipList list={clipsShown.slice(-8).reverse().map((i) => clipData.clips[i])} people={people} onPick={(c) => { view.current = { x: c[3], z: c[4], k: Math.max(view.current.k, 1) }; resetAll(); setClipSel(clipData.clips.indexOf(c)); repaint(); }} />}
       {heatOn && <HotspotList list={spots} people={people} onPick={goArea} />}
       {siteLists.length > 0 && <SiteLists lists={siteLists} people={people} onPick={goToSite} />}
     </div>
