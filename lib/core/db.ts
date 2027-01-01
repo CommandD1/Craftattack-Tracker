@@ -453,6 +453,19 @@ async function migrate(db: Db) {
   );
   // Letzter Stand der Zusatzwerte je Spieler (lib/tracker/extraEvents.ts), nur ~10 % der Zeilen
   await db.query(`CREATE INDEX IF NOT EXISTS player_history_extra_idx ON player_history (player, at) WHERE extra_stats IS NOT NULL`);
+  // Fortschritt von scripts/vod-chat.mjs (legt sie sonst selbst genauso an); gelesen in lib/twitch/earnings.ts
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS vod_chat_progress (
+      vod_id     text PRIMARY KEY,
+      player     text NOT NULL,
+      position_s integer NOT NULL DEFAULT 0,
+      done       boolean NOT NULL DEFAULT false,
+      requests   integer NOT NULL DEFAULT 0,
+      comments   integer NOT NULL DEFAULT 0,
+      found      jsonb NOT NULL DEFAULT '{}'::jsonb,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      read_s     integer NOT NULL DEFAULT 0
+    )`);
   // Top-Listen je Spieler (meistabgebaute Blöcke usw.): jede Minute, aber nur Änderungen; stündlich ein
   // vollständiger Stand als Anker. Kompakt als {"liste": {"item": anzahl}} ohne Anzeigenamen
   await db.query(`
