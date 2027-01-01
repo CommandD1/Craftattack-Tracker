@@ -41,7 +41,8 @@ const SHOW: { key: Show; label: string; hint: string }[] = [
   { key: "live", label: "Live", hint: "Nur Spieler, die gerade streamen" },
 ];
 
-const CA_ITEMS = CA_MODES.map((key) => ({ key, label: CA_LABEL[key], hint: CA_HINT[key] }));
+// Kurz, damit alle drei in eine Zeile passen; die Erklärung steht im Tooltip
+const CA_ITEMS = CA_MODES.map((key) => ({ key, label: key === "beide" ? "Beide" : CA_LABEL[key], hint: CA_HINT[key] }));
 const DIRECTIONS: { key: Direction; label: string; hint: string }[] = [
   { key: "von", label: "Von ihm", hint: "Wen er raidet, bei wem er schreibt, und weiter über deren Verbindungen" },
   { key: "zu", label: "Zu ihm", hint: "Wer ihn raidet oder bei ihm schreibt, und wer wiederum zu denen" },
