@@ -4,7 +4,7 @@ import { LoadBar } from "@/components/LoadBar";
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, X, ZoomIn } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Landmark, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, X, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -23,7 +23,8 @@ import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer, Site } from "@/lib/world/buildLayer";
 import type { ClipLayer, ClipPin } from "@/lib/world/worldClips";
-import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, buildRaster, claimImage, clipAt, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, topValue, tourAt } from "./layers";
+import { BUILDINGS, buildingCenter, type Building } from "@/lib/world/buildings";
+import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, buildRaster, buildingAt, buildingLabelAt, claimImage, clipAt, drawBuildings, type LabelBox, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, topValue, tourAt } from "./layers";
 import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 
@@ -157,6 +158,11 @@ export function WorldMap({
   const clipPop = useRef<HTMLDivElement>(null);
   const [tourHover, setTourHover] = useState(-1);
   const [tourSel, setTourSel] = useState(-1);
+  // Bauwerke: Maus über Umriss/Schild, gewähltes Schild (Kästchen wie bei Clips)
+  const [bwHover, setBwHover] = useState(-1);
+  const [bwSel, setBwSel] = useState(-1);
+  const bwBoxes = useRef<LabelBox[]>([]);
+  const bwPop = useRef<HTMLDivElement>(null);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
   const [showClaims, setShowClaims] = useState(false);
   // abgewählte Kategorien der Baustellen (leer = alle)
@@ -183,6 +189,7 @@ export function WorldMap({
   const onBuild = layers.has("baustellen") && !!build;
   const onClips = layers.has("clips") && !!clipData;
   const onTour = layers.has("tour") && dim === 0;
+  const onBw = layers.has("bauwerke") && dim === 0;
   const onTrails = layers.has("pfade") && !!trailData && dim < 2;
   const idIdx = useMemo(() => new Map(players.map((p, i) => [p.id, i])), [players]);
   const clipColor = useCallback((id: string) => playerColor(idIdx.get(id) ?? 0), [idIdx]);
@@ -370,6 +377,18 @@ export function WorldMap({
       pop.style.top = `${pz}px`;
       pop.dataset.below = pz < 170 ? "1" : "";
     }
+    if (onBw) {
+      bwBoxes.current = drawBuildings(g, v, w, h, bwSel >= 0 ? bwSel : bwHover);
+      const pop = bwPop.current;
+      if (pop && bwSel >= 0) {
+        const [bx, bz] = buildingCenter(BUILDINGS[bwSel]);
+        const px = (bx - v.x) * v.k + w / 2, pz = (bz - v.z) * v.k + h / 2;
+        pop.hidden = px < 0 || pz < 0 || px > w || pz > h;
+        pop.style.left = `${Math.min(Math.max(px, 150), w - 150)}px`;
+        pop.style.top = `${pz}px`;
+        pop.dataset.below = pz < 190 ? "1" : "";
+      }
+    } else bwBoxes.current = [];
     if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
@@ -387,9 +406,9 @@ export function WorldMap({
   }, []);
   // Clip-Kästchen erscheint erst nach dem Zeichnen: einmal nachzeichnen, damit es an seinem Clip sitzt
   useEffect(() => {
-    if (clipSel >= 0) repaint();
-  }, [clipSel, repaint]);
-  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, raster, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim]);
+    if (clipSel >= 0 || bwSel >= 0) repaint();
+  }, [clipSel, bwSel, repaint]);
+  useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, raster, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim, onBw, bwSel, bwHover]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
   const start = useEffectEvent(() => {
@@ -506,6 +525,7 @@ export function WorldMap({
       setTerrHover(onTerr ? territoryAt(terr, owner, b.x, b.z, showClaims, pickedIds) : null);
       setClipHover(onClips ? clipAt(clipData.clips, clipsShown, view.current, e.currentTarget.clientWidth, e.currentTarget.clientHeight, p.x, p.y) : -1);
       setTourHover(onTour ? tourAt(view.current, e.currentTarget.clientWidth, e.currentTarget.clientHeight, p.x, p.y) : -1);
+      setBwHover(onBw ? buildingAt(bwBoxes.current, p.x, p.y, b.x, b.z) : -1);
       return;
     }
     if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
@@ -526,6 +546,17 @@ export function WorldMap({
     const c = e.currentTarget, p = at(e);
     const m = nearestMark(showDeaths ? deaths : null, showBases ? bases : null, scene, view.current, c.clientWidth, c.clientHeight, p.x, p.y);
     setMark(m);
+    // Schild eines Bauwerks anklicken (vor allem anderen; die Fläche selbst bleibt für die Auswertung frei)
+    const bi = !m && onBw ? buildingLabelAt(bwBoxes.current, p.x, p.y) : -1;
+    setBwSel(bi);
+    if (bi >= 0) {
+      setSel(-1);
+      setClipSel(-1);
+      setTourSel(-1);
+      setArea(null);
+      setCellPick(null);
+      return;
+    }
     // Marker der Servertour anklicken (vor Clips)
     const ti = !m && onTour ? tourAt(view.current, c.clientWidth, c.clientHeight, p.x, p.y) : -1;
     setTourSel(ti);
@@ -595,7 +626,12 @@ export function WorldMap({
   const face = (id: string, size = 18) => <Head id={id} uuid={people[id]?.uuid} name={people[id]?.name ?? id} size={size} src={32} />;
   // Anzeige oben links: Punkt, Baustellen-Feld, Gebiet oder Koordinate unter der Maus
   const hc = onClips && clipHover >= 0 ? clipData.clips[clipHover] : null, ht = onTour && tourHover >= 0 && tourHover < TOUR.length ? TOUR[tourHover] : null, hs = onTour && tourHover >= TOUR.length ? TOUR_STOPS[tourHover - TOUR.length] : null;
-  const readout: ReactNode = hs ? (
+  const hb = onBw && bwHover >= 0 ? BUILDINGS[bwHover] : null;
+  const readout: ReactNode = hb && !hc && !ht && !hs ? (
+    <>
+      <Landmark size={13} aria-hidden /> {hb.name}
+    </>
+  ) : hs ? (
     <>
       <Signpost size={13} aria-hidden /> {face(hs[0])} {people[hs[0]]?.name ?? hs[0]} · {clock(hs[3])}
     </>
@@ -671,6 +707,7 @@ export function WorldMap({
           {VIEWS.map((v) => toggle(views.has(v.key), () => toggleView(v.key), v.Icon, v.label, v.hint))}
         </div>
         <div className="gb__seg" role="group" aria-label="Ebenen">
+          {toggle(layers.has("bauwerke"), () => toggleLayer("bauwerke"), Landmark, "Bauwerke", "Bekannte Bauwerke mit Namen; Schild anklicken für mehr. Umrisse ungefähr (aus Karte bzw. Laufwegen)", dim === 0)}
           {toggle(layers.has("pfade"), () => toggleLayer("pfade"), Footprints, "Trampelpfade", "Wege, die viele verschiedene Spieler gehen: dicker und heller = mehr Spieler", dim < 2)}
           {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
           {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: Marker auf Gustafs Karte (Servertour), sonst der Ort an den meisten Tagen", bases.length > 0 && dim === 0)}
@@ -747,6 +784,11 @@ export function WorldMap({
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
+        {onBw && bwSel >= 0 && (
+          <div className="wm-pop" ref={bwPop} role="dialog" aria-label={BUILDINGS[bwSel].name} onPointerDown={(e) => e.stopPropagation()}>
+            <BuildingPop b={BUILDINGS[bwSel]} people={people} onClose={() => { setBwSel(-1); repaint(); }} />
+          </div>
+        )}
         {onClips && clipSel >= 0 && (
           <div className="wm-pop" ref={clipPop} role="dialog" aria-label="Clip" onPointerDown={(e) => e.stopPropagation()}>
             <ClipPop c={clipData.clips[clipSel]} people={people} onClose={() => { setClipSel(-1); repaint(); }} />
@@ -858,6 +900,31 @@ function TourStopInfo({ s, people }: { s: TourStop; people: People }) {
       <span title={s[4] === "bau" ? "Ort: Bauplatz vom 10.10." : "Ort: häufigster Aufenthalt"}><MapPin size={14} aria-hidden /> {s[1]}, {s[2]}{s[4] === "bau" && " ?"}</span>
       <MomentLink href={momentHref(TOUR_VIDEO, s[3])}>{clock(s[3])}</MomentLink>
     </span>
+  );
+}
+
+/** Kästchen am Bauwerk: Name, Erbauer, Hinweis, Ort (Link zum Teilen) */
+function BuildingPop({ b, people, onClose }: { b: Building; people: People; onClose: () => void }) {
+  const [x, z] = buildingCenter(b);
+  return (
+    <>
+      <button type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
+      <b className="wm-pop__title wm-pop__who"><Landmark size={15} aria-hidden /> {b.name}</b>
+      {(b.by.length > 0 || b.group) && (
+        <span className="wm-pop__meta wm-pop__by">
+          {b.group && <span>{b.group}</span>}
+          {b.by.map(([id, name]) => (
+            <Link key={id} href={`/spieler/${encodeURIComponent(id)}`} prefetch={false}>
+              <Head id={id} uuid={people[id]?.uuid} name={name} size={20} src={32} decorative /> {name}
+            </Link>
+          ))}
+        </span>
+      )}
+      {b.note && <span className="wm-pop__note">{b.note}</span>}
+      <span className="wm-pop__meta">
+        <Link href={`/weltkarte?ebene=bauwerke&x=${x}&z=${z}`} prefetch={false} title="Link zu dieser Stelle"><MapPin size={13} aria-hidden /> {x}, {z}</Link>
+      </span>
+    </>
   );
 }
 
