@@ -647,3 +647,7 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .subnav a .picon, .subnav__more a .picon { margin-right: 6px; }
 .subnav a[aria-current="page"] .picon { opacity: 1; }
 .picon--head { vertical-align: -0.08em; width: 0.8em; height: 0.8em; margin-right: 0.35em; opacity: 0.6; stroke-width: 2.5; }
+/* Handy: der Stand-Stempel nimmt den Reitern den Platz („Mehr“ wurde abgeschnitten) – dort weglassen */
+@media (width <= 760px) {
+  .subbar__in > .data-age { display: none; }
+}
