@@ -5,6 +5,7 @@
 #   scripts/deploy.sh --no-pull  nur bauen und umschalten
 #   FRONT_RESTART=1 …            Cache-Server sicher neu starten (z. B. nach manuellem git pull)
 #   NPM_CI=1 …                   Pakete neu installieren (geschieht von selbst, wenn sich package-lock.json ändert)
+#   TRACKER_RESTART=1 …          Tracker auf jeden Fall neu starten (sonst nur, wenn sich sein Code geändert hat)
 #   LOCAL_BUILD=1 …              selbst bauen statt den Build von GitHub Actions zu holen
 #
 # Gebaut wird normalerweise von GitHub Actions (.github/workflows/build.yml): beide Varianten (.next-a/.next-b, der
@@ -14,7 +15,7 @@
 # starten und danach ~/.local/state/actracker/autodeploy.failed löschen, oder mit LOCAL_BUILD=1 selbst bauen.
 #
 # Gebaut wird in den gerade NICHT benutzten Ordner (.next-a / .next-b), während die alte Version weiterläuft.
-# Danach steht der neue Ordner in .next-active, `.next` zeigt darauf (für den Tracker), und scripts/cached-server.mjs
+# Danach steht der neue Ordner in .next-active, und scripts/cached-server.mjs
 # bekommt SIGUSR2: Es startet die neue Version daneben, wärmt sie vor und schaltet erst dann um.
 # Schlägt der Build fehl, bleibt alles, wie es war.
 set -euo pipefail
@@ -22,6 +23,34 @@ set -euo pipefail
 # Alles steht in main(): Bash liest das ganze Skript, bevor es läuft. Sonst würde `git pull`, der dieses Skript
 # selbst ändert, mitten im Lauf andere Zeilen ausführen lassen.
 main() {
+
+# Tracker nur neu starten, wenn sich sein Code geändert hat: Jeder Neustart kostet rund 3 Minuten Live-Chat. Er läuft
+# aus einer eigenen Kopie (.next-tracker, `.next` zeigt darauf; feste Verweise, braucht keinen Platz), denn .next-a/b
+# werden überschrieben, während er weiterläuft. COMMIT darin nennt den Stand, mit dem er gestartet ist.
+restart_tracker() {
+  local base why rc=0
+  base="$(cat .next-tracker/COMMIT 2>/dev/null || true)"
+  if [[ -z "$base" || -n "${TRACKER_RESTART:-}" ]]; then
+    why="kein früherer Stand oder TRACKER_RESTART"
+    rc=1
+  else
+    why="$("$NODE" scripts/tracker-changed.mjs "$base" 2>&1)" || rc=$?
+    if [[ "$rc" == 0 ]]; then echo "[deploy] Tracker läuft weiter: $why"; return 0; fi
+    if [[ "$rc" != 10 ]]; then why="nicht feststellbar ($(grep -m1 -E '^[A-Za-z]*Error:' <<< "$why" || true))"; fi
+  fi
+  rm -rf -- ./.next-tracker-neu
+  cp -al "$target" .next-tracker-neu
+  echo "$sha" > .next-tracker-neu/COMMIT
+  rm -rf -- ./.next-tracker
+  mv -T .next-tracker-neu .next-tracker
+  # Einmalig: alter echter Ordner wird beiseitegelegt
+  if [[ -d .next && ! -L .next ]]; then mv .next .next-legacy; fi
+  ln -sfn .next-tracker .next.tmp && mv -T .next.tmp .next
+  if systemctl --user is-enabled actracker-tracker >/dev/null 2>&1; then
+    systemctl --user restart actracker-tracker
+    echo "[deploy] Tracker neu gestartet: $why"
+  fi
+}
 
 LIVE="${ACTRACKER_LIVE:-$HOME/actracker-live}"
 ENV_FILE="${ACTRACKER_ENV:-$HOME/.config/actracker/web.env}"
@@ -148,10 +177,6 @@ if [[ -z "$switched" ]]; then
 fi
 echo "[deploy] umgeschaltet"
 
-# `.next` für den Tracker: Verweis auf die aktive Version (einmalig: alter echter Ordner wird beiseitegelegt)
-if [[ -d .next && ! -L .next ]]; then mv .next .next-legacy; fi
-ln -sfn "$target" .next.tmp && mv -T .next.tmp .next
-
 # Nach einem echten Neustart ist der Seiten-Cache leer: die Hauptseiten einmal laden, bevor Besucher kommen
 if [[ -n "$front_changed" ]]; then
   for path in / /spieler /bestenlisten /live /ereignisse /graph /verbindungen "/verbindungen?gruppen=1" "/verbindungen?ansicht=distanz" /zuschauer /statistik; do
@@ -160,10 +185,7 @@ if [[ -n "$front_changed" ]]; then
   echo "[deploy] Hauptseiten vorgeladen"
 fi
 # Tracker erst danach neu starten: sein Start lädt alle Daten und bremst sonst das Vorrendern
-if systemctl --user is-enabled actracker-tracker >/dev/null 2>&1; then
-  systemctl --user restart actracker-tracker
-  echo "[deploy] Tracker neu gestartet"
-fi
+restart_tracker
 
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$URL/")"
 echo "[deploy] $URL → $code"
