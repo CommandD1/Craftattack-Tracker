@@ -7,7 +7,7 @@ import { fuzzyFilter } from "@/lib/ui/fuzzy";
 import { playerHref } from "@/lib/ui/playerHref";
 import { headUrl } from "@/lib/ui/format";
 import { HUBS } from "@/lib/ui/hubs";
-import { HUB_ICONS } from "@/components/layout/HubMenu";
+import { PAGE_ICONS } from "@/components/PageIcon";
 
 type P = { id: string; name: string; uuid: string | null; alias: string | null; online: boolean };
 type Pre = { id: string; text: string; color: string; now: number };
@@ -184,7 +184,7 @@ export function HeadSearch() {
 
 /** Symbol für Treffer ohne Kopf: Seiten-Symbol, Präfix-Farbe oder Kalender (Tag) */
 function SearchIcon({ hit }: { hit: Hit }) {
-  const I = hit.icon ? HUB_ICONS[hit.icon] : hit.sub === "Tag" ? HUB_ICONS.History : undefined;
+  const I = hit.icon ? PAGE_ICONS[hit.icon] : hit.sub === "Tag" ? PAGE_ICONS.History : undefined;
   if (I) return <I className="hsearch__ic" width={18} height={18} aria-hidden="true" />;
   return <span className="hsearch__dot" style={hit.color ? { background: hit.color } : undefined} aria-hidden="true" />;
 }

@@ -642,3 +642,8 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .gapmark:hover::after, .gapmark:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 8px; background: var(--ink); color: var(--paper); font: 600 0.75rem/1.3 var(--font-body); white-space: nowrap; box-shadow: var(--outline); pointer-events: none; z-index: 5; text-transform: none; letter-spacing: 0; }
 .hsearch__ic { flex: none; width: 24px; height: 18px; opacity: 0.7; }
 .hsearch__dot { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+/* Seitensymbole (components/PageIcon.tsx): Reiter, „Mehr“, Seitenkopf */
+.picon { flex: none; vertical-align: -2px; opacity: 0.75; }
+.subnav a .picon, .subnav__more a .picon { margin-right: 6px; }
+.subnav a[aria-current="page"] .picon { opacity: 1; }
+.picon--head { vertical-align: -0.08em; width: 0.8em; height: 0.8em; margin-right: 0.35em; opacity: 0.6; stroke-width: 2.5; }
