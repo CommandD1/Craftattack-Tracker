@@ -20,6 +20,8 @@
 /.next-b/
 /.next-active
 /.next-running
+/.next-tracker/
+/.next-tracker-neu/
 /.next-legacy/
 /.next-static-archive/
 /.next.tmp
