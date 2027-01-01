@@ -14,6 +14,11 @@ export interface Beat {
   day: PlayerDay;
   from: number;
   to: number;
+  /**
+   * Wurde der Twitch-Chat dieses Streams gelesen? Wenn nicht, sind Abos und Bits unbekannt und nicht 0 (v. a. 10. bis
+   * 13.10., bevor der Live-Chat mitlief, bei Kanälen ohne VOD)
+   */
+  chatRead: boolean;
   /** Abos je Minute */
   subs: { at: number; n: number }[];
   cheers: { at: number; bits: number; by: string }[];
@@ -54,7 +59,7 @@ export async function loadBeat(id: string, wanted?: string): Promise<Beat | null
   const db = await getDb();
   const a = new Date(from);
   const b = new Date(to);
-  const [subs, cheers, clips, ev, before, chatDay] = await Promise.all([
+  const [subs, cheers, clips, ev, before, chatDay, read] = await Promise.all([
     // Abos wie auf /twitch (Einzelmeldungen, Community-Geschenk einmal); für Zeiten, bevor twitch_subs den Kanal
     // erfasste, die Minuten-Summen aus den Ereignissen (Live-Chat bzw. VOD-Nachtrag)
     db.query<{ at: Date; n: number }>(
@@ -83,6 +88,13 @@ export async function loadBeat(id: string, wanted?: string): Promise<Beat | null
       [id, a],
     ),
     loadChatDay(wanted ?? day.day).catch(() => null),
+    // Live gelesen (irc_joined, seit 7.11.) oder VOD erledigt (scripts/vod-chat.mjs: nachgelesen bzw. vom Live-Chat gedeckt)
+    db.query<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM irc_joined WHERE player = $1 AND bin BETWEEN $4 AND $5)
+           OR EXISTS (SELECT 1 FROM twitch_vods v JOIN vod_chat_progress p ON p.vod_id = v.id
+                       WHERE v.player = $1 AND v.created_at < $3 AND v.created_at + make_interval(secs => v.duration_s) > $2) AS ok`,
+      [id, a, b, Math.floor(from / 300_000), Math.floor(to / 300_000)],
+    ),
   ]);
   const at = (e: { at: Date; meta: Record<string, string> | null }) => (e.meta?.feedAt ? ms(e.meta.feedAt) : ms(e.at));
   const inWin = (t: number) => t >= from && t < to;
@@ -101,6 +113,7 @@ export async function loadBeat(id: string, wanted?: string): Promise<Beat | null
     day,
     from,
     to,
+    chatRead: subs.rows.length > 0 || cheers.rows.length > 0 || read.rows[0].ok,
     subs: subs.rows.map((s) => ({ at: ms(s.at), n: s.n ?? 0 })),
     cheers: cheers.rows.map((c) => ({ at: ms(c.at), bits: c.bits, by: c.by ?? "" })),
     clips: clipRows,
