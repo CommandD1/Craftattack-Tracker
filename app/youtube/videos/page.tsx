@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Section } from "@/components/Section";
+import { Defer } from "@/components/Defer";
 import { getYoutubeWeek } from "@/lib/youtube/youtubeAnalyses";
 import { FORMATS } from "@/lib/youtube/youtubeFormat";
 import type { YtFormat } from "@/lib/youtube/youtubePage";
@@ -27,7 +28,10 @@ async function Videos({ searchParams }: PageProps<"/youtube/videos">) {
       <TopVideos v={v} art={art} page={Number(sp.seite) || 1} />
       <Section id="yt-laenge" title="Länge und Aufrufe" tone="paper">
         <p className="yt-lead">Jeder Punkt ein Upload.{v.player ? ` Die von ${v.name(v.player)} sind hervorgehoben.` : ""}</p>
-        <Scatter videos={v.all} mark={v.player} name={v.name} />
+        {/* Tausende Punkte: erst aufbauen, wenn die Grafik in die Nähe kommt */}
+        <Defer height={560}>
+          <Scatter videos={v.all} mark={v.player} name={v.name} />
+        </Defer>
       </Section>
     </>
   );

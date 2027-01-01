@@ -428,7 +428,8 @@ export function AufrufeJeTag({ v }: { v: YoutubeView }) {
 
 /** Meistgesehene Uploads */
 /** So viele Uploads je Seite im Reiter „Videos“ */
-export const PAGE_SIZE = 100;
+// 25 statt 100: eine Seite der vollen Liste war fast 6.000 px lang; Blättern gibt es oben und unten
+export const PAGE_SIZE = 25;
 
 export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat | "alle"; page?: number }) {
   const { player, top: all, who, base } = v;
