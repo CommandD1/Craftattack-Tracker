@@ -39,9 +39,13 @@ export function GroupMap({ c }: { c: CommunityCtx }) {
 /** Eine Karte je Gruppe */
 export function GroupCards({ c }: { c: CommunityCtx }) {
   const { analysis, weights, counts, byId, name } = c;
+  // Erst vier Gruppen, der Rest auf Klick (15 Karten waren ein langer Block unter dem Graphen)
+  const [all, setAll] = useState(false);
+  const shown = all ? analysis.groups : analysis.groups.slice(0, 4);
   return (
+    <>
     <ul className="grp__cards">
-        {analysis.groups.map((g) => {
+        {shown.map((g) => {
           const byRole = (r: Role) => g.members.filter((m) => m.role === r);
           return (
             <li key={g.index} className="box grp__card" data-tone="white" style={{ "--grp": `var(${g.color})` } as React.CSSProperties}>
@@ -74,6 +78,12 @@ export function GroupCards({ c }: { c: CommunityCtx }) {
           );
         })}
     </ul>
+    {analysis.groups.length > 4 && !all && (
+      <button type="button" className="btn btn--small grp__all" data-tone="white" onClick={() => setAll(true)}>
+        Alle {analysis.groups.length} Gruppen zeigen
+      </button>
+    )}
+    </>
   );
 }
 

@@ -651,3 +651,6 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 @media (width <= 760px) {
   .subbar__in > .data-age { display: none; }
 }
+/* Sofort-Tooltips (components/layout/InstantTips.tsx) */
+.itip { position: fixed; z-index: 2000; transform: translate(-50%, -100%); max-width: min(340px, calc(100vw - 24px)); padding: 5px 9px; background: var(--ink); color: var(--paper); font: 600 0.8125rem/1.35 var(--font-body); box-shadow: var(--outline); pointer-events: none; white-space: normal; text-align: left; }
+.itip[data-below] { transform: translate(-50%, 0); }

@@ -882,3 +882,22 @@ button.conn__person {
   gap: 4px;
   cursor: help;
 }
+
+/* Aufgeräumt (1.1.2027): Ansichten mit Symbol in einer Reihe, Kennzahlen als schmale Reihe, Fortgeschrittenes eingeklappt */
+.comm__views { display: grid; grid-template-columns: repeat(4, 1fr); }
+.comm__views button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding-inline: 6px; }
+.comm__views button svg, .cs__toggle svg, .cs__adv summary svg { display: inline-block; flex: none; }
+.cs__toggle { display: inline-flex; align-items: center; gap: 6px; }
+.cfigs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cfigs > li > a, .cfigs > li > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--white); color: var(--ink); box-shadow: var(--outline), inset 4px 0 0 var(--bg, var(--ink)); padding-left: 13px; text-decoration: none; font-size: 0.8125rem; white-space: nowrap; }
+.cfigs > li > a:hover { background: color-mix(in srgb, var(--bg, var(--gold)) 22%, var(--white)); }
+.cfigs b { font-size: 0.9375rem; }
+.cfigs span span, .cfigs a span { opacity: 0.75; }
+.cfigs__ic { display: inline-block; opacity: 0.7; }
+.cs__adv { margin-top: 12px; border-top: 2px solid color-mix(in srgb, var(--ink) 15%, transparent); padding-top: 10px; }
+.cs__adv > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; list-style: none; padding: 4px 0; }
+.cs__adv > summary::-webkit-details-marker { display: none; }
+.cs__adv > summary::after { content: "▸"; margin-left: auto; opacity: 0.6; }
+.cs__adv[open] > summary::after { content: "▾"; }
+.cs__changed { font-size: 0.6875rem; font-weight: 700; padding: 1px 6px; background: var(--gold); color: var(--on-tone); }
+.grp__all { margin-top: 12px; }
