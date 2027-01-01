@@ -98,7 +98,8 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
         </Section>
       ) : (
         <>
-          <Section tone="ink" tight>
+          {/* Spielerwahl hell über der Karte wie auf den anderen Seiten (früher dunkles Band) */}
+          <Section tight>
             <PlayerMemory value={sel[0] ?? null} known={pick.map((p) => p.id)} />
             <div className="pick-row">
               <PlayerMultiNav players={pick} selected={sel} path="/weltkarte" />

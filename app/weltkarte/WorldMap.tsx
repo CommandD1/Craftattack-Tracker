@@ -4,7 +4,7 @@ import { LoadBar } from "@/components/LoadBar";
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -660,7 +660,9 @@ export function WorldMap({
           {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: Marker auf Gustafs Karte (Servertour), sonst der Ort an den meisten Tagen", bases.length > 0 && dim === 0)}
         </div>
         <details className="wm-more" open={layers.has("gebiete") || layers.has("baustellen") || layers.has("clips") || layers.has("tour") || undefined}>
-          <summary>Mehr</summary>
+          <summary title="Gebiete, Baustellen, Clips, Servertour">
+            <Layers size={15} aria-hidden /> Mehr
+          </summary>
           <div className="gb__seg" role="group" aria-label="Weitere Ebenen">
             {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
             {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
