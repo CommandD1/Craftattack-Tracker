@@ -170,3 +170,6 @@
 .wm-pop__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; opacity: 0.75; font-size: 0.8125rem }
 .wm-pop__meta span { display: inline-flex; align-items: center; gap: 4px }
 .wm-pop__go { justify-self: start; display: inline-flex; align-items: center; gap: 6px }
+.wm-pop__by a { display: inline-flex; align-items: center; gap: 5px; color: inherit }
+.wm-pop__note { line-height: 1.35 }
+.wm-pop__who { display: inline-flex; align-items: center; gap: 6px }

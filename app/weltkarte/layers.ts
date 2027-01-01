@@ -3,14 +3,15 @@ import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
 import type { ClipPin } from "@/lib/world/worldClips";
 import { TOUR, TOUR_ROUTE, TOUR_STOPS } from "@/lib/world/serverTour";
+import { BUILDINGS, buildingCenter } from "@/lib/world/buildings";
 import type { View } from "./worldDraw";
 
 /**
  * Zuschaltbare Ebenen der Weltkarte (?ebene=gebiete,baustellen): Gebiete der Spieler mit den Bauplätzen vom 10.10.
  * (früher /gebiete) und Baustellen (früher /baustellen). Nur Rechnen und Zeichnen; Daten kommen über /weltkarte/ebene.
  */
-export type LayerKey = "gebiete" | "baustellen" | "clips" | "tour" | "pfade";
-export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips", "tour", "pfade"];
+export type LayerKey = "gebiete" | "baustellen" | "clips" | "tour" | "pfade" | "bauwerke";
+export const LAYER_KEYS: LayerKey[] = ["gebiete", "baustellen", "clips", "tour", "pfade", "bauwerke"];
 
 /* ---------- Gebiete ---------- */
 
@@ -454,4 +455,66 @@ export function drawTrails(g: CanvasRenderingContext2D, d: TrailData, dim: numbe
     g.stroke(ps[b]);
   }
   g.restore();
+}
+
+/* ---------- Bauwerke (lib/world/buildings.ts) ---------- */
+
+export type LabelBox = { i: number; x: number; y: number; w: number; h: number };
+
+/** Umrisse (gestrichelt, leicht gefüllt) und Namensschilder; gibt die Schilder zum Anklicken zurück */
+export function drawBuildings(g: CanvasRenderingContext2D, v: View, w: number, h: number, mark: number): LabelBox[] {
+  const X = (x: number) => (x - v.x) * v.k + w / 2, Z = (z: number) => (z - v.z) * v.k + h / 2;
+  const boxes: LabelBox[] = [];
+  g.save();
+  BUILDINGS.forEach((b, i) => {
+    const hi = i === mark;
+    g.beginPath();
+    for (let j = 0; j < b.poly.length; j += 2) (j ? g.lineTo : g.moveTo).call(g, X(b.poly[j]), Z(b.poly[j + 1]));
+    g.closePath();
+    g.fillStyle = hi ? "rgb(255 210 63 / 0.25)" : "rgb(255 210 63 / 0.1)";
+    g.fill();
+    g.setLineDash(hi ? [] : [5, 4]);
+    g.lineWidth = hi ? 3 : 2;
+    g.strokeStyle = hi ? "#ffd23f" : "rgb(255 210 63 / 0.85)";
+    g.stroke();
+  });
+  g.setLineDash([]);
+  // Schilder erst ab etwas Nähe (weit draußen überlappen sie), das gewählte immer
+  g.font = "600 12px system-ui, sans-serif";
+  BUILDINGS.forEach((b, i) => {
+    const hi = i === mark;
+    if (v.k < 0.2 && !hi) return;
+    const [cx, cz] = buildingCenter(b), px = X(cx), py = Z(cz);
+    const tw = g.measureText(b.name).width + 14, th = 20;
+    if (px + tw / 2 < 0 || px - tw / 2 > w || py < -th || py > h + th) return;
+    const bx = px - tw / 2, by = py - th / 2;
+    g.fillStyle = hi ? "#ffd23f" : "rgb(20 17 28 / 0.85)";
+    g.fillRect(bx, by, tw, th);
+    g.fillStyle = "#ffd23f";
+    g.fillRect(bx, by, 3, th);
+    g.fillStyle = hi ? "#14111c" : "#fff";
+    g.fillText(b.name, bx + 9, by + 14);
+    boxes.push({ i, x: bx, y: by, w: tw, h: th });
+  });
+  g.restore();
+  return boxes;
+}
+
+/** Schild unter dem Zeiger, sonst Umriss, in dem der Punkt (Weltkoordinaten) liegt; -1 = keins */
+export function buildingAt(boxes: LabelBox[], px: number, py: number, wx: number, wz: number): number {
+  const lb = boxes.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+  if (lb) return lb.i;
+  return BUILDINGS.findIndex((b) => {
+    let inside = false;
+    for (let i = 0, j = b.poly.length - 2; i < b.poly.length; j = i, i += 2) {
+      const xi = b.poly[i], zi = b.poly[i + 1], xj = b.poly[j], zj = b.poly[j + 1];
+      if (zi > wz !== zj > wz && wx < ((xj - xi) * (wz - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  });
+}
+
+/** Nur das Schild (für Klicks, damit die Fläche darunter klickbar bleibt) */
+export function buildingLabelAt(boxes: LabelBox[], px: number, py: number): number {
+  return boxes.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h)?.i ?? -1;
 }
