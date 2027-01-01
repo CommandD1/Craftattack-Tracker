@@ -17,6 +17,7 @@ import { getWorldTravel } from "@/lib/world/worldTravel";
 import type { MarkSel, Mode } from "./worldDraw";
 import { LAYER_KEYS, type LayerKey } from "./layers";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
+import { territoriesAt } from "@/lib/preview/territories";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
 import "../unterwegs/unterwegs.css";
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
-  const [w, { state }, sp, tiles, marks] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles(), getWorldMarks()]);
+  const [w, { state }, sp, tiles, marks, terrAt] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles(), getWorldMarks(), territoriesAt()]);
   const index = w?.index;
   const dayKeys: string[] = [];
   if (index?.n) for (let d = dayKey(index.from * 1000); dayStart(d) <= index.until * 1000; d = shiftDay(d, 1)) dayKeys.push(d);
@@ -115,7 +116,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
                 </p>
               )}
             </div>
-            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint={`/weltkarte/daten?v=${Date.parse(index.at)}`} n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} />
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint={`/weltkarte/daten?v=${Date.parse(index.at)}`} n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} terrDay={terrAt && terrAt / 1000 < index.until - 86_400 ? dMonthFmt.format(terrAt) : undefined} />
           </Section>
         </>
       )}

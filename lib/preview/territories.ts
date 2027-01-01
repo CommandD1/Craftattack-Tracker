@@ -24,8 +24,11 @@ export type TerritoryData = {
 const FILE = join(REVIEW_DIR, "gebiete.json");
 const M = processShared("preview/territories", () => ({ cache: null as { mtime: number; data: TerritoryData | null } | null }));
 
+/** Stand der Gebiete (ms, 0 = keine Datei) */
+export const territoriesAt = () => stat(FILE).then((s) => s.mtimeMs, () => 0);
+
 export async function loadTerritories(): Promise<TerritoryData | null> {
-  const mtime = await stat(FILE).then((s) => s.mtimeMs, () => 0);
+  const mtime = await territoriesAt();
   if (M.cache?.mtime !== mtime) {
     const data = mtime ? (JSON.parse(await readFile(FILE, "utf8").catch(() => "null")) as TerritoryData | null) : null;
     M.cache = { mtime, data };
