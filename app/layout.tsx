@@ -11,6 +11,7 @@ import { HeadTip } from "@/components/layout/HeadTip";
 import { ThemeScript } from "@/components/layout/ThemeToggle";
 import { FoldScript } from "@/components/Fold";
 import { NavProgress } from "@/components/layout/NavProgress";
+import { InstantTips } from "@/components/layout/InstantTips";
 import { TableSort } from "@/components/TableSort";
 import { EstimateBanner, EstimateProvider } from "@/components/Estimates";
 import { ESTIMATE } from "@/lib/core/estimateMode";
@@ -86,6 +87,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <AutoRefresh intervalMs={60_000} />
         <ToTop />
+        <InstantTips />
         <ScrollKeeper />
         <HeadTip />
       </body>

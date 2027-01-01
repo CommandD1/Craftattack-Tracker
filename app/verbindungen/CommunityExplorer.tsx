@@ -2,7 +2,6 @@
 
 import { Seg } from "@/components/Seg";
 import { playerHref } from "@/lib/ui/playerHref";
-import { Fig } from "@/components/Fig";
 import { utcDayDmFmt } from "@/lib/ui/dateFormats";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 import Link from "next/link";
@@ -11,6 +10,7 @@ import { NetzView, NaeheView } from "./CommunityViews";
 import { recolor } from "./GroupViews";
 import { Head } from "@/components/Head";
 import dynamic from "next/dynamic";
+import { Box, GitFork, Group, Library, MessageCircle, MessagesSquare, Mic, Network, Rocket, Ruler, SlidersHorizontal, Tag, Tv, Type, type LucideIcon } from "lucide-react";
 
 // 3D und Baum erst beim Öffnen laden (WebGL bzw. Baumberechnung nur im Browser)
 const Net3dView = dynamic(() => import("./Net3dView"), { ssr: false });
@@ -28,11 +28,11 @@ import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSetti
 import { num, dec2Fmt } from "@/lib/ui/format";
 
 export type CommunityView = "netz" | "distanz" | "baum" | "3d";
-const VIEWS: { key: CommunityView; label: string; hint: string }[] = [
-  { key: "netz", label: "Verbindungen", hint: "Alle Verbindungen als Netz; mit Spieler seine Verbindungen" },
-  { key: "distanz", label: "Distanz", hint: "Wer allen am nächsten steht; mit Spieler alle nach ihrer Distanz zu ihm" },
-  { key: "baum", label: "Baum", hint: "Nur die stärksten Verbindungen: jeder hängt an seinem stärksten Partner" },
-  { key: "3d", label: "3D", hint: "Das Netz als Raum zum Drehen" },
+const VIEWS: { key: CommunityView; label: string; hint: string; icon: LucideIcon }[] = [
+  { key: "netz", label: "Netz", hint: "Alle Verbindungen als Netz; mit Spieler seine Verbindungen", icon: Network },
+  { key: "distanz", label: "Distanz", hint: "Wer allen am nächsten steht; mit Spieler alle nach ihrer Distanz zu ihm", icon: Ruler },
+  { key: "baum", label: "Baum", hint: "Nur die stärksten Verbindungen: jeder hängt an seinem stärksten Partner", icon: GitFork },
+  { key: "3d", label: "3D", hint: "Das Netz als Raum zum Drehen", icon: Box },
 ];
 
 const SHOW: { key: Show; label: string; hint: string }[] = [
@@ -254,6 +254,21 @@ function useExplorer({
           : (Object.fromEntries(LINK_KINDS.map((x) => [x, x === k ? s.weights[k] || DEFAULT_WEIGHTS[k] : 0])) as CommunitySettings["weights"]),
     });
 
+  // „Selbst einstellen“ offen? Im Browser gemerkt (wie die Abschnitte darin)
+  const [adv, setAdvState] = useState(false);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- gespeicherte Wahl erst nach dem Hydrieren lesen
+      if (localStorage.getItem("ac.verbindungen.selbst") === "1") setAdvState(true);
+    } catch {}
+  }, []);
+  const setAdv = (o: boolean) => {
+    setAdvState(o);
+    try {
+      localStorage.setItem("ac.verbindungen.selbst", o ? "1" : "0");
+    } catch {}
+  };
+
   const sec = (k: Section, title: string, summary: React.ReactNode, body: React.ReactNode) => (
     <details className="cs__sec" open={open[k]} onToggle={(e) => setOpen((o) => ({ ...o, [k]: (e.target as HTMLDetailsElement).open }))}>
       <summary>
@@ -264,7 +279,7 @@ function useExplorer({
     </details>
   );
 
-  return { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, clan, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
+  return { adv, setAdv, raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, clan, counts, activeCount, s, fg, linked, analysis, sidebar, view, setView, setSidebar, nodes, focus, select, set, ca, setCa, changed, setS, setRange, name, byId, linkedFocus, sizes, last, from, to, data, pickRange, sec, balanced, solo, soloPick, minCount, minSteps, c };
 }
 type ExplorerView = ReturnType<typeof useExplorer>;
 
@@ -290,24 +305,52 @@ export function CommunityExplorer(props: Parameters<typeof useExplorer>[0]) {
   );
 }
 
-/** Kacheln mit den Summen */
+/** Kennzahlen als schmale Reihe: Symbol, Zahl, Stichwort; Erklärung beim Überfahren */
 function Kennzahlen({ v }: { v: ExplorerView }) {
   const { raids, chats, voiceHours, costreamHours, titleHours, msgs, shelf, clan, counts, activeCount, s, fg, linked, analysis, focus } = v;
   // Gewählter Spieler bleibt auf den Zielseiten gewählt
   const sp = focus ? `spieler=${encodeURIComponent(focus)}` : "";
+  const items: { icon: LucideIcon; tone: string; value: string; label: string; href?: string; hint: string }[] = [
+    { icon: Rocket, tone: "twitch", value: num(raids), label: "Raids", href: "/raids", hint: "Raids von einem Stream in den anderen" },
+    { icon: MessagesSquare, tone: "diamond", value: num(chats), label: "geteilte Chats", href: `/ereignisse?t=shared_chat_start${sp && `&${sp}`}`, hint: "Je Paar von Spielern, die gemeinsam im geteilten Chat waren" },
+    { icon: Tv, tone: "redstone", value: `${num(costreamHours)} Std`, label: "gemeinsam live", href: `/zeitstrahl?ansicht=gemeinsam${sp && `&${sp}`}`, hint: "Zeit, in der Paare über „Gemeinsam streamen“ zusammen live waren (je Paar gezählt)" },
+    { icon: Mic, tone: "amethyst", value: `${num(voiceHours)} Std`, label: "Voicechat", href: `/voicechat${sp && `?${sp}`}`, hint: "Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)" },
+    { icon: Type, tone: "grass", value: `${num(titleHours)} Std`, label: "im Titel", href: `/ereignisse?t=stream_title${sp && `&${sp}`}`, hint: "Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar" },
+    { icon: MessageCircle, tone: "gold", value: num(msgs), label: "Chat-Nachrichten", href: `/treffpunkt${sp && `?${sp}`}`, hint: "Nachrichten von Spielern im Twitch-Chat eines anderen Spielers" },
+    { icon: Library, tone: "pink", value: num(shelf), label: "Regal", href: "/twitch#tw-regal", hint: "Empfehlungen eines Spielers für einen anderen im Streamer-Regal auf Twitch (seit 16.12.)" },
+    { icon: Tag, tone: "dirt", value: num(clan), label: "Clantag-Paare", href: "/praefixe", hint: "Paare, die an mindestens einem Tag im Ingame-Chat dasselbe Präfix trugen" },
+    { icon: Network, tone: "ender", value: num(counts.length), label: "Verbindungen", hint: `${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern` },
+    {
+      icon: Group,
+      tone: "sky",
+      value: !s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length),
+      label: !s.groups ? "Spieler im Netz" : fg !== undefined ? "in seiner Gruppe" : "Gruppen",
+      hint: s.groups ? "Gruppen: wer untereinander deutlich enger verbunden ist als mit dem Rest" : "Spieler mit mindestens einer Verbindung",
+    },
+  ];
   return (
-    <dl className="grid st-figs st-figs--10">
-      <Fig tone="twitch" label="Raids" href="/raids">{num(raids)}</Fig>
-      <Fig tone="diamond" label="Geteilte Chats" href={`/ereignisse?t=shared_chat_start${sp && `&${sp}`}`} hint="Je Paar von Spielern, die gemeinsam im geteilten Chat waren">{num(chats)}</Fig>
-      <Fig tone="redstone" label="Gemeinsam live" href={`/zeitstrahl?ansicht=gemeinsam${sp && `&${sp}`}`} hint="Zeit, in der Paare über „Gemeinsam streamen“ zusammen live waren (je Paar gezählt)" unit="Std">{num(costreamHours)}</Fig>
-      <Fig tone="amethyst" label="Voicechat" href={`/voicechat${sp && `?${sp}`}`} hint="Gemeinsame Zeit von Paaren in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen (je Paar gezählt)" unit="Std">{num(voiceHours)}</Fig>
-      <Fig tone="grass" label="Im Titel genannt" href={`/ereignisse?t=stream_title${sp && `&${sp}`}`} hint="Stream-Zeit, in der Spieler einen anderen im Titel nannten („WG mit @…“), höchstens 8 Std je Tag und Paar" unit="Std">{num(titleHours)}</Fig>
-      <Fig tone="gold" label="Chat-Nachrichten" href={`/treffpunkt${sp && `?${sp}`}`} hint="Nachrichten von Spielern im Twitch-Chat eines anderen Spielers">{num(msgs)}</Fig>
-      <Fig tone="pink" label="Twitch-Regal" href="/twitch#tw-regal" hint="Empfehlungen eines Spielers für einen anderen im Streamer-Regal auf Twitch (Stand seit dem ersten Abruf am 16.12.)">{num(shelf)}</Fig>
-      <Fig tone="dirt" label="Gleicher Clantag" href="/praefixe" hint="Paare, die an mindestens einem Tag im Ingame-Chat dasselbe Präfix trugen ([EVG], [TITAN] …)" unit="Paare">{num(clan)}</Fig>
-      <Fig tone="ender" label="Verbindungen" href="#comm-settings" hint={`${num(counts.length)} von ${num(activeCount)} Verbindungen nach den Filtern`}>{num(counts.length)}</Fig>
-      <Fig tone="sky" label={!s.groups ? "Spieler im Netz" : fg !== undefined ? "Gruppe" : "Gruppen"} unit={fg !== undefined ? "Spieler" : undefined}>{!s.groups ? num(linked) : fg !== undefined ? num(analysis.groups[fg].members.length) : num(analysis.groups.length)}</Fig>
-    </dl>
+    <ul className="cfigs" aria-label="Kennzahlen">
+      {items.map((it) => {
+        const I = it.icon;
+        const body = (
+          <>
+            <I className="cfigs__ic" width={16} height={16} aria-hidden="true" />
+            <b className="num">{it.value}</b> <span>{it.label}</span>
+          </>
+        );
+        return (
+          <li key={it.label} data-tone={it.tone}>
+            {it.href ? (
+              <Link href={it.href} prefetch={false} title={it.hint}>
+                {body}
+              </Link>
+            ) : (
+              <span title={it.hint}>{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -321,7 +364,7 @@ function Leiste({ v }: { v: ExplorerView }) {
           <div className="gb__seg comm__views" role="tablist" aria-label="Ansicht">
             {VIEWS.map((v) => (
               <button key={v.key} type="button" role="tab" aria-selected={view === v.key} title={v.hint} onClick={() => setView(v.key)}>
-                {v.label}
+                <v.icon width={15} height={15} aria-hidden="true" /> {v.label}
               </button>
             ))}
           </div>
@@ -336,16 +379,23 @@ function Leiste({ v }: { v: ExplorerView }) {
         <div className="cs__toggles">
           {v.view !== "baum" && (
             <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
-              Gruppen
+              <Group width={14} height={14} aria-hidden="true" /> Gruppen
             </Toggle>
           )}
           <Seg label="Daten" caption="Daten" items={CA_ITEMS} value={ca} onPick={setCa} />
         </div>
-        <GruppenZeile v={v} />
         <Zeitraum v={v} />
         <DistanzAbschnitt v={v} />
-        <Verteilung v={v} />
-        <Filter v={v} />
+        {/* Zum Herumspielen: standardmäßig zu, damit der Graph ohne Einstellungen bedienbar bleibt */}
+        <details className="cs__adv" open={v.adv} onToggle={(e) => v.setAdv((e.target as HTMLDetailsElement).open)}>
+          <summary title="Gewichtung, Filter und Gruppenzahl selbst einstellen">
+            <SlidersHorizontal width={15} height={15} aria-hidden="true" /> Selbst einstellen
+            {changed && <span className="cs__changed" title="Eigene Einstellungen aktiv">geändert</span>}
+          </summary>
+          <GruppenZeile v={v} />
+          <Verteilung v={v} />
+          <Filter v={v} />
+        </details>
         {changed && (
           <button
             type="button"
