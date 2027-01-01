@@ -42,7 +42,9 @@ if ! git diff --quiet "$before" HEAD -- package-lock.json || [[ -n "${NPM_CI:-}"
   front_changed=1
 fi
 
-active="$(cat .next-active 2>/dev/null || true)"
+# Was wirklich läuft (schreibt scripts/cached-server.mjs); .next-active nennt nur die gewünschte Version und stimmt nach
+# einem gescheiterten Wechsel nicht (25.12.2026: der nächste Deploy überschrieb den Ordner der laufenden Version)
+active="$(cat .next-running 2>/dev/null || cat .next-active 2>/dev/null || true)"
 if [[ "$active" == ".next-a" ]]; then target=".next-b"; else target=".next-a"; fi
 echo "[deploy] aktiv: ${active:-.next}, baue nach $target"
 
@@ -103,9 +105,6 @@ if [[ -z "$got" ]]; then
 fi
 
 echo "$target" > .next-active
-# `.next` für den Tracker: Verweis auf die aktive Version (einmalig: alter echter Ordner wird beiseitegelegt)
-if [[ -d .next && ! -L .next ]]; then mv .next .next-legacy; fi
-ln -sfn "$target" .next.tmp && mv -T .next.tmp .next
 
 pid="$(systemctl show -p MainPID --value actracker-web)"
 if [[ "$pid" -gt 1 && -n "$front_changed" ]]; then
@@ -116,21 +115,38 @@ elif [[ "$pid" -gt 1 ]]; then
   echo "[deploy] Website wechselt auf $target (läuft weiter, bis die neue Version bereit ist)"
 fi
 
-# Auf das Umschalten warten (die neue Version rendert vorher die zuletzt besuchten Seiten, bis zu 4 Min)
-for _ in $(seq 1 120); do
-  [[ -n "$front_changed" ]] && break
-  if journalctl -u actracker-web --since "@$start" --no-pager 2>/dev/null | grep -q "Umgeschaltet auf $target"; then
-    echo "[deploy] umgeschaltet"
-    break
-  fi
-  sleep 3
-done
-# Nach einem echten Neustart ist der Seiten-Cache leer: die Hauptseiten einmal laden, bevor Besucher kommen
-if [[ -n "$front_changed" ]]; then
-  for _ in $(seq 1 60); do
-    [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$URL/api/version")" == 200 ]] && break
+# Auf das Umschalten warten: bis zu 3 Min Start und 4 Min Vorrendern der zuletzt besuchten Seiten
+switched=""
+if [[ "$pid" -le 1 ]]; then
+  switched=1 # Website läuft hier nicht (z. B. nur Tracker)
+elif [[ -n "$front_changed" ]]; then
+  for _ in $(seq 1 90); do
+    if [[ "$(cat .next-running 2>/dev/null)" == "$target" && "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL/__gesund")" == 200 ]]; then switched=1; break; fi
     sleep 2
   done
+else
+  for _ in $(seq 1 170); do
+    out="$(journalctl -u actracker-web --since "@$start" --no-pager -o cat 2>/dev/null || true)"
+    if grep -q "Umgeschaltet auf $target" <<< "$out"; then switched=1; break; fi
+    if grep -q "Neue Version aus $target .*bleibe bei" <<< "$out"; then break; fi
+    sleep 3
+  done
+fi
+if [[ -z "$switched" ]]; then
+  # Tracker und `.next` bleiben bei der alten Version: Was die Website ablehnt, soll auch er nicht starten
+  if [[ -n "$active" && "$(cat .next-running 2>/dev/null)" != "$target" ]]; then echo "$active" > .next-active; fi
+  journalctl -u actracker-web --since "@$start" --no-pager -o cat 2>/dev/null | grep -iE "error|bleibe bei|ausgefallen" | head -8 || true
+  echo "[deploy] Website hat nicht auf $target umgeschaltet, alte Version läuft weiter"
+  exit 1
+fi
+echo "[deploy] umgeschaltet"
+
+# `.next` für den Tracker: Verweis auf die aktive Version (einmalig: alter echter Ordner wird beiseitegelegt)
+if [[ -d .next && ! -L .next ]]; then mv .next .next-legacy; fi
+ln -sfn "$target" .next.tmp && mv -T .next.tmp .next
+
+# Nach einem echten Neustart ist der Seiten-Cache leer: die Hauptseiten einmal laden, bevor Besucher kommen
+if [[ -n "$front_changed" ]]; then
   for path in / /spieler /bestenlisten /live /ereignisse /graph /verbindungen "/verbindungen?gruppen=1" "/verbindungen?ansicht=distanz" /zuschauer /statistik; do
     curl -s -o /dev/null --max-time 90 "$URL$path" || true
   done
