@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { CA_FILTER_PAGES, HUBS, hubOf } from "@/lib/ui/hubs";
 import { LinkPending } from "@/components/LinkPending";
 import { HubMenu } from "@/components/layout/HubMenu";
+import { PageIcon } from "@/components/PageIcon";
 
 function List({ path }: { path: string | null }) {
   const current = hubOf(path);
@@ -78,6 +79,7 @@ export function HubTabs() {
         {shown.map((t) => (
           <li key={t.href}>
             <Link href={t.href + keep(t.href)} aria-current={t.href === current.tab.href ? "page" : undefined}>
+              <PageIcon href={t.href} size={14} />
               <LinkPending>{t.label}</LinkPending>
             </Link>
           </li>
@@ -90,6 +92,7 @@ export function HubTabs() {
                 {extra.map((t) => (
                   <li key={t.href}>
                     <Link href={t.href + keep(t.href)}>
+                      <PageIcon href={t.href} size={14} />
                       <LinkPending>{t.label}</LinkPending>
                     </Link>
                   </li>
