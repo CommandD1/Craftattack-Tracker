@@ -1,3 +1,4 @@
+import { Defer } from "@/components/Defer";
 import { Explain } from "@/components/Explain";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
@@ -232,6 +233,8 @@ async function Raids(props: PageProps<"/raids">) {
           </div>
         </div>
 
+        {/* Die Matrix hat Tausende Zellen: erst aufbauen, wenn sie in die Nähe kommt */}
+        <Defer height={900}>
         <div className="box" data-tone="white">
           <h3 className="t-3">Wer → wen</h3>
           <p className="muted" style={{ marginBottom: 8 }} title="Raids zwischen erfassten Spielern; Klick öffnet den neuesten Raid des Paars">
@@ -239,6 +242,7 @@ async function Raids(props: PageProps<"/raids">) {
           </p>
           <PairMatrix matrix={a.pairs} names={names} giver={top((p) => p.given).id} receiver={top((p) => p.received).id} hrefBase="/ereignis/" noun="Raids" />
         </div>
+        </Defer>
       </Section>
     </>
   );

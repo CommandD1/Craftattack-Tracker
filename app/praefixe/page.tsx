@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarRange, ChartLine, Users } from "lucide-react";
+import { ArrowRight, CalendarRange, ChartLine, Repeat, Tag, Users } from "lucide-react";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
-import { Fig } from "@/components/Fig";
+import { ShowMore } from "@/components/ShowMore";
 import { Head } from "@/components/Head";
 import { PrefixTag } from "@/components/PrefixTag";
 import { loadTracker } from "@/lib/core/data";
@@ -55,12 +55,13 @@ async function Inner() {
       <PageHead eyebrow="Community" title="Präfixe">
         <p className="lead">Wer im Ingame-Chat welches Präfix trägt – und wann es wechselt.</p>
       </PageHead>
-      <Section tone="ink" tight>
-        <dl className="grid st-figs">
-          <Fig tone="white" label="Präfixe" href="#gruppen">{num(groups.length)}</Fig>
-          <Fig tone="white" label="Spieler mit Präfix" href="#zeitleiste">{num(rows.length)}</Fig>
-          <Fig tone="white" label="Wechsel" href="#wechsel" hint="Ein Wechsel zählt erst, wenn das neue Präfix an zwei Spieltagen in Folge gelesen wurde">{num(changes.length)}</Fig>
-        </dl>
+      {/* Kennzahlen als schmale Reihe wie auf Verbindungen */}
+      <Section tight>
+        <ul className="cfigs" aria-label="Kennzahlen">
+          <li data-tone="gold"><a href="#gruppen" title="Verschiedene Präfixe"><Tag className="cfigs__ic" width={16} height={16} aria-hidden /> <b className="num">{num(groups.length)}</b> <span>Präfixe</span></a></li>
+          <li data-tone="diamond"><a href="#zeitleiste" title="Spieler, bei denen ein Präfix gelesen wurde"><Users className="cfigs__ic" width={16} height={16} aria-hidden /> <b className="num">{num(rows.length)}</b> <span>Spieler mit Präfix</span></a></li>
+          <li data-tone="redstone"><a href="#wechsel" title="Ein Wechsel zählt erst, wenn das neue Präfix an zwei Spieltagen in Folge gelesen wurde"><Repeat className="cfigs__ic" width={16} height={16} aria-hidden /> <b className="num">{num(changes.length)}</b> <span>Wechsel</span></a></li>
+        </ul>
       </Section>
 
       <Section title="Gruppen" id="gruppen">
@@ -95,6 +96,7 @@ async function Inner() {
       </Section>
 
       <Section title="Zeitleiste" id="zeitleiste">
+        <ShowMore height={700} label="Spieler">
         <div className="pf-tl" role="table" aria-label="Präfix je Spieler über die Season">
           <div className="pf-tl__axis" aria-hidden>
             <span>{dayDm(first)}</span>
@@ -121,10 +123,12 @@ async function Inner() {
             </div>
           ))}
         </div>
+        </ShowMore>
       </Section>
 
       {changes.length > 0 && (
         <Section title="Wechsel" id="wechsel">
+          <ShowMore height={600} label="Wechsel">
           <ol className="pf-changes">
             {changes.map((c) => (
               <li key={`${c.player}-${c.day}`}>
@@ -138,6 +142,7 @@ async function Inner() {
               </li>
             ))}
           </ol>
+          </ShowMore>
         </Section>
       )}
       <Section tight>
