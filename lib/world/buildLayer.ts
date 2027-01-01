@@ -77,7 +77,7 @@ function computeBuildLayer(data: BuildSites, sel: string[] | null): BuildLayer {
     e[6] += yP * p;
     e[7] += y * b;
     const ax = Math.floor((cx * CELL) / SITE), az = Math.floor((cz * CELL) / SITE), ak = `${dm},${ax},${az}`;
-    const a = area.get(ak) ?? area.set(ak, { dim: dm, ax, az, placed: 0, broken: 0, who: new Map(), whoB: new Map(), d0: d, d1: d, b0: d, b1: d, sx: 0, sz: 0, w: 0, bx: 0, bz: 0, yp: 0, yb: 0 }).get(ak)!;
+    const a = area.get(ak) ?? area.set(ak, { dim: dm, ax, az, placed: 0, broken: 0, who: new Map(), whoB: new Map(), d0: Infinity, d1: -Infinity, b0: d, b1: d, sx: 0, sz: 0, w: 0, bx: 0, bz: 0, yp: 0, yb: 0 }).get(ak)!;
     a.placed += p;
     a.broken += b;
     a.yp += yP * p;
