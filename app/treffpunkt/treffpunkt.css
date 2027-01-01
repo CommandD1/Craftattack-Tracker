@@ -58,6 +58,6 @@ html[data-theme="dark"] .wb__mark { border-color: var(--ink); box-shadow: 0 0 0 
   .wb__stats { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; }
   .wb__stats li { flex: none; }
   .wb { min-width: 0; }
-  main .lead-kinds:has(.tp-legend__live) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; font-size: 0.875rem; padding-bottom: 2px; }
-  main .lead-kinds:has(.tp-legend__live) li { white-space: nowrap; flex: none; }
+  /* Legende umbrechen statt wischen: eine wischbare Liste machte die ganze Seite breiter */
+  main .lead-kinds:has(.tp-legend__live) { font-size: 0.8125rem; gap: 4px 12px; }
 }
