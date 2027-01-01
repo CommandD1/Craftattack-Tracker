@@ -7,6 +7,8 @@ import { BOARD_TOTALS_MS, BOARD_TOTALS_SNAPSHOT, computeBoardTotals } from "../s
 import { getRaidAnalysis } from "../community/raidAnalysis";
 import { AUDIENCE_SNAPSHOT, AUDIENCE_SNAPSHOT_MS, computeAudience } from "../community/thirdParties";
 import { getForecast } from "../stats/forecast";
+import { refreshBuildSites } from "../preview/buildSites";
+import { refreshTrails } from "../preview/trails";
 
 /**
  * Im Tracker: teure Auswertungen regelmäßig vorberechnen und ablegen (lib/core/snapshots.ts). Nacheinander, mit Pausen,
@@ -33,6 +35,9 @@ const JOBS: [string, () => Promise<unknown>][] = [
   ["Gemeinsames Publikum", () => snapshot(AUDIENCE_SNAPSHOT, computeAudience, AUDIENCE_SNAPSHOT_MS)],
   // Ranglisten-Prognose (/prognose): Monte-Carlo, stündlich; einmal am Tag zusätzlich der Rückblick-Test (~10 s)
   ["Prognose", () => getForecast()],
+  // Ebenen der Weltkarte: nur nach einem neuen Kartenexport
+  ["Baustellen", refreshBuildSites],
+  ["Trampelpfade", refreshTrails],
 ];
 
 let started = false;

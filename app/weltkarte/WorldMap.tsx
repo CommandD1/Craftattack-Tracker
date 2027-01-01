@@ -281,7 +281,7 @@ export function WorldMap({
   useEffect(() => {
     const stop = new AbortController();
     const load = <T,>(ebene: LayerKey, set: (d: T) => void) =>
-      fetch("/weltkarte/ebene", { method: "POST", headers: { "content-type": "application/json" }, signal: stop.signal, body: JSON.stringify({ ebene, spieler: initial ?? [] }) })
+      fetch(`/weltkarte/ebene?${new URLSearchParams([["ebene", ebene], ["v", endpoint.split("v=")[1] ?? ""], ...(initial ?? []).map((id) => ["spieler", id])])}`, { signal: stop.signal })
         .then((r) => (r.ok ? (r.json() as Promise<T>) : Promise.reject(new Error(String(r.status)))))
         .then(set)
         .catch(() => { if (!stop.signal.aborted) setLayerFail(ebene); });
@@ -290,7 +290,7 @@ export function WorldMap({
     if (wantClips) void load<ClipLayer>("clips", setClipData);
     if (wantTrails) void load<TrailData>("pfade", setTrailData);
     return () => stop.abort();
-  }, [wantTerr, wantBuild, wantClips, wantTrails, initial]);
+  }, [wantTerr, wantBuild, wantClips, wantTrails, initial, endpoint]);
   // Einzelheiten zum angeklickten Feld der Baustellen
   useEffect(() => {
     if (!cellPick || !build || b1 < b0) return;

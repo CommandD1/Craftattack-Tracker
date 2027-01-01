@@ -1,7 +1,6 @@
 import "server-only";
-import { CELL, getBuildSites } from "../preview/buildSites";
+import { CELL, getBuildSites, type BuildSites } from "../preview/buildSites";
 import { createSwrCache } from "../core/swrCache";
-import { publicWorld } from "./worldMap";
 import { BUILD_CATS, MINE, MINE_RATIO, RESOURCE, catOf, resourceOf } from "../preview/buildSitesShared";
 
 /**
@@ -46,20 +45,19 @@ const SOURCE_RATIO = 0.3;
 /** … und mindestens diesem Anteil am Abbau im Gebiet */
 const KNOWN_SHARE = 0.03;
 
-/** Ergebnis je Datenstand und Spielerauswahl (die Rechnung dauert etwa eine halbe Sekunde) */
+/** Ergebnis je Spielerauswahl */
 const swr = createSwrCache("world/buildLayer", { maxEntries: 6, idleMs: 60 * 60_000 });
 
 export async function loadBuildLayer(chosen: string[]): Promise<BuildLayer | null> {
-  const w = await publicWorld();
-  if (!w) return null;
-  return swr(`${w.index.until}:${w.index.n}|${[...chosen].sort().join(",")}`, 60 * 60_000, () => computeBuildLayer(chosen));
-}
-
-async function computeBuildLayer(chosen: string[]): Promise<BuildLayer | null> {
   const data = await getBuildSites();
   if (!data?.cells.length) return null;
-  const sel = chosen.filter((id) => data.players.includes(id));
-  const want = sel.length ? new Set(sel.map((id) => data.players.indexOf(id))) : null;
+  // Nur bekannte Spieler, jeder einmal; gewählt, aber ohne Daten = leere Ebene
+  const sel = chosen.length ? [...new Set(chosen)].filter((id) => data.players.includes(id)).sort() : null;
+  return swr(sel ? `nur:${sel.join(",")}` : "alle", 10 * 60_000, async () => computeBuildLayer(data, sel));
+}
+
+function computeBuildLayer(data: BuildSites, sel: string[] | null): BuildLayer {
+  const want = sel && new Set(sel.map((id) => data.players.indexOf(id)));
 
   // Über die Spieler zusammenfassen: [Tag, Dimension, Zelle x, Zelle z, gebaut, abgebaut]
   // dazu Summen Höhe × gebaut und Höhe × abgebaut

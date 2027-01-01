@@ -2,16 +2,19 @@ import "server-only";
 import { gunzipSync } from "node:zlib";
 import { getDb } from "../core/db";
 import { dayKey } from "../core/days";
+import { loadStored, refreshStored } from "../core/snapshots";
 import { createSwrCache } from "../core/swrCache";
 import { extraStatSql } from "../players/playerStats";
-import { publicWorld } from "../world/worldMap";
+import { publicWorld, worldNow, worldVersion, type World } from "../world/worldMap";
 import { MINE } from "./buildSitesShared";
 
 /**
  * Baustellen (Ebene der Weltkarte, /weltkarte?ebene=baustellen): Wo wird gebaut und abgebaut? Der Zuwachs von „Blöcke platziert“ und
  * „Blöcke abgebaut“ je Messung (etwa alle 5 Minuten) wird auf die Positionen verteilt, an denen der Spieler in dieser
  * Zeit stand (Weltkarten-Punkte aus den Minimap-Koordinaten, ±60 s). Ohne Punkte – nicht live oder keine Koordinaten
- * im Bild – bleibt der Zuwachs ohne Ort (Anteil in `cover`). Raster CELL Blöcke, je Berliner Tag und Spieler.
+ * im Bild – fällt der Zuwachs weg. Raster CELL Blöcke, je Berliner Tag und Spieler.
+ *
+ * Der Tracker rechnet nach jedem Kartenexport einmal (lib/core/snapshotJobs.ts), die Website liest nur das Ergebnis.
  */
 export const CELL = 32;
 /** Messungen weiter auseinander: Zuwachs nicht zuordenbar (Lücke im Tracker) */
@@ -30,11 +33,12 @@ export interface BuildSites {
   mineBlocks: number[];
   /** wie mineBlocks, aber platziert (Top 10 „platziert“) */
   placeBlocks: number[];
-  /** [insgesamt, davon mit Ort] */
-  cover: { placed: [number, number]; broken: [number, number] };
 }
 
-const swr = createSwrCache("preview/buildSites5", { maxEntries: 1, idleMs: 2 * 3600_000 });
+const STORED = "build-sites";
+/** Hochzählen, wenn sich die Rechnung ändert */
+const CALC = 1;
+const swr = createSwrCache("preview/buildSites6", { maxEntries: 1, idleMs: 2 * 3600_000 });
 
 interface Track {
   t: number[];
@@ -42,12 +46,17 @@ interface Track {
 }
 
 export async function getBuildSites(): Promise<BuildSites | null> {
-  const w = await publicWorld();
-  if (!w) return null;
-  return swr(`${w.index.until}:${w.index.n}`, 60 * 60_000, () => compute(w));
+  // Noch nichts abgelegt (erster Start): einmal selbst rechnen
+  return swr("all", 10 * 60_000, async () => (await loadStored<BuildSites>(STORED)) ?? compute(await publicWorld()));
 }
 
-async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>): Promise<BuildSites> {
+/** Im Tracker: neu rechnen, wenn es einen neuen Kartenexport gibt */
+export async function refreshBuildSites(): Promise<void> {
+  await refreshStored(STORED, `${CALC}:${await worldVersion()}`, async () => compute(await worldNow()));
+}
+
+async function compute(w: World | null): Promise<BuildSites | null> {
+  if (!w) return null;
   const n = w.index.n;
   const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
   const t = new Uint32Array(ab, 0, n), x = new Int32Array(ab, 4 * n, n), z = new Int32Array(ab, 8 * n, n), y = new Int16Array(ab, 12 * n, n);
@@ -62,16 +71,18 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
     tr.i.push(i);
   }
   const db = await getDb();
-  // Zuwachs je Messung, getrennt je Zähler (die Zähler stehen nicht in jeder Zeile)
-  const delta = (col: string) =>
-    db.query<{ player: string; a: number; b: number; d: number }>(
-      `SELECT player, a, b, d FROM (
-         SELECT player, extract(epoch FROM lag(at) OVER w)::int AS a, extract(epoch FROM at)::int AS b, ${col} - lag(${col}) OVER w AS d
-           FROM player_history WHERE ${col} IS NOT NULL WINDOW w AS (PARTITION BY player ORDER BY at)
-       ) s WHERE d > 0 AND b - a <= $1`,
-      [MAX_GAP_S],
-    );
-  const [placed, broken] = await Promise.all([delta(extraStatSql("blocksPlaced")), delta("blocks_broken")]);
+  // Zuwachs je Messung, getrennt je Zähler (die Zähler stehen nicht in jeder Zeile). Spieler einzeln: über den Index
+  // schnell, statt Millionen Zeilen auf einmal zu sortieren
+  const delta = async (player: string, col: string) =>
+    (
+      await db.query<{ a: number; b: number; d: number }>(
+        `SELECT a, b, d FROM (
+           SELECT extract(epoch FROM lag(at) OVER w)::int AS a, extract(epoch FROM at)::int AS b, ${col} - lag(${col}) OVER w AS d
+             FROM player_history WHERE player = $2 AND ${col} IS NOT NULL WINDOW w AS (ORDER BY at)
+         ) s WHERE d > 0 AND b - a <= $1`,
+        [MAX_GAP_S, player],
+      )
+    ).rows;
 
   const days: string[] = [];
   const dayIdx = new Map<string, number>();
@@ -79,7 +90,6 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
   const playerIdx = new Map<string, number>();
   // [platziert, abgebaut, Höhe × abgebaut, Höhe × platziert]
   const acc = new Map<string, [number, number, number, number]>();
-  const cover = { placed: [0, 0] as [number, number], broken: [0, 0] as [number, number] };
   const lower = (a: number[], v: number) => {
     let lo = 0, hi = a.length;
     while (lo < hi) {
@@ -89,17 +99,13 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
     }
     return lo;
   };
-  const add = (rows: { player: string; a: number; b: number; d: number }[], k: 0 | 1, c: [number, number]) => {
+  const add = (player: string, tr: Track, rows: { a: number; b: number; d: number }[], k: 0 | 1) => {
     for (const r of rows) {
-      c[0] += r.d;
-      const tr = tracks.get(r.player);
-      if (!tr) continue;
       const lo = lower(tr.t, r.a - SLACK_S), hi = lower(tr.t, r.b + SLACK_S + 1);
       if (hi <= lo) continue;
-      c[1] += r.d;
       const share = r.d / (hi - lo);
-      let pi = playerIdx.get(r.player);
-      if (pi === undefined) playerIdx.set(r.player, (pi = players.push(r.player) - 1));
+      let pi = playerIdx.get(player);
+      if (pi === undefined) playerIdx.set(player, (pi = players.push(player) - 1));
       for (let j = lo; j < hi; j++) {
         const i = tr.i[j];
         const day = dayKey(t[i] * 1000);
@@ -112,8 +118,10 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
       }
     }
   };
-  add(placed.rows, 0, cover.placed);
-  add(broken.rows, 1, cover.broken);
+  for (const [player, tr] of tracks) {
+    add(player, tr, await delta(player, extraStatSql("blocksPlaced")), 0);
+    add(player, tr, await delta(player, "blocks_broken"), 1);
+  }
   // Tage sortieren und Indizes umschreiben
   const sorted = [...days].sort();
   const remap = days.map((d) => sorted.indexOf(d));
@@ -133,7 +141,7 @@ async function compute(w: NonNullable<Awaited<ReturnType<typeof publicWorld>>>):
     ),
   ]);
   const blockNames = Object.fromEntries(names.rows.filter((r) => blockIdx.has(r.k)).map((r) => [r.k, r.n]));
-  return { days: sorted, players, cells, cover, blocks, blockNames, mineBlocks, placeBlocks };
+  return { days: sorted, players, cells, blocks, blockNames, mineBlocks, placeBlocks };
 }
 
 /**
@@ -173,42 +181,42 @@ async function topBlocks(
   z: Int32Array,
   dim: Uint8Array,
 ) {
-  const rows = await db.query<{ player: string; at: number; bb: Record<string, number> | null; anchor: boolean }>(
-    `SELECT player, extract(epoch FROM at)::int AS at, tops->$1 AS bb, anchor FROM player_top_history
-      WHERE anchor OR tops ? $1 ORDER BY player, at`,
-    [list],
-  );
   const acc = new Map<string, Map<number, number>>();
-  let player = "", prevAt = 0;
-  let cur = null as Record<string, number> | null;
-  for (const r of rows.rows) {
-    if (r.player !== player) [player, cur, prevAt] = [r.player, null, 0];
-    const next: Record<string, number> | null = r.anchor ? { ...(r.bb ?? {}) } : cur ? { ...cur, ...(r.bb ?? {}) } : null;
-    // nach einer Lücke (Tracker-Neustart, offline) ist unklar, wann der Zuwachs entstand
-    if (cur && next && r.bb && r.at - prevAt <= MAX_GAP_S) {
-      const vals = Object.values(cur), floor = vals.length >= 10 ? Math.min(...vals) : 0;
-      const tr = tracks.get(player);
-      const lo = tr ? lower(tr.t, Math.max(prevAt, r.at - POLL_S) - SLACK_S) : 0, hi = tr ? lower(tr.t, r.at + SLACK_S + 1) : 0;
-      if (tr && hi > lo)
-        for (const [b, n] of Object.entries(r.bb)) {
-          const d = n - (cur[b] ?? floor);
-          if (d <= 0) continue;
-          // platzieren kann man alles überall
-          const only = list === "blocksBroken" ? dimOnly(b) : null;
-          const pos: number[] = [];
-          for (let j = lo; j < hi; j++) if (only === null || dim[tr.i[j]] === only) pos.push(tr.i[j]);
-          if (!pos.length) continue;
-          let bi = blockIdx.get(b);
-          if (bi === undefined) blockIdx.set(b, (bi = blocks.push(b) - 1));
-          const share = d / pos.length;
-          for (const i of pos) {
-            const key = `${dim[i]},${Math.floor(x[i] / MINE)},${Math.floor(z[i] / MINE)}`;
-            const m = acc.get(key) ?? acc.set(key, new Map()).get(key)!;
-            m.set(bi, (m.get(bi) ?? 0) + share);
+  for (const [player, tr] of tracks) {
+    const rows = await db.query<{ at: number; bb: Record<string, number> | null; anchor: boolean }>(
+      `SELECT extract(epoch FROM at)::int AS at, tops->$1 AS bb, anchor FROM player_top_history
+        WHERE player = $2 AND (anchor OR tops ? $1) ORDER BY at`,
+      [list, player],
+    );
+    let prevAt = 0;
+    let cur = null as Record<string, number> | null;
+    for (const r of rows.rows) {
+      const next: Record<string, number> | null = r.anchor ? { ...(r.bb ?? {}) } : cur ? { ...cur, ...(r.bb ?? {}) } : null;
+      // nach einer Lücke (Tracker-Neustart, offline) ist unklar, wann der Zuwachs entstand
+      if (cur && next && r.bb && r.at - prevAt <= MAX_GAP_S) {
+        const vals = Object.values(cur), floor = vals.length >= 10 ? Math.min(...vals) : 0;
+        const lo = lower(tr.t, Math.max(prevAt, r.at - POLL_S) - SLACK_S), hi = lower(tr.t, r.at + SLACK_S + 1);
+        if (hi > lo)
+          for (const [b, n] of Object.entries(r.bb)) {
+            const d = n - (cur[b] ?? floor);
+            if (d <= 0) continue;
+            // platzieren kann man alles überall
+            const only = list === "blocksBroken" ? dimOnly(b) : null;
+            const pos: number[] = [];
+            for (let j = lo; j < hi; j++) if (only === null || dim[tr.i[j]] === only) pos.push(tr.i[j]);
+            if (!pos.length) continue;
+            let bi = blockIdx.get(b);
+            if (bi === undefined) blockIdx.set(b, (bi = blocks.push(b) - 1));
+            const share = d / pos.length;
+            for (const i of pos) {
+              const key = `${dim[i]},${Math.floor(x[i] / MINE)},${Math.floor(z[i] / MINE)}`;
+              const m = acc.get(key) ?? acc.set(key, new Map()).get(key)!;
+              m.set(bi, (m.get(bi) ?? 0) + share);
+            }
           }
-        }
+      }
+      if (next) [cur, prevAt] = [next, r.at];
     }
-    if (next) [cur, prevAt] = [next, r.at];
   }
   const mineBlocks: number[] = [];
   for (const [key, m] of acc) {
