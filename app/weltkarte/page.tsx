@@ -98,8 +98,8 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
         </Section>
       ) : (
         <>
-          {/* Spielerwahl hell über der Karte wie auf den anderen Seiten (früher dunkles Band) */}
-          <Section tight>
+          {/* Spielerwahl hell direkt über der Karte wie auf den anderen Seiten (früher dunkles Band) */}
+          <Section tight anchor="karte">
             <PlayerMemory value={sel[0] ?? null} known={pick.map((p) => p.id)} />
             <div className="pick-row">
               <PlayerMultiNav players={pick} selected={sel} path="/weltkarte" />
@@ -115,8 +115,6 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
                 </p>
               )}
             </div>
-          </Section>
-          <Section tight anchor="karte">
             <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint={`/weltkarte/daten?v=${Date.parse(index.at)}`} n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} />
           </Section>
         </>
