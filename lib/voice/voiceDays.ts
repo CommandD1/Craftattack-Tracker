@@ -1,8 +1,9 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { jsonStore } from "../core/jsonStore";
 
 const DAYS = join(REVIEW_DIR, "voice-days");
 const FIXES = join(REVIEW_DIR, "voice-fixes.json");
@@ -56,27 +57,15 @@ export async function readVoiceDayFile(day: string, faces: boolean): Promise<str
   }
 }
 
-export async function loadVoiceFixes(): Promise<VoiceFix[]> {
-  try {
-    return JSON.parse(await readFile(FIXES, "utf8")) as VoiceFix[];
-  } catch {
-    return [];
-  }
-}
+const fixStore = jsonStore<VoiceFix[]>(
+  FIXES,
+  (raw) => {
+    if (!Array.isArray(raw)) throw new Error("keine JSON-Liste");
+    return raw as VoiceFix[];
+  },
+  () => [],
+);
+export const loadVoiceFixes = fixStore.read;
 
-// Schreibvorgänge nacheinander (ein Prozess), Datei atomar ersetzen
-let chain: Promise<unknown> = Promise.resolve();
-function update(fn: (all: VoiceFix[]) => VoiceFix[]): Promise<VoiceFix[]> {
-  const run = chain.then(async () => {
-    const next = fn(await loadVoiceFixes());
-    const tmp = `${FIXES}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(next, null, 1));
-    await rename(tmp, FIXES);
-    return next;
-  });
-  chain = run.catch(() => {});
-  return run;
-}
-
-export const addVoiceFix = (fix: Omit<VoiceFix, "id" | "at">) => update((all) => [...all, { ...fix, id: randomUUID().slice(0, 8), at: new Date().toISOString() }]);
-export const removeVoiceFix = (id: string) => update((all) => all.filter((f) => f.id !== id));
+export const addVoiceFix = (fix: Omit<VoiceFix, "id" | "at">) => fixStore.update((all) => [...all, { ...fix, id: randomUUID().slice(0, 8), at: new Date().toISOString() }]);
+export const removeVoiceFix = (id: string) => fixStore.update((all) => all.filter((f) => f.id !== id));

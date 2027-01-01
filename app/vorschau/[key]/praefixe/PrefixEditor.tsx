@@ -100,10 +100,18 @@ export function PrefixEditor({ data, initial, endpoint }: Props) {
   const latest = useRef(labels);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // `at` des Stands auf dem Server; nacheinander speichern, sonst überholt eine Änderung die Antwort auf die vorige
+  const savedAt = useRef(initial.at);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+
   function save() {
     setStatus({ kind: "wait", text: "Speichert …" });
-    postJson<{ at: string }>(endpoint, { labels: latest.current })
-      .then(() => setStatus({ kind: "ok", text: "Gespeichert" }))
+    saving.current = saving.current
+      .then(() => postJson<{ at: string }>(endpoint, { labels: { ...latest.current, at: savedAt.current } }))
+      .then((r) => {
+        savedAt.current = r.at;
+        setStatus({ kind: "ok", text: "Gespeichert" });
+      })
       .catch((e) => setStatus({ kind: "err", text: notSaved(e) }));
   }
   function update(fn: (l: PrefixLabels) => PrefixLabels) {

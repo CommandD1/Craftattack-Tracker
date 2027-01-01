@@ -5,8 +5,9 @@ import "server-only";
  *  - FACE_REVIEW_DIR/chat-prefix-labels.json   Standards, Zuordnungen und Zeiträume von Hand (schreibt nur diese Seite)
  * Logik und Typen: lib/preview/prefixModel.ts.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore, StoreError } from "../core/jsonStore";
 import { REVIEW_DIR } from "../core/reviewDir";
 import { EMPTY_LABELS, isColor, type PrefixData, type PrefixDef, type PrefixLabels, type PrefixSpan } from "./prefixModel";
 
@@ -21,14 +22,15 @@ export async function loadPrefixData(): Promise<PrefixData | null> {
   }
 }
 
-export async function loadPrefixLabels(): Promise<PrefixLabels> {
-  try {
-    const l = JSON.parse(await readFile(LABELS, "utf8")) as Partial<PrefixLabels>;
+const labelStore = jsonStore<PrefixLabels>(
+  LABELS,
+  (raw) => {
+    const l = asRecord(raw) as Partial<PrefixLabels>;
     return { at: l.at ?? null, prefixes: l.prefixes ?? [], ignore: l.ignore ?? [], players: l.players ?? {} };
-  } catch {
-    return { ...EMPTY_LABELS };
-  }
-}
+  },
+  () => ({ ...EMPTY_LABELS }),
+);
+export const loadPrefixLabels = labelStore.read;
 
 const TAG_RE = /^[A-Za-z0-9+\-~]{1,16}$/;
 const TEXT_RE = /^[A-Za-z0-9+\-!?&ÄÖÜäöü ]{1,16}$/;
@@ -79,14 +81,9 @@ export function checkLabels(body: unknown, players: Set<string>): PrefixLabels |
   return { at: new Date().toISOString(), prefixes, ignore: ignore.filter((t) => !owner.has(t)), players: out };
 }
 
-// Schreibvorgänge nacheinander (ein Prozess), Datei atomar ersetzen
-let chain: Promise<unknown> = Promise.resolve();
-export function savePrefixLabels(labels: PrefixLabels): Promise<void> {
-  const run = chain.then(async () => {
-    const tmp = `${LABELS}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(labels, null, 1));
-    await rename(tmp, LABELS);
+/** Ganzen Stand ersetzen. `basedOn` = `at` des Stands, den die Seite bearbeitet hat: Ein zweiter Tab überschreibt so nichts */
+export const savePrefixLabels = (labels: PrefixLabels, basedOn: string | null) =>
+  labelStore.update((current) => {
+    if (current.at !== basedOn) throw new StoreError("Der Stand wurde inzwischen woanders geändert, bitte die Seite neu laden");
+    return labels;
   });
-  chain = run.catch(() => {});
-  return run;
-}

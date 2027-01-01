@@ -1,7 +1,8 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 
 const DATA = join(REVIEW_DIR, "chat-review.json");
 const LABELS = join(REVIEW_DIR, "chat-labels.json");
@@ -101,27 +102,18 @@ export function bundleHead(b: ChatBundle): ChatBundleHead {
   };
 }
 
-export async function loadChatLabels(): Promise<ChatLabels> {
-  try {
-    const l = JSON.parse(await readFile(LABELS, "utf8")) as Partial<ChatLabels>;
+const labelStore = jsonStore<ChatLabels>(
+  LABELS,
+  (raw) => {
+    const l = asRecord(raw) as Partial<ChatLabels>;
     return { names: l.names ?? {}, events: l.events ?? {} };
-  } catch {
-    return { names: {}, events: {} };
-  }
-}
-
-// Schreibvorgänge nacheinander (ein Prozess), Datei atomar ersetzen
-let chain: Promise<unknown> = Promise.resolve();
-export function saveChatLabel(scope: "names" | "events", id: string, label: Omit<ChatLabel, "at"> | null): Promise<ChatLabels> {
-  const run = chain.then(async () => {
-    const labels = await loadChatLabels();
+  },
+  () => ({ names: {}, events: {} }),
+);
+export const loadChatLabels = labelStore.read;
+export const saveChatLabel = (scope: "names" | "events", id: string, label: Omit<ChatLabel, "at"> | null) =>
+  labelStore.update((labels) => {
     if (label === null) delete labels[scope][id];
     else labels[scope][id] = { ...label, at: new Date().toISOString() };
-    const tmp = `${LABELS}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(labels, null, 1));
-    await rename(tmp, LABELS);
     return labels;
   });
-  chain = run.catch(() => {});
-  return run;
-}

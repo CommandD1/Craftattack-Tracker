@@ -1,7 +1,7 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
-import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 import { getDb } from "../core/db";
 import type { ShortClipPair, ShortClips } from "./shortClips";
 
@@ -14,27 +14,14 @@ export interface ShortReview {
   at: string;
 }
 
-export async function loadShortReview(): Promise<Record<string, ShortReview>> {
-  try {
-    return JSON.parse(await readFile(FILE, "utf8")) as Record<string, ShortReview>;
-  } catch {
-    return {};
-  }
-}
-
-let chain: Promise<unknown> = Promise.resolve();
-export function saveShortReview(id: string, value: { status: ShortReviewStatus; clips: string[] } | null): Promise<void> {
-  const run = chain.then(async () => {
-    const all = await loadShortReview();
+const store = jsonStore<Record<string, ShortReview>>(FILE, asRecord, () => ({}));
+export const loadShortReview = store.read;
+export const saveShortReview = (id: string, value: { status: ShortReviewStatus; clips: string[] } | null) =>
+  store.update((all) => {
     if (value === null) delete all[id];
     else all[id] = { ...value, at: new Date().toISOString() };
-    const tmp = `${FILE}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(all, null, 1));
-    await rename(tmp, FILE);
+    return all;
   });
-  chain = run.catch(() => {});
-  return run;
-}
 
 /** Clip-Kennung aus einem Link (clips.twitch.tv/<slug>, twitch.tv/<kanal>/clip/<slug>) oder der Kennung selbst */
 export function clipSlug(s: string): string | null {
