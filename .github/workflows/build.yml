@@ -2,23 +2,47 @@
 # Der Ordnername (.next-a / .next-b) steckt im Build, deshalb beide Varianten parallel. Ergebnis: Release „ci-build“,
 # Dateien next-a-<commit>.tgz und next-b-<commit>.tgz (je Variante bleiben die 5 neuesten). Gebaut wird ohne
 # Geheimnisse und ohne Datenbank; alles Weitere kommt zur Laufzeit auf dem Server dazu.
+# Vor dem Hochladen läuft jeder Build einmal gegen eine leere Datenbank (scripts/smoke.mjs). Scheitert das, gibt es
+# keine Datei und scripts/deploy.sh bricht ab. Pull Requests: dieselbe Prüfung mit einer Variante, ohne Hochladen.
 name: Build
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.0"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npm run lint
+        if: ${{ !cancelled() }}
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       matrix:
-        dist: [next-a, next-b]
+        dist: ${{ fromJSON(github.event_name == 'pull_request' && '["next-a"]' || '["next-a","next-b"]') }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,9 +62,23 @@ jobs:
           NODE_ENV: production
           NEXT_TELEMETRY_DISABLED: "1"
           DEPLOY_ID: ${{ github.sha }}-${{ github.run_id }}
+      - name: Probelauf gegen leere Datenbank
+        run: node scripts/smoke.mjs
+        env:
+          NEXT_DIST_DIR: .${{ matrix.dist }}
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+          DATABASE_URL: postgresql://postgres@localhost:5432/postgres?sslmode=disable
+      - name: SQL-Fehler im Datenbank-Protokoll
+        if: ${{ !cancelled() }}
+        run: |
+          docker logs ${{ job.services.postgres.id }} > pg.log 2>&1
+          if grep -A4 -E '(ERROR|FATAL):' pg.log; then echo "SQL-Fehler, siehe oben"; exit 1; fi
       - name: Packen
+        if: ${{ github.event_name != 'pull_request' }}
         run: tar -czf ${{ matrix.dist }}-${{ github.sha }}.tgz --exclude=.${{ matrix.dist }}/cache --exclude=.${{ matrix.dist }}/types .${{ matrix.dist }}
       - name: Hochladen
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -9,7 +9,9 @@
 #
 # Gebaut wird normalerweise von GitHub Actions (.github/workflows/build.yml): beide Varianten (.next-a/.next-b, der
 # Ordnername steckt im Build) liegen als next-a-<commit>.tgz / next-b-<commit>.tgz im Release „ci-build“. Dieses Skript
-# lädt die passende herunter (öffentlich, ohne Token) und baut nur selbst, wenn der Build fehlschlägt oder ausbleibt.
+# lädt die passende herunter (öffentlich, ohne Token) und baut nur selbst, wenn der Build ausbleibt. Ist er gescheitert
+# (auch am Probelauf gegen eine leere Datenbank), bricht das Ausrollen ab. War es nur eine Störung bei GitHub: dort neu
+# starten und danach ~/.local/state/actracker/autodeploy.failed löschen, oder mit LOCAL_BUILD=1 selbst bauen.
 #
 # Gebaut wird in den gerade NICHT benutzten Ordner (.next-a / .next-b), während die alte Version weiterläuft.
 # Danach steht der neue Ordner in .next-active, `.next` zeigt darauf (für den Tracker), und scripts/cached-server.mjs
@@ -76,7 +78,12 @@ if [[ -z "${LOCAL_BUILD:-}" && -f .github/workflows/build.yml ]]; then
     if [[ "$code" == 200 ]]; then got=1; break; fi
     # Jede Minute: ist der Lauf fehlgeschlagen? Dann nicht weiter warten (öffentliche API, ohne Token)
     if (( i % 6 == 0 )); then
-      concl="$(curl -s --max-time 20 "https://api.github.com/repos/$REPO/actions/workflows/build.yml/runs?head_sha=$sha&per_page=1" | grep -o '"conclusion": *"[a-z_]*"' | head -1 | grep -o '"[a-z_]*"$' | tr -d '"' || true)"
+      concl="$(curl -s --max-time 20 "https://api.github.com/repos/$REPO/actions/workflows/build.yml/runs?head_sha=$sha&branch=main&per_page=1" | grep -o '"conclusion": *"[a-z_]*"' | head -1 | grep -o '"[a-z_]*"$' | tr -d '"' || true)"
+      if [[ "$concl" == failure ]]; then
+        rm -f -- "$tgz"
+        echo "[deploy] GitHub-Build gescheitert (Build oder Probelauf), alte Version läuft weiter"
+        exit 1
+      fi
       if [[ -n "$concl" && "$concl" != success ]]; then echo "[deploy] GitHub-Build: $concl"; break; fi
     fi
     sleep 10
