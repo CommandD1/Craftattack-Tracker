@@ -160,16 +160,6 @@ async function migrate(db: Db) {
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_at_idx ON events (type, at)`);
   // Ereignisse einer Art je Spieler, größte einer Art, Zeitfenster über alle Spieler (je 11 bis 15 MB; vorher 0,2 bis 3 s je Abfrage)
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_player_at_idx ON events (type, player, at)`);
-  // „Auf dem Server“ (lib/players/onServer.ts) prüft je Abo/Ereignis, ob kurz davor ein Punkt online und live war:
-  // nur über diese Zeilen, ohne Blick in die Tabelle (Einnahmen-Abfragen 2–7× schneller)
-  await db.query(`CREATE INDEX IF NOT EXISTS player_history_onserver_idx ON player_history (player, at) WHERE online AND viewers IS NOT NULL`);
-  // Letzter Zählerwert je Spieler zu einem Zeitpunkt (Ränge vor 24 h, „Stand vor …“) und Summen-Kurven: offline sind die
-  // Zähler leer, ohne diesen Index lief die Suche dann weit zurück (Ränge 1,5 s → 0,1 s). ~50 MB
-  await db.query(
-    `CREATE INDEX IF NOT EXISTS player_history_counters_idx ON player_history (player, at) WHERE blocks_broken IS NOT NULL OR mobs_killed IS NOT NULL OR distance IS NOT NULL OR damage_dealt IS NOT NULL OR totems_used IS NOT NULL OR food_eaten IS NOT NULL`,
-  );
-  // Letzter Stand der Zusatzwerte je Spieler (lib/tracker/extraEvents.ts), nur ~10 % der Zeilen
-  await db.query(`CREATE INDEX IF NOT EXISTS player_history_extra_idx ON player_history (player, at) WHERE extra_stats IS NOT NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS events_type_delta_idx ON events (type, delta DESC NULLS LAST) WHERE player IS NOT NULL`);
   await db.query(`CREATE INDEX IF NOT EXISTS feed_items_type_at_idx ON feed_items (type, at)`);
   await db.query(`
@@ -453,6 +443,16 @@ async function migrate(db: Db) {
   // Zusatzwerte aus /api/player/<id> als kompaktes integer[] (Reihenfolge: EXTRA_HISTORY_KEYS in lib/players/playerStats.ts),
   // höchstens alle 5 Minuten je Spieler gesetzt, sonst NULL (kostet dann nur ein Bit)
   await db.query(`ALTER TABLE player_history ADD COLUMN IF NOT EXISTS extra_stats integer[]`);
+  // „Auf dem Server“ (lib/players/onServer.ts) prüft je Abo/Ereignis, ob kurz davor ein Punkt online und live war:
+  // nur über diese Zeilen, ohne Blick in die Tabelle (Einnahmen-Abfragen 2–7× schneller)
+  await db.query(`CREATE INDEX IF NOT EXISTS player_history_onserver_idx ON player_history (player, at) WHERE online AND viewers IS NOT NULL`);
+  // Letzter Zählerwert je Spieler zu einem Zeitpunkt (Ränge vor 24 h, „Stand vor …“) und Summen-Kurven: offline sind die
+  // Zähler leer, ohne diesen Index lief die Suche dann weit zurück (Ränge 1,5 s → 0,1 s). ~50 MB
+  await db.query(
+    `CREATE INDEX IF NOT EXISTS player_history_counters_idx ON player_history (player, at) WHERE blocks_broken IS NOT NULL OR mobs_killed IS NOT NULL OR distance IS NOT NULL OR damage_dealt IS NOT NULL OR totems_used IS NOT NULL OR food_eaten IS NOT NULL`,
+  );
+  // Letzter Stand der Zusatzwerte je Spieler (lib/tracker/extraEvents.ts), nur ~10 % der Zeilen
+  await db.query(`CREATE INDEX IF NOT EXISTS player_history_extra_idx ON player_history (player, at) WHERE extra_stats IS NOT NULL`);
   // Top-Listen je Spieler (meistabgebaute Blöcke usw.): jede Minute, aber nur Änderungen; stündlich ein
   // vollständiger Stand als Anker. Kompakt als {"liste": {"item": anzahl}} ohne Anzeigenamen
   await db.query(`
