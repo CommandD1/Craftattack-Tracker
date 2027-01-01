@@ -106,6 +106,13 @@
   font-weight: 600;
   margin-left: 4px;
 }
+/* Handy: Kennzahl-Kacheln kompakter (füllten sonst den ersten Bildschirm) – gilt für alle Seiten */
+@media (width < 760px) {
+  .st-figs { --gap: 8px; }
+  .st-figs .st-fig { gap: 4px; margin-block: 2px 4px; padding: 10px 12px; }
+  .st-figs .st-fig dd { font-size: clamp(1.5rem, 7vw, 2rem); }
+  .st-figs .st-fig dt { font-size: 0.75rem; }
+}
 /* Kachel mit Verlaufskurve: Zahl, Label/Rang, darunter der Graph */
 .st-fig--spark {
   flex-direction: column;

@@ -1,3 +1,4 @@
+import { ShowMore } from "@/components/ShowMore";
 import { ForecastMark } from "@/components/ForecastCards";
 import { getForecast } from "@/lib/stats/forecast";
 import { itemForecast, restForecast } from "@/lib/stats/forecastList";
@@ -227,6 +228,8 @@ function Liste({ v }: { v: BoardView }) {
     </>
   );
   return (
+    // Lange Liste (100+ Plätze) erst gekürzt, „Alle zeigen“ darunter
+    <ShowMore height={1300} label="Plätze">
     <Board full id="fb-h" tone={b.tone} icon={b.icon as keyof typeof Icon} title={title} sub={b.sub} empty={empty}>
       {rows.map((e, i) => {
         const before = ranksBefore[e.id];
@@ -255,6 +258,7 @@ function Liste({ v }: { v: BoardView }) {
         );
       })}
     </Board>
+    </ShowMore>
   );
 }
 

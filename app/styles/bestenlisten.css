@@ -399,3 +399,9 @@ a.st-board__mvlink:focus-visible {
   opacity: 1;
 }
 .st-board li.is-sel > .st-board__row { background: color-mix(in srgb, var(--gold) 30%, transparent) }
+
+/* Handy: Zeilen der langen Listen etwas flacher */
+@media (width <= 480px) {
+  .st-board__row--full { height: 38px; gap: 8px; }
+  .st-board__row--full img { width: 24px; height: 24px; }
+}

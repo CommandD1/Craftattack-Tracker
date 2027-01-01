@@ -1117,3 +1117,11 @@ body:has(.pf-tabs .lp[data-pending], .src-strip .lp[data-pending]) .pf-body { op
   .player-card__stats { font-size: 0.8125rem; padding-top: 6px; }
   .player-card__stats dt:nth-of-type(n + 2), .player-card__stats dd:nth-of-type(n + 2) { display: none; }
 }
+
+/* Spielerliste: Filter, Ansicht und Suche in einer Zeile (1.1.2027) */
+.slist-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.slist-controls .filters { margin: 0; }
+.slist-controls .filters .tag { display: inline-flex; align-items: center; gap: 5px; }
+.slist-controls .filters svg, .slist-controls .gb__seg svg { display: inline-block; }
+.slist-controls .gb__seg a { display: inline-flex; align-items: center; }
+.slist-controls .psearch { flex: 1 1 220px; margin: 0; }
