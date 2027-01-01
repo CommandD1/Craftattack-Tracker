@@ -1,3 +1,4 @@
+import { Gamepad2, LayoutGrid, List, Server, Tv, Users } from "lucide-react";
 import { playerHref } from "@/lib/ui/playerHref";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
@@ -82,32 +83,32 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
       </PageHead>
 
       <Section tone="paper" tight>
-        <div className="section-head">
+        {/* Eine Zeile: Filter, Ansicht, Suche */}
+        <div className="slist-controls">
           <ul className="filters" aria-label="Filter">
-            {(["alle", "online", "live", "nurserver"] as const).map((f) => (
-              <li key={f}>
-                <Link className="tag" aria-current={filter === f ? "true" : undefined} href={query(f, asList)}>
-                  {f === "alle" ? "Alle" : f === "online" ? "Online" : f === "live" ? "Live" : "Online, nicht live"} <span className="num">({counts[f]})</span>
-                </Link>
-              </li>
-            ))}
+            {(["alle", "online", "live", "nurserver"] as const).map((f) => {
+              const I = f === "alle" ? Users : f === "online" ? Gamepad2 : f === "live" ? Tv : Server;
+              return (
+                <li key={f}>
+                  <Link className="tag" aria-current={filter === f ? "true" : undefined} href={query(f, asList)} title={f === "nurserver" ? "Online auf dem Server, aber nicht live" : undefined}>
+                    <I size={13} aria-hidden /> {f === "alle" ? "Alle" : f === "online" ? "Online" : f === "live" ? "Live" : "Nicht live"} <span className="num">{counts[f]}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-          <p className="muted num">{num(players.length)} Spieler</p>
-        </div>
-        <div className="slist-bar">
           <SegLinks
             label="Ansicht"
-            caption="Ansicht"
             items={[
-              { key: "karten", label: "Karten" },
-              { key: "liste", label: "Liste" },
+              { key: "karten", label: <LayoutGrid size={15} aria-label="Karten" />, hint: "Karten" },
+              { key: "liste", label: <List size={15} aria-label="Liste" />, hint: "Liste" },
             ]}
             value={asList ? "liste" : "karten"}
             href={(k) => query(filter, k === "liste")}
             scroll={false}
           />
+          <ListSearch targetId="spieler-liste" label="Spieler suchen" placeholder="Spieler suchen …" />
         </div>
-        <ListSearch targetId="spieler-liste" label="Spieler suchen" placeholder="Spieler suchen …" />
 
         {players.length === 0 ? (
           <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
