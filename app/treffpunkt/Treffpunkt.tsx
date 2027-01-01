@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Footprints, Group, LogIn, Mic, Pause, Play, Rabbit, Radio, Tv, Turtle } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { GanttLiveSegment } from "@/components/GanttLiveSegment";
@@ -40,9 +41,9 @@ export interface TreffpunktData {
 
 /** Tempo: Spielminuten je Sekunde */
 const SPEEDS = [
-  { key: "3", label: "Gemütlich" },
-  { key: "8", label: "Normal" },
-  { key: "20", label: "Turbo" },
+  { key: "3", label: <><Turtle size={15} aria-hidden /> Gemütlich</>, hint: "3 Spielminuten je Sekunde" },
+  { key: "8", label: <><Footprints size={15} aria-hidden /> Normal</>, hint: "8 Spielminuten je Sekunde" },
+  { key: "20", label: <><Rabbit size={15} aria-hidden /> Turbo</>, hint: "20 Spielminuten je Sekunde" },
 ] as const;
 type Speed = (typeof SPEEDS)[number]["key"];
 
@@ -1056,7 +1057,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
   return (
     <div className="wb">
       <div className="wb__bar">
-        <Seg label="Tempo" caption="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
+        <Seg label="Tempo" items={SPEEDS} value={speed} onPick={setSpeed} />
         <div className="wb__focus">
           <PlayerSearch
             players={day.players.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid ?? undefined }))}
@@ -1067,9 +1068,14 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
             onChange={(id) => choose(id || null)}
           />
         </div>
-        <p className="wb__stats" aria-live="off">
-          <b>{stats.online}</b> online · <b>{stats.live}</b> live · <b>{stats.away}</b> live woanders · <b>{stats.voice}</b> im Voicechat · <b>{stats.groups}</b> Grüppchen
-        </p>
+        {/* Zahlen als Chips mit Symbol, Erklärung beim Überfahren */}
+        <ul className="wb__stats" aria-live="off" aria-label="Gerade">
+          <li title="Auf dem Server online"><LogIn size={15} aria-hidden /> <b>{stats.online}</b> online</li>
+          <li title="Live und auf dem Server"><Tv size={15} aria-hidden /> <b>{stats.live}</b> live</li>
+          <li title="Live, aber nicht auf dem Server (äußerer Ring)"><Radio size={15} aria-hidden /> <b>{stats.away}</b> woanders</li>
+          <li title="In einer Voicechat-Gruppe"><Mic size={15} aria-hidden /> <b>{stats.voice}</b> Voicechat</li>
+          <li title="Voicechat-Gruppen (Blasen)"><Group size={15} aria-hidden /> <b>{stats.groups}</b> Grüppchen</li>
+        </ul>
       </div>
       <div className="wb__stage">
         <canvas
@@ -1104,7 +1110,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
       </div>
       <div className="wb__time">
           <button type="button" className="wb__play" onClick={() => setPlaying(!playing)} aria-pressed={playing}>
-            {playing ? "❚❚ Pause" : "▶ Abspielen"}
+            {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />} {playing ? "Pause" : "Abspielen"}
           </button>
         <span>
           {dateFmt.format(at)}, {clock.format(at)} Uhr
