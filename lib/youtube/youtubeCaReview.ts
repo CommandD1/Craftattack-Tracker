@@ -8,8 +8,8 @@
  * Mitte September) aber auch 101 – rund jeder dritte Treffer wäre falsch (Clips, Mario Kart, GTA …). Stand 1.12.2026.
  */
 import { REVIEW_DIR } from "../core/reviewDir";
-import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 import { getDb } from "../core/db";
 import { nameMatcher } from "../players/playerNames";
 import { loadPeople, loadPlayerNames, personRows } from "../players/playerNamesStore";
@@ -23,29 +23,14 @@ export interface CaReview {
   at: string;
 }
 
-export async function loadCaReview(): Promise<Record<string, CaReview>> {
-  try {
-    return JSON.parse(await readFile(CA_REVIEW_FILE, "utf8")) as Record<string, CaReview>;
-  } catch {
-    return {};
-  }
-}
-
-// Schreibvorgänge nacheinander (ein Prozess), Datei atomar ersetzen
-let chain: Promise<unknown> = Promise.resolve();
-export function saveCaReview(id: string, ca: boolean | null): Promise<Record<string, CaReview>> {
-  const run = chain.then(async () => {
-    const all = await loadCaReview();
+const store = jsonStore<Record<string, CaReview>>(CA_REVIEW_FILE, asRecord, () => ({}));
+export const loadCaReview = store.read;
+export const saveCaReview = (id: string, ca: boolean | null) =>
+  store.update((all) => {
     if (ca === null) delete all[id];
     else all[id] = { ca, at: new Date().toISOString() };
-    const tmp = `${CA_REVIEW_FILE}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(all, null, 1));
-    await rename(tmp, CA_REVIEW_FILE);
     return all;
   });
-  chain = run.catch(() => {});
-  return run;
-}
 
 export interface CaCandidate {
   id: string;

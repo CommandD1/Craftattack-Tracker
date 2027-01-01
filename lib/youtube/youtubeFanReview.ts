@@ -1,8 +1,8 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
 import { YOUTUBE_CHANNELS } from "./youtubeChannels";
-import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 import { getDb } from "../core/db";
 
 export const FAN_REVIEW_FILE = join(REVIEW_DIR, "youtube-fan-review.json");
@@ -13,27 +13,14 @@ export interface FanReview {
   at: string;
 }
 
-export async function loadFanReview(): Promise<Record<string, FanReview>> {
-  try {
-    return JSON.parse(await readFile(FAN_REVIEW_FILE, "utf8")) as Record<string, FanReview>;
-  } catch {
-    return {};
-  }
-}
-
-let chain: Promise<unknown> = Promise.resolve();
-export function saveFanReview(id: string, status: FanStatus | null): Promise<void> {
-  const run = chain.then(async () => {
-    const all = await loadFanReview();
+const store = jsonStore<Record<string, FanReview>>(FAN_REVIEW_FILE, asRecord, () => ({}));
+export const loadFanReview = store.read;
+export const saveFanReview = (id: string, status: FanStatus | null) =>
+  store.update((all) => {
     if (status === null) delete all[id];
     else all[id] = { status, at: new Date().toISOString() };
-    const tmp = `${FAN_REVIEW_FILE}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(all, null, 1));
-    await rename(tmp, FAN_REVIEW_FILE);
+    return all;
   });
-  chain = run.catch(() => {});
-  return run;
-}
 
 export interface FanVideo {
   id: string;

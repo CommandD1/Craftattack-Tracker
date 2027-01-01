@@ -1,4 +1,5 @@
 import "server-only";
+import { StoreError } from "../core/jsonStore";
 import { previewParamOk } from "./previewKey";
 
 const headers = { "cache-control": "private, no-store" };
@@ -16,6 +17,12 @@ export function previewPost<B extends object>(handle: (body: B, reply: { json: t
     if (!previewParamOk((await ctx.params).key)) return notFoundResponse();
     const body: unknown = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return bad();
-    return handle(body as B, { json, bad });
+    try {
+      return await handle(body as B, { json, bad });
+    } catch (e) {
+      // Datei unlesbar oder inzwischen geändert: Grund auf der Seite zeigen statt „Fehler 500“
+      if (e instanceof StoreError) return Response.json({ error: e.message }, { status: 409, headers });
+      throw e;
+    }
   };
 }

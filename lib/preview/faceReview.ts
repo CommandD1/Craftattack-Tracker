@@ -1,7 +1,8 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 
 const DATA = join(REVIEW_DIR, "face-review.json");
 const LABELS = join(REVIEW_DIR, "face-labels.json");
@@ -76,26 +77,11 @@ export async function readFaceThumb(file: string): Promise<Buffer | null> {
   }
 }
 
-export async function loadFaceLabels(): Promise<Record<string, FaceLabel>> {
-  try {
-    return JSON.parse(await readFile(LABELS, "utf8")) as Record<string, FaceLabel>;
-  } catch {
-    return {};
-  }
-}
-
-// Schreibvorgänge nacheinander (ein Prozess), Datei atomar ersetzen
-let chain: Promise<unknown> = Promise.resolve();
-export function saveFaceLabel(id: number, choice: string | null): Promise<Record<string, FaceLabel>> {
-  const run = chain.then(async () => {
-    const labels = await loadFaceLabels();
+const labelStore = jsonStore<Record<string, FaceLabel>>(LABELS, asRecord, () => ({}));
+export const loadFaceLabels = labelStore.read;
+export const saveFaceLabel = (id: number, choice: string | null) =>
+  labelStore.update((labels) => {
     if (choice === null) delete labels[`c${id}`];
     else labels[`c${id}`] = { choice, at: new Date().toISOString() };
-    const tmp = `${LABELS}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(labels, null, 1));
-    await rename(tmp, LABELS);
     return labels;
   });
-  chain = run.catch(() => {});
-  return run;
-}

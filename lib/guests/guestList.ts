@@ -1,7 +1,8 @@
 import { REVIEW_DIR } from "../core/reviewDir";
 import "server-only";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { asRecord, jsonStore } from "../core/jsonStore";
 import { processShared } from "@/lib/core/processShared";
 
 /**
@@ -37,23 +38,29 @@ const M = processShared("guests/guestList", () => ({
   cache: null as { mtime: number; data: GuestFile } | null,
 }));
 
+function parseGuests(raw: unknown): GuestFile {
+  const j = asRecord(raw) as Partial<GuestFile>;
+  const guests = (j.guests ?? [])
+    .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined, mc: g.mc, seen: g.seen, vods: g.vods, player: g.player }))
+    .filter((g) => LOGIN.test(g.login))
+    .slice(0, 50);
+  const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);
+  return { guests, dismissed };
+}
+const defaults = (): GuestFile => ({ guests: [...DEFAULT_GUESTS], dismissed: [] });
+const store = jsonStore(FILE, parseGuests, defaults, 2);
+
 /** Ganze Datei (bei jedem Aufruf nur ein stat, gelesen nur nach Änderung) */
 export async function loadGuestFile(): Promise<GuestFile> {
   const m = await stat(FILE).catch(() => null);
-  if (!m) return { guests: DEFAULT_GUESTS, dismissed: [] };
+  if (!m) return defaults();
   if (M.cache?.mtime === m.mtimeMs) return M.cache.data;
   try {
-    const j = JSON.parse(await readFile(FILE, "utf8")) as Partial<GuestFile>;
-    const guests = (j.guests ?? [])
-      .map((g) => ({ login: String(g.login ?? "").toLowerCase().trim(), name: g.name, note: g.note, youtube: typeof g.youtube === "string" && /^UC[\w-]{22}$/.test(g.youtube) ? g.youtube : undefined, mc: g.mc, seen: g.seen, vods: g.vods, player: g.player }))
-      .filter((g) => LOGIN.test(g.login))
-      .slice(0, 50);
-    const dismissed = (j.dismissed ?? []).map((l) => String(l).toLowerCase()).filter((l) => LOGIN.test(l)).slice(0, 2000);
-    M.cache = { mtime: m.mtimeMs, data: { guests, dismissed } };
+    M.cache = { mtime: m.mtimeMs, data: parseGuests(JSON.parse(await readFile(FILE, "utf8"))) };
     return M.cache.data;
   } catch (e) {
     console.warn("[gaeste] guests.json unlesbar:", e instanceof Error ? e.message : e);
-    return M.cache?.data ?? { guests: DEFAULT_GUESTS, dismissed: [] };
+    return M.cache?.data ?? defaults();
   }
 }
 
@@ -61,19 +68,13 @@ export async function loadGuests(): Promise<Guest[]> {
   return (await loadGuestFile()).guests;
 }
 
-let chain: Promise<unknown> = Promise.resolve();
 /** Vorschlag übernehmen („gast“, mit Anzeigename und Notiz) oder verwerfen („nein“); null = Entscheidung zurücknehmen */
-export function saveGuestDecision(login: string, action: "gast" | "nein" | null, info?: { name?: string; note?: string }): Promise<void> {
-  const run = chain.then(async () => {
-    if (!LOGIN.test(login)) throw new Error("Ungültiger Login");
-    const cur = await loadGuestFile();
+export async function saveGuestDecision(login: string, action: "gast" | "nein" | null, info?: { name?: string; note?: string }): Promise<void> {
+  if (!LOGIN.test(login)) throw new Error("Ungültiger Login");
+  await store.update((cur) => {
     const data: GuestFile = { guests: cur.guests.filter((g) => g.login !== login), dismissed: cur.dismissed.filter((l) => l !== login) };
     if (action === "gast") data.guests.push({ ...cur.guests.find((g) => g.login === login), login, name: info?.name || login, note: info?.note });
     if (action === "nein") data.dismissed.push(login);
-    const tmp = `${FILE}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(data, null, 2));
-    await rename(tmp, FILE);
+    return data;
   });
-  chain = run.catch(() => {});
-  return run;
 }
