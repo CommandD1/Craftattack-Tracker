@@ -1,14 +1,12 @@
 "use client";
 
 import { Seg } from "@/components/Seg";
-import { playerHref } from "@/lib/ui/playerHref";
 import { utcDayDmFmt } from "@/lib/ui/dateFormats";
 import { readSelectedPlayer, writeSelectedPlayer } from "@/lib/ui/selectedPlayer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NetzView, NaeheView } from "./CommunityViews";
 import { recolor } from "./GroupViews";
-import { Head } from "@/components/Head";
 import dynamic from "next/dynamic";
 import { Box, GitFork, Group, Library, MessageCircle, MessagesSquare, Mic, Network, Rocket, Ruler, SlidersHorizontal, Tag, Tv, Type, type LucideIcon } from "lucide-react";
 
@@ -22,7 +20,7 @@ import { filterEdges } from "@/lib/community/explorerFilter";
 import { sumDays, unpackDaily, type DailyNetwork, type PackedDailyNetwork } from "@/lib/community/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
 import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
-import { analyzeGroups, groupName, resolutionForCount } from "@/lib/community/groups";
+import { analyzeGroups, resolutionForCount } from "@/lib/community/groups";
 import { type Direction } from "@/lib/community/network";
 import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
 import { num, dec2Fmt } from "@/lib/ui/format";
@@ -376,7 +374,6 @@ function Leiste({ v }: { v: ExplorerView }) {
         <div className="comm__player">
           <PlayerSearch players={nodes} value={focus} onChange={select} label="Spieler auswählen" empty={{ label: "Alle Spieler" }} />
         </div>
-        <ProfilLink v={v} />
         <div className="cs__toggles">
           {v.view !== "baum" && (
             <Toggle on={s.groups} onClick={() => set({ groups: !s.groups })} title="Wer untereinander deutlich enger verbunden ist als mit dem Rest (Louvain). Sagt nichts über echte Freundschaften.">
@@ -410,23 +407,6 @@ function Leiste({ v }: { v: ExplorerView }) {
           </button>
         )}
       </aside>
-    )
-  );
-}
-
-/** Link zum gewählten Spieler */
-function ProfilLink({ v }: { v: ExplorerView }) {
-  const { focus, name, byId, fg, linkedFocus, analysis } = v;
-  return (
-    focus && (
-      <Link className="cs__profile" href={playerHref(focus)} title={`Profil von ${name(focus)} öffnen`}>
-        <Head id={focus} uuid={byId.get(focus)?.uuid} name={name(focus)} size={24} decorative />
-        <span>
-          <b>Profil von {name(focus)}</b>
-          {(fg !== undefined || !linkedFocus) && <small className="muted">{fg !== undefined ? groupName(analysis.groups[fg], name) : "in diesem Zeitraum ohne Verbindung"}</small>}
-        </span>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
-      </Link>
     )
   );
 }

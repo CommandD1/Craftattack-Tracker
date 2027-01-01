@@ -2,7 +2,7 @@ import { Fragment, Suspense, type CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Anchor, ArrowRight, Moon, Shuffle } from "lucide-react";
+import { Anchor, ArrowRight, ChartGantt, Group, Moon, Shuffle } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { Head } from "@/components/Head";
 import { PageHead } from "@/components/PageHead";
@@ -37,10 +37,18 @@ const CHANGE = 0.3;
 
 const percent = (v: number) => `${Math.round(v * 100)} %`;
 
+const TABS = [
+  { key: "gruppen", label: "Gruppen", icon: Group, hint: "Alle Gruppen und was passiert ist" },
+  { key: "verlauf", label: "Verlauf", icon: ChartGantt, hint: "Wer war wann in welcher Gruppe" },
+  { key: "rollen", label: "Kern & Springer", icon: Shuffle, hint: "Wer fest dazugehört, wer springt, wer sich verändert hat" },
+] as const;
+
 async function Inner(props: PageProps<"/gruppen">) {
   await connection();
   const [sp, { state }, v] = await Promise.all([props.searchParams, loadTracker(), getGroupActivity()]);
-  const base = "/gruppen";
+  // Drei Reiter statt einer langen Seite: Gruppen (Karten + Ereignisse), Verlauf, Kern & Springer
+  const tab = sp.ansicht === "verlauf" || sp.ansicht === "rollen" ? sp.ansicht : "gruppen";
+  const base = tab === "gruppen" ? "/gruppen" : `/gruppen?ansicht=${tab}`;
   const chip = (id: string): ChipPlayer => ({ id, name: state.players[id]?.name ?? id, uuid: state.players[id]?.uuid ?? null });
   const groups: ChipGroup[] = v.groups.map((g, i) => ({ color: groupHue(i), members: g.members.map(chip) }));
   const utc = v.days.map((d) => new Date(`${d}T00:00:00Z`));
@@ -58,7 +66,7 @@ async function Inner(props: PageProps<"/gruppen">) {
   // Eine Gruppe steht über eines ihrer Mitglieder in der Adresse: Nummern könnten sich mit neuen Daten verschieben
   const anchor = typeof sp.gruppe === "string" ? sp.gruppe : null;
   const open = anchor == null ? -1 : v.groups.findIndex((g) => g.members.includes(anchor));
-  const at = (player: string | null, group: string | null) => `${base}?spieler=${encodeURIComponent(player ?? "")}${group ? `&gruppe=${encodeURIComponent(group)}#gruppe` : ""}`;
+  const at = (player: string | null, group: string | null) => `/gruppen?spieler=${encodeURIComponent(player ?? "")}${group ? `&gruppe=${encodeURIComponent(group)}#gruppe` : ""}`;
   const [ph, board] = await Promise.all([
     getPrefixHistory().catch(() => null),
     open < 0
@@ -85,7 +93,7 @@ async function Inner(props: PageProps<"/gruppen">) {
     .flatMap((p) => (p.early != null && p.late != null && Math.abs(p.late - p.early) >= CHANGE ? [{ p, early: p.early, late: p.late }] : []))
     .sort((a, b) => Math.abs(b.late - b.early) - Math.abs(a.late - a.early));
   const person = (id: string) => (
-    <Link href={`${base}?spieler=${encodeURIComponent(id)}`} prefetch={false} scroll={false}>
+    <Link href={`${base}${tab === "gruppen" ? "?" : "&"}spieler=${encodeURIComponent(id)}`} prefetch={false} scroll={false}>
       <Head id={id} uuid={chip(id).uuid} name={chip(id).name} size={22} src={44} decorative /> <span>{chip(id).name}</span>
     </Link>
   );
@@ -125,11 +133,20 @@ async function Inner(props: PageProps<"/gruppen">) {
         <div className="gs">
           <div className="gs-top">
             <PlayerPickNav players={pick} value={mine?.id ?? null} base={base} label="Spieler verfolgen" />
+            <nav className="gb__seg gs-tabs" aria-label="Ansicht">
+              {TABS.map((t) => (
+                <Link key={t.key} href={`/gruppen${t.key === "gruppen" ? "" : `?ansicht=${t.key}`}${mine ? `${t.key === "gruppen" ? "?" : "&"}spieler=${encodeURIComponent(mine.id)}` : ""}`} prefetch={false} scroll={false} aria-current={tab === t.key ? "true" : undefined} title={t.hint}>
+                  <t.icon size={15} aria-hidden /> {t.label}
+                </Link>
+              ))}
+            </nav>
           </div>
           {!v.days.length ? (
             <p>Noch keine Daten.</p>
           ) : (
             <>
+              {tab === "gruppen" && (
+                <>
               {open >= 0 && (
                 <GroupDetail group={v.groups[open]} chip={groups[open]} person={chip} slots={slots.days} days={v.days} board={board} player={mine?.id ?? null} close={at(mine?.id ?? null, null)}>
                   {feed(open)}
@@ -203,7 +220,10 @@ async function Inner(props: PageProps<"/gruppen">) {
               )}
               {feed(null)}
 
-              <h2 id="verlauf">Verlauf</h2>
+                </>
+              )}
+              {tab === "verlauf" && (
+                <>
               <StoryChart
                 key={`c-${mine?.id ?? ""}`}
                 days={utc.map((_, i) => dm(i))}
@@ -219,7 +239,10 @@ async function Inner(props: PageProps<"/gruppen">) {
                 selected={mine ? ix.get(mine.id)! : null}
               />
 
-              <h2>Kern und Springer</h2>
+                </>
+              )}
+              {tab === "rollen" && (
+                <>
               <div className="gs-two">
                 <div>
                   <h3>
@@ -258,6 +281,8 @@ async function Inner(props: PageProps<"/gruppen">) {
                 <>
                   <h2 title="Hatten Kontakt mit anderen, landen aber in keiner Gruppe zuverlässig">Ohne feste Gruppe</h2>
                   <div className="ga-heads">{v.loose.filter((id) => state.players[id]).map((id) => <Head key={id} id={id} uuid={chip(id).uuid} name={chip(id).name} size={24} src={48} />)}</div>
+                </>
+              )}
                 </>
               )}
             </>
