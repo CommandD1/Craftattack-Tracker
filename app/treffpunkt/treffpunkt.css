@@ -57,7 +57,9 @@ html[data-theme="dark"] .wb__mark { border-color: var(--ink); box-shadow: 0 0 0 
   .wb__focus { order: -1; flex: 1 1 100%; min-width: 0; }
   .wb__stats { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; }
   .wb__stats li { flex: none; }
-  .wb { min-width: 0; }
+  /* Grid-Kind darf schmaler werden als sein Inhalt, sonst schiebt die Leiste die ganze Seite breiter */
+  .wb { grid-template-columns: minmax(0, 1fr); }
+  .wb__bar { min-width: 0; }
   /* Legende umbrechen statt wischen: eine wischbare Liste machte die ganze Seite breiter */
   main .lead-kinds:has(.tp-legend__live) { font-size: 0.8125rem; gap: 4px 12px; }
 }
