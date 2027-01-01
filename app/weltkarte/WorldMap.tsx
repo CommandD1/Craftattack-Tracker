@@ -377,6 +377,9 @@ export function WorldMap({
       pop.style.top = `${pz}px`;
       pop.dataset.below = pz < 170 ? "1" : "";
     }
+    if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
+    drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
+    // Bauwerke zuletzt: Namensschilder über Basen und Punkten
     if (onBw) {
       bwBoxes.current = drawBuildings(g, v, w, h, bwSel >= 0 ? bwSel : bwHover);
       const pop = bwPop.current;
@@ -389,8 +392,6 @@ export function WorldMap({
         pop.dataset.below = pz < 190 ? "1" : "";
       }
     } else bwBoxes.current = [];
-    if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
-    drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
   const fit = useCallback(
     (s: Scene) => {
