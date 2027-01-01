@@ -92,7 +92,7 @@ export async function WorldSection({ params }: { params: Params }) {
             {me?.n ? (
               <p className="muted">
                 {num(me.n)} Positionen bis {dmFmt.format(w!.index.until * 1000)}{" "}
-                <Explain>{p.name} blendet im Stream die Koordinaten ein; gelesen alle zehn Sekunden, solange {p.name} live war.</Explain>
+                <Explain>{p.name} blendet im Stream die Koordinaten ein; gelesen etwa einmal pro Minute, solange {p.name} live war.</Explain>
               </p>
             ) : null}
             {(base || deaths > 0) && (
