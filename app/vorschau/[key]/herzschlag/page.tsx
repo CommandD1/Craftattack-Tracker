@@ -29,6 +29,9 @@ const LANES = ["Abos", "Bits", "Clips", "Server", "Spiel", "Voicechat"] as const
 const TOP = 26;
 const H = TOP + VIEW_H + 14 + LANES.length * LANE + 26;
 
+/** Abos und Bits stehen nur im Twitch-Chat */
+const NOT_READ = "Unbekannt: Der Twitch-Chat dieses Streams wurde nicht gelesen";
+
 /** Link in die Aufnahme an dieser Stelle, wenn es ein VOD gibt */
 function vodAt(beat: Beat, t: number): string | null {
   const v = beat.day.vods.find((s) => t >= s.from && t <= s.to);
@@ -144,6 +147,14 @@ function Chart({ beat, name }: { beat: Beat; name: (id: string) => string }) {
           </text>
         </g>
       ))}
+      {!beat.chatRead &&
+        [0, 1].map((i) => (
+          <g key={`u${i}`}>
+            <rect x={L} width={W - L - R} y={laneY(i)} height={LANE - 2} fill="transparent" />
+            <line x1={L} x2={W - R} y1={laneY(i) + LANE / 2} y2={laneY(i) + LANE / 2} className="hb__unread" />
+            <title>{NOT_READ}</title>
+          </g>
+        ))}
       {subBins.map(([t, n]) => (
         <rect key={`s${t}`} x={x(t)} width={bw} y={laneY(0) + LANE - 3 - (n / maxSub) * (LANE - 6)} height={(n / maxSub) * (LANE - 6)} className="hb__sub">
           <title>{`${num(n)} Abos · ${clock.format(t)}`}</title>
@@ -241,8 +252,8 @@ async function Inner(props: PageProps<"/vorschau/[key]/herzschlag">) {
           <>
             <dl className="grid st-figs st-figs--6">
               <Fig label="Höchstwert" tone="twitch">{num(peak)}</Fig>
-              <Fig label="Abos" tone="twitch">{num(beat.subs.reduce((a, s) => a + s.n, 0))}</Fig>
-              <Fig label="Bits" tone="gold">{num(beat.cheers.reduce((a, c) => a + c.bits, 0))}</Fig>
+              <Fig label="Abos" tone="twitch" hint={beat.chatRead ? undefined : NOT_READ}>{beat.chatRead ? num(beat.subs.reduce((a, s) => a + s.n, 0)) : "?"}</Fig>
+              <Fig label="Bits" tone="gold" hint={beat.chatRead ? undefined : NOT_READ}>{beat.chatRead ? num(beat.cheers.reduce((a, c) => a + c.bits, 0)) : "?"}</Fig>
               <Fig label="Clips" tone="diamond">{num(beat.clips.length)}</Fig>
               <Fig label="Auf dem Server" tone="grass" unit="h">{(onMin / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 })}</Fig>
               <Fig label="Tode" tone="redstone">{num(beat.deaths.length)}</Fig>
@@ -260,6 +271,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/herzschlag">) {
               <li><i className="hb-k hb-k--death" /> Tod (Klick = VOD)</li>
               <li><i className="hb-k hb-k--adv" /> Fortschritt</li>
               <li><i className="hb-k hb-k--chat" /> Ingame-Chat</li>
+              {!beat.chatRead && <li><i className="hb-k hb-k--unread" /> Nicht erfasst</li>}
             </ul>
           </>
         )}

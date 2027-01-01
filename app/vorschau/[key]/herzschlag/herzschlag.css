@@ -5,6 +5,7 @@
 .hb__tick, .hb__axis { font-size: 11px; fill: currentColor; opacity: 0.6 }
 .hb__label { font-size: 12px; font-weight: 600; fill: currentColor }
 .hb__lane { stroke: var(--line); stroke-opacity: 0.25 }
+.hb__unread { stroke: currentColor; stroke-opacity: 0.5; stroke-width: 1.5; stroke-dasharray: 6 6 }
 .hb__area { fill: var(--twitch); fill-opacity: 0.35; stroke: var(--twitch); stroke-width: 1.5 }
 .hb__shared { fill: var(--diamond); fill-opacity: 0.14 }
 .hb__anom--hype { fill: var(--grass); fill-opacity: 0.18 }
@@ -35,3 +36,4 @@
 .hb-k--death { background: var(--redstone); height: 4px }
 .hb-k--adv { background: var(--gold) }
 .hb-k--chat { background: var(--amethyst); width: 3px }
+.hb-k--unread { border: 0; border-top: 2px dashed currentColor; height: 0; vertical-align: middle; opacity: 0.6 }
