@@ -85,6 +85,7 @@ export function WorldMap({
   layersOn = [],
   viewsOn,
   initialDim,
+  terrDay,
 }: {
   endpoint: string;
   n: number;
@@ -113,6 +114,8 @@ export function WorldMap({
   viewsOn?: Mode[];
   /** Dimension ohne Fokus (?dim=) */
   initialDim?: number;
+  /** Stand der Gebiete, wenn sie älter sind als die Punkte */
+  terrDay?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -731,7 +734,7 @@ export function WorldMap({
             <Layers size={15} aria-hidden /> Mehr
           </summary>
           <div className="gb__seg" role="group" aria-label="Weitere Ebenen">
-            {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", "Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)", dim === 0)}
+            {toggle(layers.has("gebiete"), () => toggleLayer("gebiete"), Flag, "Gebiete", `Gebiete: wo Spieler an mehreren Tagen verweilen und die Mehrheit stellen (nur Oberwelt)${terrDay ? ` · Stand ${terrDay}` : ""}`, dim === 0)}
             {toggle(layers.has("baustellen"), () => toggleLayer("baustellen"), Hammer, "Baustellen", "Baustellen: platzierte und abgebaute Blöcke, verteilt auf die Positionen der Spieler (Raster 32 Blöcke)")}
             {toggle(layers.has("clips"), () => toggleLayer("clips"), Clapperboard, "Clips", "Twitch-Clips am Ort ihres Entstehens: im Clip abgelesen oder aus den Positionen davor und danach geschätzt (Kreis = Unsicherheit)")}
             {toggle(layers.has("tour"), () => toggleLayer("tour"), Signpost, "Servertour", "Servertour von EinfachGustaf (Video vom 12.11.): Base-Marker von seiner Weltkarte, Linie = Route in Reihenfolge des Videos", dim === 0)}
@@ -791,6 +794,7 @@ export function WorldMap({
               <MapPinned size={15} aria-hidden /> <span className="wm-lbl">Geplant 10.10.</span>
             </button>
           </div>
+          {terrDay && <span className="wm-layers__wait">Gebiete: Stand {terrDay}</span>}
         </div>
       )}
 
