@@ -1139,7 +1139,7 @@ export function Treffpunkt({ data: fresh, endpoint, spieler, zeit }: { data: Tre
                   type="button"
                   className="wb__mark"
                   data-kind={x.icon}
-                  style={{ left: `${(x.m / 1440) * 100}%` }}
+                  style={{ left: `clamp(11px, ${(x.m / 1440) * 100}%, calc(100% - 11px))` }} /* Marken am Tagesrand ragen sonst aus dem Bild */
                   title={`${clock.format(day.start + x.m * 60_000)} Uhr · ${x.label}`}
                   aria-label={`${clock.format(day.start + x.m * 60_000)} Uhr: ${x.label}`}
                   onClick={() => jump(x.m)}
