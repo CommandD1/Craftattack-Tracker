@@ -157,3 +157,5 @@
 .wm-more[open] { display: inline-flex }
 .wm-when { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-weight: 700; padding: 6px 10px; background: transparent; border: 0; color: inherit; cursor: pointer }
 .wm-when[aria-expanded="true"] { text-decoration: underline }
+.bs-sites__all { margin-top: 8px }
+.wm-more > summary { display: inline-flex; align-items: center; gap: 6px } .wm-more > summary svg { display: inline-block }
