@@ -159,3 +159,14 @@
 .wm-when[aria-expanded="true"] { text-decoration: underline }
 .bs-sites__all { margin-top: 8px }
 .wm-more > summary { display: inline-flex; align-items: center; gap: 6px } .wm-more > summary svg { display: inline-block }
+
+/* Clip-Kästchen direkt auf der Karte (1.1.2027) */
+.wm-pop { position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); transform: translate(-50%, calc(-100% - 16px)); display: grid; gap: 6px; padding: 10px 12px; background: var(--white); color: var(--ink); box-shadow: var(--outline), 0 6px 18px rgb(0 0 0 / 0.35); font-size: 0.875rem }
+.wm-pop[data-below="1"] { transform: translate(-50%, 16px) }
+.wm-pop__x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: none; color: inherit; cursor: pointer }
+.wm-pop__x svg, .wm-pop svg { display: inline-block }
+.wm-pop__who { padding-right: 28px }
+.wm-pop__title { line-height: 1.3 }
+.wm-pop__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; opacity: 0.75; font-size: 0.8125rem }
+.wm-pop__meta span { display: inline-flex; align-items: center; gap: 4px }
+.wm-pop__go { justify-self: start; display: inline-flex; align-items: center; gap: 6px }

@@ -4,7 +4,7 @@ import { LoadBar } from "@/components/LoadBar";
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, ZoomIn } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, X, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -153,6 +153,8 @@ export function WorldMap({
   const [timeOpen, setTimeOpen] = useState(false);
   const [clipHover, setClipHover] = useState(-1);
   const [clipSel, setClipSel] = useState(-1);
+  // Kästchen am gewählten Clip direkt auf der Karte (Position wird beim Zeichnen nachgeführt)
+  const clipPop = useRef<HTMLDivElement>(null);
   const [tourHover, setTourHover] = useState(-1);
   const [tourSel, setTourSel] = useState(-1);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
@@ -358,6 +360,16 @@ export function WorldMap({
     draw(g, points, players, scene, v, w, h, sel >= 0 ? sel : hover, repaint, showWorld ? tiles : null, { under, veil: onTerr, area: areaInfo ? area : null });
     if (onTrails) drawTrails(g, trailData, dim, v, w, h);
     if (onClips) drawClips(g, clipData.clips, clipsShown, v, w, h, clipColor, clipSel >= 0 ? clipSel : clipHover);
+    const pop = clipPop.current;
+    if (pop && onClips && clipSel >= 0) {
+      const c = clipData.clips[clipSel];
+      const px = (c[3] - v.x) * v.k + w / 2, pz = (c[4] - v.z) * v.k + h / 2;
+      pop.hidden = px < 0 || pz < 0 || px > w || pz > h;
+      // Links/rechts am Rand halten, oben zu wenig Platz: unter den Clip
+      pop.style.left = `${Math.min(Math.max(px, 150), w - 150)}px`;
+      pop.style.top = `${pz}px`;
+      pop.dataset.below = pz < 170 ? "1" : "";
+    }
     if (onTour) drawTour(g, v, w, h, tourSel >= 0 ? tourSel : tourHover);
     drawMarks(g, players, scene, view.current, w, h, showDeaths ? deaths : null, showBases ? bases : null, mark, repaint);
   });
@@ -373,6 +385,10 @@ export function WorldMap({
   useEffect(() => {
     paintRef.current = () => paint();
   }, []);
+  // Clip-Kästchen erscheint erst nach dem Zeichnen: einmal nachzeichnen, damit es an seinem Clip sitzt
+  useEffect(() => {
+    if (clipSel >= 0) repaint();
+  }, [clipSel, repaint]);
   useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, raster, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
@@ -731,6 +747,11 @@ export function WorldMap({
         <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
+        {onClips && clipSel >= 0 && (
+          <div className="wm-pop" ref={clipPop} role="dialog" aria-label="Clip" onPointerDown={(e) => e.stopPropagation()}>
+            <ClipPop c={clipData.clips[clipSel]} people={people} onClose={() => { setClipSel(-1); repaint(); }} />
+          </div>
+        )}
         <div className="gb__seg wm-ov wm-ov--dim" role="group" aria-label="Dimension">
           {DIMS.map((d) => (
             <button key={d.key} type="button" aria-pressed={dim === d.key} onClick={() => setDim(d.key)} title={d.label} aria-label={d.label}>
@@ -837,6 +858,25 @@ function TourStopInfo({ s, people }: { s: TourStop; people: People }) {
       <span title={s[4] === "bau" ? "Ort: Bauplatz vom 10.10." : "Ort: häufigster Aufenthalt"}><MapPin size={14} aria-hidden /> {s[1]}, {s[2]}{s[4] === "bau" && " ?"}</span>
       <MomentLink href={momentHref(TOUR_VIDEO, s[3])}>{clock(s[3])}</MomentLink>
     </span>
+  );
+}
+
+/** Kästchen am Clip auf der Karte: wer, was, wann und direkt zum Clip */
+function ClipPop({ c, people, onClose }: { c: ClipPin; people: People; onClose: () => void }) {
+  return (
+    <>
+      <button type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
+      <span className="wm-pop__who"><PHead id={c[1]} people={people} size={24} /></span>
+      <b className="wm-pop__title">„{c[8]}“</b>
+      <span className="wm-pop__meta">
+        <span title="Aufrufe"><Eye size={13} aria-hidden /> {num(c[7])}</span>
+        <span title="Zeitpunkt">{dayTimeFmt.format(c[2] * 1000)}</span>
+        <span title={c[6] ? `geschätzt, auf etwa ${c[6]} Blöcke genau` : "im Clip abgelesen"}><MapPin size={13} aria-hidden /> {c[3]}, {c[4]}{c[6] ? ` ± ${c[6]}` : ""}</span>
+      </span>
+      <a className="btn btn--small wm-pop__go" href={`https://clips.twitch.tv/${encodeURIComponent(c[0])}`} target="_blank" rel="noopener noreferrer" data-kind="clip">
+        <Play size={14} aria-hidden /> Clip ansehen
+      </a>
+    </>
   );
 }
 
