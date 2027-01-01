@@ -41,9 +41,9 @@ export interface TreffpunktData {
 
 /** Tempo: Spielminuten je Sekunde */
 const SPEEDS = [
-  { key: "3", label: <><Turtle size={15} aria-hidden /> Gemütlich</>, hint: "3 Spielminuten je Sekunde" },
-  { key: "8", label: <><Footprints size={15} aria-hidden /> Normal</>, hint: "8 Spielminuten je Sekunde" },
-  { key: "20", label: <><Rabbit size={15} aria-hidden /> Turbo</>, hint: "20 Spielminuten je Sekunde" },
+  { key: "3", label: <><Turtle size={15} aria-hidden /> <span className="wb__sl">Gemütlich</span></>, hint: "3 Spielminuten je Sekunde" },
+  { key: "8", label: <><Footprints size={15} aria-hidden /> <span className="wb__sl">Normal</span></>, hint: "8 Spielminuten je Sekunde" },
+  { key: "20", label: <><Rabbit size={15} aria-hidden /> <span className="wb__sl">Turbo</span></>, hint: "20 Spielminuten je Sekunde" },
 ] as const;
 type Speed = (typeof SPEEDS)[number]["key"];
 

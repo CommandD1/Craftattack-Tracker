@@ -47,3 +47,14 @@ html[data-theme="dark"] .wb__mark { border-color: var(--ink); box-shadow: 0 0 0 
 /* Legende unter dem Lead: Symbol + Stichwort, Erklärung im Tooltip */
 .tp-legend__live { display: inline-block; width: 16px; height: 16px; border: 3px solid var(--twitch); border-radius: 3px; }
 .tp-legend__green { color: var(--grass); }
+
+/* Handy: alles über der Animation in wenigen Zeilen, Tempo nur als Symbol, Zahlen und Legende seitlich wischbar */
+@media (max-width: 760px) {
+  .wb__bar { gap: 8px; }
+  .wb__bar .gb__seg button { padding-inline: 10px; }
+  .wb__sl { display: none; }
+  .wb__focus { flex: 1 1 0; min-width: 0; }
+  .wb__stats { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  main .lead-kinds:has(.tp-legend__live) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; font-size: 0.875rem; padding-bottom: 2px; }
+  main .lead-kinds:has(.tp-legend__live) li { white-space: nowrap; flex: none; }
+}
