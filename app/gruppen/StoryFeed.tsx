@@ -28,7 +28,7 @@ const FILTERS = [
   { key: "gruppen", label: "Gruppen", kinds: ["zusammen", "getrennt", "entsteht", "schlaeft"] as Kind[] },
   { key: "rollen", label: "Kern / Springer", kinds: ["kern", "springer"] as Kind[] },
 ] as const;
-const FIRST = 12;
+const FIRST = 8;
 
 /** Was passiert ist, neueste zuerst; mit gewähltem Spieler nur seine Ereignisse */
 export function StoryFeed({ events, days, groups, players, player }: { events: StoryEvent[]; days: string[]; groups: ChipGroup[]; players: Record<string, ChipPlayer>; player: string | null }) {
