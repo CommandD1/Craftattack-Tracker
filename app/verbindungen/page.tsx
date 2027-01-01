@@ -3,7 +3,6 @@ import "./netz3d.css";
 import "./baum.css";
 import { Section } from "@/components/Section";
 import { Explain } from "@/components/Explain";
-import { Library, Tag, MessageCircle, MessagesSquare, Mic, Rocket, Type } from "lucide-react";
 import { DataAge } from "@/components/DataAge";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -57,29 +56,6 @@ async function Community({ searchParams }: { searchParams: PageProps<"/verbindun
     <>
       <PageHead eyebrow="Community" title="Verbindungen">
         <p className="lead">Wer mit wem verbunden ist – als Netz, nach Distanz, als Baum oder in 3D.</p>
-        <ul className="lead-kinds" aria-label="Was als Verbindung zählt">
-          <li title="Raids von einem Stream in den anderen">
-            <Rocket size={16} aria-hidden /> Raids
-          </li>
-          <li title="Gemeinsam im geteilten Twitch-Chat (Stream Together)">
-            <MessagesSquare size={16} aria-hidden /> Geteilter Chat
-          </li>
-          <li title="Zeit in derselben Voicechat-Gruppe, gelesen aus den Stream-Aufnahmen">
-            <Mic size={16} aria-hidden /> Voicechat
-          </li>
-          <li title="Nennt den anderen im Streamtitel">
-            <Type size={16} aria-hidden /> Titel
-          </li>
-          <li title="Schreibt im Twitch-Chat des anderen">
-            <MessageCircle size={16} aria-hidden /> Chat
-          </li>
-          <li title="Empfiehlt den anderen im Streamer-Regal auf Twitch">
-            <Library size={16} aria-hidden /> Regal
-          </li>
-          <li title="Tragen im Ingame-Chat dasselbe Präfix">
-            <Tag size={16} aria-hidden /> Clantag
-          </li>
-        </ul>
         <p className="muted">
           <Explain>
             Alle Einstellungen gelten für beide Ansichten, ein ausgewählter Spieler bleibt beim Wechsel ausgewählt. <b>Verbindungen</b>: je enger die
