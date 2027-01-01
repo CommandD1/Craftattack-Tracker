@@ -1106,3 +1106,14 @@ body:has(.pf-tabs .lp[data-pending], .src-strip .lp[data-pending]) .pf-body { op
 .pf-base__pin img { position: static; border: 2px solid #fff; }
 .pf-base__xz { position: absolute; right: 4px; bottom: 3px; font-size: 11px; color: #fff; background: rgb(0 0 0 / 0.6); padding: 0 4px; }
 .pf-base:hover, .pf-base:focus-visible { outline: var(--ol) solid var(--gold); }
+/* Handy: 127 große Karten ergaben 30.000 px – zweispaltig und kompakt (nur Spielzeit), Rest steht im Profil */
+@media (width <= 760px) {
+  #spieler-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .player-card { padding: 10px; gap: 6px; }
+  .player-card__top { gap: 8px; }
+  .player-card__top img { width: 32px; height: 32px; }
+  .player-card__name { font-size: 0.9375rem; }
+  .player-card__tags .tag { font-size: 0.6875rem; padding: 1px 5px; }
+  .player-card__stats { font-size: 0.8125rem; padding-top: 6px; }
+  .player-card__stats dt:nth-of-type(n + 2), .player-card__stats dd:nth-of-type(n + 2) { display: none; }
+}

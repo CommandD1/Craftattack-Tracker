@@ -437,3 +437,11 @@
   .ev-summary .num { font-size: 1.0625rem; }
   .ev-summary .eyebrow { font-size: 0.5625rem; }
 }
+/* Handy: Kategorien als eine seitlich wischbare Reihe statt zwölf Kacheln über den ganzen Bildschirm */
+@media (width <= 760px) {
+  .ev-summary { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: calc(var(--gutter) - var(--px)); }
+  .ev-summary::-webkit-scrollbar { display: none; }
+  .ev-summary li { flex: none; }
+  .ev-summary a { padding: 6px 10px; }
+  .ev-summary .num { font-size: 1.125rem; }
+}

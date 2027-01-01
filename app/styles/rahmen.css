@@ -643,7 +643,11 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 .hsearch__ic { flex: none; width: 24px; height: 18px; opacity: 0.7; }
 .hsearch__dot { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
 /* Seitensymbole (components/PageIcon.tsx): Reiter, „Mehr“, Seitenkopf */
-.picon { flex: none; vertical-align: -2px; opacity: 0.75; }
-.subnav a .picon, .subnav__more a .picon { margin-right: 6px; }
+.picon { flex: none; display: inline-block; vertical-align: -2px; opacity: 0.75; }
+.subnav a:has(.picon) { display: flex; align-items: center; gap: 6px; }
 .subnav a[aria-current="page"] .picon { opacity: 1; }
 .picon--head { vertical-align: -0.08em; width: 0.8em; height: 0.8em; margin-right: 0.35em; opacity: 0.6; stroke-width: 2.5; }
+/* Handy: der Stand-Stempel nimmt den Reitern den Platz („Mehr“ wurde abgeschnitten) – dort weglassen */
+@media (width <= 760px) {
+  .subbar__in > .data-age { display: none; }
+}
