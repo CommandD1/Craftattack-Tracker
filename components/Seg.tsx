@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 interface Item<K> {
   key: K;
-  label: string;
+  label: ReactNode;
   hint?: string;
 }
 

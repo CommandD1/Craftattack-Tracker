@@ -45,10 +45,10 @@ async function Inner(props: PageProps<"/treffpunkt">) {
         <p className="lead">Ein Tag auf CraftAttack zum Zuschauen.</p>
         <ul className="lead-kinds" aria-label="So liest du die Animation">
           <li title="Wer online kommt, taucht am Rand auf, wer offline geht, läuft nach außen davon">
-            <LogIn size={18} aria-hidden /> online / offline
+            <LogIn size={18} aria-hidden /> kommt / geht
           </li>
           <li title="Wer in derselben Voicechat-Gruppe ist, sitzt zusammen in einer Blase; wer gerade nichts vorhat, schlendert außen auf dem Ring">
-            <Mic size={18} aria-hidden /> Blase = Voicechat
+            <Mic size={18} aria-hidden /> Blase
           </li>
           <li title="Wer live ist, hat einen lila Rahmen; wer streamt, aber nicht auf dem Server ist, steht klein auf dem äußeren Ring">
             <span className="tp-legend__live" aria-hidden /> live

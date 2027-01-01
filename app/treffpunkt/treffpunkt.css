@@ -3,7 +3,11 @@
 .wb__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .wb__play { min-height: 40px; padding: 6px 14px; border: 2px solid var(--line); background: var(--ink-bg); color: var(--ink-fg); font-family: var(--font-display); white-space: nowrap; cursor: pointer; box-shadow: 3px 3px 0 var(--diamond); }
 .wb__play[aria-pressed="false"] { background: var(--diamond); color: var(--on-tone); box-shadow: 3px 3px 0 var(--line); }
-.wb__stats { margin: 0; }
+.wb__stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wb__stats li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; background: var(--white); color: var(--ink); box-shadow: var(--outline); font-size: 0.8125rem; white-space: nowrap; }
+.wb__stats svg, .wb__play svg, .wb__bar .gb__seg svg { display: inline-block; flex: none; }
+.wb__bar .gb__seg button { display: inline-flex; align-items: center; gap: 5px; }
+.wb__play { display: inline-flex; align-items: center; gap: 7px; }
 .wb__stats b { font-family: var(--font-display); }
 /* Bühne wie eine .box: Seitenfläche, schwarzer Pixelrand mit Schatten, in beiden Designs gleich gebaut */
 .wb__stage { position: relative; overflow: hidden; background: var(--white); box-shadow: var(--outline), var(--drop); margin: var(--px) calc(var(--px) * 2) calc(var(--px) * 2) var(--px); }
