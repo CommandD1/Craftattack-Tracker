@@ -1,6 +1,7 @@
 import "server-only";
 import { gunzipSync } from "node:zlib";
-import { publicWorld } from "../world/worldMap";
+import { publicWorld, worldNow, worldVersion, type World } from "../world/worldMap";
+import { loadStored, refreshStored } from "../core/snapshots";
 import { createSwrCache } from "../core/swrCache";
 import { linePoints } from "./trailsShared";
 
@@ -18,6 +19,8 @@ import { linePoints } from "./trailsShared";
  * Zellen ab minPlayers bilden Flächen; kleine Löcher werden gefüllt, kleine Stücke fallen weg. Die Flächen werden auf
  * ihre Mittellinie verdünnt (Zhang-Suen), kurze Seitenäste gekappt und als Linien ausgegeben – nahe, gleich laufende
  * Wege werden so ein Strang, Wege, die sonst niemand nimmt, verschwinden.
+ *
+ * Der Tracker rechnet nach jedem Kartenexport einmal (lib/core/snapshotJobs.ts), die Website liest nur das Ergebnis.
  */
 const G = 8;
 const R = 2;
@@ -63,10 +66,19 @@ export interface Trails {
   flights: Flight[];
 }
 
+const STORED = "trails";
+/** Hochzählen, wenn sich die Rechnung ändert */
+const CALC = 1;
 const swr = createSwrCache("preview/trails", { maxEntries: 1, idleMs: 3 * 60 * 60_000 });
 
 export function getTrails(): Promise<Trails | null> {
-  return swr("all", 60 * 60_000, compute);
+  // Noch nichts abgelegt (erster Start): einmal selbst rechnen
+  return swr("all", 10 * 60_000, async () => (await loadStored<Trails>(STORED)) ?? compute(await loadPts()));
+}
+
+/** Im Tracker: neu rechnen, wenn es einen neuen Kartenexport gibt */
+export async function refreshTrails(): Promise<void> {
+  await refreshStored(STORED, `${CALC}:${await worldVersion()}`, async () => compute(readPts(await worldNow())));
 }
 
 interface Pts {
@@ -88,25 +100,28 @@ const ptsSwr = createSwrCache("preview/trails-pts", { maxEntries: 1, idleMs: 3 *
 
 /** Punkte der Weltkarte je Spieler mit Höhe, dazu die Flüge (für Wege und Abschnitte) */
 function loadPts(): Promise<Loaded | null> {
-  return ptsSwr("pts", 60 * 60_000, async () => {
-    const w = await publicWorld();
-    if (!w) return null;
-    const n = w.index.n;
-    const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
-    // Spalten wie in lib/world/worldMap.ts: u32 t · i32 x · i32 z · i16 y · u16 VOD · u8 Spieler · u8 Dimension
-    const p: Pts = { t: new Uint32Array(ab, 0, n), x: new Int32Array(ab, 4 * n, n), z: new Int32Array(ab, 8 * n, n), y: new Int16Array(ab, 12 * n, n), dim: new Uint8Array(ab, 17 * n, n), by: [] };
-    const pl = new Uint8Array(ab, 16 * n, n);
-    const idx = new Map<number, number[]>();
-    for (let i = 0; i < n; i++) (idx.get(pl[i]) ?? idx.set(pl[i], []).get(pl[i])!).push(i);
-    for (const [k, l] of idx) p.by.push([w.index.players[k].id, l.sort((a, b) => p.t[a] - p.t[b])]);
-    return { p, ...findFlights(p) };
-  });
+  return ptsSwr("pts", 60 * 60_000, async () => readPts(await publicWorld()));
 }
 
-async function compute(): Promise<Trails | null> {
-  const d = await loadPts();
+function readPts(w: World | null): Loaded | null {
+  if (!w) return null;
+  const n = w.index.n;
+  const ab = new Uint8Array(gunzipSync(w.gz)).buffer;
+  // Spalten wie in lib/world/worldMap.ts: u32 t · i32 x · i32 z · i16 y · u16 VOD · u8 Spieler · u8 Dimension
+  const p: Pts = { t: new Uint32Array(ab, 0, n), x: new Int32Array(ab, 4 * n, n), z: new Int32Array(ab, 8 * n, n), y: new Int16Array(ab, 12 * n, n), dim: new Uint8Array(ab, 17 * n, n), by: [] };
+  const pl = new Uint8Array(ab, 16 * n, n);
+  const idx = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) (idx.get(pl[i]) ?? idx.set(pl[i], []).get(pl[i])!).push(i);
+  for (const [k, l] of idx) p.by.push([w.index.players[k].id, l.sort((a, b) => p.t[a] - p.t[b])]);
+  return { p, ...findFlights(p) };
+}
+
+async function compute(d: Loaded | null): Promise<Trails | null> {
   if (!d) return null;
-  return { g: G, ow: layer(d.p, 0, d.flown), nether: layer(d.p, 1, d.flown), flights: d.flights };
+  const ow = layer(d.p, 0, d.flown);
+  // Luft holen, damit andere Arbeit dazwischen drankommt
+  await new Promise((r) => setImmediate(r));
+  return { g: G, ow, nether: layer(d.p, 1, d.flown), flights: d.flights };
 }
 
 /** Länge des Schritts a → b, wenn er als Weg zählt (unterwegs, kein Flug, kein Sprung), sonst -1 */

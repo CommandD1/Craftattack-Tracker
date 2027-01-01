@@ -67,6 +67,29 @@ export async function loadKept<T>(key: string): Promise<T | null> {
   return r && r !== "same" ? r.value : null;
 }
 
+/**
+ * Auswertung, die nur von einem Datenstand abhängt (z. B. vom Kartenexport): Der Tracker rechnet neu, sobald sich
+ * `version` ändert, und hält das Ergebnis nicht im Speicher. Die Website liest mit `loadStored` und bekommt bis
+ * dahin das vorige Ergebnis. `compute` ohne Ergebnis (null) lässt das alte stehen.
+ */
+export async function refreshStored(key: string, version: string, compute: () => Promise<unknown>): Promise<void> {
+  const db = await getDb();
+  const head = `{"version":${JSON.stringify(version)},`;
+  const known = await db.query(`SELECT 1 FROM snapshots WHERE key = $1 AND left(data, $2) = $3`, [key, head.length, head]);
+  if (known.rows.length) return;
+  const value = await compute();
+  if (value === null) return;
+  await db.query(
+    `INSERT INTO snapshots (key, at, data) VALUES ($1, now(), $2) ON CONFLICT (key) DO UPDATE SET at = EXCLUDED.at, data = EXCLUDED.data`,
+    [key, JSON.stringify({ version, value }, replacer)],
+  );
+}
+
+export async function loadStored<T>(key: string): Promise<T | null> {
+  const r = await read<{ version: string; value: T }>(key, null);
+  return r && r !== "same" ? r.value.value : null;
+}
+
 /** Nur der Tracker legt ab; alte Fingerabdrücke desselben Namens werden entfernt */
 export async function keep(key: string, value: unknown): Promise<void> {
   if (!runsTracker()) return;

@@ -38,7 +38,7 @@
 import http from "node:http";
 import { BlockList, isIP } from "node:net";
 import { spawn } from "node:child_process";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzip } from "node:zlib";
 import { createRequire } from "node:module";
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
@@ -119,6 +119,9 @@ const STATIC_ARCHIVE = ".next-static-archive";
 const BYPASS = [/^\/api\/cron\//, /^\/api\/tracker(\/|$|\?)/, /^\/api\/warm/, /^\/api\/version/, /^\/api\/quiz\/tag/, /^\/quiz\/[^/?#]+/];
 /** Diese Anfrage-Header ändern die Antwort von Next.js (siehe dessen `Vary`) und gehören in den Schlüssel */
 const VARY = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
+/** Selbst komprimieren: Text ab dieser Größe (Bytes) */
+const GZIP_MIN = 1024;
+const GZIP_TYPES = /^(text\/|application\/(json|xml|[\w.-]+\+(json|xml))|image\/svg)/i;
 /** Nicht an den Besucher weiterreichen; Länge und Kodierung setzt dieser Prozess selbst */
 const DROP = new Set(["content-length", "transfer-encoding", "connection", "keep-alive", "content-encoding"]);
 const TYPES = { ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json", ".map": "application/json", ".txt": "text/plain; charset=utf-8" };
@@ -724,7 +727,12 @@ function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */
       });
       // Abbruch mitten in der Seite (Next.js beendet): sonst wartete der Besucher ewig
       res.on("aborted", () => reject(new Error("Rendern abgebrochen")));
-      res.on("end", () => resolve({ at: Date.now(), status: res.statusCode ?? 502, headers: res.headers, body: Buffer.concat(chunks), gzip: res.headers["content-encoding"] === "gzip" }));
+      res.on("end", () => {
+        const e = { at: Date.now(), status: res.statusCode ?? 502, headers: res.headers, body: Buffer.concat(chunks), gzip: res.headers["content-encoding"] === "gzip" };
+        // Next.js komprimiert Antworten aus Routen (JSON, Text) nicht: hier nachholen
+        if (res.headers["content-encoding"] || e.body.length < GZIP_MIN || !GZIP_TYPES.test(res.headers["content-type"] ?? "")) return resolve(e);
+        gzip(e.body, (err, body) => resolve(err ? e : { ...e, body, gzip: true, headers: { ...e.headers, vary: [e.headers.vary, "Accept-Encoding"].filter(Boolean).join(", ") } }));
+      });
       res.on("error", reject);
     });
     up.on("timeout", () => up.destroy(new Error("Zeitüberschreitung beim Rendern")));

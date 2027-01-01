@@ -48,10 +48,20 @@ const M = processShared("world/worldMap", () => ({
 }));
 
 /** Punkte der öffentlichen Karte: alle, oder bei PUBLIC_DELAY_DAYS > 0 nur ältere (bis Mitternacht UTC des Stichtags) */
-export async function publicWorld(): Promise<{ index: WorldIndex; gz: Buffer } | null> {
+export async function publicWorld(): Promise<World | null> {
   await connection(); // hängt von der Uhrzeit ab: nur zur Anfrage, nie beim Build
+  return worldNow();
+}
+
+export type World = { index: WorldIndex; gz: Buffer };
+
+/** Stand der Punkte-Datei (ms, 0 = keine) */
+export const worldVersion = () => stat(POINTS).then((s) => s.mtimeMs, () => 0);
+
+/** Wie `publicWorld`, für Hintergrund-Jobs im Tracker (ohne Anfrage) */
+export async function worldNow(): Promise<World | null> {
   const cut = PUBLIC_DELAY_DAYS > 0 ? Math.floor(Date.now() / 86_400_000 - PUBLIC_DELAY_DAYS) * 86_400 : Infinity;
-  const mtime = await stat(POINTS).then((s) => s.mtimeMs, () => 0);
+  const mtime = await worldVersion();
   const key = `${mtime}:${cut}`;
   if (M.cached?.key === key) return M.cached;
   const [index, raw] = await Promise.all([loadWorldIndex(), readWorldPoints()]);
