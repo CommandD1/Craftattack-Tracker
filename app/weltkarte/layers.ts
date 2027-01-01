@@ -3,7 +3,10 @@ import type { Claim, TerritoryData } from "@/lib/preview/territories";
 import type { BuildLayer } from "@/lib/world/buildLayer";
 import type { ClipPin } from "@/lib/world/worldClips";
 import { TOUR, TOUR_ROUTE, TOUR_STOPS } from "@/lib/world/serverTour";
-import { BUILDINGS, buildingCenter } from "@/lib/world/buildings";
+import { BUILDINGS, buildingArea, buildingCenter } from "@/lib/world/buildings";
+
+/** Reihenfolge der Schilder: große Bauwerke zuerst (kleine weichen bei Überlappung) */
+const LABEL_ORDER = BUILDINGS.map((b, i) => [i, buildingArea(b)] as const).sort((a, b) => b[1] - a[1]).map(([i]) => i);
 import type { View } from "./worldDraw";
 
 /**
@@ -479,15 +482,17 @@ export function drawBuildings(g: CanvasRenderingContext2D, v: View, w: number, h
     g.stroke();
   });
   g.setLineDash([]);
-  // Schilder erst ab etwas Nähe (weit draußen überlappen sie), das gewählte immer
+  // Schilder erst ab etwas Nähe; gewähltes zuerst, dann große vor kleinen, überlappende fallen weg
   g.font = "600 12px system-ui, sans-serif";
-  BUILDINGS.forEach((b, i) => {
-    const hi = i === mark;
-    if (v.k < 0.2 && !hi) return;
+  const order = mark >= 0 ? [mark, ...LABEL_ORDER.filter((i) => i !== mark)] : LABEL_ORDER;
+  for (const i of order) {
+    const b = BUILDINGS[i], hi = i === mark;
+    if (v.k < 0.2 && !hi) continue;
     const [cx, cz] = buildingCenter(b), px = X(cx), py = Z(cz);
     const tw = g.measureText(b.name).width + 14, th = 20;
-    if (px + tw / 2 < 0 || px - tw / 2 > w || py < -th || py > h + th) return;
+    if (px + tw / 2 < 0 || px - tw / 2 > w || py < -th || py > h + th) continue;
     const bx = px - tw / 2, by = py - th / 2;
+    if (!hi && boxes.some((o) => bx < o.x + o.w + 4 && bx + tw + 4 > o.x && by < o.y + o.h + 2 && by + th + 2 > o.y)) continue;
     g.fillStyle = hi ? "#ffd23f" : "rgb(20 17 28 / 0.85)";
     g.fillRect(bx, by, tw, th);
     g.fillStyle = "#ffd23f";
@@ -495,7 +500,7 @@ export function drawBuildings(g: CanvasRenderingContext2D, v: View, w: number, h
     g.fillStyle = hi ? "#14111c" : "#fff";
     g.fillText(b.name, bx + 9, by + 14);
     boxes.push({ i, x: bx, y: by, w: tw, h: th });
-  });
+  }
   g.restore();
   return boxes;
 }

@@ -911,12 +911,11 @@ function BuildingPop({ b, people, onClose }: { b: Building; people: People; onCl
     <>
       <button type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
       <b className="wm-pop__title wm-pop__who"><Landmark size={15} aria-hidden /> {b.name}</b>
-      {(b.by.length > 0 || b.group) && (
-        <span className="wm-pop__meta wm-pop__by">
-          {b.group && <span>{b.group}</span>}
+      {b.by.length > 0 && (
+        <span className="wm-pop__by">
           {b.by.map(([id, name]) => (
-            <Link key={id} href={`/spieler/${encodeURIComponent(id)}`} prefetch={false}>
-              <Head id={id} uuid={people[id]?.uuid} name={name} size={20} src={32} decorative /> {name}
+            <Link key={id} href={`/spieler/${encodeURIComponent(id)}`} prefetch={false} title={name} aria-label={name}>
+              <Head id={id} uuid={people[id]?.uuid} name={name} size={26} src={32} decorative />
             </Link>
           ))}
         </span>
