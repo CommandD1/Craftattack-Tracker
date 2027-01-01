@@ -496,6 +496,31 @@ function serveStatic(req, res) {
   return false;
 }
 
+/* ---------- Kartenkacheln ---------- */
+// Bilder der Weltkarte direkt von der Platte: Zusammen sind sie fast so groß wie der ganze Seiten-Cache. Gleiche Namen
+// wie readWorldTile()/readRoofTile() (lib/world/); die Routen in app/weltkarte/ gelten weiter ohne diesen Prozess.
+const REVIEW_DIR = process.env.FACE_REVIEW_DIR ?? join(homedir(), "craftattack-stats", "review");
+const TILE = /^\/weltkarte\/(?:(kachel)|decke)\/((?:1|8)_-?\d{1,4}_-?\d{1,4}|vorkarte)(?:\?(.*))?$/;
+function serveTile(req, res, url) {
+  const m = TILE.exec(url);
+  if (!m || (m[2] === "vorkarte" && !m[1])) return false;
+  const file = join(REVIEW_DIR, m[1] ? "welt" : "decke", `${m[2]}.png`);
+  let size;
+  try {
+    size = statSync(file).size;
+  } catch {
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+    res.end("Nicht gefunden.");
+    return true;
+  }
+  // `v` = Stand des Exports: Die Adresse ändert sich mit dem Bild, der Browser darf es behalten
+  res.writeHead(200, { "content-type": "image/png", "content-length": String(size), "cache-control": /^v=\d+$/.test(m[3] ?? "") ? "public, max-age=31536000, immutable" : "public, max-age=86400" });
+  if (req.method === "HEAD") res.end();
+  // Ein Export kann den Ordner gerade tauschen: dann bricht nur dieses Bild ab
+  else createReadStream(file).on("error", () => res.destroy()).pipe(res);
+  return true;
+}
+
 /* ---------- Geheime Freigabe ---------- */
 // Liefert einen Ordner auf dem Server unter /x/<SHARE_KEY>/ aus (z. B. Video-Entwürfe), ohne Next.js und ohne Cache.
 // Beides kommt aus der Umgebung (web.env), nie aus dem Repo. Ohne SHARE_KEY/SHARE_DIR gibt es die Route nicht.
@@ -906,6 +931,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(ok ? "ok" : "Next.js antwortet nicht");
   }
   if ((req.method === "GET" || req.method === "HEAD") && url.startsWith("/_next/static/") && serveStatic(req, res)) return;
+  if ((req.method === "GET" || req.method === "HEAD") && serveTile(req, res, url)) return;
   if ((req.method === "GET" || req.method === "HEAD") && url.startsWith("/x/")) {
     if (serveShare(req, res, url)) return;
     return sendNotFound(req, res);
