@@ -102,6 +102,8 @@ const isBrowser = (req) => {
 const UPSTREAM_TIMEOUT_MS = 90_000;
 /** Nach dem Umschalten darf der alte Prozess so lange laufende Anfragen beenden */
 const RETIRE_MS = 15_000;
+/** So lange darf ein beendeter Prozess noch brauchen, danach SIGKILL */
+const LEAVE_MS = 20_000;
 /** Vor dem Umschalten immer rendern, auch wenn sie gerade niemand besucht hat */
 const WARM = ["/", "/spieler", "/bestenlisten", "/live", "/ereignisse", "/graph", "/verbindungen", "/verbindungen?gruppen=1", "/verbindungen?ansicht=distanz", "/zuschauer", "/statistik", "/twitch", "/youtube"];
 /** Nach dem Umschalten/Start im Hintergrund nacheinander nachrendern: bisher zwischengespeicherte Seiten und alle Spielerprofile */
@@ -179,8 +181,18 @@ function fallBackIfNew(inst) {
   } catch {}
 }
 
+/** Welcher Ordner gerade läuft: scripts/deploy.sh darf ihn nie überschreiben (.next-active nennt nur den gewünschten) */
+function noteRunning() {
+  try {
+    writeFileSync(".next-running", `${current.dist}\n`);
+  } catch {}
+}
+
 let current = startNext(activeDist(), PORTS[0]);
 let switching = false;
+/** Während eines Wechsels kam SIGUSR2: danach noch einmal nachsehen, sonst ginge der Deploy verloren */
+let switchAgain = false;
+noteRunning();
 log(`Next.js aus ${current.dist} auf ${current.port}`);
 
 for (const sig of ["SIGTERM", "SIGINT"]) {
@@ -202,48 +214,81 @@ function get(port, path, timeout = UPSTREAM_TIMEOUT_MS) {
   });
 }
 
-/** Neue Version starten, vorwärmen, umschalten (SIGUSR2); `restart`: dieselbe Version frisch starten (Speicher) */
+/** @type {Map<number, import("node:child_process").ChildProcess>} Port → Prozess, der dort gerade endet */
+const leaving = new Map();
+const ended = (child) => child.exitCode !== null || child.signalCode !== null;
+/** Prozess beenden; hält er seinen Port nach LEAVE_MS noch, hart beenden */
+function stop(inst) {
+  leaving.set(inst.port, inst.child);
+  inst.child.kill("SIGTERM");
+  setTimeout(() => ended(inst.child) || inst.child.kill("SIGKILL"), LEAVE_MS).unref();
+}
+/**
+ * Wartet, bis der vorige Prozess den Port freigegeben hat. Sonst scheitert die neue Version mit EADDRINUSE, und auf
+ * die Startprüfung antwortet der alte Prozess (31.12.2026: zwei Deploys im Abstand von 10 s).
+ */
+async function portFree(port) {
+  const child = leaving.get(port);
+  const t0 = Date.now();
+  while (child && !ended(child) && Date.now() - t0 < RETIRE_MS + LEAVE_MS + 5_000) await sleep(250);
+  leaving.delete(port);
+}
+
 async function switchVersion(restart = false) {
-  if (switching) return log("Wechsel läuft schon");
+  if (switching) {
+    if (!restart) switchAgain = true;
+    return log("Wechsel läuft schon");
+  }
+  switching = true;
+  try {
+    await doSwitch(restart);
+  } finally {
+    switching = false;
+  }
+  if (switchAgain) {
+    switchAgain = false;
+    await switchVersion();
+  }
+}
+
+/** Neue Version starten, vorwärmen, umschalten (SIGUSR2); `restart`: dieselbe Version frisch starten (Speicher) */
+async function doSwitch(restart) {
   const dist = restart ? current.dist : activeDist();
   if (!restart && dist === current.dist) return log(`${dist} läuft bereits`);
   // Im Ordner liegt ein neuer Build: dessen Routenliste neu lesen (sonst gälten neue Seiten als unbekannt → 404)
   knownByDist.delete(dist);
-  switching = true;
   const port = PORTS.find((p) => p !== current.port);
+  await portFree(port);
+  /** scripts/deploy.sh sucht diese Zeile im Protokoll („Neue Version aus … bleibe bei“) */
+  const giveUp = (why) => {
+    log(`Neue Version aus ${dist} ${why}, bleibe bei ${current.dist}`);
+    stop(next);
+    try {
+      writeFileSync(".next-active", `${current.dist}\n`);
+    } catch {}
+  };
   log(`Starte neue Version aus ${dist} auf ${port}`);
   const next = startNext(dist, port);
   next.retired = true; // bis zum Umschalten: Ende nicht als Ausfall werten
   const t0 = Date.now();
   let ok = false;
-  while (Date.now() - t0 < 180_000 && next.child.exitCode === null) {
+  while (Date.now() - t0 < 180_000 && !ended(next.child)) {
     if ((await get(port, "/api/tracker", 5_000)) === 200) {
       ok = true;
       break;
     }
     await sleep(1_000);
   }
-  if (!ok) {
-    log("Neue Version antwortet nicht, bleibe bei der alten");
-    next.child.kill("SIGTERM");
-    switching = false;
-    return;
-  }
+  if (!ok) return giveUp("antwortet nicht");
   const warmed = await rewarm(port);
   // Beim Vorwärmen abgestürzt (zählt als „noch nicht aktiv“ und fiel sonst nicht auf): nicht auf einen toten Prozess umschalten
-  if (next.child.exitCode !== null || next.child.signalCode !== null || (await get(port, "/api/tracker", 10_000)) !== 200) {
-    log(`Neue Version aus ${dist} ist beim Vorwärmen ausgefallen, bleibe bei ${current.dist}`);
-    next.child.kill("SIGTERM");
-    try {
-      writeFileSync(".next-active", `${current.dist}\n`);
-    } catch {}
-    switching = false;
-    return;
-  }
+  if (ended(next.child) || (await get(port, "/api/tracker", 10_000)) !== 200) return giveUp("ist beim Vorwärmen ausgefallen");
   const old = current;
   next.retired = false;
   current = next;
   old.retired = true;
+  leaving.set(old.port, old.child);
+  noteRunning();
   // Seiten der alten Version nicht weiter ausliefern: Sie verweisen auf deren Dateien und passen nicht zu den
   // Daten, die die neue Version beim Aktualisieren liefert (das ließ Abschnitte nach dem Laden verschwinden).
   // Stattdessen gilt der eben mit der neuen Version gefüllte Cache.
@@ -256,10 +301,9 @@ async function switchVersion(restart = false) {
   void warmMore(before).catch(() => {});
   log(`${warmed.size} Seiten mit der neuen Version vorgerendert`);
   log(`Umgeschaltet auf ${dist} nach ${Math.round((Date.now() - t0) / 1000)} s`);
-  setTimeout(() => old.child.kill("SIGTERM"), RETIRE_MS).unref();
-  switching = false;
+  setTimeout(() => stop(old), RETIRE_MS).unref();
 }
-process.on("SIGUSR2", () => void switchVersion().catch((e) => ((switching = false), console.error("[cache] Wechsel fehlgeschlagen:", e))));
+process.on("SIGUSR2", () => void switchVersion().catch((e) => console.error("[cache] Wechsel fehlgeschlagen:", e)));
 
 /* ---------- Selbstprüfung: Next.js tot oder hängt → ganz neu starten (systemd) ---------- */
 // Der Seiten-Cache liefert sonst weiter alte Seiten, alles andere bekommt 503, und niemand merkt es
@@ -309,7 +353,7 @@ setInterval(() => {
   const mb = Math.round(last.used / 1e6);
   log(`Speicher-Neustart: Heap ${mb}/${Math.round(last.limit / 1e6)} MB nach ${Math.round((now - inst.started) / 60_000)} Min.`);
   recycles.push({ at: new Date(now).toISOString(), heapMb: mb, afterMin: Math.round((now - inst.started) / 60_000) });
-  void switchVersion(true).catch((e) => ((switching = false), console.error("[cache] Speicher-Neustart fehlgeschlagen:", e)));
+  void switchVersion(true).catch((e) => console.error("[cache] Speicher-Neustart fehlgeschlagen:", e));
 }, 30_000).unref();
 
 /* ---------- Meistbesuchte Seiten ---------- */
@@ -403,6 +447,7 @@ async function rewarm(port) {
     if (vary.every((v) => !v) && keys.length < REWARM_MAX) add(key);
   }
   const out = new Map();
+  let failed = 0;
   let i = 0;
   const worker = async () => {
     while (i < keys.length && Date.now() - t0 < REWARM_MS) {
@@ -410,13 +455,15 @@ async function rewarm(port) {
       try {
         const entry = await fetchUpstream(warmReq(key), port);
         entry.key = key;
-        entry.bot = !isBrowser(req);
+        entry.bot = false;
         if (entry.status === 200 && !entry.headers["set-cookie"]) out.set(key, entry);
-      } catch {}
+      } catch (e) {
+        if (failed++ === 0) console.error(`[cache] Vorrendern von ${key.split("\n")[1]} fehlgeschlagen:`, e?.message ?? e);
+      }
     }
   };
   await Promise.all(Array.from({ length: REWARM_PARALLEL }, worker));
-  log(`vorgerendert: ${out.size} von ${keys.length} in ${Math.round((Date.now() - t0) / 1000)} s`);
+  log(`vorgerendert: ${out.size} von ${keys.length} in ${Math.round((Date.now() - t0) / 1000)} s${failed ? `, ${failed} Fehler` : ""}`);
   return out;
 }
 
@@ -661,7 +708,7 @@ function leaveLane(l) {
 
 /**
  * Laufende Antwort, der Besucher zusehen können: `head` und `chunks` füllen sich, `watch` bekommt jedes Ereignis
- * @typedef {{ head: http.IncomingMessage | null; chunks: Buffer[]; watch: Set<() => void> }} Live
+ * @typedef {{ head: http.IncomingMessage | null; chunks: Buffer[]; watch: Set<() => void>; visitor: boolean }} Live
  */
 
 /** Holt die Antwort von Next.js vollständig (gzip angefragt); mit `live` können Besucher schon die ersten Teile bekommen */
@@ -692,7 +739,7 @@ function render(key, req, bg = false) {
   if (!p) {
     const lane = laneFor(req);
     /** @type {Live} */
-    const live = { head: null, chunks: [], watch: new Set() };
+    const live = { head: null, chunks: [], watch: new Set(), visitor: false };
     p = enterLane(lane)
       .then(() =>
         slot(bg)
@@ -701,6 +748,8 @@ function render(key, req, bg = false) {
       )
       .then((entry) => {
         entry.key = key;
+        // Nur Crawler haben gefragt (auch keiner der Wartenden war ein Besucher): zählt zum kleinen Crawler-Budget
+        entry.bot = !live.visitor;
         if (entry.status === 200 && !entry.headers["set-cookie"]) store(key, entry);
         return entry;
       })
@@ -711,6 +760,8 @@ function render(key, req, bg = false) {
     rendering.set(key, p);
     lives.set(key, live);
   }
+  const shared = lives.get(key);
+  if (shared && isBrowser(req)) shared.visitor = true;
   return p;
 }
 /** @type {Map<string, Live>} */

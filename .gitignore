@@ -14,11 +14,12 @@
 /coverage
 
 # next.js
-/.next/
+/.next
 /.next-schaetzung/
 /.next-a/
 /.next-b/
 /.next-active
+/.next-running
 /.next-legacy/
 /.next-static-archive/
 /.next.tmp
