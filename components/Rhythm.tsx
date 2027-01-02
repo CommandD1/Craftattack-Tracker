@@ -38,13 +38,17 @@ export function TraitBadges({ traits, max = 3, hrefOf }: { traits: TraitHit[]; m
 /** Tagesprofil: Online-Zeit je Stunde (0–23 Uhr) als 24 kleine Balken, Nacht leicht hinterlegt */
 export function HourBars({ hours, label }: { hours: number[]; label: string }) {
   const max = Math.max(1, ...hours);
+  // Alle Balken in einem Pfad: in der Tabelle steht das Diagramm über hundertmal
+  const bars = hours
+    .map((v, h) => {
+      const hgt = v > 0 ? Math.round(Math.max(1.5, (v / max) * 22) * 10) / 10 : 0;
+      return hgt ? `M${h * 4 + 0.5} 24v-${hgt}h3v${hgt}z` : "";
+    })
+    .join("");
   return (
     <svg className="rh-hours" viewBox="0 0 96 24" preserveAspectRatio="none" role="img" aria-label={label}>
-      <rect x="0" y="0" width="24" height="24" className="rh-hours__night" />
-      {hours.map((v, h) => {
-        const hgt = v > 0 ? Math.max(1.5, (v / max) * 22) : 0;
-        return <rect key={h} x={h * 4 + 0.5} y={24 - hgt} width="3" height={hgt} className="rh-hours__bar" />;
-      })}
+      <path d="M0 0h24v24H0z" className="rh-hours__night" />
+      <path d={bars} className="rh-hours__bar" />
     </svg>
   );
 }
