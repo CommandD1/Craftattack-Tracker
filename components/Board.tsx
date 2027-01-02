@@ -47,9 +47,9 @@ export function Board({ id, tone, icon, title, name, href, sub, full, empty, chi
   );
 }
 
-/** Kleines Graphen-Symbol hinter dem Wert: zeigt, dass der Wert zum Verlauf im Graphen führt */
+/** Kleines Graphen-Symbol hinter dem Wert: zeigt, dass der Wert zum Verlauf im Graphen führt. Bild per CSS, weil es je Zeile zweimal vorkommt */
 function GraphMark() {
-  return <Icon.chart className="st-board__gmark" width={14} height={14} aria-hidden="true" />;
+  return <i className="st-board__gmark" />;
 }
 
 /**

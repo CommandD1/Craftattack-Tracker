@@ -133,10 +133,6 @@ export function ForecastMark({ f, day0, people }: { f: PlayerForecast | undefine
   const name = who ? (people[who]?.name ?? who) : null;
   const when = q.mid === 0 ? "heute" : forecastDate(day0, q.mid, true);
   const tip = `Prognose: ${up ? `überholt${name ? ` ${name}` : ""}` : `wird${name ? ` von ${name}` : ""} überholt`}, voraussichtlich ${when} (${Math.round(q.p * 100)} %)`;
-  const Arrow = up ? ChevronsUp : ChevronsDown;
-  return (
-    <span className={`pg-mini pg-mini--${up ? "up" : "down"}`} title={tip}>
-      <Arrow size={18} aria-label={tip} />
-    </span>
-  );
+  // Pfeil per CSS: steht in der Liste über hundertmal
+  return <span className={`pg-mini pg-mini--${up ? "up" : "down"}`} role="img" aria-label={tip} title={tip} />;
 }
