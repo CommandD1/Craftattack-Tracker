@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { CalendarDays, Handshake, Users } from "lucide-react";
+import { pageTab, PageTabs } from "@/components/PageTabs";
 import { PageHead } from "@/components/PageHead";
 import { Section } from "@/components/Section";
 import { Fig } from "@/components/Fig";
@@ -15,6 +17,12 @@ import { loadTracker } from "@/lib/core/data";
 import { headUrl, num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import "./st.css";
+
+const TABS = [
+  { key: "tage", label: "Tage", icon: CalendarDays, hint: "Je Tag, und an einem Tag wer mit wem", anchors: ["tage", "tag"] },
+  { key: "paare", label: "Paare", icon: Handshake, hint: "Wer am längsten zusammen live war", anchors: ["paare", "alle"] },
+  { key: "spieler", label: "Spieler", icon: Users, hint: "Wer mit den meisten anderen live war", anchors: ["spieler"] },
+] as const;
 
 export const metadata: Metadata = {
   title: "Gemeinsam gestreamt",
@@ -59,6 +67,7 @@ const niceStep = (maxH: number) => [1, 2, 5, 10, 20, 25, 50, 100].find((s) => ma
 async function Inner(props: PageProps<"/twitch/gemeinsam">) {
   await connection();
   const sp = await props.searchParams;
+  const tab = pageTab(TABS, sp.ansicht);
   const mode = caModeOf(sp) === "alle" ? "alle" : "einer";
   const [{ spans, sessions, clips, liveFrom, offServer, gaps }, { state }] = await Promise.all([getCostreamView(mode), loadTracker()]);
   const P = (id: string) => state.players[id];
@@ -161,8 +170,13 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
             {num(clips)}
           </Fig>
         </dl>
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/twitch/gemeinsam" tabs={TABS} value={tab} keep={{ ca: caParam(mode), tag: typeof sp.tag === "string" && days.has(sp.tag) ? sp.tag : null }} />
+        </div>
       </Section>
 
+      {tab === "tage" && (
+      <>
       <Section title="Je Tag" id="tage" tone="white">
         <ul className="stt-legend" aria-label="Legende">
           <li><i className="is-live" /> live erfasst</li>
@@ -221,49 +235,6 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
         </svg>
       </Section>
 
-      <Section title="Meiste gemeinsame Zeit" id="paare" tone="paper">
-        <ol className="stt-pairs">
-          {topPairs.map((p) => (
-            <li key={`${p.a}|${p.b}`}>
-              <span className="stt-duo">
-                <Link href={playerHref(p.a)} title={name(p.a)}>{head(p.a, 28)}</Link>
-                <Link href={playerHref(p.b)} title={name(p.b)}>{head(p.b, 28)}</Link>
-                <span className="stt-duo__names">
-                  {name(p.a)} &amp; {name(p.b)}
-                </span>
-              </span>
-              <span className="stt-meter" title={`${hrs(p.live)} h live, ${hrs(p.clip)} h geschätzt · ${num(p.days.size)} Tage`}>
-                {p.live > 0 && <i className="is-live" style={{ width: `${(p.live / pairMax) * 100}%` }} />}
-                {p.clip > 0 && <i className="is-clip" style={{ width: `${(p.clip / pairMax) * 100}%` }} />}
-              </span>
-              <b className="stt-val">{hrs(p.live + p.clip)} h</b>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      <Section title="Mit den meisten Partnern" id="spieler" tone="white">
-        <ul className="stt-social">
-          {social.slice(0, 18).map(([id, e]) => (
-            <li key={id} title={`${num(e.partners.size)} Partner · ${hrs(e.ms)} h gemeinsam`}>
-              <Link href={playerHref(id)}>
-                {head(id, 36)}
-                <span className="stt-social__name">{name(id)}</span>
-                <b>{num(e.partners.size)}</b>
-              </Link>
-              <span className="stt-social__partners" aria-label="Partner">
-                {[...e.partners]
-                  .filter((o) => P(o))
-                  .slice(0, 10)
-                  .map((o) => (
-                    <span key={o} title={name(o)}>{head(o, 14)}</span>
-                  ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
       <Section title={`${dayLabel(pick)}: wer mit wem`} id="tag" tone="paper">
         <nav className="stt-daynav" aria-label="Tag wechseln">
           {pickI > 0 && <Link href={`${q({ tag: dayList[pickI - 1] })}#tag`} scroll={false}>← {shortDay(dayList[pickI - 1])}</Link>}
@@ -302,6 +273,31 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
           ))}
         </div>
       </Section>
+      </>
+      )}
+
+      {tab === "paare" && (
+      <>
+      <Section title="Meiste gemeinsame Zeit" id="paare" tone="paper">
+        <ol className="stt-pairs">
+          {topPairs.map((p) => (
+            <li key={`${p.a}|${p.b}`}>
+              <span className="stt-duo">
+                <Link href={playerHref(p.a)} title={name(p.a)}>{head(p.a, 28)}</Link>
+                <Link href={playerHref(p.b)} title={name(p.b)}>{head(p.b, 28)}</Link>
+                <span className="stt-duo__names">
+                  {name(p.a)} &amp; {name(p.b)}
+                </span>
+              </span>
+              <span className="stt-meter" title={`${hrs(p.live)} h live, ${hrs(p.clip)} h geschätzt · ${num(p.days.size)} Tage`}>
+                {p.live > 0 && <i className="is-live" style={{ width: `${(p.live / pairMax) * 100}%` }} />}
+                {p.clip > 0 && <i className="is-clip" style={{ width: `${(p.clip / pairMax) * 100}%` }} />}
+              </span>
+              <b className="stt-val">{hrs(p.live + p.clip)} h</b>
+            </li>
+          ))}
+        </ol>
+      </Section>
 
       <Section title="Alle Paare" id="alle" tone="white">
         <ShowMore height={520} label="Paare">
@@ -331,6 +327,34 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
           </table>
         </ShowMore>
       </Section>
+      </>
+      )}
+
+      {tab === "spieler" && (
+      <Section title="Mit den meisten Partnern" id="spieler" tone="white">
+        <ul className="stt-social">
+          {social.slice(0, 18).map(([id, e]) => (
+            <li key={id} title={`${num(e.partners.size)} Partner · ${hrs(e.ms)} h gemeinsam`}>
+              <Link href={playerHref(id)}>
+                {head(id, 36)}
+                <span className="stt-social__name">{name(id)}</span>
+                <b>{num(e.partners.size)}</b>
+              </Link>
+              <span className="stt-social__partners" aria-label="Partner">
+                {[...e.partners]
+                  .filter((o) => P(o))
+                  .slice(0, 10)
+                  .map((o) => (
+                    <span key={o} title={name(o)}>{head(o, 14)}</span>
+                  ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      )}
+
+
     </>
   );
 }
