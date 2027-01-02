@@ -6,7 +6,7 @@ import Link from "next/link";
 import { trackedSecondsOf } from "@/lib/players/playtime";
 import { Fold } from "@/components/Fold";
 import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
-import { CalendarRange, ChartLine, Trophy } from "lucide-react";
+import { CalendarRange, ChartLine, Footprints, Trophy } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -38,7 +38,8 @@ export const metadata: Metadata = {
 
 const TABS = [
   { key: "rekorde", label: "Rekorde", icon: Trophy, hint: "Höchstwerte von Server und Spielern", anchors: ["rec-h", "rec-server", "rec-afk", "rec-stats"] },
-  { key: "staffel", label: "Staffel", icon: CalendarRange, hint: "Die Staffel in Zahlen: Gewohnheiten, Gefahren, Treue", anchors: ["season-h", "treue", "verfuegbarkeit"] },
+  { key: "server", label: "Server", icon: CalendarRange, hint: "Jeder Tag der Staffel, Auslastung und Ausfälle", anchors: ["season-h", "verfuegbarkeit"] },
+  { key: "gewohnheiten", label: "Gewohnheiten", icon: Footprints, hint: "Sessions, AFK, Todesrate und wer noch dabei ist", anchors: ["treue"] },
   { key: "verlaeufe", label: "Verläufe", icon: ChartLine, hint: "Kurven des Servers und aller Spieler zusammen", anchors: ["server-h", "counter-h"] },
 ] as const;
 
@@ -83,30 +84,20 @@ async function Stats(props: PageProps<"/statistik">) {
         {pickNav}
         <PageTabs path="/statistik" tabs={TABS} value={tab} />
       </PickBand>
-      {tab === "rekorde" ? <Records state={state} now={now} /> : tab === "staffel" ? <Season since={first} /> : <Trends />}
+      {tab === "rekorde" ? <Records state={state} now={now} /> : tab === "verlaeufe" ? <Trends /> : <Season part={tab} since={first} />}
     </>
   );
 }
 
-/** Reiter „Staffel“: Gewohnheiten, Gefahren und Treue */
-async function Season({ since }: { since: string }) {
+/** Reiter „Server“ und „Gewohnheiten“ */
+async function Season({ part, since }: { part: "server" | "gewohnheiten"; since: string }) {
   const [extras, gapDays] = await Promise.all([getStatsExtras(), getTrackerGaps().then(gapMinutesByDay)]);
   // Tag-Nummer der Staffel: Tag 1 = erster Tag mit Daten
   const firstDay = extras.days[0]?.day ?? dayKey(Date.parse(since));
   const tagNr = (day: string) => Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${firstDay}T12:00:00Z`)) / 86400_000) + 1;
   return (
-    <Section labelledBy="season-h" tone="paper">
-      <Fold
-        id="statistik.season-h"
-        titleId="season-h"
-        title={
-          <>
-            Die Staffel in Zahlen <Explain>Gewohnheiten, Gefahren und Treue – über alle Tage, die der Tracker gesehen hat.</Explain>
-          </>
-        }
-      >
-      <StatsExtras d={extras} tag={tagNr} gapDays={gapDays} />
-      </Fold>
+    <Section title={part === "server" ? "Die Staffel in Zahlen" : "Gewohnheiten der Spieler"} id="season-h" tone="paper">
+      <StatsExtras d={extras} part={part} tag={tagNr} gapDays={gapDays} />
     </Section>
   );
 }

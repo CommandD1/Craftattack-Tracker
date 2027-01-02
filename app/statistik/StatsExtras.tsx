@@ -3,7 +3,6 @@ import { RevealRows } from "@/components/RevealRows";
 import { GapMark, gapText } from "@/components/GapMark";
 import { WEEKDAYS, dayDmFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
-import { Defer } from "@/components/Defer";
 import type { StatsExtras as Data } from "@/lib/stats/statsExtras";
 import { dateTime, duration, num } from "@/lib/ui/format";
 import { Sparkline } from "@/components/Sparkline";
@@ -101,138 +100,11 @@ function HourBars({ values, unit, tone = "redstone" }: { values: { hour: number;
   );
 }
 
-export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: string) => number; /** Minuten ohne Tracker-Daten je Tag */ gapDays?: Record<string, number> }) {
-  return (
-    <>
-      <dl className="grid st-figs st-figs--6" style={{ marginBottom: 32 }}>
-        <Link href="#verfuegbarkeit" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
-          <dt>Server erreichbar</dt>
-          <dd className="num">{d.availability.ratio === null ? "–" : `${(Math.round(d.availability.ratio * 1000) / 10).toLocaleString("de-DE")} %`}</dd>
-        </Link>
-        <Link href={boardHref("tracked")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.tracked}>
-          <dt>Spielerstunden</dt>
-          <dd className="num">{num(d.totals.playerHours)}</dd>
-        </Link>
-        <Link href="/spieler" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
-          <dt>Spieler bisher</dt>
-          <dd className="num">{num(d.totals.players)}</dd>
-        </Link>
-        <Link href="#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
-          <dt>Aktiv in 24 h</dt>
-          <dd className="num">{num(d.loyalty.groups.h24)}</dd>
-        </Link>
-        <Link href="#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
-          <dt>Länger als 1 Tag weg</dt>
-          <dd className="num">{num(d.loyalty.groups.d3 + d.loyalty.groups.d7 + d.loyalty.groups.gone)}</dd>
-        </Link>
-        <Link href={boardHref("afk")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.afkSeconds}>
-          <dt title="Laut Server: online, aber mindestens 5 Minuten keine Bewegung">AFK-Stunden</dt>
-          <dd className="num">
-            {num(d.afk.totalHours)}
-            {d.totals.playerHours > 0 && <small className="muted"> {Math.round((d.afk.totalHours / d.totals.playerHours) * 100)} %</small>}
-          </dd>
-        </Link>
-      </dl>
-
+/** `part`: Reiter „Server“ (Kennzahlen, Tage, Auslastung, Verfügbarkeit) oder „Gewohnheiten“ der Spieler */
+export function StatsExtras({ d, part, tag, gapDays = {} }: { d: Data; part: "server" | "gewohnheiten"; tag: (day: string) => number; /** Minuten ohne Tracker-Daten je Tag */ gapDays?: Record<string, number> }) {
+  if (part === "gewohnheiten")
+    return (
       <div className="grid stat-grid" style={{ "--min": "340px" } as React.CSSProperties}>
-        <Card title="Tag für Tag" sub="Jeder Tag der Staffel, soweit der Tracker ihn gesehen hat – neueste zuerst" wide>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Tag</th>
-                  <th className="num">Spieler</th>
-                  <th className="num">Max. online</th>
-                  <th className="num">Spielerstunden</th>
-                  <th className="num">AFK</th>
-                  <th className="num">Tode</th>
-                  <th className="num">Zuschauer-Spitze</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[...d.days].reverse().slice(0, 10).map((r) => (
-                  <tr key={r.day}>
-                    <td>
-                      Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
-                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
-                    </td>
-                    <td className="num">{num(r.players)}</td>
-                    <td className="num">{num(r.maxOnline)}</td>
-                    <td className="num">{num(r.playerHours)}</td>
-                    <td className="num">{r.afkHours > 0 ? `${num(r.afkHours)} h` : "–"}</td>
-                    <td className="num">{num(r.deaths)}</td>
-                    <td className="num">{num(r.maxViewers)}</td>
-                    <td>
-                      <Link href={`/zeitstrahl?tag=${r.day}`}>Zeitstrahl</Link>
-                    </td>
-                  </tr>
-                ))}
-                {d.days.length > 10 && (
-                  <RevealRows count={d.days.length - 10} label="Tage" cols={8}>
-                    {[...d.days].reverse().slice(10).map((r) => (
-                  <tr key={r.day}>
-                    <td>
-                      Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
-                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
-                    </td>
-                    <td className="num">{num(r.players)}</td>
-                    <td className="num">{num(r.maxOnline)}</td>
-                    <td className="num">{num(r.playerHours)}</td>
-                    <td className="num">{r.afkHours > 0 ? `${num(r.afkHours)} h` : "–"}</td>
-                    <td className="num">{num(r.deaths)}</td>
-                    <td className="num">{num(r.maxViewers)}</td>
-                    <td>
-                      <Link href={`/zeitstrahl?tag=${r.day}`}>Zeitstrahl</Link>
-                    </td>
-                  </tr>
-                    ))}
-                  </RevealRows>
-                )}
-              </tbody>
-            </table>
-          </div>
-          
-        </Card>
-
-        <Defer height={1800}>
-        <Card title="Wann ist der Server voll?" sub="Ø Spieler online je Wochentag und Stunde (Berliner Zeit) – je grauer, desto mehr davon AFK">
-          <ChartLink href={graphHref("onlineCount", [], "7d")} title="Spieler online im Graphen öffnen">
-            <Heatmap values={d.heatmap} afk={d.heatmapAfk} />
-          </ChartLink>
-        </Card>
-
-        <Card title="Vollste Momente" sub="Mindestens zwei Stunden auseinander">
-          <ol className="plist">
-            {d.fullest.map((r, i) => (
-              <li className="plist__row" key={r.at}>
-                <span>
-                  <b className="num">{i + 1}.</b> {num(r.value)} Spieler gleichzeitig
-                </span>
-                <span className="plist__val muted">{dateTime(r.at)}</span>
-              </li>
-            ))}
-            {d.fullest.length === 0 && <li className="muted">Noch nichts.</li>}
-          </ol>
-          <h4 className="eyebrow" style={{ margin: "16px 0 8px" }}>
-            Meiste Zuschauer gleichzeitig
-          </h4>
-          <ol className="plist">
-            {d.mostViewers.slice(0, 5).map((r) => (
-              <li className="plist__row" key={r.at}>
-                <span className="num">{num(r.value)} Zuschauer</span>
-                <span className="plist__val muted">{dateTime(r.at)}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
-
-        <Card title="Wann wird gespielt?" sub="Spielerstunden je Tagesstunde (Berliner Zeit), über alle Tage – der graue Teil ist AFK" tone="white">
-          <ChartLink href={graphHref(["playtimeSeconds", "afkSeconds"], [], "3d", { modus: "zuwachs", raster: "60" })} title="Spielzeit je Stunde im Graphen öffnen">
-          <HourBars values={d.playHours.map((p) => ({ hour: p.hour, v: p.hours, afk: p.afkHours, title: `${num(p.hours)} Spielerstunden${p.afkHours > 0 ? ` · davon ${num(p.afkHours)} AFK` : ""}` }))} unit="Spielerstunden je Tagesstunde, AFK-Anteil in Gold" tone="sky" />
-          </ChartLink>
-        </Card>
-
         <Card title="Marathon-Sessions" sub="Die längsten Sessions am Stück laut Tracker">
           <ol className="plist">
             {d.marathons.map((s) => (
@@ -338,6 +210,137 @@ export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: stri
             );
           })()}
         </Card>
+      </div>
+    );
+  return (
+    <>
+      <dl className="grid st-figs st-figs--6" style={{ marginBottom: 32 }}>
+        <Link href="#verfuegbarkeit" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+          <dt>Server erreichbar</dt>
+          <dd className="num">{d.availability.ratio === null ? "–" : `${(Math.round(d.availability.ratio * 1000) / 10).toLocaleString("de-DE")} %`}</dd>
+        </Link>
+        <Link href={boardHref("tracked")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.tracked}>
+          <dt>Spielerstunden</dt>
+          <dd className="num">{num(d.totals.playerHours)}</dd>
+        </Link>
+        <Link href="/spieler" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+          <dt>Spieler bisher</dt>
+          <dd className="num">{num(d.totals.players)}</dd>
+        </Link>
+        <Link href="/statistik?ansicht=gewohnheiten#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+          <dt>Aktiv in 24 h</dt>
+          <dd className="num">{num(d.loyalty.groups.h24)}</dd>
+        </Link>
+        <Link href="/statistik?ansicht=gewohnheiten#treue" prefetch={false} className="box st-fig" data-tone={METRIC_TONE.onlineCount}>
+          <dt>Länger als 1 Tag weg</dt>
+          <dd className="num">{num(d.loyalty.groups.d3 + d.loyalty.groups.d7 + d.loyalty.groups.gone)}</dd>
+        </Link>
+        <Link href={boardHref("afk")} prefetch={false} className="box st-fig" data-tone={METRIC_TONE.afkSeconds}>
+          <dt title="Laut Server: online, aber mindestens 5 Minuten keine Bewegung">AFK-Stunden</dt>
+          <dd className="num">
+            {num(d.afk.totalHours)}
+            {d.totals.playerHours > 0 && <small className="muted"> {Math.round((d.afk.totalHours / d.totals.playerHours) * 100)} %</small>}
+          </dd>
+        </Link>
+      </dl>
+
+      <div className="grid stat-grid" style={{ "--min": "340px" } as React.CSSProperties}>
+        <Card title="Tag für Tag" sub="Jeder Tag der Staffel, soweit der Tracker ihn gesehen hat – neueste zuerst" wide>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Tag</th>
+                  <th className="num">Spieler</th>
+                  <th className="num">Max. online</th>
+                  <th className="num">Spielerstunden</th>
+                  <th className="num">AFK</th>
+                  <th className="num">Tode</th>
+                  <th className="num">Zuschauer-Spitze</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {[...d.days].reverse().slice(0, 10).map((r) => (
+                  <tr key={r.day}>
+                    <td>
+                      Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
+                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
+                    </td>
+                    <td className="num">{num(r.players)}</td>
+                    <td className="num">{num(r.maxOnline)}</td>
+                    <td className="num">{num(r.playerHours)}</td>
+                    <td className="num">{r.afkHours > 0 ? `${num(r.afkHours)} h` : "–"}</td>
+                    <td className="num">{num(r.deaths)}</td>
+                    <td className="num">{num(r.maxViewers)}</td>
+                    <td>
+                      <Link href={`/zeitstrahl?tag=${r.day}`}>Zeitstrahl</Link>
+                    </td>
+                  </tr>
+                ))}
+                {d.days.length > 10 && (
+                  <RevealRows count={d.days.length - 10} label="Tage" cols={8}>
+                    {[...d.days].reverse().slice(10).map((r) => (
+                  <tr key={r.day}>
+                    <td>
+                      Tag {tag(r.day)} <span className="muted">{dayLabel(r.day)}</span>
+                      {(gapDays[r.day] ?? 0) >= 15 && <GapMark text={gapText(gapDays[r.day])} />}
+                    </td>
+                    <td className="num">{num(r.players)}</td>
+                    <td className="num">{num(r.maxOnline)}</td>
+                    <td className="num">{num(r.playerHours)}</td>
+                    <td className="num">{r.afkHours > 0 ? `${num(r.afkHours)} h` : "–"}</td>
+                    <td className="num">{num(r.deaths)}</td>
+                    <td className="num">{num(r.maxViewers)}</td>
+                    <td>
+                      <Link href={`/zeitstrahl?tag=${r.day}`}>Zeitstrahl</Link>
+                    </td>
+                  </tr>
+                    ))}
+                  </RevealRows>
+                )}
+              </tbody>
+            </table>
+          </div>
+          
+        </Card>
+
+        <Card title="Wann ist der Server voll?" sub="Ø Spieler online je Wochentag und Stunde (Berliner Zeit) – je grauer, desto mehr davon AFK">
+          <ChartLink href={graphHref("onlineCount", [], "7d")} title="Spieler online im Graphen öffnen">
+            <Heatmap values={d.heatmap} afk={d.heatmapAfk} />
+          </ChartLink>
+        </Card>
+
+        <Card title="Vollste Momente" sub="Mindestens zwei Stunden auseinander">
+          <ol className="plist">
+            {d.fullest.map((r, i) => (
+              <li className="plist__row" key={r.at}>
+                <span>
+                  <b className="num">{i + 1}.</b> {num(r.value)} Spieler gleichzeitig
+                </span>
+                <span className="plist__val muted">{dateTime(r.at)}</span>
+              </li>
+            ))}
+            {d.fullest.length === 0 && <li className="muted">Noch nichts.</li>}
+          </ol>
+          <h4 className="eyebrow" style={{ margin: "16px 0 8px" }}>
+            Meiste Zuschauer gleichzeitig
+          </h4>
+          <ol className="plist">
+            {d.mostViewers.slice(0, 5).map((r) => (
+              <li className="plist__row" key={r.at}>
+                <span className="num">{num(r.value)} Zuschauer</span>
+                <span className="plist__val muted">{dateTime(r.at)}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+
+        <Card title="Wann wird gespielt?" sub="Spielerstunden je Tagesstunde (Berliner Zeit), über alle Tage – der graue Teil ist AFK" tone="white">
+          <ChartLink href={graphHref(["playtimeSeconds", "afkSeconds"], [], "3d", { modus: "zuwachs", raster: "60" })} title="Spielzeit je Stunde im Graphen öffnen">
+          <HourBars values={d.playHours.map((p) => ({ hour: p.hour, v: p.hours, afk: p.afkHours, title: `${num(p.hours)} Spielerstunden${p.afkHours > 0 ? ` · davon ${num(p.afkHours)} AFK` : ""}` }))} unit="Spielerstunden je Tagesstunde, AFK-Anteil in Gold" tone="sky" />
+          </ChartLink>
+        </Card>
 
         <Card id="verfuegbarkeit" title="Server-Verfügbarkeit" sub="Ausfälle laut Stats-API und Lücken in der Aufzeichnung">
           <ol className="plist">
@@ -373,7 +376,6 @@ export function StatsExtras({ d, tag, gapDays = {} }: { d: Data; tag: (day: stri
             </>
           )}
         </Card>
-        </Defer>
       </div>
     </>
   );
