@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { onMotionChange, reducedMotion } from "@/lib/ui/reducedMotion";
 import { headUrl, num } from "@/lib/ui/format";
 import { ROLE_LABEL, type Role } from "@/lib/community/groups";
-import type { LinkKind } from "@/lib/community/connectionWeights";
+import { kindDash, type LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 import { HeadRenderer, type HeadInstance } from "./headsGl";
 
@@ -332,11 +332,15 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
           ctx.globalAlpha = (mine ? 0.35 + 0.6 * t : 0.06 + 0.5 * t) * Math.min(1, Math.max(0.25, sc));
           ctx.strokeStyle = kindCol[kind];
           ctx.lineWidth = (0.6 + 3.4 * t) * Math.sqrt(sc);
+          const dash = kindDash(kind, ctx.lineWidth);
+          ctx.setLineDash(dash);
+          ctx.lineCap = dash.length ? "butt" : "round";
           ctx.beginPath();
           ctx.moveTo(pa.x, pa.y);
           ctx.lineTo(pb.x, pb.y);
           ctx.stroke();
         }
+        ctx.setLineDash([]);
         ctx.globalAlpha = 1;
       }
 

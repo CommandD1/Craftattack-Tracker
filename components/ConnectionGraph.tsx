@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Delaunay } from "d3-delaunay";
 import { useEffect, useRef, useState } from "react";
 import { duration, headUrl, num } from "@/lib/ui/format";
-import type { LinkCounts, LinkKind } from "@/lib/community/connectionWeights";
+import { kindDash, type LinkCounts, type LinkKind } from "@/lib/community/connectionWeights";
 import type { PrefixLook } from "@/components/PrefixTag";
 import { reducedMotion } from "@/lib/ui/reducedMotion";
 
@@ -422,11 +422,13 @@ export function ConnectionGraph({
         ctx.strokeStyle = e.now ? color("--grass") : kindColor[e.kind];
         ctx.globalAlpha = hl ? (active ? 0.95 : 0.05) : base;
         ctx.lineWidth = 1.2 + Math.sqrt(e.weight / maxW) * 7;
+        ctx.setLineDash(e.now ? [] : kindDash(e.kind, ctx.lineWidth));
         ctx.beginPath();
         ctx.moveTo(sx(e.A), sy(e.A));
         ctx.lineTo(sx(e.B), sy(e.B));
         ctx.stroke();
       }
+      ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       ctx.font = `700 12px ${getComputedStyle(document.body).fontFamily}`;
       ctx.textAlign = "center";

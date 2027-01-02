@@ -170,6 +170,19 @@ export const KIND_INFO: Record<LinkKind, { label: string; color: string; hint: s
   },
 };
 
+/**
+ * Strichart als zweites Merkmal neben der Farbe, in Vielfachen der Linienbreite [Strich, Lücke]. Bei einer
+ * Rot-Grün-Schwäche fallen Grün (Titel) und Gold (Nachrichten) sowie Rosa (Regal) und Türkis (geteilter Chat) zusammen.
+ */
+const KIND_DASH: Partial<Record<LinkKind, [number, number]>> = { title: [3, 1.5], shelf: [1, 1] };
+/** Strichmuster für eine Linie dieser Breite; leer = durchgezogen. Dünne Linien bekommen Mindestlängen, sonst verschwimmt es */
+export const kindDash = (k: LinkKind, width: number): number[] => (KIND_DASH[k] ?? []).map((n) => n * Math.max(2, width));
+/** Farbfeld der Legende mit demselben Muster */
+export function kindSwatch(k: LinkKind): string {
+  const c = KIND_INFO[k].color, d = KIND_DASH[k];
+  return d ? `repeating-linear-gradient(90deg, ${c} 0 ${d[0] * 2}px, transparent 0 ${(d[0] + d[1]) * 2}px)` : c;
+}
+
 /** Mindestwert je Art in ihrer eigenen Einheit (Raids, Stunden, Nachrichten); 0 = jeder Wert zählt */
 export type Mins = Record<LinkKind, number>;
 export const NO_MINS: Mins = { raid: 0, shared: 0, costream: 0, voice: 0, title: 0, msgs: 0, shelf: 0, clan: 0 };
