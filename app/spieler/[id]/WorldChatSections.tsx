@@ -7,9 +7,10 @@ import { utcDayLongFmt, dmFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { publicWorld } from "@/lib/world/worldMap";
 import { getWorldMarks, type BaseMark } from "@/lib/world/worldMarks";
+import { BUILDINGS } from "@/lib/world/buildings";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { Head } from "@/components/Head";
-import { House, Skull } from "lucide-react";
+import { House, Landmark, Skull } from "lucide-react";
 import { type Params, ctxFor } from "./context";
 import { Explain } from "@/components/Explain";
 
@@ -69,7 +70,8 @@ export async function WorldSection({ params }: { params: Params }) {
   const me = w?.index.players.find((x) => x.id === id);
   const marks = await getWorldMarks();
   const base = marks?.bases.find((b) => b.p === id);
-  if (!me?.n && !base) return null;
+  const built = BUILDINGS.filter((b) => b.by.some(([who]) => who === id));
+  if (!me?.n && !base && !built.length) return null;
   const deaths = marks?.deaths.filter((d) => d.p === id).length ?? 0;
   const q = encodeURIComponent(id);
   const baseHint = base?.src === "tour" ? `Marker auf Gustafs Karte (Servertour)${base.note ? `: ${base.note}` : ""}` : base ? `Ort an den meisten Tagen (${num(base.days ?? 0)} Tage)` : "";
@@ -112,6 +114,15 @@ export async function WorldSection({ params }: { params: Params }) {
                     Orte und Treffen
                   </Link>
                 ) : null}
+              </p>
+            )}
+            {built.length > 0 && (
+              <p className="world-links" role="group" aria-label="Bauwerke">
+                {built.map((b) => (
+                  <Link key={b.id} href={`/weltkarte?bauwerk=${b.id}`} prefetch={false} title={b.note ? `Bauwerk: ${b.note}` : "Bauwerk auf der Karte zeigen"}>
+                    <Landmark size={16} aria-hidden /> {b.name}
+                  </Link>
+                ))}
               </p>
             )}
           </div>

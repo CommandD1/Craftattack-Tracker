@@ -69,6 +69,20 @@ function setParam(k: string, v: string | null) {
   window.history.replaceState(window.history.state, "", u);
 }
 
+/**
+ * Ausschnitt steht hinter dem # (`#sicht=x,z,k`): So entsteht nicht für jede Kartenbewegung eine eigene Seite im
+ * Seiten-Cache, und der Server baut die Karte beim Auffrischen nicht neu auf.
+ */
+function readSight(): View | null {
+  const m = /^#sicht=(-?\d+),(-?\d+),(\d*\.?\d+)$/.exec(window.location.hash);
+  return m ? { x: Number(m[1]), z: Number(m[2]), k: clampK(Number(m[3])) } : null;
+}
+function writeSight(v: View | null) {
+  const u = new URL(window.location.href);
+  u.hash = v ? `sicht=${Math.round(v.x)},${Math.round(v.z)},${Number(v.k.toPrecision(3))}` : "";
+  window.history.replaceState(window.history.state, "", u);
+}
+
 export function WorldMap({
   endpoint,
   n,
@@ -83,7 +97,10 @@ export function WorldMap({
   bases = [],
   focus,
   deathsOn = false,
-  initialDay,
+  initialRange,
+  building = -1,
+  basesOn,
+  landOn = true,
   layersOn = [],
   viewsOn,
   initialDim,
@@ -105,11 +122,17 @@ export function WorldMap({
   deaths?: DeathPin[];
   bases?: BasePin[];
   /** Startansicht auf eine Stelle (?x=&z=, ?tod=, ?basis=) statt auf alle Punkte */
-  focus?: { x: number; z: number; dim: number; sel?: MarkSel };
+  focus?: { x: number; z: number; dim: number; k?: number; sel?: MarkSel };
   /** Tode von Anfang an zeigen (?tode=1) */
   deathsOn?: boolean;
-  /** Index in `days`: nur diesen Tag zeigen (?tag=) */
-  initialDay?: number;
+  /** Indizes in `days`: nur diesen Zeitraum zeigen (?tag= oder ?zeit=von_bis) */
+  initialRange?: [number, number];
+  /** Index in BUILDINGS: dieses Bauwerk öffnen (?bauwerk=) */
+  building?: number;
+  /** Basen zeigen oder nicht (?basen=1|0), sonst je nach Ebenen */
+  basesOn?: boolean;
+  /** Landschaft zeigen (?land=0: aus) */
+  landOn?: boolean;
   /** Ebenen von Anfang an (?ebene=gebiete,baustellen) */
   layersOn?: LayerKey[];
   /** Ansichten von Anfang an (?ansicht=heat,ways) */
@@ -121,7 +144,7 @@ export function WorldMap({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const view = useRef<View>(focus ? { x: focus.x, z: focus.z, k: 1.2 } : { x: 0, z: 0, k: 0.15 });
+  const view = useRef<View>(focus ? { x: focus.x, z: focus.z, k: focus.k ?? 1.2 } : { x: 0, z: 0, k: 0.15 });
   const focusPending = useRef(!!focus);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
@@ -135,12 +158,12 @@ export function WorldMap({
   const [mark, setMark] = useState<MarkSel>(focus?.sel ?? null);
   const [showDeaths, setShowDeaths] = useState(deathsOn || focus?.sel?.kind === "tod");
   // Basen verdecken die Gebiete-Beschriftung: mit der Ebene Gebiete erst auf Wunsch
-  const [showBases, setShowBases] = useState(!layersOn.includes("gebiete"));
+  const [showBases, setShowBases] = useState(basesOn ?? !layersOn.includes("gebiete"));
   const [picked] = useState<ReadonlySet<number>>(() => new Set(players.flatMap((p, i) => (initial?.includes(p.id) ? [i] : []))));
   // Mit Ebenen ohne Positionen starten (sonst verdeckt die Heatmap sie), mit Spielerwahl die Wege
   const [views, setViewsState] = useState<ReadonlySet<Mode>>(() => new Set(viewsOn ?? (layersOn.length ? [] : initial?.length ? ["ways"] : ["heat"])));
-  const [d0, setD0] = useState(initialDay ?? 0);
-  const [d1, setD1] = useState(initialDay ?? days.length - 1);
+  const [d0, setD0] = useState(initialRange?.[0] ?? 0);
+  const [d1, setD1] = useState(initialRange?.[1] ?? days.length - 1);
   const [now, setNow] = useState(days[0] ?? 0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]["key"]>("600");
@@ -149,7 +172,7 @@ export function WorldMap({
   const [sel, setSel] = useState(-1);
   const [area, setArea] = useState<{ x: number; z: number; r: number } | null>(null);
   const [full, setFull] = useState(false);
-  const [showWorld, setShowWorld] = useState(true);
+  const [showWorld, setShowWorld] = useState(landOn);
   // Ebenen: Daten erst beim Einschalten laden (/weltkarte/ebene)
   const [layers, setLayers] = useState<ReadonlySet<LayerKey>>(() => new Set(layersOn));
   const [terr, setTerr] = useState<TerritoryData | null>(null);
@@ -165,7 +188,7 @@ export function WorldMap({
   const [tourSel, setTourSel] = useState(-1);
   // Bauwerke: Maus über Umriss/Schild, gewähltes Schild (Kästchen wie bei Clips)
   const [bwHover, setBwHover] = useState(-1);
-  const [bwSel, setBwSel] = useState(-1);
+  const [bwSel, setBwSel] = useState(building);
   const bwBoxes = useRef<LabelBox[]>([]);
   const bwPop = useRef<HTMLDivElement>(null);
   const [layerFail, setLayerFail] = useState<LayerKey | null>(null);
@@ -335,7 +358,10 @@ export function WorldMap({
     setCellPick(null);
     setCellHover(null);
     setTerrHover(null);
-    if (k === "gebiete") setShowBases(!next.has("gebiete"));
+    if (k === "gebiete") {
+      setShowBases(!next.has("gebiete"));
+      setParam("basen", null);
+    }
     setParam("ebene", next.size ? [...next].join(",") : null);
   };
   const toggleView = (k: Mode) => {
@@ -358,10 +384,23 @@ export function WorldMap({
   const repaint = useCallback(() => {
     if (!frame.current) frame.current = requestAnimationFrame(() => paintRef.current());
   }, []);
+  // Ausschnitt in die Adresse, sobald die Karte kurz still steht; die Startansicht selbst bleibt ohne
+  const home = useRef<View | null>(null);
+  const sightTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const noteSight = () => {
+    clearTimeout(sightTimer.current);
+    sightTimer.current = setTimeout(() => {
+      const v = view.current;
+      if (v !== home.current) writeSight(v);
+      else if (readSight()) writeSight(null);
+    }, 500);
+  };
+  useEffect(() => () => clearTimeout(sightTimer.current), []);
   const paint = useEffectEvent(() => {
     frame.current = 0;
     const c = canvas.current;
     if (!c || !points) return;
+    noteSight();
     const r = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
     if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) {
       c.width = Math.round(w * r);
@@ -410,7 +449,7 @@ export function WorldMap({
   const fit = useCallback(
     (s: Scene) => {
       const c = canvas.current;
-      if (c && points) view.current = fitView(points, s, c.clientWidth, c.clientHeight);
+      if (c && points) view.current = home.current = fitView(points, s, c.clientWidth, c.clientHeight);
       repaint();
     },
     [points, repaint],
@@ -426,10 +465,21 @@ export function WorldMap({
   useEffect(repaint, [points, scene, hover, sel, repaint, showWorld, tiles, mark, showDeaths, showBases, onTerr, onBuild, raster, terrHover, claimImg, cellHover, cellPick, pickedIds, areaInfo, area, full, onClips, clipsShown, clipSel, clipHover, onTour, tourSel, tourHover, onTrails, trailData, dim, onBw, bwSel, bwHover]);
 
   // Startansicht, sobald die Daten da sind und bei jedem Wechsel der Dimension
+  const terrFit = useRef(layersOn.includes("gebiete") && !focus);
+  const started = useRef(false);
   const start = useEffectEvent(() => {
+    const sight = started.current ? null : readSight();
+    started.current = true;
+    if (sight) {
+      view.current = sight;
+      focusPending.current = terrFit.current = false;
+      repaint();
+      return;
+    }
     // Angesteuerte Stelle (Link von Ereignis, Profil, Unterwegs): einmal dort bleiben statt alles zu zeigen
     if (focusPending.current) {
       focusPending.current = false;
+      home.current = view.current;
       repaint();
       return;
     }
@@ -438,15 +488,26 @@ export function WorldMap({
   useEffect(() => {
     if (points) start();
   }, [points, dim]);
+  // Gewähltes Bauwerk und Zeitraum in die Adresse
+  useEffect(() => setParam("bauwerk", bwSel >= 0 ? BUILDINGS[bwSel].id : null), [bwSel]);
+  const ranged = useRef(false);
+  useEffect(() => {
+    const [a, b] = initialRange ?? [0, days.length - 1];
+    if (growing || (!ranged.current && d0 === a && d1 === b)) return;
+    ranged.current = true;
+    // Ein ?tag= in der Adresse bleibt stehen, `zeit` geht vor: dann auch die ganze Staffel ausschreiben
+    const all = d0 === 0 && d1 === days.length - 1 && !initialRange;
+    const t = setTimeout(() => setParam("zeit", all ? null : `${isoOf(days[d0])}_${isoOf(days[d1])}`), 400);
+    return () => clearTimeout(t);
+  }, [d0, d1, growing, days, initialRange]);
   // (nach der Startansicht, damit sie nicht überschrieben wird) Über /gebiete gekommen: einmal auf die Viertel zoomen, sobald die Gebiete da sind
-  const terrFit = useRef(layersOn.includes("gebiete") && !focus);
   useEffect(() => {
     const c = canvas.current;
     if (!terr || !points || !terrFit.current || !c || !terr.viertel.length) return;
     terrFit.current = false;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [, a, b, cc, d] of terr.viertel) [x0, z0, x1, z1] = [Math.min(x0, a), Math.min(z0, b), Math.max(x1, cc), Math.max(z1, d)];
-    view.current = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, k: clampK(Math.min(c.clientWidth / (x1 - x0 + 300), c.clientHeight / (z1 - z0 + 300))) };
+    view.current = home.current = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, k: clampK(Math.min(c.clientWidth / (x1 - x0 + 300), c.clientHeight / (z1 - z0 + 300))) };
     repaint();
   }, [terr, points, repaint]);
 
@@ -764,8 +825,8 @@ export function WorldMap({
         <div className="gb__seg" role="group" aria-label="Ebenen">
           {toggle(layers.has("bauwerke"), () => toggleLayer("bauwerke"), Landmark, "Bauwerke", "Bekannte Bauwerke mit Namen; Schild anklicken für mehr. Umrisse ungefähr (aus Karte bzw. Laufwegen)", dim === 0)}
           {toggle(layers.has("pfade"), () => toggleLayer("pfade"), Footprints, "Trampelpfade", "Wege, die viele verschiedene Spieler gehen: dicker und heller = mehr Spieler", dim < 2)}
-          {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
-          {toggle(showBases, () => { setShowBases(!showBases); setMark(null); }, House, "Basen", "Basis: Marker auf Gustafs Karte (Servertour), sonst der Ort an den meisten Tagen", bases.length > 0 && dim === 0)}
+          {toggle(showDeaths, () => { setShowDeaths(!showDeaths); setMark(null); setParam("tode", showDeaths ? null : "1"); }, Skull, "Tode", "Wo Spieler gestorben sind: letzte gelesene Position kurz vor dem Tod", deaths.length > 0)}
+          {toggle(showBases, () => { setShowBases(!showBases); setMark(null); setParam("basen", showBases ? "0" : "1"); }, House, "Basen", "Basis: Marker auf Gustafs Karte (Servertour), sonst der Ort an den meisten Tagen", bases.length > 0 && dim === 0)}
         </div>
         <details className="wm-more" open={layers.has("gebiete") || layers.has("baustellen") || layers.has("clips") || layers.has("tour") || undefined}>
           <summary title="Gebiete, Baustellen, Clips, Servertour">
@@ -859,7 +920,7 @@ export function WorldMap({
         </div>
         {!!tiles && dim === 0 && (
           <div className="gb__seg wm-ov wm-ov--world">
-            <button type="button" aria-pressed={showWorld} onClick={() => setShowWorld(!showWorld)} title="Landschaft: die Oberwelt aus den Minimaps in den Streams (Lücken aus EinfachGustafs Weltkarte)" aria-label="Landschaft">
+            <button type="button" aria-pressed={showWorld} onClick={() => { setShowWorld(!showWorld); setParam("land", showWorld ? "0" : null); }} title="Landschaft: die Oberwelt aus den Minimaps in den Streams (Lücken aus EinfachGustafs Weltkarte)" aria-label="Landschaft">
               <Mountain size={16} aria-hidden />
             </button>
           </div>
@@ -1000,7 +1061,7 @@ function BuildingPop({ b, people, onClose }: { b: Building; people: People; onCl
       )}
       {b.note && <span className="wm-pop__note">{b.note}</span>}
       <span className="wm-pop__meta">
-        <Link href={`/weltkarte?ebene=bauwerke&x=${x}&z=${z}`} prefetch={false} title="Link zu dieser Stelle"><MapPin size={13} aria-hidden /> {x}, {z}</Link>
+        <Link href={`/weltkarte?bauwerk=${b.id}`} prefetch={false} title="Link zu diesem Bauwerk"><MapPin size={13} aria-hidden /> {x}, {z}</Link>
       </span>
     </>
   );

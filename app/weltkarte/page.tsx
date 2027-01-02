@@ -18,6 +18,7 @@ import type { MarkSel, Mode } from "./worldDraw";
 import { LAYER_KEYS, type LayerKey } from "./layers";
 import { loadWorldTiles } from "@/lib/world/worldTiles";
 import { territoriesAt } from "@/lib/preview/territories";
+import { BUILDINGS, buildingCenter } from "@/lib/world/buildings";
 import { WorldMap } from "./WorldMap";
 import "./weltkarte.css";
 import "../unterwegs/unterwegs.css";
@@ -27,6 +28,14 @@ export const metadata: Metadata = {
   title: "Weltkarte",
   description: "Wo auf Craft Attack 14 gespielt wurde: Heatmap, Wege und Zeitraffer aus den Koordinaten in den Streams, für Oberwelt, Nether und End – dazu Gebiete, Bauplätze und Baustellen.",
 };
+
+/** Ganzes Bauwerk im Bild: je größer der Umriss, desto weiter weg */
+function buildingFocus(i: number) {
+  const { poly } = BUILDINGS[i];
+  const size = (o: number) => Math.max(...poly.filter((_, k) => k % 2 === o)) - Math.min(...poly.filter((_, k) => k % 2 === o));
+  const [x, z] = buildingCenter(BUILDINGS[i]);
+  return { x, z, dim: 0, k: Math.max(0.3, Math.min(1.5, 260 / Math.max(size(0), size(1)))) };
+}
 
 async function Inner({ searchParams }: PageProps<"/weltkarte">) {
   const [w, { state }, sp, tiles, marks, terrAt] = await Promise.all([publicWorld(), loadTracker(), searchParams, loadWorldTiles(), getWorldMarks(), territoriesAt()]);
@@ -55,26 +64,33 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
     return k && ph!.styles[k] ? ph!.styles[k] : undefined;
   };
   const bases = (marks?.bases ?? []).flatMap((b) => (idx.has(b.p) ? [{ pl: idx.get(b.p)!, x: b.x, z: b.z, hours: b.hours, days: b.days, tour: b.src === "tour", note: b.note, pf: pfOf(b.p) }] : []));
-  // Angesteuerte Stelle: ?tod=<Ereignis>, ?basis=<Spieler> oder ?x=&z=(&dim=)
+  // Angesteuerte Stelle: ?tod=<Ereignis>, ?basis=<Spieler>, ?bauwerk=<id> oder ?x=&z=(&dim=)
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const di = one("tod") ? deaths.findIndex((d) => d.id === one("tod")) : -1;
   const bi = one("basis") ? bases.findIndex((b) => players[b.pl].id === one("basis")) : -1;
+  const wi = one("bauwerk") ? BUILDINGS.findIndex((b) => b.id === one("bauwerk")) : -1;
   const fx = Number(one("x")), fz = Number(one("z"));
-  const focus: { x: number; z: number; dim: number; sel?: MarkSel } | undefined =
+  const focus: { x: number; z: number; dim: number; k?: number; sel?: MarkSel } | undefined =
     di >= 0
       ? { x: deaths[di].x, z: deaths[di].z, dim: deaths[di].dim, sel: { kind: "tod", i: di } }
       : bi >= 0
         ? { x: bases[bi].x, z: bases[bi].z, dim: 0, sel: { kind: "basis", i: bi } }
-        : Number.isFinite(fx) && Number.isFinite(fz) && one("x") && one("z")
+        : wi >= 0
+          ? buildingFocus(wi)
+          : Number.isFinite(fx) && Number.isFinite(fz) && one("x") && one("z")
           ? { x: fx, z: fz, dim: [0, 1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : 0 }
           : undefined;
   // ?tag=YYYY-MM-DD: nur diesen Tag zeigen (Links von Zeitstrahl, Treffen, Ingame-Chat)
   // ?ebene=gebiete,baustellen: Ebenen von Anfang an (Weiterleitung von /gebiete und /baustellen)
   const layersOn = (one("ebene") ?? "").split(",").filter((k): k is LayerKey => (LAYER_KEYS as string[]).includes(k));
+  if (wi >= 0 && !layersOn.includes("bauwerke")) layersOn.push("bauwerke");
   // ?ansicht=heat,ways,lapse (oder „keine“) und ?dim=1|2: von der Karte selbst in die Adresse geschrieben
   const viewsOn = one("ansicht") ? (one("ansicht")!.split(",").filter((k) => ["heat", "ways", "lapse"].includes(k)) as Mode[]) : undefined;
   const initialDim = [1, 2].includes(Number(one("dim"))) ? Number(one("dim")) : undefined;
-  const dayIdx = isValidDay(one("tag")) ? days.indexOf(dayStart(one("tag")!) / 1000) : -1;
+  // ?zeit=von_bis schreibt die Karte selbst und geht vor ?tag=
+  const [za, zb] = (one("zeit") ?? "").split("_");
+  const range = isValidDay(za) && isValidDay(zb) ? [shownKeys.findIndex((d) => d >= za), shownKeys.findLastIndex((d) => d <= zb)] : isValidDay(want ?? undefined) ? [shownKeys.indexOf(want!), shownKeys.indexOf(want!)] : [-1, -1];
+  const initialRange: [number, number] | undefined = range[0] >= 0 && range[1] >= range[0] ? [range[0], range[1]] : undefined;
   const pick = players
     .filter((p) => p.n > 0)
     .sort((a, b) => a.name.localeCompare(b.name, "de"))
@@ -116,7 +132,7 @@ async function Inner({ searchParams }: PageProps<"/weltkarte">) {
                 </p>
               )}
             </div>
-            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint={`/weltkarte/daten?v=${Date.parse(index.at)}`} n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialDay={dayIdx >= 0 ? dayIdx : undefined} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} terrDay={terrAt && terrAt / 1000 < index.until - 86_400 ? dMonthFmt.format(terrAt) : undefined} />
+            <WorldMap key={`${sel.join(",")}|${one("tag")}|${one("tod")}|${one("basis")}|${one("x")}|${one("z")}`} endpoint={`/weltkarte/daten?v=${Date.parse(index.at)}`} n={index.n} days={days} ends={ends} until={index.until} vods={index.vods} players={players} initial={sel} world={tiles && { ...tiles, base: "/weltkarte/kachel" }} deaths={deaths} bases={bases} focus={focus} deathsOn={one("tode") === "1"} initialRange={initialRange} building={wi} basesOn={one("basen") ? one("basen") === "1" : undefined} landOn={one("land") !== "0"} layersOn={layersOn} viewsOn={viewsOn} initialDim={initialDim} terrDay={terrAt && terrAt / 1000 < index.until - 86_400 ? dMonthFmt.format(terrAt) : undefined} />
           </Section>
         </>
       )}
