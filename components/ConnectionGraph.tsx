@@ -635,7 +635,8 @@ export function ConnectionGraph({
       <canvas
         ref={ref}
         className="conn__canvas"
-        aria-label="Netz der Spieler: Raids, geteilte Chats, Namen im Titel und Nachrichten im Chat des anderen"
+        role="img"
+        aria-label="Netz der Spieler (über die Suche wählbar): Raids, geteilte Chats, Namen im Titel und Nachrichten im Chat des anderen"
       />
       {territoryOf && (
         <div className="conn__layers" role="group" aria-label="Ebenen anzeigen">

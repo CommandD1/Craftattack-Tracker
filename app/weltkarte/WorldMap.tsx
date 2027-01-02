@@ -15,9 +15,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DayLinks } from "@/components/DayLinks";
 import { isoDayFmt } from "@/lib/ui/dateFormats";
-import { type BasePin, type DeathPin, type MarkSel, deathShown, drawMarks, nearestMark } from "./worldDraw";
+import { type BasePin, type DeathPin, type MarkSel, baseShown, deathShown, drawMarks, nearestMark } from "./worldDraw";
 import { areaStats, draw, fitView, type WorldTiles, HEAD, hotspots, nearest, nextTime, parsePoints, placeAt, playerColor, type MapPlayer, type Mode, type Points, type Scene, type View } from "./worldDraw";
 import { PrefixTag } from "@/components/PrefixTag";
+import { type Place, PlaceList } from "./PlaceList";
 import { BUILD_CATS } from "@/lib/preview/buildSitesShared";
 import type { CellDetail } from "@/lib/preview/buildSites";
 import type { TerritoryData } from "@/lib/preview/territories";
@@ -709,6 +710,42 @@ export function WorldMap({
       repaint();
     });
   };
+  /** Zu einem Ort springen und ihn auswählen (Liste der Orte) */
+  const show = (x: number, z: number, select: () => void) => {
+    view.current = { x, z, k: Math.max(view.current.k, 1) };
+    resetAll();
+    select();
+    repaint();
+    box.current?.scrollIntoView({ behavior: smoothScroll(), block: "nearest" });
+  };
+  // Alles, was gerade als Marker auf der Karte steht (Tode erst mit gewählten Spielern, siehe DeathList)
+  const places: Place[] = [
+    ...(onBw
+      ? BUILDINGS.map((b, i) => {
+          const [x, z] = [0, 1].map((o) => {
+            const v = b.poly.filter((_, k) => k % 2 === o);
+            return Math.round((Math.min(...v) + Math.max(...v)) / 2);
+          });
+          return { key: `bw-${b.id}`, kind: "Bauwerk", name: b.name, x, z, go: () => show(x, z, () => setBwSel(i)) };
+        })
+      : []),
+    ...(showBases ? bases.flatMap((b, i) => (baseShown(b, scene) ? [{ key: `basis-${i}`, kind: "Basis", name: players[b.pl].name, x: Math.round(b.x), z: Math.round(b.z), go: () => show(b.x, b.z, () => setMark({ kind: "basis", i })) }] : [])) : []),
+    ...(onTour ? TOUR.map((m, i) => ({ key: `tour-${i}`, kind: "Servertour", name: m[7] ?? (m[4] ? (people[m[4]]?.name ?? m[4]) : `Marker ${m[0]}`), x: m[2], z: m[3], go: () => show(m[2], m[3], () => setTourSel(i)) })) : []),
+    ...(onClips ? clipsShown.map((i) => clipData.clips[i]).reverse().map((c) => ({ key: `clip-${c[0]}`, kind: "Clip", name: `${people[c[1]]?.name ?? c[1]}: ${c[8]}`, x: c[3], z: c[4], go: () => show(c[3], c[4], () => setClipSel(clipData.clips.indexOf(c))) })) : []),
+  ];
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = (e.shiftKey ? 240 : 80) / view.current.k;
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (d) {
+      view.current = { ...view.current, x: view.current.x + d[0] * step, z: view.current.z + d[1] * step };
+      repaint();
+    } else if (e.key === "+" || e.key === "=") zoom(1.6);
+    else if (e.key === "-") zoom(1 / 1.6);
+    else if (e.key === "0") fit(scene);
+    else return;
+    e.preventDefault();
+  };
   const spanLabel = d0 === d1 ? dayDmFmt.format((days[d0] + DAY / 2) * 1000) : `${dayDmFmt.format((days[d0] + DAY / 2) * 1000)}–${dayDmFmt.format((days[d1] + DAY / 2) * 1000)}`;
   const toggle = (on: boolean, set: () => void, Icon: typeof Flame, label: string, hint: string, show = true) =>
     show && (
@@ -800,7 +837,7 @@ export function WorldMap({
       )}
 
       <div className={`wm-map${full ? " is-full" : ""}`} ref={box}>
-        <canvas ref={canvas} tabIndex={-1} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
+        <canvas ref={canvas} tabIndex={0} role="application" aria-label="Karte der Positionen. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt alles. Alle Orte stehen in der Liste darunter." onKeyDown={keys} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
         {onBw && bwSel >= 0 && (
@@ -863,12 +900,14 @@ export function WorldMap({
           </span>
         ) : (
           <span className="wm-hints">
-            <span title="Ziehen verschiebt die Karte"><Move size={16} aria-hidden /> ziehen</span>
+            <span title="Ziehen verschiebt die Karte, mit der Tastatur die Pfeiltasten"><Move size={16} aria-hidden /> ziehen</span>
             <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
             <span title={heatOn ? "Klick in die Heatmap: wer, wann und wie lange an dieser Stelle" : "Klick auf einen Punkt: wer, wann, Aufnahme"}><MousePointerClick size={16} aria-hidden /> {heatOn ? "Klick = Auswertung" : "Klick = wer, wann"}</span>
           </span>
         )}
       </div>
+
+      <PlaceList places={places} />
 
       {areaInfo && <AreaPanel a={areaInfo} people={people} dim={dim} onClose={() => setArea(null)} />}
       {cellPick && build && (

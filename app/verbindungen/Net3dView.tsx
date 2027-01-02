@@ -436,6 +436,21 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
         <canvas
           ref={canvas}
           className="n3-canvas"
+          tabIndex={0}
+          role="application"
+          aria-label="Netz der Spieler in 3D. Pfeiltasten drehen, Plus und Minus zoomen. Spieler über die Suche wählen."
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const v = view.current;
+            const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+            const f = e.key === "+" || e.key === "=" ? 0.85 : e.key === "-" ? 1.18 : 0;
+            if (d) {
+              v.yaw += d[0] * 0.12;
+              v.pitch = Math.max(-1.4, Math.min(1.4, v.pitch + d[1] * 0.12));
+            } else if (f) v.dist = Math.max(fitDist * 0.25, Math.min(fitDist * 2.5, v.dist * f));
+            else return;
+            e.preventDefault();
+          }}
           onPointerDown={(e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
             pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
