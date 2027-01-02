@@ -18,6 +18,7 @@ import { PrefixTag } from "@/components/PrefixTag";
 import { getTeamBoard } from "@/lib/community/teamBoard";
 import { currentPrefix, getPrefixHistory, isClan } from "@/lib/players/prefixHistory";
 import { Axis, Bars, slotsOf } from "./GroupBars";
+import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
 import { GroupDetail } from "./GroupDetail";
 import { GroupChip, type ChipGroup, type ChipPlayer } from "./GroupChip";
 import { StoryChart, type Pair } from "./StoryChart";
@@ -47,8 +48,8 @@ async function Inner(props: PageProps<"/gruppen">) {
   await connection();
   const [sp, { state }, v] = await Promise.all([props.searchParams, loadTracker(), getGroupActivity()]);
   // Drei Reiter statt einer langen Seite: Gruppen (Karten + Ereignisse), Verlauf, Kern & Springer
-  const tab = sp.ansicht === "verlauf" || sp.ansicht === "rollen" ? sp.ansicht : "gruppen";
-  const base = tab === "gruppen" ? "/gruppen" : `/gruppen?ansicht=${tab}`;
+  const tab = pageTab(TABS, sp.ansicht);
+  const base = tabHref("/gruppen", TABS, tab);
   const chip = (id: string): ChipPlayer => ({ id, name: state.players[id]?.name ?? id, uuid: state.players[id]?.uuid ?? null });
   const groups: ChipGroup[] = v.groups.map((g, i) => ({ color: groupHue(i), members: g.members.map(chip) }));
   const utc = v.days.map((d) => new Date(`${d}T00:00:00Z`));
@@ -133,13 +134,7 @@ async function Inner(props: PageProps<"/gruppen">) {
         <div className="gs">
           <div className="gs-top">
             <PlayerPickNav players={pick} value={mine?.id ?? null} base={base} label="Spieler verfolgen" />
-            <nav className="gb__seg gs-tabs" aria-label="Ansicht">
-              {TABS.map((t) => (
-                <Link key={t.key} href={`/gruppen${t.key === "gruppen" ? "" : `?ansicht=${t.key}`}${mine ? `${t.key === "gruppen" ? "?" : "&"}spieler=${encodeURIComponent(mine.id)}` : ""}`} prefetch={false} scroll={false} aria-current={tab === t.key ? "true" : undefined} title={t.hint}>
-                  <t.icon size={15} aria-hidden /> {t.label}
-                </Link>
-              ))}
-            </nav>
+            <PageTabs path="/gruppen" tabs={TABS} value={tab} keep={{ spieler: mine?.id }} />
           </div>
           {!v.days.length ? (
             <p>Noch keine Daten.</p>
