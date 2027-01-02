@@ -391,7 +391,7 @@
 
 /* Übersicht der Vorschau-Seiten (/vorschau/<key>) */
 .vs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none }
-.vs-list a { display: grid; gap: 4px; height: 100%; padding: 12px 14px; background: var(--white); color: var(--ink); box-shadow: var(--outline); text-decoration: none }
+.vs-list a { display: grid; align-content: start; gap: 4px; height: 100%; padding: 12px 14px; background: var(--white); color: var(--ink); box-shadow: var(--outline); text-decoration: none }
 .vs-list a:hover, .vs-list a:focus-visible { background: var(--gold); color: var(--on-tone) }
 .vs-list span { font-size: 0.9rem }
 .vs-all { display: flex; align-items: center; gap: 6px; width: fit-content; margin-left: auto; padding: 8px 16px; font-size: 0.85rem }
