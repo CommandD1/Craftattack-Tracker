@@ -216,7 +216,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             </p>
             <TempoScatter points={tempo} />
             {fast.length >= 3 && (
-              <ul className="vs-rel" aria-label="Auffällig">
+              <ul className="uw-facts" aria-label="Auffällig">
                 <li className="tag" data-tone="gold" title="Ab 5 gesehenen Stunden">
                   Am schnellsten: {fast[0].name} ({dec(fast[0].kmh, 1)} km/h)
                 </li>

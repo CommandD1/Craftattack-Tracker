@@ -17,12 +17,6 @@
 .yt-legend__line { height: 0 !important; border-top: 3px solid }
 .yt-legend__line--viewers { border-color: var(--twitch) }
 .yt-legend__line--online { border-color: var(--sky); border-top-style: dashed }
-.yt-scroll { overflow-x: auto }
-.yt-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; background: var(--white) }
-.yt-table th, .yt-table td { padding: 6px 10px; border-bottom: 2px solid color-mix(in srgb, var(--ink) 10%, transparent); text-align: left }
-.yt-table thead th { font-family: var(--font-display); font-size: 0.75rem; text-transform: uppercase; white-space: nowrap }
-.yt-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap }
-.yt-num small { opacity: 0.6 }
 .yt-num strong[data-up] { color: var(--src, var(--youtube)) }
 .yt-table tr[data-yt] td:first-child { box-shadow: inset 4px 0 0 var(--src, var(--youtube)) }
 .yt-who { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none }
