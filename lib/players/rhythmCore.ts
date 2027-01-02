@@ -1,4 +1,5 @@
 import { percent } from "../ui/format";
+import { berlinSlot } from "@/lib/core/berlin";
 
 /**
  * Spielrhythmus: wann, wie lange und wie regelmäßig jemand spielt, und daraus ein Spielertyp. Nur Rechnen (ohne
@@ -104,26 +105,6 @@ export const PAUSE_MS = 60 * 60_000;
 export const MIN_MINUTES = 8 * 60;
 export const MIN_DAYS = 4;
 
-/* ---------- Berliner Zeit, schnell: Versatz ändert sich nur zur vollen Stunde, also je UTC-Stunde einmal rechnen ---------- */
-
-const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short", hour: "numeric", day: "numeric", month: "numeric", year: "numeric", hourCycle: "h23" });
-const DOW: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
-// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde der Staffel
-const slotCache = new Map<number, { dow: number; hour: number; day: string }>();
-
-/** Wochentag (0 = Montag), Stunde und Kalendertag in Berlin */
-export function berlinSlotFast(ms: number): { dow: number; hour: number; day: string } {
-  const h = Math.floor(ms / 3_600_000);
-  let s = slotCache.get(h);
-  if (!s) {
-    const p = Object.fromEntries(partsFmt.formatToParts(new Date(h * 3_600_000)).map((x) => [x.type, x.value]));
-    s = { dow: DOW[p.weekday] ?? 0, hour: Number(p.hour) % 24, day: `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}` };
-    if (slotCache.size > 100_000) slotCache.clear();
-    slotCache.set(h, s);
-  }
-  return s;
-}
-
 /** Abschnitte sortieren und zusammenlegen; Lücken unter `gap` ms gelten als durchgehend */
 export function mergeSpans(spans: SpanLike[], gap = 0): SpanLike[] {
   const list = spans.filter((s) => s.end > s.start).sort((a, b) => a.start - b.start);
@@ -180,7 +161,7 @@ export function rhythmOf(id: string, online: SpanLike[], live: SpanLike[], afk: 
     let t = s.start;
     while (t < s.end) {
       const next = Math.min(s.end, (Math.floor(t / 3_600_000) + 1) * 3_600_000);
-      const { dow, hour, day } = berlinSlotFast(t);
+      const { dow, hour, day } = berlinSlot(t);
       const m = (next - t) / 60_000;
       grid[dow][hour] += m;
       dayMinutes.set(day, (dayMinutes.get(day) ?? 0) + m);
@@ -190,7 +171,7 @@ export function rhythmOf(id: string, online: SpanLike[], live: SpanLike[], afk: 
   // Sessions und erste Einlog-Uhrzeit je Tag: Pausen bis PAUSE_MS zählen nicht als neuer Besuch
   const sessions = mergeSpans(online, PAUSE_MS);
   for (const s of sessions) {
-    const { day, hour } = berlinSlotFast(s.start);
+    const { day, hour } = berlinSlot(s.start);
     if (!firstOnDay.has(day)) firstOnDay.set(day, hour + (s.start % 3_600_000) / 3_600_000);
   }
   const hours = Array.from({ length: 24 }, (_, h) => grid.reduce((s, row) => s + row[h], 0));
@@ -198,8 +179,8 @@ export function rhythmOf(id: string, online: SpanLike[], live: SpanLike[], afk: 
   const share = (a: number, b: number) => (minutes ? hours.slice(a, b).reduce((s, v) => s + v, 0) / minutes : 0);
   const weekendMin = grid[5].reduce((s, v) => s + v, 0) + grid[6].reduce((s, v) => s + v, 0);
   const active = [...dayMinutes].filter(([, m]) => m >= 15).map(([d]) => d);
-  const firstDay = on.length ? berlinSlotFast(on[0].start).day : null;
-  const spanDays = firstDay ? Math.max(1, Math.round((Date.parse(`${berlinSlotFast(now).day}T12:00:00Z`) - Date.parse(`${firstDay}T12:00:00Z`)) / 86_400_000) + 1) : 0;
+  const firstDay = on.length ? berlinSlot(on[0].start).day : null;
+  const spanDays = firstDay ? Math.max(1, Math.round((Date.parse(`${berlinSlot(now).day}T12:00:00Z`) - Date.parse(`${firstDay}T12:00:00Z`)) / 86_400_000) + 1) : 0;
   const lengths = sessions.map((s) => (s.end - s.start) / 60_000).filter((m) => m >= 2);
   const starts = active.map((d) => firstOnDay.get(d)).filter((h): h is number => h !== undefined);
   const circ = starts.length >= MIN_DAYS ? circular(starts) : null;

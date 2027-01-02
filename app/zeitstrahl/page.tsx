@@ -32,13 +32,13 @@ import { VoiceView } from "./VoiceView";
 import { CostreamView } from "./CostreamView";
 import { CaFilter } from "@/components/CaFilter";
 import { caModeOf } from "@/lib/players/onlineSpans";
+import { dayLongYearFmt as dayLong } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = {
   title: "Zeitstrahl",
   description: "Wer bei Craft Attack 14 wann auf dem Server war und gestreamt hat, Tag für Tag als Zeitstrahl.",
 };
 
-const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
 /** Sortierung der Gantt-Liste (?sortieren=…) */

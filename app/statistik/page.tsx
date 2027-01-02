@@ -29,6 +29,7 @@ import { StatsExtras } from "@/app/statistik/StatsExtras";
 import { BOARD_TONE, METRIC_TONE } from "@/lib/ui/statTone";
 import { HowLink } from "@/components/HowLink";
 import { graphHref } from "@/lib/stats/graphQuery";
+import { dayShortFmt } from "@/lib/ui/dateFormats";
 
 
 export const metadata: Metadata = {
@@ -46,7 +47,7 @@ const TABS = [
 /** Graph-Einstellung der „pro Tag“-Charts: Zuwachs je Tag */
 const DAILY = { modus: "zuwachs", raster: "1440" } as const;
 
-const dayLabel = (day: string) => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" }).format(new Date(`${day}T12:00:00+02:00`));
+const dayLabel = (day: string) => dayShortFmt.format(new Date(`${day}T12:00:00+02:00`));
 async function Stats(props: PageProps<"/statistik">) {
   const sp = await props.searchParams;
   // Alte Links auf den Graphen (/statistik?metric=…#graph) führen jetzt auf die eigene Graph-Seite

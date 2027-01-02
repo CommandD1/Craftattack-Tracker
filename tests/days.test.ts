@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { berlinDay, nextBerlinMidnight, splitByBerlinDay } from "@/lib/core/berlin";
+import { berlinDay, berlinHour, nextBerlinMidnight, splitByBerlinDay } from "@/lib/core/berlin";
 import { berlinHourOf, berlinSlot, dayKey, dayStart, isValidDay, shiftDay } from "@/lib/core/days";
 
 const H = 3600_000;
@@ -51,8 +51,13 @@ test("Zeitraum wird an jeder Mitternacht geteilt, ohne Zeit zu verlieren", () =>
 });
 
 test("Wochentag und Stunde, Prüfung von Tagesangaben", () => {
-  assert.deepEqual(berlinSlot(at("2026-12-06T23:30:00Z")), { dow: 0, hour: 0 });
-  assert.deepEqual(berlinSlot(at("2026-12-06T22:30:00Z")), { dow: 6, hour: 23 });
+  assert.deepEqual(berlinSlot(at("2026-12-06T23:30:00Z")), { day: "2026-12-07", dow: 0, hour: 0 });
+  assert.deepEqual(berlinSlot(at("2026-12-06T22:30:00Z")), { day: "2026-12-06", dow: 6, hour: 23 });
   assert.ok(isValidDay("2026-12-07"));
   for (const bad of ["2026-13-01", "7.12.2026", "", null, 20261207]) assert.ok(!isValidDay(bad), String(bad));
+});
+
+test("Stunden sind Zahlen (das deutsche Format liefert „14 Uhr“)", () => {
+  const day = dayStart("2026-12-07");
+  assert.deepEqual(Array.from({ length: 24 }, (_, h) => berlinHour(day + h * H + 1)), Array.from({ length: 24 }, (_, h) => h));
 });

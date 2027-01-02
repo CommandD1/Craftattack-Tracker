@@ -11,6 +11,7 @@ import { getViewerTides } from "@/lib/preview/viewerTides";
 import { num } from "@/lib/ui/format";
 import { Tides } from "./Tides";
 import "./gezeiten.css";
+import { dmShortTimeFmt as peakFmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Zuschauer-Gezeiten" };
 
@@ -48,7 +49,6 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/gezeiten">) {
     if (s > peak) [peak, peakAt] = [s, h];
   });
   const best = Object.entries(totals).sort((x, y) => y[1] - x[1])[0];
-  const peakFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
   const fit = data.raids.length - data.blocked;
   return (
     <>

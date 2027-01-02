@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { BASE_PATH, ESTIMATE } from "@/lib/core/estimateMode";
 import { duration } from "@/lib/ui/format";
+import { dMonFmt as df, dayTimeFmt as dtf } from "@/lib/ui/dateFormats";
 
 /**
  * Schätzungs-Ausgabe (/schaetzung): Zeiträume mit geschätzten Werten und ihre Konfidenz. Die Diagramme schattieren
@@ -168,7 +169,6 @@ export function PlayerEstimateSummary() {
   if (!ESTIMATE || !rows.length) return null;
   const main = rows.filter((r) => STAT_LABEL[r.stat]);
   const extras = rows.filter((r) => r.stat.startsWith("x:"));
-  const df = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "Europe/Berlin" });
   return (
     <details className="est-summary box" data-tone="white">
       <summary>
@@ -201,7 +201,6 @@ export function PlayerEstimateSummary() {
 export function EstimateExplainer() {
   const { gaps, startedAt } = useEstimateInfo();
   if (!ESTIMATE) return null;
-  const dtf = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
   return (
     <section className="box how__section" data-tone="white" aria-labelledby="schaetzung-h" id="schaetzung">
       <h2 className="t-3" id="schaetzung-h">

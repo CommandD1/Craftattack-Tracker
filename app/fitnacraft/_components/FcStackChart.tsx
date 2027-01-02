@@ -2,9 +2,10 @@
 
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
 import { numberFmt } from "@/lib/ui/format";
-import { dayTimeFmt, dmShortFmt, hourFmt } from "@/lib/ui/dateFormats";
+import { dayTimeFmt, dmShortFmt } from "@/lib/ui/dateFormats";
 import { niceTicks } from "@/lib/ui/chartScale";
 import { useRef, useState } from "react";
+import { berlinHour } from "@/lib/core/berlin";
 
 /**
  * Gestapelte Fläche über mehrere Tage (z. B. Zuschauer auf FitnaCraft, CraftAttack und bei anderen Inhalten).
@@ -53,7 +54,7 @@ export function FcStackChart({
     return { s, d: `M${top.join("L")}L${bottom.join("L")}Z` };
   });
   // Tagesbeschriftung an Mitternacht (Berlin); bei vielen Tagen jeden zweiten
-  const midnights = times.map((t, i) => ({ t, i })).filter(({ t }) => hourFmt.format(t) === "00" && new Date(t).getUTCMinutes() === 0);
+  const midnights = times.map((t, i) => ({ t, i })).filter(({ t }) => berlinHour(t) === 0 && new Date(t).getUTCMinutes() === 0);
   const every = midnights.length > 12 ? 2 : 1;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!ref.current) return;

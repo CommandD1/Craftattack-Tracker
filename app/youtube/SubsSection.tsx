@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { num, dec } from "@/lib/ui/format";
 import type { YtChannel } from "@/lib/youtube/youtubePage";
 import type { YoutubeSubsData } from "@/lib/youtube/youtubeSubsView";
+import { utcMonFmt as monthFmt } from "@/lib/ui/dateFormats";
 
 /** Vergleichszeitraum vor CraftAttack 14 (Durchschnitt je Monat) und die CraftAttack-Monate */
 const BASE_MONTHS = ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"];
@@ -12,7 +13,6 @@ const CA_MONTHS = new Set(["2026-10", "2026-11"]);
 const MONTHS_SHOWN = 13;
 const DAY = 86400_000;
 
-const monthFmt = new Intl.DateTimeFormat("de-DE", { month: "short", year: "2-digit", timeZone: "UTC" });
 const monthLabel = (m: string) => monthFmt.format(new Date(`${m}-15T12:00:00Z`));
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${compact(Math.abs(n))}`;
 const compact = (n: number) => (n >= 1e6 ? `${dec(n / 1e6, 2)} Mio.` : n >= 10_000 ? `${dec(n / 1000, 1)} Tsd.` : num(n));

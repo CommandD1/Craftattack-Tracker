@@ -11,6 +11,7 @@ import { headUrl } from "@/lib/ui/format";
 import { Icon } from "@/components/Icons";
 import { H, makePlan, type Plan } from "./plan";
 import { Explain } from "@/components/Explain";
+import { dayDmShortFmt as dateFmt, timeFmt as clock } from "@/lib/ui/dateFormats";
 
 export interface TreffpunktData {
   day: string;
@@ -67,8 +68,6 @@ const wrapAng = (d: number) => ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) 
 /** Besuch eines Kopfes bei einem anderen, um ihm Twitch-Nachrichten zu sagen (alles in Spielminuten) */
 type Visit = { p: number; q: number; a: number; b: number; ramp: number; msgs: { t: number; e: number; text: string }[] };
 
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
 const TWITCH = "#9146ff";
 const YOUTUBE = "#ff0033";

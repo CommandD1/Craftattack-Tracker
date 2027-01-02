@@ -15,6 +15,7 @@ import { loadChatterOverlap, type OverlapPair } from "@/lib/preview/chatterOverl
 import { num } from "@/lib/ui/format";
 import { Zeit } from "./Zeit";
 import "./chatter.css";
+import { dmShortFmt, dmShortFmt as fmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Gemeinsame Chatter" };
 
@@ -128,7 +129,6 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
   const order = ["1", "2", "3–5", "6–10", "11–20", "21+"];
   const dist = order.map((b) => data.dist.find((d) => d.b === b) ?? { b, chatters: 0, msgs: 0 });
   const dmax = Math.max(...dist.map((d) => d.chatters));
-  const fmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
   return (
     <>
@@ -297,7 +297,7 @@ async function Inner(props: PageProps<"/vorschau/[key]/chatter">) {
           <ShowMore label="Sitzungen" height={520}>
             <DataTable head={["Kanäle", "Zeitraum", { label: "Nachrichten", num: true }, { label: "Chatter", num: true }, "Zugeordnet"]}>
               {data.shared.combos.map((c) => {
-                const fmt = (d: string) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" }).format(new Date(d));
+                const fmt = (d: string) => dmShortFmt.format(new Date(d));
                 const a = fmt(c.from), b = fmt(c.to);
                 return (
                   <tr key={c.channels.join("+")}>

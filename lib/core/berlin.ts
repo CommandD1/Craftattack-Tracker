@@ -1,47 +1,40 @@
-/** Kalendertage in Berlin (ohne `server-only`, läuft auch im Browser) */
-const DAY_FMT = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+import { isoDayFmt, hourNumFmt } from "../ui/dateFormats";
+import { processShared } from "./processShared";
 
-/** Berlin weicht nur um volle Stunden von UTC ab: Der Tag hängt nur von der UTC-Stunde ab. Formatieren ist teuer
- * (läuft im Feed-Filter für jedes Ereignis), also je Stunde nur einmal. */
-// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde bzw. Tag der Staffel
-const DAY_BY_HOUR = new Map<number, string>();
+/** Kalendertage (YYYY-MM-DD) und Stunden in Berlin, ohne `server-only`: läuft auch im Browser */
+const H = 3600_000;
+
+/* Berlin liegt immer volle Stunden neben UTC: Tag und Stunde hängen nur von der UTC-Stunde ab. Formatieren ist teuer
+   (Seiten und Filter rechnen zehntausende Zeitpunkte um), deshalb je Stunde einmal. Begrenzt: ~6 Jahre Stunden. */
+const byHour = processShared("core/berlin:byHour", () => new Map<number, Readonly<{ day: string; hour: number; dow: number }>>());
+function berlinAt(ms: number) {
+  const h = Math.floor(ms / H);
+  let v = byHour.get(h);
+  if (!v) {
+    const day = isoDayFmt.format(h * H);
+    v = { day, hour: Number(hourNumFmt.format(h * H)), dow: (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7 };
+    if (byHour.size >= 50_000) byHour.clear();
+    byHour.set(h, v);
+  }
+  return v;
+}
 
 /** Tag in Berlin als „YYYY-MM-DD“ */
-export function berlinDay(ms: number): string {
-  const hour = Math.floor(ms / 3_600_000);
-  let day = DAY_BY_HOUR.get(hour);
-  if (day === undefined) {
-    day = DAY_FMT.format(ms);
-    if (DAY_BY_HOUR.size > 50_000) DAY_BY_HOUR.clear();
-    DAY_BY_HOUR.set(hour, day);
-  }
-  return day;
+export const berlinDay = (ms: number) => berlinAt(ms).day;
+/** Stunde 0–23 in Berlin */
+export const berlinHour = (ms: number) => berlinAt(ms).hour;
+
+/** Mitternacht (Berlin) eines Tages als Millisekunden – robust gegen Sommer-/Winterzeit */
+export function dayStart(day: string): number {
+  // Um 0 Uhr UTC ist es in Berlin 1 oder 2 Uhr desselben Tages; umgestellt wird erst danach
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  return utc - berlinHour(utc) * H;
 }
 
-/** Abstand Berlin zu UTC in Millisekunden zu diesem Zeitpunkt (+1 Std Winter, +2 Std Sommer) */
-function offsetMs(ms: number): number {
-  const d = new Date(ms);
-  const local = Date.parse(d.toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
-  const utc = Date.parse(d.toLocaleString("en-US", { timeZone: "UTC" }));
-  return local - utc;
-}
-
-/** Je Berliner Tag einmal (toLocaleString ist teuer; „Tage auf CraftAttack“ zerlegt Tausende Sitzungen) */
-// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde bzw. Tag der Staffel
-const MIDNIGHT_BY_DAY = new Map<string, number>();
+export const shiftDay = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 24 * H).toISOString().slice(0, 10);
 
 /** Nächste Mitternacht (Berlin) nach `ms` */
-export function nextBerlinMidnight(ms: number): number {
-  const day = berlinDay(ms);
-  let next = MIDNIGHT_BY_DAY.get(day);
-  if (next === undefined) {
-    const start = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
-    next = start - offsetMs(start - 3 * 3600_000);
-    if (MIDNIGHT_BY_DAY.size > 5_000) MIDNIGHT_BY_DAY.clear();
-    MIDNIGHT_BY_DAY.set(day, next);
-  }
-  return next;
-}
+export const nextBerlinMidnight = (ms: number) => dayStart(shiftDay(berlinDay(ms), 1));
 
 /** Zeitraum [from, to) in Stücke je Berliner Tag zerlegen */
 export function splitByBerlinDay(from: number, to: number, each: (day: string, from: number, to: number) => void) {
@@ -52,3 +45,6 @@ export function splitByBerlinDay(from: number, to: number, each: (day: string, f
     a = next;
   }
 }
+
+/** Berliner Wochentag (0 = Montag), Stunde und Kalendertag eines Zeitpunkts */
+export const berlinSlot = berlinAt;

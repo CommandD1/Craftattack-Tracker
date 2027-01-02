@@ -15,33 +15,16 @@ import type { TrackerState } from "@/lib/core/types";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { Head } from "@/components/Head";
+import { dayMonthYearFmt as dateFmt, isoMinuteFmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = {
   title: "Events",
   description: "Geplante und vergangene Events auf dem Craft-Attack-14-Server mit Datum und Uhrzeit.",
 };
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", {
-  weekday: "short",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Europe/Berlin",
-});
-const berlinFmt = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Berlin",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
 /** Aktuelle Zeit als "YYYY-MM-DDTHH:MM" in Europe/Berlin */
 function berlinNow() {
-  const p = Object.fromEntries(berlinFmt.formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  return isoMinuteFmt.format(new Date()).replace(" ", "T");
 }
 
 const STATE_LABEL: Record<EventState, string> = { upcoming: "Kommt noch", today: "Heute", live: "Läuft", past: "Vorbei" };

@@ -14,10 +14,10 @@ import { getStreamers } from "@/lib/viewers/viewerMigration";
 import { viewerHoursByPlayer } from "@/lib/twitch/adEstimate";
 import { num } from "@/lib/ui/format";
 import "./herzschlag.css";
+import { timeFmt as clock } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Stream-Herzschlag" };
 
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /* Maße (viewBox) */
 const W = 1400;

@@ -4,6 +4,7 @@ import { publicWorld, worldNow, worldVersion, type World } from "../world/worldM
 import { loadStored, refreshStored } from "../core/snapshots";
 import { createSwrCache } from "../core/swrCache";
 import { linePoints } from "./trailsShared";
+import { isoDayFmt as dayOf } from "@/lib/ui/dateFormats";
 
 /**
  * Trampelpfade und Elytra-Flüge (/vorschau/<key>/trampelpfade) aus den Weltkarten-Punkten (Koordinaten etwa jede Minute).
@@ -149,7 +150,6 @@ export interface SectionDetail {
   visits: [string, number, number][];
 }
 const VISITS = 12;
-const dayOf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
 
 /**
  * Wer einen Abschnitt (Linie `line` der Ebene) entlangging: Schritte, die mindestens 48 Blöcke (bei kurzen Abschnitten

@@ -9,7 +9,7 @@ import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
 import { MomentLink } from "@/components/MomentLink";
-import { dayDmFmt, dayTimeFmt, hourFmt } from "@/lib/ui/dateFormats";
+import { dayDmFmt, dayTimeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +29,7 @@ import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCe
 import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
 import { smoothScroll } from "@/lib/ui/reducedMotion";
+import { berlinDay, berlinHour } from "@/lib/core/berlin";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege und Zeitraffer (kombinierbar), je Dimension, mit Spieler- und
@@ -58,8 +59,8 @@ const isoOf = (sec: number) => isoDayFmt.format((sec + DAY / 2) * 1000);
 const clampK = (k: number) => Math.max(0.005, Math.min(8, k));
 /** Radius der Gebietsauswertung: 30 Bildpunkte, 16–512 Blöcke */
 const areaR = (k: number) => Math.round(Math.max(16, Math.min(512, 30 / k)));
-const dayOfSec = (t: number) => isoDayFmt.format(t * 1000);
-const hourOfSec = (t: number) => Number(hourFmt.format(t * 1000)) % 24;
+const dayOfSec = (t: number) => berlinDay(t * 1000);
+const hourOfSec = (t: number) => berlinHour(t * 1000);
 
 /** Adresse anpassen, ohne neu zu laden (Links und Neuladen behalten die Ansicht) */
 function setParam(k: string, v: string | null) {

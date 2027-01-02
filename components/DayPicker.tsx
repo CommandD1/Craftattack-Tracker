@@ -1,10 +1,9 @@
 "use client";
 
-import { utcDayLongFmt, utcDayFmt, WEEKDAYS } from "@/lib/ui/dateFormats";
+import { WEEKDAYS, utcDayFmt, utcDayLongFmt, utcMonthFmt as MONTH } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-const MONTH = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
 const at = (d: string) => Date.parse(`${d}T12:00:00Z`);
 const key = (t: number) => new Date(t).toISOString().slice(0, 10);
 

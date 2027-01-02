@@ -9,10 +9,11 @@ import { Icon } from "@/components/Icons";
 import { PlayerMulti } from "@/components/PlayerSearch";
 import { Seg } from "@/components/Seg";
 import type { ChatEntry } from "@/lib/chat/ingameChat";
-import { hourFmt, timeFmt } from "@/lib/ui/dateFormats";
+import { timeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import { postJson } from "@/lib/ui/postJson";
+import { berlinHour } from "@/lib/core/berlin";
 
 type People = Record<string, { name: string; uuid: string | null }>;
 type Adv = Record<string, { title: string; desc: string; frame: "task" | "goal" | "challenge" }>;
@@ -24,7 +25,6 @@ const SHOW = [
   { key: "x", label: "Nur Tode und Fortschritte" },
 ] as const;
 const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "hat die Herausforderung" };
-const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
 /** So viele Nachrichten je Portion: ein ganzer Tag wären über tausend Zeilen auf einmal */
@@ -77,7 +77,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
   const groups = useMemo(() => {
     const out: { hour: number; key: number; items: ChatEntry[] }[] = [];
     for (const e of list.slice(start, start + count)) {
-      const hour = hourOf(e.t);
+      const hour = berlinHour(e.t);
       if (out.at(-1)?.hour !== hour) out.push({ hour, key: e.t, items: [] });
       out.at(-1)!.items.push(e);
     }
@@ -86,7 +86,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
   const rest = list.length - start - count;
 
   const jump = (hour: number) => {
-    const i = list.findIndex((e) => hourOf(e.t) >= hour);
+    const i = list.findIndex((e) => berlinHour(e.t) >= hour);
     if (i < 0) return;
     setFrom(i);
     setCount(CHUNK);

@@ -12,10 +12,10 @@ import { dayBounds, getDayLanes, getDays } from "@/lib/viewers/viewerMigration";
 import { VOICE_COLORS } from "@/lib/voice/voiceGantt";
 import { num } from "@/lib/ui/format";
 import "./raidfluss.css";
+import { isoDayFmt as dayFmt, timeFmt as clock } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Raid-Fluss" };
 
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /* Maße des Graphen (viewBox) */
 const W = 1400;
@@ -235,7 +235,6 @@ async function Inner(props: PageProps<"/raids/fluss">) {
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
 const dayKeyOf = (ms: number) => dayFmt.format(new Date(ms));
 
 export default function Page(props: PageProps<"/raids/fluss">) {

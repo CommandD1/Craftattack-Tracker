@@ -1,6 +1,5 @@
-import { hourFmt } from "../ui/dateFormats";
 import "server-only";
-import { berlinDay } from "../core/berlin";
+import { berlinDay, berlinHour } from "../core/berlin";
 import { getConnections } from "./connections";
 import { DEFAULT_WEIGHTS } from "./connectionWeights";
 import { getDb } from "../core/db";
@@ -64,7 +63,6 @@ export interface RaidAnalysis {
   days: number;
 }
 
-const hourOf = (ms: number) => Number(hourFmt.formatToParts(ms).find((p) => p.type === "hour")?.value ?? 0);
 const HOP_KEYS = [
   { key: "1", label: "direkt verbunden" },
   { key: "2", label: "2 Schritte" },
@@ -180,7 +178,7 @@ async function computeRaidAnalysis(mode: CaMode): Promise<RaidAnalysis> {
       if (external ? mode === "beide" || !pairOk(r.player, r.player, t) : !pairOk(r.player, r.target!, t)) continue;
     }
     const g = P(r.player);
-    const h = hours[hourOf(t)];
+    const h = hours[berlinHour(t)];
     days.add(berlinDay(t));
     given++;
     g.given++;
@@ -231,7 +229,7 @@ async function computeRaidAnalysis(mode: CaMode): Promise<RaidAnalysis> {
   for (const e of ends) {
     if (!liveAt(e.at, e.player).some((c) => !pairOk || pairOk(e.player, c, e.at))) continue;
     P(e.player).opportunities++;
-    hours[hourOf(e.at)].ends++;
+    hours[berlinHour(e.at)].ends++;
   }
 
   return {

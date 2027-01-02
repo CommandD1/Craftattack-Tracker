@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatBundleHead, ChatEvent, ChatKind, ChatLabel, ChatLabels, ChatReviewData } from "@/lib/preview/chatReview";
 import { faceUrl } from "@/lib/preview/faceBmp";
 import "./chatReview.css";
+import { dmTimeSecFmt as fmtT } from "@/lib/ui/dateFormats";
 
-const fmtT = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Berlin" });
 const KIND: Record<ChatKind, string> = { chat: "Chat", join: "Beitritt", leave: "Verlassen", advancement: "Fortschritt", death: "Tod", waypoint: "Wegpunkt" };
 const OUT: Record<string, string> = { "?": "Fremder Spieler", x: "Unsinn / keine echte Zeile", skip: "Weiß nicht" };
 const PAGE = 25;

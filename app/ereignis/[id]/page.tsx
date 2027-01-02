@@ -31,13 +31,11 @@ import { EventMatrix } from "@/app/ereignis/[id]/EventMatrix";
 import { videoHref } from "@/lib/youtube/youtubeFormat";
 import { otherAngles, type Angle, type AngleReason } from "@/lib/media/otherAngles";
 import { PairMatrix } from "@/components/detail/PairMatrix";
+import { dayLongTimeSecFmt as dayLong, isoDayFmt, isoMinuteFmt as localParts, timeFmt as clock } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Ereignis" };
 
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const dayLong = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Berlin" });
 
-const localParts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** Zeitpunkt als `datetime-local`-Wert in deutscher Zeit („2026-11-10T23:02“), wie ihn /graph erwartet */
 const localTime = (ms: number) => localParts.format(ms).replace(" ", "T");
 
@@ -119,7 +117,7 @@ async function loadDetail(props: PageProps<"/ereignis/[id]">) {
   const ranks = d.related ? d.related.ladder.filter((x) => x.type === "rank") : [];
   const detailBase = "/ereignis/";
   // Berliner Tag des Ereignisses (für die Häufigkeit je Tag)
-  const eventDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(at);
+  const eventDay = isoDayFmt.format(at);
   const playersWithSame = new Set(d.all.points.map((x) => x[2])).size;
 
   // Tod: Ort kurz davor, falls die Koordinaten im Stream zu sehen waren (Weltkarte)

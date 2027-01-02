@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Seg } from "@/components/Seg";
 import { num } from "@/lib/ui/format";
 import type { TidePiece } from "@/lib/preview/viewerTides";
+import { dayDmShortTimeFmt as whenFmt, dmShortFmt as dateFmt, timeFmt } from "@/lib/ui/dateFormats";
 
 /**
  * Zuschauer-Gezeiten: Streamgraph der gleichzeitigen Zuschauer (je 5 Minuten), symmetrisch um die Mitte. Jede
@@ -27,9 +28,6 @@ const VIEWS = [
   { key: "sqrt", label: "Gestaucht", hint: "Höhe nach der Wurzel der Zuschauer: ruhige Zeiten bleiben neben großen Spitzen sichtbar; Anteile je Stunde stimmen weiter" },
   { key: "rel", label: "Anteil", hint: "Anteil jedes Streamers an allen Zuschauern der Stunde" },
 ] as const;
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
-const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const whenFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 // Palette: 12 Farbtöne × 3 Abstufungen (kräftig, dunkler, heller), alle gut auf dunklem Grund
 const PALETTE = [
