@@ -104,3 +104,9 @@
 .yt-filter { margin-top: 16px }
 .yt-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; align-items: start }
 .yt-three .t-3 svg { display: inline; vertical-align: -2px }
+
+/* Blättern in „Alle Uploads“ */
+.yt-pager { display: flex; align-items: center; gap: 4px; margin: 12px 0 }
+.yt-pager .num { padding: 0 8px; white-space: nowrap }
+.yt-pager a, .yt-pager__off { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: var(--white); color: var(--ink); box-shadow: var(--outline) }
+.yt-pager__off { opacity: 0.35 }
