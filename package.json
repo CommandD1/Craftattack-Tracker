@@ -14,7 +14,8 @@
     "build:schaetzung": "cross-env CA_ESTIMATE=1 next build",
     "start:schaetzung": "cross-env CA_ESTIMATE=1 TRACKER_MODE=web node --max-old-space-size=320 --max-semi-space-size=16 ./node_modules/next/dist/bin/next start",
     "schaetzung": "node scripts/estimate.mjs",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup.mjs --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "d3-delaunay": "6.0.6",

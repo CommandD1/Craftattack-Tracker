@@ -98,6 +98,7 @@ npm ci                      # in a fresh worktree; symlinked node_modules break 
 rm -rf .next*/types && npx next typegen
 npx tsc --noEmit            # any error blocks the merge
 npm run lint
+npm test                    # node --test, tests/*.test.ts (pure functions, no database)
 # Touches pages, lib/ or caches: memory test against a production build (~10 min)
 npx next build && DATABASE_URL=… node scripts/memtest.mjs   # exit 1 = over budget or growing
 DATABASE_URL=… node scripts/memwho.mjs                       # heap per page/cache when over budget
