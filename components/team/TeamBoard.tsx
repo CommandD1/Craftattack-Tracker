@@ -1,6 +1,7 @@
 "use client";
 
 import { useUrlState } from "@/lib/ui/useUrlState";
+import { useFirstN } from "@/components/useFirstN";
 import Link from "next/link";
 import { useState } from "react";
 import { Head } from "@/components/Head";
@@ -62,7 +63,6 @@ export function TeamBoard({ d, others }: { d: TeamBoardData; /** z. B. â€žClansâ
     const big = d.teams.map((_, i) => i).filter((i) => i !== d.own).sort((a, b) => d.teams[b].size - d.teams[a].size);
     return [big[0] ?? null, big[1] ?? null];
   });
-  const [all, setAll] = useState(false);
   const own = d.teams[d.own];
   const last = d.days.length - 1;
   const key = BOARD_ORDER[metric];
@@ -95,6 +95,7 @@ export function TeamBoard({ d, others }: { d: TeamBoardData; /** z. B. â€žClansâ
   const total = own.sums[metric][last] || 1;
   const parts = [...d.members].sort((a, b) => b.now[metric] - a.now[metric]);
   const most = parts[0]?.now[metric] || 1;
+  const { shown: shownParts, more: moreParts } = useFirstN(parts, TOP);
 
   return (
     <div className="tm">
@@ -144,7 +145,7 @@ export function TeamBoard({ d, others }: { d: TeamBoardData; /** z. B. â€žClansâ
 
       <h3>Wer trÃ¤gt wie viel bei? <small>{LABEL[key]}</small></h3>
       <ol className="tm-parts">
-        {parts.slice(0, all ? undefined : TOP).map((m) => (
+        {shownParts.map((m) => (
           <li key={m.id}>
             <Link href={playerHref(m.id)} prefetch={false}>
               <Head id={m.id} uuid={m.uuid} name={m.name} size={22} src={44} decorative /> <span>{m.name}</span>
@@ -157,11 +158,7 @@ export function TeamBoard({ d, others }: { d: TeamBoardData; /** z. B. â€žClansâ
           </li>
         ))}
       </ol>
-      {parts.length > TOP && (
-        <button type="button" className="linkbtn" onClick={() => setAll(!all)}>
-          {all ? "Weniger zeigen" : `Alle ${parts.length} zeigen`}
-        </button>
-      )}
+      {moreParts}
 
       <div className="tm-cards">
         {d.links && <LinksCard d={d} links={d.links} />}

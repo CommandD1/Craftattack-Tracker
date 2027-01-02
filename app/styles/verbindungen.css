@@ -902,4 +902,3 @@ button.conn__person {
 .cs__adv > summary::after { content: "▸"; margin-left: auto; opacity: 0.6; }
 .cs__adv[open] > summary::after { content: "▾"; }
 .cs__changed { font-size: 0.6875rem; font-weight: 700; padding: 1px 6px; background: var(--gold); color: var(--on-tone); }
-.grp__all { margin-top: 12px; }

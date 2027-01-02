@@ -98,7 +98,12 @@ npm run lint
 # Touches pages, lib/ or caches: memory test against a production build (~10 min)
 npx next build && DATABASE_URL=… node scripts/memtest.mjs   # exit 1 = over budget or growing
 DATABASE_URL=… node scripts/memwho.mjs                       # heap per page/cache when over budget
+# New or longer page: phone height, width and DOM size (needs playwright, PLAYWRIGHT_DIR=<project that has it>)
+node scripts/handy.mjs http://127.0.0.1:3000 [/page …]        # exit 1 = over a limit
 ```
+
+Limits on a phone (390 px wide): page ≤ 6,000 px high, ≤ 5,000 DOM elements, never wider than the screen. Over the limit:
+split with `PageTabs`, start tables with `DataTable first`, lists with `useFirstN`.
 
 Running locally needs only `DATABASE_URL` (`?sslmode=disable` for a local Postgres). Check UI changes visually in
 a browser, not just by type-checking.

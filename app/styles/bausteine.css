@@ -1009,6 +1009,10 @@
 .more__all:hover {
   opacity: 1;
 }
+/* „Alle 23 zeigen“ unter kurz begonnenen Listen (components/useFirstN.tsx) */
+.first-n {
+  margin-top: 8px;
+}
 /* Viele Kacheln (Profil): so viele je Zeile, wie hineinpassen */
 @media (width >= 760px) {
   .st-figs.st-figs--auto {

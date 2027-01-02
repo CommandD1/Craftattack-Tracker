@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadBar } from "@/components/LoadBar";
+import { useFirstN } from "@/components/useFirstN";
 import { type CSSProperties, useState } from "react";
 import Link from "next/link";
 import { ArrowUpDown, CalendarDays, Clapperboard, Clock, Eye, Filter, Hammer, MapPin, Pickaxe, Users, X } from "lucide-react";
@@ -142,13 +143,13 @@ const FIRST = 4;
 
 /** Meistbesuchte Orte der Ansicht; ein Klick zeigt die Stelle und ihre Auswertung */
 export function HotspotList({ list, people, onPick }: { list: { x: number; z: number; sec: number; who: [string, number][] }[]; people: People; onPick: (x: number, z: number) => void }) {
-  const [all, setAll] = useState(false);
+  const { shown, more } = useFirstN(list, FIRST);
   if (!list.length) return null;
   return (
     <div className="bs-sites">
       <h3 className="t-3" title="Felder von 128 × 128 Blöcken mit der meisten beobachteten Zeit in Auswahl und Zeitraum">Meistbesuchte Orte</h3>
       <ol>
-        {(all ? list : list.slice(0, FIRST)).map((h) => (
+        {shown.map((h) => (
           <li key={`${h.x}:${h.z}`}>
             <button type="button" onClick={() => onPick(h.x, h.z)} title="Auf der Karte zeigen und auswerten">
               <span className="wm-row">
@@ -166,24 +167,20 @@ export function HotspotList({ list, people, onPick }: { list: { x: number; z: nu
           </li>
         ))}
       </ol>
-      {list.length > FIRST && !all && (
-        <button type="button" className="linkbtn bs-sites__all" onClick={() => setAll(true)}>
-          Alle {list.length} zeigen
-        </button>
-      )}
+      {more}
     </div>
   );
 }
 
 /** Meistgesehene Clips in Auswahl, Zeitraum und Dimension; ein Klick zeigt den Clip auf der Karte */
 export function ClipList({ list, people, onPick }: { list: ClipPin[]; people: People; onPick: (c: ClipPin) => void }) {
-  const [all, setAll] = useState(false);
+  const { shown, more } = useFirstN(list, FIRST);
   if (!list.length) return null;
   return (
     <div className="bs-sites">
       <h3 className="t-3"><Clapperboard size={18} aria-hidden /> Meistgesehene Clips</h3>
       <ol>
-        {(all ? list : list.slice(0, FIRST)).map((c) => (
+        {shown.map((c) => (
           <li key={c[0]}>
             <button type="button" onClick={() => onPick(c)} title="Auf der Karte zeigen">
               <span className="wm-row">
@@ -199,11 +196,7 @@ export function ClipList({ list, people, onPick }: { list: ClipPin[]; people: Pe
           </li>
         ))}
       </ol>
-      {list.length > FIRST && !all && (
-        <button type="button" className="linkbtn bs-sites__all" onClick={() => setAll(true)}>
-          Alle {list.length} zeigen
-        </button>
-      )}
+      {more}
     </div>
   );
 }
