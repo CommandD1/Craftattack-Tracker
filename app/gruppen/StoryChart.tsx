@@ -6,6 +6,7 @@ import { Fragment, useMemo, useRef, useState, type CSSProperties, type PointerEv
 import { Seg } from "@/components/Seg";
 import type { StoryRole } from "@/lib/community/groupStory";
 import { GroupChip, type ChipGroup } from "./GroupChip";
+import { smoothScroll } from "@/lib/ui/reducedMotion";
 
 export interface ChartPlayer {
   name: string;
@@ -129,7 +130,7 @@ export function StoryChart({ days, missing, groups, players, pairs, selected }: 
     const row = lanes.flatMap((l) => l.rows).find((r) => y >= r.y && y < r.y + ROW);
     return row ? { p: row.p, day: Math.max(0, Math.min(days.length - 1, Math.floor((cx - svg.left) / COL))) } : null;
   };
-  const jump = (n: number) => box.current?.scrollBy({ left: n * 14 * COL, behavior: "smooth" });
+  const jump = (n: number) => box.current?.scrollBy({ left: n * 14 * COL, behavior: smoothScroll() });
   const pick = (p: number | null) => setPicked((x) => (x === p ? null : p));
 
   const info = cell && players[cell.p].days.find((d) => d[0] === cell.day);

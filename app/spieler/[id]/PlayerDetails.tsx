@@ -187,7 +187,7 @@ export function PlayerDetails({
                             <span style={{ width: `${(entry.count / max) * 100}%` }} />
                           </span>
                           {isTopCategory(key) ? (
-                            <Link className="ptop__trend" href={toGraph(itemMetric(key, entry.key))} title={`${entry.name} im Graphen öffnen`}>
+                            <Link className="ptop__trend" href={toGraph(itemMetric(key, entry.key))} title={`${entry.name} im Graphen öffnen`} aria-label={`${entry.name} im Graphen öffnen`}>
                               <MiniTrend values={trend.slice(-48)} />
                             </Link>
                           ) : (

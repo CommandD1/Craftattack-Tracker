@@ -186,7 +186,7 @@ function Held({ v }: { v: DetailView }) {
     <div className="vs-hero">
       {/* Kopf öffnet das Profil (statt eines eigenen „Profil von …“-Knopfs) */}
       {e.player && !pair && (
-        <Link href={playerHref(e.player)} className="vs-face" title={`Profil von ${name}`}>
+        <Link href={playerHref(e.player)} className="vs-face" title={`Profil von ${name}`} aria-label={`Profil von ${name}`}>
           <Head id={e.player} uuid={e.uuid ?? p?.uuid} name={name} size={72} src={128} decorative />
         </Link>
       )}
@@ -592,7 +592,7 @@ function PaarGespraeche({ v }: { v: DetailView }) {
               const back = from === pair.receiver;
               return (
                 <li key={m.id} data-cur={m.id === e.id ? "" : undefined} data-in={back ? "" : undefined}>
-                  <Link href={playerHref(from)} title={`Profil von ${pname(from)}`}>
+                  <Link href={playerHref(from)} title={`Profil von ${pname(from)}`} aria-label={`Profil von ${pname(from)}`}>
                     <Head id={from} uuid={puuid(from)} name={pname(from)} size={32} decorative />
                   </Link>
                   <Link className="vs-talk__bubble" href={href(m)}>

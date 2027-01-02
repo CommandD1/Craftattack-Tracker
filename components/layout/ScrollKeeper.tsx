@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { smoothScroll } from "@/lib/ui/reducedMotion";
 
 /** so lange nach einer Bedienung auf eine neue Adresse warten bzw. nachführen */
 const WAIT_MS = 5000;
@@ -47,7 +48,7 @@ export function ScrollKeeper() {
         }
         const top = el.getBoundingClientRect().top - headH() - 8;
         // schon gut sichtbar im oberen Teil: nicht bewegen
-        if (top < 0 || top > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + top, behavior: "smooth" });
+        if (top < 0 || top > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + top, behavior: smoothScroll() });
       };
       step();
     };

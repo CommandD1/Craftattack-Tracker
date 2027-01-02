@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { duration, headUrl, num } from "@/lib/ui/format";
 import type { LinkCounts, LinkKind } from "@/lib/community/connectionWeights";
 import type { PrefixLook } from "@/components/PrefixTag";
+import { reducedMotion } from "@/lib/ui/reducedMotion";
 
 export interface GraphNode {
   id: string;
@@ -503,6 +504,9 @@ export function ConnectionGraph({
     };
     // Vorlauf ohne Zeichnen: Das Netz erscheint gleich halbwegs geordnet statt als Knäuel
     if (!known) for (let i = 0; i < 120; i++) step();
+    // „Bewegung reduzieren“: fertig rechnen, statt das Netz beim Zusehen zur Ruhe kommen zu lassen
+    const calm = reducedMotion();
+    if (calm) for (let i = 0; i < 2000 && alpha > 0; i++) step();
     // Nur zeichnen, wenn sich etwas geändert hat: ein ruhendes Netz kostet sonst bei jedem Bild Zeichnen + CSS-Lesen
     let lastSig = "";
     let lastRefs: unknown[] = [];
@@ -515,7 +519,7 @@ export function ConnectionGraph({
       if (!running) return;
       const moving = alpha > 0 || !!drag;
       if (moving) step();
-      if (!drag) fit(true);
+      if (!drag) fit(!calm);
       const sig = sigOf();
       const refs = [layersRef.current, roleRef.current, colorRef.current, territoryRef.current];
       if (moving || sig !== lastSig || refs.some((r, i) => r !== lastRefs[i])) {
