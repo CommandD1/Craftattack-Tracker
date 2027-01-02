@@ -8,6 +8,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const LIMITS = { height: 6000, dom: 5000 };
+/** Textseiten zum Durchlesen: dürfen höher sein */
+const LONG = ["/so-funktionierts", "/neuigkeiten"];
 const WIDTH = 390;
 const EXTRA = ["/youtube/videos", "/youtube/creator", "/youtube/streams", "/youtube/reaktionen", "/youtube/fans"];
 
@@ -41,7 +43,7 @@ for (const url of given.length ? given : await allPages()) {
       await page.waitForTimeout(80);
     }
     const r = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, width: document.documentElement.scrollWidth, dom: document.querySelectorAll("*").length }));
-    const bad = [r.height > LIMITS.height && "zu hoch", r.width > WIDTH && "zu breit", r.dom > LIMITS.dom && "zu viele Elemente"].filter(Boolean);
+    const bad = [r.height > LIMITS.height && !LONG.includes(url) && "zu hoch", r.width > WIDTH && "zu breit", r.dom > LIMITS.dom && "zu viele Elemente"].filter(Boolean);
     if (bad.length) over++;
     console.log(`${bad.length ? "✗" : "✓"} ${url.padEnd(28)} ${String(r.height).padStart(6)} px  ${String(r.dom).padStart(5)} El.  ${r.width} breit${bad.length ? `  ${bad.join(", ")}` : ""}`);
   } catch (e) {
