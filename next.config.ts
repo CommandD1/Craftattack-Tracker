@@ -29,6 +29,17 @@ const nextConfig: NextConfig = {
       { source: "/live", destination: "/twitch", permanent: false },
       // Voicechat-Zeitstrahl ist seit 29.11. eine Ansicht des Zeitstrahls (tag/spieler werden mitgegeben)
       { source: "/voicechat/zeitstrahl", destination: "/zeitstrahl?ansicht=voicechat", permanent: false },
+      // Frühere Vorschauen, inzwischen öffentlich
+      { source: "/vorschau/:key/weltkarte", destination: "/weltkarte", permanent: false },
+      { source: "/vorschau/:key/baustellen", destination: "/weltkarte?ebene=baustellen#karte", permanent: false },
+      { source: "/vorschau/:key/gebiete", destination: "/weltkarte?ebene=gebiete#karte", permanent: false },
+      { source: "/vorschau/:key/gruppen", destination: "/gruppen", permanent: false },
+      { source: "/vorschau/:key/gruppen-aktivitaet", destination: "/gruppen", permanent: false },
+      { source: "/vorschau/:key/ingame-chat", destination: "/ingame-chat", permanent: false },
+      { source: "/vorschau/:key/raidfluss", destination: "/raids/fluss", permanent: false },
+      { source: "/vorschau/:key/raidnetz", destination: "/raids#netz", permanent: false },
+      { source: "/vorschau/:key/stream-together", destination: "/twitch/gemeinsam", permanent: false },
+      { source: "/vorschau/:key/wabern", destination: "/treffpunkt", permanent: false },
       { source: "/vorschau/:key/youtube", destination: "/youtube", permanent: false },
       { source: "/vorschau/:key/quiz", destination: "/quiz", permanent: false },
     ];
