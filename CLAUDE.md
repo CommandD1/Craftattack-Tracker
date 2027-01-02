@@ -86,6 +86,8 @@ Pages read the rest directly (in-game chat days, world map, voice summaries, gue
 - `player_history.extra_stats`: only append to `EXTRA_HISTORY_KEYS` in `lib/players/playerStats.ts`, never reorder.
 - New cookies, storage keys or third-party requests → update `cookie.md` and `app/datenschutz/page.tsx` (`npm test` checks storage keys).
 - Data is never invented: gap filling only records what was observed.
+- Tooltips: `title` for a name or one short sentence (shown at once by `components/layout/InstantTips.tsx`: mouse, keyboard
+  focus, tap, Esc), `data-name` on player heads (`Head`), `Explain` for explanations with content. No further tooltip component.
 - Charts over time: tracker outages are dashed with a tooltip (`components/DataGaps.tsx`, `lib/ui/dataGaps.ts`); offline is
   not a gap, viewers are 0 then. Values the tracker doesn't measure (subs, YouTube) pass `tracked={false}`.
 - Privacy: viewer chat is never public (only player→player messages on `/treffpunkt`); fan channels and clippers
