@@ -1411,3 +1411,5 @@ table[data-sortable] th[aria-sort="ascending"]::after { border-top-width: 0; bor
 .page-tabs { display: inline-flex; margin: 0 }
 .page-tabs a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none }
 .page-tabs a svg { display: inline-block; flex: none }
+/* Gold statt Schwarz: auf dunklen Abschnitten war der gewählte Reiter sonst kaum zu sehen */
+.page-tabs a[aria-current] { background: var(--gold); color: var(--on-tone) }

@@ -590,26 +590,24 @@ export function VideoStreams({ v }: { v: YoutubeView }) {
           {several > 0 && <>, {num(several)} davon {several === 1 ? "besteht" : "bestehen"} aus mehreren Streams</>}. Stark geschnittene Videos und reine Aufnahmen fehlen.
         </Explain>
       </p>
-      <ShowMore height={620} label="Videos">
-        <DataTable head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
-          {rows.map((x) => (
-            <tr key={x.id}>
-              <td className="yt-num">{dmTimeFmt.format(new Date(x.at))}</td>
-              {!player && <td>{who(x.player)}</td>}
-              <td className="yt-title">
-                <Link href={videoHref(x.id)} prefetch={false}>
-                  {x.title}
-                </Link>
-              </td>
-              <td className="yt-num">{len(x.dur)}</td>
-              <td className="yt-num">{num(x.views)}</td>
-              <td>
-                <TwitchLinks twitch={x.twitch} days />
-              </td>
-            </tr>
-          ))}
-        </DataTable>
-      </ShowMore>
+      <DataTable first={10} label="Videos" head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
+        {rows.map((x) => (
+          <tr key={x.id}>
+            <td className="yt-num">{dmTimeFmt.format(new Date(x.at))}</td>
+            {!player && <td>{who(x.player)}</td>}
+            <td className="yt-title">
+              <Link href={videoHref(x.id)} prefetch={false}>
+                {x.title}
+              </Link>
+            </td>
+            <td className="yt-num">{len(x.dur)}</td>
+            <td className="yt-num">{num(x.views)}</td>
+            <td>
+              <TwitchLinks twitch={x.twitch} days />
+            </td>
+          </tr>
+        ))}
+      </DataTable>
     </Section>
   );
 }
@@ -627,26 +625,24 @@ export function StreamVods({ v }: { v: YoutubeView }) {
         <Explain label="Warum das wichtig ist">CraftAttack-Streams oder Teile davon auf YouTube. Twitch löscht VODs nach spätestens 60 Tagen, auf YouTube bleiben sie.</Explain>
       </p>
       {rows.length > 0 && (
-        <ShowMore height={620} label="Streams">
-          <DataTable head={[{ label: "Stream vom", num: true }, !player && "Creator", "YouTube", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Twitch"]}>
-            {rows.map((x) => (
-              <tr key={x.id}>
-                <td className="yt-num">{dmTimeFmt.format(new Date(x.twitch[0].at))}</td>
-                {!player && <td>{who(x.player)}</td>}
-                <td className="yt-title">
-                  <Link href={videoHref(x.id)} prefetch={false}>
-                    {x.title}
-                  </Link>
-                </td>
-                <td className="yt-num">{len(x.dur)}</td>
-                <td className="yt-num">{num(x.views)}</td>
-                <td>
-                  <TwitchLinks twitch={x.twitch} />
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        </ShowMore>
+        <DataTable first={10} label="Streams" head={[{ label: "Stream vom", num: true }, !player && "Creator", "YouTube", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Twitch"]}>
+          {rows.map((x) => (
+            <tr key={x.id}>
+              <td className="yt-num">{dmTimeFmt.format(new Date(x.twitch[0].at))}</td>
+              {!player && <td>{who(x.player)}</td>}
+              <td className="yt-title">
+                <Link href={videoHref(x.id)} prefetch={false}>
+                  {x.title}
+                </Link>
+              </td>
+              <td className="yt-num">{len(x.dur)}</td>
+              <td className="yt-num">{num(x.views)}</td>
+              <td>
+                <TwitchLinks twitch={x.twitch} />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </Section>
   );
@@ -662,49 +658,49 @@ export function CreatorTabelle({ v }: { v: YoutubeView }) {
           Nach Aufrufen{" "}
           <Explain label="Spalten">„Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die Einzelansicht.</Explain>
         </p>
-        <ShowMore height={720} label="Creator">
-          <DataTable
-            head={[
-              { label: "#", num: true },
-              "Creator",
-              { label: "Uploads", num: true },
-              { label: "V / A / S / L", num: true, hint: "Videos / Stream-VODs (Aufzeichnungen) / Shorts / Livestreams" },
-              { label: "Aufrufe", num: true },
-              "",
-              { label: "Einnahmen", num: true, hint: "Werbeeinnahmen, geschätzt aus Aufrufen, Länge und Jahreszeit" },
-              { label: "Ø je Upload", num: true },
-              { label: "Likes ‰", num: true, hint: "Likes je 1.000 Aufrufe" },
-              { label: "Komm. ‰", num: true, hint: "Kommentare je 1.000 Aufrufe" },
-              { label: "Anteil CA", num: true },
-              { label: "Abos", num: true },
-            ]}
-          >
-            {per.map((r, i) => (
-              <tr key={r.p}>
-                <td className="yt-num">{i + 1}</td>
-                <td>{who(r.p)}</td>
-                <td className="yt-num">{num(r.n)}</td>
-                <td className="yt-num">
-                  <small>
-                    {r.video} / {r.vod} / {r.short} / {r.live}
-                  </small>
-                </td>
-                <td className="yt-num">
-                  <strong>{bigNum(r.views)}</strong>
-                </td>
-                <td className="yt-barcell">
-                  <Bar v={r.views} max={maxCreatorViews} />
-                </td>
-                <td className="yt-num" title={eurRange(r.earn)}>{r.earn.mid ? `≈ ${eurRough(r.earn.mid)}` : "–"}</td>
-                <td className="yt-num">{bigNum(r.avg)}</td>
-                <td className="yt-num">{dec(r.likeRate)}</td>
-                <td className="yt-num">{dec(r.views ? (r.comments / r.views) * 1000 : 0)}</td>
-                <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
-                <td className="yt-num">{r.subs ? bigNum(r.subs) : "–"}</td>
-              </tr>
-            ))}
-          </DataTable>
-        </ShowMore>
+        <DataTable
+          first={10}
+          label="Creator"
+          head={[
+            { label: "#", num: true },
+            "Creator",
+            { label: "Uploads", num: true },
+            { label: "V / A / S / L", num: true, hint: "Videos / Stream-VODs (Aufzeichnungen) / Shorts / Livestreams" },
+            { label: "Aufrufe", num: true },
+            "",
+            { label: "Einnahmen", num: true, hint: "Werbeeinnahmen, geschätzt aus Aufrufen, Länge und Jahreszeit" },
+            { label: "Ø je Upload", num: true },
+            { label: "Likes ‰", num: true, hint: "Likes je 1.000 Aufrufe" },
+            { label: "Komm. ‰", num: true, hint: "Kommentare je 1.000 Aufrufe" },
+            { label: "Anteil CA", num: true },
+            { label: "Abos", num: true },
+          ]}
+        >
+          {per.map((r, i) => (
+            <tr key={r.p}>
+              <td className="yt-num">{i + 1}</td>
+              <td>{who(r.p)}</td>
+              <td className="yt-num">{num(r.n)}</td>
+              <td className="yt-num">
+                <small>
+                  {r.video} / {r.vod} / {r.short} / {r.live}
+                </small>
+              </td>
+              <td className="yt-num">
+                <strong>{bigNum(r.views)}</strong>
+              </td>
+              <td className="yt-barcell">
+                <Bar v={r.views} max={maxCreatorViews} />
+              </td>
+              <td className="yt-num" title={eurRange(r.earn)}>{r.earn.mid ? `≈ ${eurRough(r.earn.mid)}` : "–"}</td>
+              <td className="yt-num">{bigNum(r.avg)}</td>
+              <td className="yt-num">{dec(r.likeRate)}</td>
+              <td className="yt-num">{dec(r.views ? (r.comments / r.views) * 1000 : 0)}</td>
+              <td className="yt-num">{r.share !== null ? `${Math.round(r.share * 100)} %` : "–"}</td>
+              <td className="yt-num">{r.subs ? bigNum(r.subs) : "–"}</td>
+            </tr>
+          ))}
+        </DataTable>
       </Section>
     )
   );

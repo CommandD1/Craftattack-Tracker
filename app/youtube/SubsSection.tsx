@@ -2,7 +2,6 @@ import { DataTable } from "@/components/DataTable";
 import { Explain } from "@/components/Explain";
 import { Section } from "@/components/Section";
 import type { ReactNode } from "react";
-import { ShowMore } from "@/components/ShowMore";
 import { num, dec } from "@/lib/ui/format";
 import type { YtChannel } from "@/lib/youtube/youtubePage";
 import type { YoutubeSubsData } from "@/lib/youtube/youtubeSubsView";
@@ -164,50 +163,50 @@ export function SubsSection({
       </p>
       {chart.length > 1 && <MonthChart months={chart} label="Abozuwachs je Monat" />}
       {rows.length > 0 && (
-        <ShowMore height={620} label={player ? "Kanäle" : "Spieler"}>
-          <DataTable
-            head={[
-              player ? "Kanal" : "Spieler",
-              { label: "Abos", num: true },
-              { label: "Ø Apr–Sep", num: true, hint: "Durchschnittlicher Zuwachs je Monat, April bis September 2026" },
-              { label: "Oktober", num: true },
-              { label: "November", num: true, hint: "Bis zum letzten Tag der gesicherten Tagestabelle" },
-              { label: "Okt ggü. Ø", num: true, hint: "Oktober gegenüber dem Durchschnitt davor" },
-              "",
-              !!showEst && { label: "Seit 30.11.", num: true, hint: `Eigene Messung (Mixerno-Schätzung) der letzten ${dec(estDays, 0)} Tage` },
-            ]}
-          >
-            {rows.map(({ g, r }) => {
-              const diff = r.base !== null && r.oct !== null ? r.oct - r.base : null;
-              return (
-                <tr key={g.key}>
-                  <td>{player ? g.label : who(g.key)}</td>
-                  <td className="yt-num">{g.subsNow ? compact(g.subsNow) : "–"}</td>
-                  <td className="yt-num">{r.base !== null ? signed(Math.round(r.base)) : "–"}</td>
-                  <td className="yt-num">
-                    <strong>{r.oct !== null ? signed(r.oct) : "–"}</strong>
-                  </td>
-                  <td className="yt-num">{r.nov !== null ? signed(r.nov) : "–"}</td>
-                  <td className="yt-num">
-                    {diff !== null ? <span data-up={diff > 0 ? "" : undefined} className="yt-subs__diff">{signed(Math.round(diff))}</span> : "–"}
-                  </td>
-                  <td className="yt-subs__bars" title="Ø Apr–Sep (grau), Oktober (rot), November (hell)">
-                    <span className="yt-bar yt-subs__b">
-                      <i style={{ width: `${Math.max(0, ((r.base ?? 0) / maxOct) * 100)}%` }} />
-                    </span>
-                    <span className="yt-bar">
-                      <i style={{ width: `${Math.max(0, ((r.oct ?? 0) / maxOct) * 100)}%` }} />
-                    </span>
-                    <span className="yt-bar yt-bar--short">
-                      <i style={{ width: `${Math.max(0, ((r.nov ?? 0) / maxOct) * 100)}%` }} />
-                    </span>
-                  </td>
-                  {showEst && <td className="yt-num">{r.est !== null ? signed(r.est) : "–"}</td>}
-                </tr>
-              );
-            })}
-          </DataTable>
-        </ShowMore>
+        <DataTable
+          first={10}
+          label={player ? "Kanäle" : "Spieler"}
+          head={[
+            player ? "Kanal" : "Spieler",
+            { label: "Abos", num: true },
+            { label: "Ø Apr–Sep", num: true, hint: "Durchschnittlicher Zuwachs je Monat, April bis September 2026" },
+            { label: "Oktober", num: true },
+            { label: "November", num: true, hint: "Bis zum letzten Tag der gesicherten Tagestabelle" },
+            { label: "Okt ggü. Ø", num: true, hint: "Oktober gegenüber dem Durchschnitt davor" },
+            "",
+            !!showEst && { label: "Seit 30.11.", num: true, hint: `Eigene Messung (Mixerno-Schätzung) der letzten ${dec(estDays, 0)} Tage` },
+          ]}
+        >
+          {rows.map(({ g, r }) => {
+            const diff = r.base !== null && r.oct !== null ? r.oct - r.base : null;
+            return (
+              <tr key={g.key}>
+                <td>{player ? g.label : who(g.key)}</td>
+                <td className="yt-num">{g.subsNow ? compact(g.subsNow) : "–"}</td>
+                <td className="yt-num">{r.base !== null ? signed(Math.round(r.base)) : "–"}</td>
+                <td className="yt-num">
+                  <strong>{r.oct !== null ? signed(r.oct) : "–"}</strong>
+                </td>
+                <td className="yt-num">{r.nov !== null ? signed(r.nov) : "–"}</td>
+                <td className="yt-num">
+                  {diff !== null ? <span data-up={diff > 0 ? "" : undefined} className="yt-subs__diff">{signed(Math.round(diff))}</span> : "–"}
+                </td>
+                <td className="yt-subs__bars" title="Ø Apr–Sep (grau), Oktober (rot), November (hell)">
+                  <span className="yt-bar yt-subs__b">
+                    <i style={{ width: `${Math.max(0, ((r.base ?? 0) / maxOct) * 100)}%` }} />
+                  </span>
+                  <span className="yt-bar">
+                    <i style={{ width: `${Math.max(0, ((r.oct ?? 0) / maxOct) * 100)}%` }} />
+                  </span>
+                  <span className="yt-bar yt-bar--short">
+                    <i style={{ width: `${Math.max(0, ((r.nov ?? 0) / maxOct) * 100)}%` }} />
+                  </span>
+                </td>
+                {showEst && <td className="yt-num">{r.est !== null ? signed(r.est) : "–"}</td>}
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
     </Section>
   );
