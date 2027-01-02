@@ -53,7 +53,7 @@ Shared building blocks – use them instead of new markup: `PageHead`, `PageTabs
 (`first` = rest behind `RevealRows`), `AsTable` (keyboard way into a canvas/SVG chart), `Board` + `BoardPlace`,
 `Seg`/`SegLinks`, `Explain`, `Fold`, `ShowMore`, `useFirstN`, `Defer` in `components/`; charts with hundreds of shapes:
 send numbers only and draw in the client (`app/raids/raidNetzCanvas.ts`, `app/youtube/ScatterDots.tsx`); formats in `lib/ui/format.ts` and
-`lib/ui/dateFormats.ts`; Berlin days in `lib/core/days.ts`; profile links `playerHref()`; hidden-page POST routes
+`lib/ui/dateFormats.ts`; Berlin days/hours in `lib/core/berlin.ts` (server re-export `days.ts`); own `Intl.DateTimeFormat` is a lint error; profile links `playerHref()`; hidden-page POST routes
 `previewPost()` in `lib/preview/previewRoute.ts`. Global CSS: `app/globals.css` imports `app/styles/*.css` in order
 (later wins on equal specificity).
 

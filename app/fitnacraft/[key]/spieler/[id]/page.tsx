@@ -14,13 +14,13 @@ import { fcData, fcGate, fcThumb, who } from "@/lib/fitnacraft/fitnacraft";
 import { dateTime, duration, num, time } from "@/lib/ui/format";
 import { FcHead, change, fcPlayerHref, hours } from "../../../_components/FcNav";
 import { FcBars } from "../../../_components/FcBars";
+import { dayDmShortFmt as dayShort } from "@/lib/ui/dateFormats";
 
 export async function generateMetadata({ params }: PageProps<"/fitnacraft/[key]/spieler/[id]">): Promise<Metadata> {
   const { id } = await params;
   return { title: decodeURIComponent(id) };
 }
 
-const dayShort = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
 async function Profile(props: PageProps<"/fitnacraft/[key]/spieler/[id]">) {
   const key = await fcGate(props.params);

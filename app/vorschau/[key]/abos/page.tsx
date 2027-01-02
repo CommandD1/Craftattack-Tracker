@@ -16,6 +16,7 @@ import { getViewerTides } from "@/lib/preview/viewerTides";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import "./abos.css";
+import { dmShortTimeFmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Abos" };
 
@@ -156,7 +157,7 @@ async function Inner({ params, searchParams }: PageProps<"/vorschau/[key]/abos">
     .sort((a, b) => b.r - a.r);
   const cmax = Math.max(1, ...conv.map((x) => x.r));
   const g = data.gifts;
-  const sinceFmt = chat.since ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }).format(chat.since) : null;
+  const sinceFmt = chat.since ? dmShortTimeFmt.format(chat.since) : null;
   return (
     <>
       <PageHead eyebrow="Vorschau" title="Abos">

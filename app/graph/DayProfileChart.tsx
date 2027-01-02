@@ -1,6 +1,6 @@
 "use client";
 
-import { isoDayFmt, dayShortFmt } from "@/lib/ui/dateFormats";
+import { dayShortFmt, isoDayFmt, timeFmt as hmFmt } from "@/lib/ui/dateFormats";
 import { niceStep } from "@/lib/ui/chartScale";
 import { GapTip, useDataGaps } from "@/components/DataGaps";
 import type { DataGap } from "@/lib/ui/dataGaps";
@@ -31,7 +31,6 @@ export interface DayLine {
   points: { at: string; v: number }[];
 }
 
-const hmFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
 
 /** Berliner Tag „YYYY-MM-DD“ und Minute des Tages */
 function berlin(ms: number): { day: string; minute: number } {

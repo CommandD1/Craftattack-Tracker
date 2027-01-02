@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "../core/db";
+import { berlinDay } from "@/lib/core/berlin";
 
 /**
  * YouTube-Zahlen auf Tagesstand: einmal täglich kurz nach Mitternacht (Berlin) die Zahlen aller Fan- und Teilnehmer-Uploads
@@ -10,8 +11,6 @@ import { getDb } from "../core/db";
 const KEY = process.env.YOUTUBE_API_KEY ?? "";
 const CHECK_MS = 30 * 60_000;
 const MAX_UNITS = 400;
-
-const berlinDay = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
 
 /** Nur, was heute noch nicht aufgefrischt ist: Ein wiederholter Lauf darf das Kontingent nicht noch einmal verbrauchen */
 async function refreshStats(day: string, table: "youtube_fan_videos" | "youtube_videos"): Promise<{ videos: number; units: number }> {
@@ -64,7 +63,7 @@ export function startYoutubeDaily() {
   let running = false;
   const run = async () => {
     if (running) return;
-    const day = berlinDay();
+    const day = berlinDay(Date.now());
     const db = await getDb();
     const done = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM youtube_video_daily WHERE day = $1::date AND kind = 'fan'`, [day])).rows[0]?.n ?? 0;
     if (done > 0) return;

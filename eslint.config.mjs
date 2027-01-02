@@ -2,6 +2,11 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+const OWN_DATE_FORMAT = {
+  selector: "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+  message: "Datumsformate stehen in lib/ui/dateFormats.ts; Tag, Stunde und Wochentag in Berlin rechnet lib/core/berlin.ts.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -12,13 +17,19 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.ts"],
+    ignores: ["lib/ui/dateFormats.ts"],
+    rules: { "no-restricted-syntax": ["error", OWN_DATE_FORMAT] },
+  },
+  {
     // lib/ landet in zwei Bundles (Seiten und Routen/Hintergrund): Ein einfacher Modul-Cache liegt dann doppelt im
     // Speicher. Ausgenommen ist, was nur im Tracker läuft; WeakMaps hängen am Objekt und sind erlaubt.
     files: ["lib/**/*.ts"],
-    ignores: ["lib/tracker/**", "lib/guests/**"],
+    ignores: ["lib/tracker/**", "lib/guests/**", "lib/ui/dateFormats.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
+        OWN_DATE_FORMAT,
         {
           selector: ":matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > NewExpression[callee.name=/^(Map|Set)$/][arguments.length=0]",
           message: "Modul-Cache in lib/: createSwrCache oder processShared() (lib/core) benutzen und die Größe begrenzen. Ist der Inhalt klein und fest, hier mit Begründung abschalten.",

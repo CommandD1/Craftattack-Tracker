@@ -6,7 +6,7 @@ import { type CSSProperties, useState } from "react";
 import Link from "next/link";
 import { ArrowUpDown, CalendarDays, Clapperboard, Clock, Eye, Filter, Hammer, MapPin, Pickaxe, Users, X } from "lucide-react";
 import { momentHrefAt } from "@/lib/media/momentHref";
-import { dayDmFmt } from "@/lib/ui/dateFormats";
+import { dayDmFmt, dmShortTimeFmt as timeFmt } from "@/lib/ui/dateFormats";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Head } from "@/components/Head";
@@ -22,7 +22,6 @@ import type { ClipPin } from "@/lib/world/worldClips";
  * Feld, Listen, Kategorien). Spieler als Köpfe mit Namen im Tooltip, Kategorien als Blöcke.
  */
 export type People = Record<string, { name: string; uuid: string | null }>;
-const timeFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const dayLabel = (d: string) => dayDmFmt.format(Date.parse(`${d}T12:00:00Z`));
 const hrs = (sec: number) => (sec >= 36_000 ? `${num(Math.round(sec / 3600))} h` : sec >= 3600 ? `${(sec / 3600).toFixed(1).replace(".", ",")} h` : `${Math.max(1, Math.round(sec / 60))} min`);
 

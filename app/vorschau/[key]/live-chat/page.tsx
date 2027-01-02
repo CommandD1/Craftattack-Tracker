@@ -14,6 +14,7 @@ import { previewGate } from "@/lib/preview/preview";
 import { num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import "../abos/abos.css";
+import { dmShortTimeFmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Live-Chat" };
 
@@ -56,7 +57,7 @@ async function Inner({ params }: PageProps<"/vorschau/[key]/live-chat">) {
   const off = sumBy(chs, "offline", "msgs");
   const streaks = data.channels.reduce((s, c) => s + c.streaks.n, 0);
   const paidN = data.paid.reduce((s, p) => s + p.n, 0);
-  const sinceFmt = data.since ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }).format(data.since) : null;
+  const sinceFmt = data.since ? dmShortTimeFmt.format(data.since) : null;
 
   const rate = (w: Where, k: keyof Counts) => per1k(sumBy(chs, w, k), sumBy(chs, w, "msgs"));
   const MIN = 300;

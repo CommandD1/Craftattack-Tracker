@@ -8,13 +8,8 @@ import { AsTable } from "@/components/AsTable";
 import { useTheme } from "@/components/layout/ThemeToggle";
 import { draw, HEIGHT, hitAt, layout, TOP, type Hit } from "./raidNetzCanvas";
 import "./raidnetz.css";
+import { clockSecFmt as fmtWall, dayDmTimeFmt as fmtFull, dmFmt as fmtDay, isoDayFmt as fmtKey, timeFmt as fmtClock } from "@/lib/ui/dateFormats";
 
-const tz = "Europe/Berlin";
-const fmtDay = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: tz });
-const fmtClock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: tz });
-const fmtFull = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: tz });
-const fmtKey = new Intl.DateTimeFormat("sv-SE", { timeZone: tz });
-const fmtWall = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: tz });
 
 const LEFT = 12;
 const HOUR = 3_600_000;

@@ -11,7 +11,7 @@ import { adjacency } from "../community/network";
 import { DEFAULT_WEIGHTS } from "../community/connectionWeights";
 import { caPairTest, onlineIndex, type CaMode } from "../players/onlineSpans";
 import { loadAllSessions } from "../players/sessions";
-import { berlinDay, splitByBerlinDay } from "../core/berlin";
+import { berlinDay, berlinHour, splitByBerlinDay } from "../core/berlin";
 import { processShared } from "@/lib/core/processShared";
 
 /**
@@ -93,17 +93,8 @@ function pointAt(s: Series, x: number) {
 }
 
 const mean = (l: number[]) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0);
-const berlinHour = new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const hourCache = processShared("viewers/viewerMigration:hourCache", () => new Map<number, number>());
-function hourBlock(min: number) {
-  const h = Math.floor(min / 60);
-  let v = hourCache.get(h);
-  if (v === undefined) {
-    v = Math.floor(Number(berlinHour.format(new Date(h * 3_600_000))) / 4);
-    hourCache.set(h, v);
-  }
-  return v;
-}
+/** Tagesviertel zu vier Stunden (0–5), Zeit in Minuten */
+const hourBlock = (min: number) => Math.floor(berlinHour(min * 60_000) / 4);
 /** Berliner Kalendertag „YYYY-MM-DD“ */
 export const dayOf = dayKey;
 
@@ -897,18 +888,8 @@ export async function getPlayerDay(id: string, wanted?: string, ca: CaMode = "al
 const swr = createSwrCache("viewers/viewerMigration");
 const getBase = () => swr("viewer-base", BASE_CACHE_MS, loadBase);
 
-const berlinHourParts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
-const hourOfCache = processShared("viewers/viewerMigration:hourOfCache", () => new Map<number, number>());
 /** Stunde (Berlin, 0–23) einer Minute */
-function berlinHourOf(min: number) {
-  const h = Math.floor(min / 60);
-  let v = hourOfCache.get(h);
-  if (v === undefined) {
-    v = Number(berlinHourParts.formatToParts(new Date(h * 3_600_000)).find((p) => p.type === "hour")?.value ?? 0) % 24;
-    hourOfCache.set(h, v);
-  }
-  return v;
-}
+const berlinHourOf = (min: number) => berlinHour(min * 60_000);
 
 const estimateCache = new WeakMap<Base, { net: unknown; value: FlowEstimate | null }>();
 

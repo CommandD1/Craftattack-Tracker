@@ -13,12 +13,12 @@ import { AREAS, CRITERIA, getParticipation, scoreOf, type Area, type Criterion, 
 import { playerHref } from "@/lib/ui/playerHref";
 import { num } from "@/lib/ui/format";
 import "./teilnahme.css";
+import { dmShortFmt as dm } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Teilnahme-Analyse" };
 
 /** Unterstes Fünftel = auffällig */
 const FLAG = 20;
-const dm = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
 
 function fmt(c: Criterion, v: number): string {
   if (c.unit === "std") return `${v.toLocaleString("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 })} Std`;

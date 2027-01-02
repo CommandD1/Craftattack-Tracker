@@ -8,6 +8,7 @@ import { deleteEvents, insertPastEvents, updateEventMeta } from "../events/event
 import { getEvents, getState } from "../core/store";
 import type { TrackerEvent } from "../core/types";
 import { loadVoicePairs, loadVoiceSummary } from "./voiceSummary";
+import { berlinHour } from "@/lib/core/berlin";
 
 const FILE = join(REVIEW_DIR, "voice-events.json");
 const TYPES = ["voice_session", "voice_first"] as const;
@@ -171,7 +172,6 @@ export async function getVoiceProfile(id: string): Promise<VoiceProfile | null> 
   };
 }
 
-const berlinHourVoice = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
 
 /** Voicechat-Zeit eines Spielers je Tag (Berlin) und je Uhrzeit, aus seinen Sitzungen (für /voicechat?spieler=…) */
 export async function getVoicePlayerTimes(id: string): Promise<{ days: { day: string; groupHours: number; avgSize: number; players: number }[]; hours: number[] }> {
@@ -193,7 +193,7 @@ export async function getVoicePlayerTimes(id: string): Promise<{ days: { day: st
     per.set(r.day, d);
     // Sitzung minutenweise auf die Stunden verteilen
     const t0 = r.at.getTime();
-    for (let m = 0; m < sec / 60; m += 5) hours[Number(berlinHourVoice.format(new Date(t0 + m * 60_000)))] += Math.min(5, sec / 60 - m) / 60;
+    for (let m = 0; m < sec / 60; m += 5) hours[berlinHour(t0 + m * 60_000)] += Math.min(5, sec / 60 - m) / 60;
   }
   const days = [...per]
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))

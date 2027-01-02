@@ -1,11 +1,12 @@
 import { type CompareData } from "@/lib/players/playerCompare";
+import { utcDmFmt } from "@/lib/ui/dateFormats";
 
 /** Gemeinsames der Vergleichs-Abschnitte */
 
 export const dec = (v: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
 export const pctFine = (v: number) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: v < 0.1 ? 1 : 0 }).format(v * 100)} %`;
 export const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.round(Math.abs(v) * 100)} %`;
-export const dayLabel = (d: string) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+export const dayLabel = (d: string) => utcDmFmt.format(new Date(`${d}T12:00:00Z`));
 
 /** Namen und Köpfe für alle Abschnitte */
 export interface Names {

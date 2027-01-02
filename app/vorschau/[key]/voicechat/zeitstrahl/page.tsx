@@ -9,12 +9,13 @@ import { previewGate } from "@/lib/preview/preview";
 import { isDay, loadVoiceIndex } from "@/lib/voice/voiceDays";
 import "../voicechat.css";
 import "./zeitstrahl.css";
+import { utcDayFmt } from "@/lib/ui/dateFormats";
 
 export const metadata: Metadata = { title: "Voicechat-Zeitstrahl" };
 
 // Minuten ab 06:00 → Uhrzeit
 const hm = (m: number) => `${String(Math.floor((m + 360) / 60) % 24).padStart(2, "0")}:${String((m + 360) % 60).padStart(2, "0")}`;
-const dayLabel = (d: string) => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+const dayLabel = (d: string) => utcDayFmt.format(new Date(`${d}T12:00:00Z`));
 
 async function Inner(props: PageProps<"/vorschau/[key]/voicechat/zeitstrahl">) {
   const root = await previewGate(props.params);

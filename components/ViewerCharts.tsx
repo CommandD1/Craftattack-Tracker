@@ -3,13 +3,14 @@
 import { momentHref } from "@/lib/media/momentHref";
 
 import { MigTicks, MigTip, svgX } from "@/components/MigChart";
-import { timeFmt, hourFmt } from "@/lib/ui/dateFormats";
+import { timeFmt, utcDMonFmt as dayShortFmt } from "@/lib/ui/dateFormats";
 import { niceTicks } from "@/lib/ui/chartScale";
 import { GapLines, GapTip, useDataGaps, visibleGaps } from "@/components/DataGaps";
 import { gapAt } from "@/lib/ui/dataGaps";
 import { useRef, useState } from "react";
 import { headUrl, numberFmt, dec0Fmt } from "@/lib/ui/format";
 import { SegCaption } from "./Seg";
+import { berlinHour } from "@/lib/core/berlin";
 
 /**
  * Interaktive Diagramme der Zuschauer-Seite: Tagesverteilung als gestapelte Fläche und der
@@ -17,11 +18,8 @@ import { SegCaption } from "./Seg";
  * VOD an dieser Stelle. Farben kommen aus `.mig` in app/styles/zuschauer.css (geprüfte Palette, hell/dunkel).
  */
 
-/** Stunde in Berlin als Zahl („de-DE“ formatiert eine reine Stunde als „17 Uhr“) */
-const hourOf = (t: number) => Number(hourFmt.formatToParts(t).find((p) => p.type === "hour")?.value ?? 0);
 
 
-const dayShortFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /* ------------------------------------------------------------------ Tagesverteilung */
 
@@ -106,7 +104,7 @@ export function DayStackChart({ times, covered, series }: { times: number[]; cov
           <MigTicks ticks={ticks} y={y} left={L} right={W - R} />
           {hourTicks.map(({ t, i }) => (
             <text key={t} x={x(i)} y={H - 8} textAnchor="middle" className="mig__tick">
-              {hourOf(t)} Uhr
+              {berlinHour(t)} Uhr
             </text>
           ))}
           {bands.map(({ s, k, d }) => (
@@ -322,7 +320,7 @@ export function StreamerDayChart({
   const spanH = (to - from) / 3_600_000;
   const stepH = spanH <= 8 ? 1 : spanH <= 16 ? 2 : 3;
   const hourTicks: number[] = [];
-  for (let t = Math.ceil(from / 3_600_000) * 3_600_000; t <= to; t += 3_600_000) if (hourOf(t) % stepH === 0) hourTicks.push(t);
+  for (let t = Math.ceil(from / 3_600_000) * 3_600_000; t <= to; t += 3_600_000) if (berlinHour(t) % stepH === 0) hourTicks.push(t);
   // Köpfe nah beieinander übereinander staffeln
   const lane: number[] = [];
   shownMarkers.forEach((m, i) => {
@@ -383,7 +381,7 @@ export function StreamerDayChart({
           <MigTicks ticks={ticks} y={y} left={L} right={W - R} />
           {hourTicks.map((t) => (
             <text key={t} x={x(t)} y={H - 8} textAnchor="middle" className="mig__tick">
-              {hourOf(t)} Uhr
+              {berlinHour(t)} Uhr
             </text>
           ))}
           {on.comp &&

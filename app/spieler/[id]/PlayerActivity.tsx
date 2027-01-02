@@ -20,16 +20,13 @@ import { TOPIC } from "@/lib/ui/topics";
 import { TopicLabel } from "@/components/TopicLabel";
 import { classifiable, type Rhythm } from "@/lib/players/rhythmCore";
 import { TraitBadges, clock } from "@/components/Rhythm";
+import { berlinSlot } from "@/lib/core/berlin";
 
 
 /** Wochentag (0 = Montag) und Stunde in Berlin für einen Zeitpunkt */
-const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short", hour: "numeric", hourCycle: "h23" });
-const DOW: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
 function cellOf(ms: number): [number, number] {
-  const parts = partsFmt.formatToParts(new Date(ms));
-  const d = DOW[parts.find((p) => p.type === "weekday")?.value ?? "Mon"] ?? 0;
-  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
-  return [d, h];
+  const { dow, hour } = berlinSlot(ms);
+  return [dow, hour];
 }
 
 /** Online-Minuten je Wochentag × Stunde aus Zeitspannen (in 10-Minuten-Schritten abgetastet) */

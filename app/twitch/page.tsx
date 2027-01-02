@@ -7,7 +7,7 @@ import { PageHead } from "@/components/PageHead";
 import { PickBand } from "@/components/PickBand";
 import { Section } from "@/components/Section";
 import { dayRange } from "@/lib/core/dayRange";
-import { isoDayFmt, weekdayHourFmt, utcDayFmt, dayDmTimeFmt } from "@/lib/ui/dateFormats";
+import { dayDmTimeFmt, isoDayFmt, timeFmt as clock, utcDayFmt, weekdayHourFmt } from "@/lib/ui/dateFormats";
 import Link from "next/link";
 import { CalendarDays, ChartLine, Clapperboard, Users } from "lucide-react";
 import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
@@ -355,7 +355,6 @@ async function loadTwitch(props: PageProps<"/twitch">) {
     const t = Date.parse(`${tag}T00:00:00Z`) - 2 * HOUR;
     return hourOf(t) === 0 ? t : t + HOUR;
   })();
-  const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
   const dayGaps = tag
     ? data.gaps
         .filter(([a, b]) => b > dayStartMs && a < dayStartMs + 24 * HOUR)

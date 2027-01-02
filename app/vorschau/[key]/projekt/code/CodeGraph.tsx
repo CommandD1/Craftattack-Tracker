@@ -6,6 +6,7 @@ import { numberFmt } from "@/lib/ui/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AREAS, areasOf, type Edge, type Graph, type Kind, type Node } from "./areas";
 import { AreaMap, FlowMap } from "./CodeMap";
+import { stampFmt } from "@/lib/ui/dateFormats";
 
 type Mode = "nah" | "hinter" | "vor";
 /** Bereiche → Ablauf ab einem Punkt → ganzes Netz */
@@ -748,7 +749,7 @@ export function CodeGraph({ endpoint }: { endpoint: string }) {
               </ul>
               <p className="muted">
                 Ziehen verschiebt, Mausrad zoomt nach einem Klick ins Netz.
-                {g && ` Stand ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(g.made))}.`}
+                {g && ` Stand ${stampFmt.format(new Date(g.made))}.`}
               </p>
             </>
           )}

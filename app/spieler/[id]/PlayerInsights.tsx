@@ -7,22 +7,13 @@ import { distance, duration, num, dateTime, dec1Fmt } from "@/lib/ui/format";
 import { BOARD_ICON, Icon } from "@/components/Icons";
 import { BOARD_TONE } from "@/lib/ui/statTone";
 import { momentLink } from "@/lib/events/events";
+import { berlinDay, dayStart } from "@/lib/core/berlin";
 
 const LABEL: Record<RateKey, string> = { deaths: "Tode", diamonds: "Diabank", blocksBroken: "Blöcke", mobsKilled: "Mobs", distance: "Strecke" };
 const TONE: Record<RateKey, string> = BOARD_TONE;
 
 const fmtRate = (k: RateKey, v: number) => (k === "distance" ? distance(v) : k === "blocksBroken" || k === "mobsKilled" ? num(v) : dec1Fmt.format(v));
 const fmtDelta = (k: RateKey, v: number) => (k === "distance" ? distance(v) : num(v));
-
-/** Mitternacht (Europe/Berlin) des Tages, der `ms` enthält */
-function berlinMidnight(ms: number): number {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-  // Offset der Zeitzone bestimmen: lokale Berlin-Zeit vs. UTC des gleichen Zeitpunkts
-  const probe = new Date(`${parts}T00:00:00Z`).getTime();
-  const hourPart = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date(probe)).find((x) => x.type === "hour");
-  const h = Number(hourPart?.value ?? 0) % 24;
-  return probe - h * 3600_000;
-}
 
 /** Letzter Wert einer Kennzahl bis zum Zeitpunkt `t`; ohne Punkt davor der erste bekannte Wert (Tracker-Start) */
 function valueAt(points: PlayerPoint[], k: RateKey, t: number): number | null {
@@ -73,7 +64,7 @@ export function PlayerInsights({
   now: number;
 }) {
   /* ---- Zeitfenster ---- */
-  const today0 = berlinMidnight(now);
+  const today0 = dayStart(berlinDay(now));
   const windows = [
     { label: "Heute", from: today0, to: now },
     { label: "Gestern", from: today0 - 86400_000, to: today0 },

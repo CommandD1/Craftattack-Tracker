@@ -1,4 +1,5 @@
 import { CircleDashed } from "lucide-react";
+import { isoDayFmt as fmt } from "@/lib/ui/dateFormats";
 
 /**
  * Kleines, gedämpftes Symbol für fehlende oder unvollständige Daten (Tracker-Lücke, kein Stream …). Erklärung beim
@@ -14,7 +15,6 @@ export function GapMark({ text }: { text: string }) {
 
 /** Minuten ohne Daten je Berliner Tag (JJJJ-MM-TT) aus Lücken [von, bis] in ms */
 export function gapMinutesByDay(gaps: { from: number; to: number }[]): Record<string, number> {
-  const fmt = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
   const out: Record<string, number> = {};
   // in Minutenschritten (alle Lücken zusammen nur einige tausend Minuten)
   for (const g of gaps)
