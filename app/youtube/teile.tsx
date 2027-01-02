@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, type LucideIcon } from "lucide-react";
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
@@ -292,7 +292,8 @@ export async function loadYoutube(searchParams: Promise<Record<string, string | 
 export type YoutubeView = Awaited<ReturnType<typeof loadYoutube>>;
 
 /** Titel und Kanal-Auswahl */
-export function Kopf({ v, title, lead, kinds }: { v: YoutubeView; title?: string; lead?: React.ReactNode; kinds?: { icon: LucideIcon; label: string; hint?: string }[] }) {
+/** `pickBase`: Ziel der Spielerauswahl, wenn der gewählte Reiter dabei bleiben soll */
+export function Kopf({ v, title, lead, kinds, pickBase }: { v: YoutubeView; title?: string; lead?: React.ReactNode; kinds?: { icon: LucideIcon; label: string; hint?: string }[]; pickBase?: string }) {
   const { player, name, pick, base, creators } = v;
   const head = title ?? "YouTube";
   return (
@@ -316,7 +317,7 @@ export function Kopf({ v, title, lead, kinds }: { v: YoutubeView; title?: string
         )}
       </PageHead>
       <PickBand>
-        <PlayerPickNav players={pick} value={player} base={base} label="Spieler" />
+        <PlayerPickNav players={pick} value={player} base={pickBase ?? base} label="Spieler" />
         <PlayerMemory value={player} known={creators} />
       </PickBand>
     </>
@@ -448,17 +449,25 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
   };
   // Reiter „Videos“: je Seite PAGE_SIZE Uploads, ohne Kürzen; Überblick: die 50 meistgesehenen
   const shown = full ? top.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE) : player ? top : top.slice(0, 50);
+  const from = (cur - 1) * PAGE_SIZE;
+  const turn = (to: number, label: string, icon: React.ReactNode) =>
+    to < 1 || to > pages || to === cur ? (
+      <span className="yt-pager__off" aria-hidden="true">{icon}</span>
+    ) : (
+      <Link href={sp(art ?? "alle", to)} scroll={false} aria-label={label} title={label}>
+        {icon}
+      </Link>
+    );
   const pager = full && pages > 1 && (
-    <div className="yt-filter">
-      <SegLinks
-        label="Seite"
-        caption="Seite"
-        value={String(cur)}
-        href={(k) => sp(art ?? "alle", Number(k))}
-        scroll={false}
-        items={Array.from({ length: pages }, (_, i) => ({ key: String(i + 1), label: `${i * PAGE_SIZE + 1}–${Math.min(top.length, (i + 1) * PAGE_SIZE)}` }))}
-      />
-    </div>
+    <nav className="yt-pager" aria-label="Blättern">
+      {turn(1, "Erste Seite", <ChevronsLeft size={18} aria-hidden />)}
+      {turn(cur - 1, "Vorige Seite", <ChevronLeft size={18} aria-hidden />)}
+      <span className="num">
+        {num(from + 1)}–{num(Math.min(top.length, from + PAGE_SIZE))} von {num(top.length)}
+      </span>
+      {turn(cur + 1, "Nächste Seite", <ChevronRight size={18} aria-hidden />)}
+      {turn(pages, "Letzte Seite", <ChevronsRight size={18} aria-hidden />)}
+    </nav>
   );
   return (
     <Section id="yt-top" title={full || player ? "Alle Uploads" : "Meistgesehen"} tone="paper">
@@ -474,81 +483,43 @@ export function TopVideos({ v, art, page = 1 }: { v: YoutubeView; art?: YtFormat
         )
       )}
       {pager}
-      {full ? (
-        <DataTable
-          head={[
-            { label: "#", num: true },
-            "Titel",
-            !player && "Creator",
-            "Art",
-            { label: "Erschienen", num: true },
-            { label: "Länge", num: true },
-            { label: "Aufrufe", num: true },
-            { label: "Likes", num: true },
-            { label: "Kommentare", num: true },
-          ]}
-        >
-          {shown.map((v, i) => (
-            <tr key={v.id}>
-              <td className="yt-num">{(full ? (cur - 1) * PAGE_SIZE : 0) + i + 1}</td>
-              <td className="yt-title">
-                <Link href={videoHref(v.id)} prefetch={false}>
-                  {v.title}
-                </Link>
-              </td>
-              {!player && <td>{who(v.player)}</td>}
-              <td>
-                <i className={`yt-key yt-key--${v.format}`} /> {FORMATS.find((f) => f.key === v.format)!.label}
-              </td>
-              <td className="yt-num">{dmTimeFmt.format(new Date(v.at))}</td>
-              <td className="yt-num">{v.format === "livestream" && v.liveS ? len(v.liveS) : len(v.dur)}</td>
-              <td className="yt-num">
-                <strong>{num(v.views)}</strong>
-              </td>
-              <td className="yt-num">{v.likes !== null ? num(v.likes) : "–"}</td>
-              <td className="yt-num">{v.comments !== null ? num(v.comments) : "–"}</td>
-            </tr>
-          ))}
-        </DataTable>
-      ) : (
-        <ShowMore height={620} label="Uploads">
-        <DataTable
-          head={[
-            { label: "#", num: true },
-            "Titel",
-            !player && "Creator",
-            "Art",
-            { label: "Erschienen", num: true },
-            { label: "Länge", num: true },
-            { label: "Aufrufe", num: true },
-            { label: "Likes", num: true },
-            { label: "Kommentare", num: true },
-          ]}
-        >
-          {shown.map((v, i) => (
-            <tr key={v.id}>
-              <td className="yt-num">{(full ? (cur - 1) * PAGE_SIZE : 0) + i + 1}</td>
-              <td className="yt-title">
-                <Link href={videoHref(v.id)} prefetch={false}>
-                  {v.title}
-                </Link>
-              </td>
-              {!player && <td>{who(v.player)}</td>}
-              <td>
-                <i className={`yt-key yt-key--${v.format}`} /> {FORMATS.find((f) => f.key === v.format)!.label}
-              </td>
-              <td className="yt-num">{dmTimeFmt.format(new Date(v.at))}</td>
-              <td className="yt-num">{v.format === "livestream" && v.liveS ? len(v.liveS) : len(v.dur)}</td>
-              <td className="yt-num">
-                <strong>{num(v.views)}</strong>
-              </td>
-              <td className="yt-num">{v.likes !== null ? num(v.likes) : "–"}</td>
-              <td className="yt-num">{v.comments !== null ? num(v.comments) : "–"}</td>
-            </tr>
-          ))}
-        </DataTable>
-        </ShowMore>
-      )}
+      <DataTable
+        first={full ? undefined : 10}
+        label="Uploads"
+        head={[
+          { label: "#", num: true },
+          "Titel",
+          !player && "Creator",
+          "Art",
+          { label: "Erschienen", num: true },
+          { label: "Länge", num: true },
+          { label: "Aufrufe", num: true },
+          { label: "Likes", num: true },
+          { label: "Kommentare", num: true },
+        ]}
+      >
+        {shown.map((v, i) => (
+          <tr key={v.id}>
+            <td className="yt-num">{(full ? from : 0) + i + 1}</td>
+            <td className="yt-title">
+              <Link href={videoHref(v.id)} prefetch={false}>
+                {v.title}
+              </Link>
+            </td>
+            {!player && <td>{who(v.player)}</td>}
+            <td>
+              <i className={`yt-key yt-key--${v.format}`} /> {FORMATS.find((f) => f.key === v.format)!.label}
+            </td>
+            <td className="yt-num">{dmTimeFmt.format(new Date(v.at))}</td>
+            <td className="yt-num">{v.format === "livestream" && v.liveS ? len(v.liveS) : len(v.dur)}</td>
+            <td className="yt-num">
+              <strong>{num(v.views)}</strong>
+            </td>
+            <td className="yt-num">{v.likes !== null ? num(v.likes) : "–"}</td>
+            <td className="yt-num">{v.comments !== null ? num(v.comments) : "–"}</td>
+          </tr>
+        ))}
+      </DataTable>
       {pager}
     </Section>
   );

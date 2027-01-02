@@ -306,6 +306,17 @@ a.st-chip-in[data-live="true"] {
   .bl-layout > :is(p, a):not(.bl-jump) {
     grid-column: 1;
   }
+  /* Listen je Gruppe in einer wischbaren Zeile statt vieler umgebrochener */
+  .bl-side .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: calc(-1 * var(--gutter, 16px));
+    padding: 3px 16px 3px 3px;
+  }
+  .bl-side .filters > li {
+    flex: none;
+  }
   .bl-jump {
     display: inline-block;
     grid-row: 2;
