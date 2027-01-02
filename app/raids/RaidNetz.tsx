@@ -278,7 +278,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
               const yb = Y(rb);
               const bend = Math.min(40, Math.abs(yb - ya) * 0.2);
               return (
-                <a key={k} href={treffpunktHref(t, players[pb].id)} className="rn__raid" onClick={(e) => moved.current > 6 && e.preventDefault()}>
+                <a key={k} href={treffpunktHref(t, players[pb].id)} className="rn__raid" tabIndex={-1} aria-label={`Raid von ${players[pa].name} an ${players[pb].name}, ${fmtFull.format(t)} Uhr, ${num(v)} Zuschauer`} onClick={(e) => moved.current > 6 && e.preventDefault()}>
                   <path
                     d={`M${x},${ya} Q${x + bend},${(ya + yb) / 2} ${x},${yb}`}
                     strokeWidth={raidW(v)}

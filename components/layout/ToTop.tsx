@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { smoothScroll } from "@/lib/ui/reducedMotion";
 
 /**
  * Knopf „nach oben“ unten rechts, sobald man mehr als zwei Bildschirme weit gescrollt hat (lange Seiten wie
@@ -28,7 +29,7 @@ export function ToTop() {
       className="totop"
       aria-label="Nach oben"
       title="Nach oben"
-      onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+      onClick={() => window.scrollTo({ top: 0, behavior: smoothScroll() })}
     >
       <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" shapeRendering="crispEdges">
         <path d="M7 3h2v2h2v2h2v2h-4v4H7V9H3V7h2V5h2z" fill="currentColor" />

@@ -27,6 +27,7 @@ import { BUILDINGS, buildingCenter, type Building } from "@/lib/world/buildings"
 import { type BuildCell, type ClaimImage, type LayerKey, type TrailData, buildCells, buildRaster, buildingAt, buildingLabelAt, claimImage, clipAt, drawBuildings, type LabelBox, drawBuild, drawClips, drawTerritory, drawTour, drawTrails, shownCells, shownClips, territoryAt, topValue, tourAt } from "./layers";
 import { TOUR, TOUR_STOPS, TOUR_VIDEO, type TourMark, type TourStop } from "@/lib/world/serverTour";
 import { type Area, AreaPanel, ClipList, CatIcon, CatLegend, CatPicker, CellPanel, HotspotList, type People, PHead, SiteLists } from "./LayerPanels";
+import { smoothScroll } from "@/lib/ui/reducedMotion";
 
 /**
  * Karte der gelesenen Koordinaten: Heatmap, Wege und Zeitraffer (kombinierbar), je Dimension, mit Spieler- und
@@ -615,7 +616,7 @@ export function WorldMap({
     resetAll();
     setArea({ x, z, r: 64 });
     repaint();
-    box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    box.current?.scrollIntoView({ behavior: smoothScroll(), block: "nearest" });
   };
   const here = useMemo(() => {
     if (!points || !lapseOn) return null;

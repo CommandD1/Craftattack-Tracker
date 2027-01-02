@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { onMotionChange, reducedMotion } from "@/lib/ui/reducedMotion";
 import { headUrl, num } from "@/lib/ui/format";
 import { ROLE_LABEL, type Role } from "@/lib/community/groups";
 import type { LinkKind } from "@/lib/community/connectionWeights";
@@ -149,7 +150,10 @@ export default function Net3dView({ c }: { c: CommunityCtx }) {
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
   const [group, setGroup] = useState<number | null>(null);
   const [showLines, setShowLines] = useState(true);
-  const [spin, setSpin] = useState(true);
+  // null = noch nicht gewählt: dreht sich, außer das System will weniger Bewegung
+  const calm = useSyncExternalStore(onMotionChange, reducedMotion, () => false);
+  const [spinSel, setSpin] = useState<boolean | null>(null);
+  const spin = spinSel ?? !calm;
   const focusIx = c.focus ? data.nodes.findIndex((nd) => nd.id === c.focus) : -1;
   const focus = focusIx >= 0 ? focusIx : null;
   const groupSel = group !== null && group < data.groups.length ? group : null;
