@@ -9,11 +9,11 @@ import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { PageHead } from "@/components/PageHead";
+import { pageTab, PageTabs } from "@/components/PageTabs";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
 import { PageSkeleton } from "@/components/Skeletons";
-import { ShowMore } from "@/components/ShowMore";
 import { loadTracker } from "@/lib/core/data";
 import { compareHref } from "@/lib/ui/compareHref";
 import { dec, hoursText, num } from "@/lib/ui/format";
@@ -26,6 +26,11 @@ export const metadata: Metadata = {
   description: "Wo die Spieler auf Craft Attack 14 unterwegs sind: Oberwelt, Nether und End, Höhen, Strecken, Basen und wer sich wo getroffen hat – aus den Koordinaten in den Streams.",
 };
 
+const TABS = [
+  { key: "wege", label: "Wege", icon: Footprints, hint: "Wann, wo, wie hoch und wie schnell", anchors: ["wann", "hoehe", "tempo"] },
+  { key: "treffen", label: "Treffen", icon: Users, hint: "Wer sich wo getroffen hat", anchors: ["karte", "treffen"] },
+  { key: "spieler", label: "Spieler", icon: House, hint: "Alle Spieler mit Höhe, Strecke und Basis", anchors: ["spieler"] },
+] as const;
 const HEIGHT_COLORS = ["#3b3f52", "#6b6f86", "var(--grass)", "#9fd3f0"];
 /** Treffen erst ab so vielen Stunden in den Listen */
 const MEET_MIN_H = 0.25;
@@ -65,6 +70,7 @@ const mapHref = (x: number, z: number, dim = 0) => `/weltkarte?x=${x}&z=${z}${di
 async function Inner({ searchParams }: PageProps<"/unterwegs">) {
   const { state } = await loadTracker();
   const [tr, sp] = await Promise.all([getWorldTravel(), searchParams]);
+  const tab = pageTab(TABS, sp.ansicht);
   const known = (id: string) => Boolean(state.players[id]);
   const players = (tr?.players ?? []).filter((p) => known(p.id));
   const name = (id: string) => state.players[id]?.name ?? id;
@@ -141,7 +147,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
           <Section tone="ink" tight>
             <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
             <div className="pick-row">
-              <PlayerMultiNav players={pick} selected={sels} path="/unterwegs" />
+              <PlayerMultiNav players={pick} selected={sels} path="/unterwegs" query={{ ansicht: tab === TABS[0].key ? undefined : tab }} />
               {any && (
                 <p className="pick-row__links">
                   <Link href={`/weltkarte?spieler=${encodeURIComponent(sels.join(","))}`}>Wege auf der Weltkarte</Link>
@@ -163,8 +169,13 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                 <Fig tone="white" label="Treffen" href="#treffen" hint={`Paare, die mindestens eine Viertelstunde nah beieinander waren (höchstens ${MEET_BLOCKS} Blöcke)`}>{num(myMeets.length)}</Fig>
               </dl>
             )}
+            <div style={{ marginTop: 20 }}>
+              <PageTabs path="/unterwegs" tabs={TABS} value={tab} keep={{ spieler: sels.join(",") }} />
+            </div>
           </Section>
 
+          {tab === "wege" && (
+          <>
           <Section title="Wann und wo" id="wann" tone="paper">
             <div className="uw-charts">
               <div className="box" data-tone="white">
@@ -205,7 +216,7 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
             </p>
             <TempoScatter points={tempo} />
             {fast.length >= 3 && (
-              <ul className="vs-rel" aria-label="Auffällig">
+              <ul className="uw-facts" aria-label="Auffällig">
                 <li className="tag" data-tone="gold" title="Ab 5 gesehenen Stunden">
                   Am schnellsten: {fast[0].name} ({dec(fast[0].kmh, 1)} km/h)
                 </li>
@@ -215,7 +226,11 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
               </ul>
             )}
           </Section>
+          </>
+          )}
 
+          {tab === "treffen" && (
+          <>
           <Section title={me ? `Orte von ${name(me.id)}` : "Gemeinsame Orte"} id="karte" tone="white">
             <p className="uw-note">
               <Link href={mapLink} className="btn">
@@ -246,43 +261,44 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
               </Explain>
             </p>
             {myMeets.length ? (
-              <ShowMore height={640} label="Treffen">
-                <DataTable head={[me ? "Mit" : "Paar", { label: "Zeit", num: true }, { label: "Tage", num: true }, { label: "Meist bei", hint: "Ort, an dem sie am längsten zusammen waren" }, { label: "Längster Tag", hint: "Der Tag, an dem sie am längsten zusammen waren, auf den anderen Seiten" }, ""]}>
-                  {myMeets.slice(0, 80).map((m) => (
-                    <tr key={`${m.a}-${m.b}`}>
-                      <td>
-                        {(me ? [other(m)] : [m.a, m.b]).map((id) => (
-                          <Link key={id} href={`/unterwegs?spieler=${encodeURIComponent(id)}`} className="uw-who">
-                            <Head id={id} uuid={uuid(id)} name={name(id)} size={22} decorative /> {name(id)}
-                          </Link>
-                        ))}
-                      </td>
-                      <td className="yt-num">{hoursText(m.hours)}</td>
-                      <td className="yt-num">{num(m.days)}</td>
-                      <td>
-                        <Link href={mapHref(m.x, m.z, m.dim)} title="Auf der Weltkarte zeigen">
-                          {pos(m)}
+              <DataTable first={15} label="Treffen" head={[me ? "Mit" : "Paar", { label: "Zeit", num: true }, { label: "Tage", num: true }, { label: "Meist bei", hint: "Ort, an dem sie am längsten zusammen waren" }, { label: "Längster Tag", hint: "Der Tag, an dem sie am längsten zusammen waren, auf den anderen Seiten" }, ""]}>
+                {myMeets.slice(0, 80).map((m) => (
+                  <tr key={`${m.a}-${m.b}`}>
+                    <td>
+                      {(me ? [other(m)] : [m.a, m.b]).map((id) => (
+                        <Link key={id} href={`/unterwegs?spieler=${encodeURIComponent(id)}`} className="uw-who">
+                          <Head id={id} uuid={uuid(id)} name={name(id)} size={22} decorative /> {name(id)}
                         </Link>
-                        {m.dim ? ` (${DIMS[m.dim]})` : ""}
-                      </td>
-                      <td>
-                        <DayLinks day={m.day} players={[m.a, m.b]} kinds={["zeitstrahl", "weltkarte", "chat"]} at={{ x: m.x, z: m.z, dim: m.dim }} labels={false} />{" "}
-                        <span className="muted">{dayDmFmt.format(new Date(`${m.day}T12:00:00Z`))}</span>
-                      </td>
-                      <td>
-                        <Link href={compareHref(m.a, m.b)} title={`${name(m.a)} und ${name(m.b)} vergleichen`} aria-label={`${name(m.a)} und ${name(m.b)} vergleichen`}>
-                          ⇄
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </DataTable>
-              </ShowMore>
+                      ))}
+                    </td>
+                    <td className="yt-num">{hoursText(m.hours)}</td>
+                    <td className="yt-num">{num(m.days)}</td>
+                    <td>
+                      <Link href={mapHref(m.x, m.z, m.dim)} title="Auf der Weltkarte zeigen">
+                        {pos(m)}
+                      </Link>
+                      {m.dim ? ` (${DIMS[m.dim]})` : ""}
+                    </td>
+                    <td>
+                      <DayLinks day={m.day} players={[m.a, m.b]} kinds={["zeitstrahl", "weltkarte", "chat"]} at={{ x: m.x, z: m.z, dim: m.dim }} labels={false} />{" "}
+                      <span className="muted">{dayDmFmt.format(new Date(`${m.day}T12:00:00Z`))}</span>
+                    </td>
+                    <td>
+                      <Link href={compareHref(m.a, m.b)} title={`${name(m.a)} und ${name(m.b)} vergleichen`} aria-label={`${name(m.a)} und ${name(m.b)} vergleichen`}>
+                        ⇄
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
             ) : (
               <p>Keine Treffen gesehen.</p>
             )}
           </Section>
+          </>
+          )}
 
+          {tab === "spieler" && (
           <Section title="Alle Spieler" id="spieler" tone="paper">
             <Legend items={[...DIMS.map((d, i) => ({ color: DIM_COLORS[i], label: d })), ...HEIGHT_BANDS.map((b, i) => ({ color: HEIGHT_COLORS[i], label: `Y ${b}` }))]} />
             <p className="uw-note">
@@ -291,47 +307,46 @@ async function Inner({ searchParams }: PageProps<"/unterwegs">) {
                 Strecke = Luftlinie zwischen zwei Messpunkten, Sprünge durch Portale und Teleports zählen nicht.
               </Explain>
             </p>
-            <ShowMore height={900} label="Spieler">
-              <DataTable
-                head={[
-                  "Spieler",
-                  { label: "Gesehen", num: true },
-                  { label: "Dimension", hint: "Anteil der gesehenen Zeit: Oberwelt, Nether, End" },
-                  { label: "Höhe", hint: "Oberwelt: Anteil je Höhe" },
-                  { label: "Strecke", num: true, hint: "Luftlinie zwischen den Messpunkten" },
-                  { label: "Basis", hint: "Ort an den meisten Tagen (mindestens 3), ohne Spawn und andere gemeinsame Orte" },
-                  { label: "Nächste Basis", hint: "Wer am nächsten wohnt" },
-                ]}
-              >
-                {players.map((p) => {
-                  const nb = neighbour(p);
-                  return (
-                    <tr key={p.id} className={S.has(p.id) ? "is-sel" : undefined}>
-                      <td>
-                        <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} className="uw-who">
-                          <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={22} decorative /> {name(p.id)}
-                        </Link>
-                      </td>
-                      <td className="yt-num">{hoursText(p.hours)}</td>
-                      <td>{dimBar(p)}</td>
-                      <td>{p.dims[0] > 0 ? heightBar(p) : "–"}</td>
-                      <td className="yt-num">{km(p.blocks[0] + p.blocks[1] + p.blocks[2])}</td>
-                      <td>{p.base ? <Link href={baseHref(p.id)} title="Auf der Weltkarte zeigen">{pos(p.base)}</Link> : "–"}</td>
-                      <td>
-                        {nb ? (
-                          <>
-                            <Link href={`/unterwegs?spieler=${encodeURIComponent(nb.id)}`}>{name(nb.id)}</Link> ({num(nb.d)} Blöcke)
-                          </>
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </DataTable>
-            </ShowMore>
+            <DataTable first={15} label="Spieler"
+              head={[
+                "Spieler",
+                { label: "Gesehen", num: true },
+                { label: "Dimension", hint: "Anteil der gesehenen Zeit: Oberwelt, Nether, End" },
+                { label: "Höhe", hint: "Oberwelt: Anteil je Höhe" },
+                { label: "Strecke", num: true, hint: "Luftlinie zwischen den Messpunkten" },
+                { label: "Basis", hint: "Ort an den meisten Tagen (mindestens 3), ohne Spawn und andere gemeinsame Orte" },
+                { label: "Nächste Basis", hint: "Wer am nächsten wohnt" },
+              ]}
+            >
+              {players.map((p) => {
+                const nb = neighbour(p);
+                return (
+                  <tr key={p.id} className={S.has(p.id) ? "is-sel" : undefined}>
+                    <td>
+                      <Link href={`/unterwegs?spieler=${encodeURIComponent(p.id)}`} className="uw-who">
+                        <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={22} decorative /> {name(p.id)}
+                      </Link>
+                    </td>
+                    <td className="yt-num">{hoursText(p.hours)}</td>
+                    <td>{dimBar(p)}</td>
+                    <td>{p.dims[0] > 0 ? heightBar(p) : "–"}</td>
+                    <td className="yt-num">{km(p.blocks[0] + p.blocks[1] + p.blocks[2])}</td>
+                    <td>{p.base ? <Link href={baseHref(p.id)} title="Auf der Weltkarte zeigen">{pos(p.base)}</Link> : "–"}</td>
+                    <td>
+                      {nb ? (
+                        <>
+                          <Link href={`/unterwegs?spieler=${encodeURIComponent(nb.id)}`}>{name(nb.id)}</Link> ({num(nb.d)} Blöcke)
+                        </>
+                      ) : (
+                        "–"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </DataTable>
           </Section>
+          )}
         </>
       )}
     </>
