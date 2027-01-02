@@ -53,7 +53,7 @@
 .ic-bars span { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 18px; align-items: end; }
 .ic-bars i { display: block; min-height: 2px; background: var(--src); }
 .ic-bars i[data-peak] { background: var(--lava); }
-.ic-bars small { font-size: 0.65rem; text-align: center; white-space: nowrap; justify-self: center; }
+.ic-bars small { font-size: 0.6875rem; text-align: center; white-space: nowrap; justify-self: center; }
 .ic-bars span:not(:nth-child(3n + 1)) small { visibility: hidden; }
 .ic-sleep { margin-top: 48px; padding: 20px 24px; }
 .ic-sleep p { margin: 8px 0 0; max-width: 75ch; }
@@ -63,6 +63,8 @@
 .ic-daybar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 16px 0 24px; color: var(--on-tone); }
 .ic-day { margin-top: 32px; display: grid; gap: 20px; }
 .ic-tools { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; color: var(--ink); }
+/* Die Zeile steht direkt auf dem dunklen Band, nur ihre Felder sind hell */
+.ic-tools .seg-cap__label { color: var(--ink-fg); }
 .ic-tools select { padding: 8px 10px; background: var(--white); color: var(--ink); border: 0; box-shadow: var(--outline); max-width: 100%; }
 .ic-who { flex: 1 1 320px; min-width: 0; }
 .ic-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -70,7 +72,7 @@
 .ic-hours button { display: grid; grid-template-rows: minmax(0, 1fr) 18px; align-items: end; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 .ic-hours i { display: block; min-height: 2px; background: var(--src); }
 .ic-hours button:hover i { background: var(--gold); }
-.ic-hours small { font-size: 0.65rem; }
+.ic-hours small { font-size: 0.6875rem; }
 
 @media (width <= 860px) {
   .ic-hero, .ic-cols { grid-template-columns: minmax(0, 1fr); }

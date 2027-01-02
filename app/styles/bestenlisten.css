@@ -217,10 +217,10 @@ a.st-chip-in[data-live="true"] {
   white-space: nowrap;
 }
 .st-board__mv--up {
-  color: #1d7a0f;
+  color: var(--green-ink);
 }
 .st-board__mv--down {
-  color: #b2271a;
+  color: var(--red-ink);
 }
 .st-board__mv--new {
   font-family: var(--font-display);

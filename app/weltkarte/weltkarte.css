@@ -48,7 +48,7 @@
 .bs-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem }
 .bs-legend li { display: inline-flex }
 .bs-legend button { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; padding: 2px 0; font: inherit; color: var(--ink); cursor: pointer }
-.bs-legend button[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through }
+.bs-legend button[aria-pressed="false"] { opacity: var(--soft); text-decoration: line-through }
 .bs-cat { display: inline-flex; align-items: center; gap: 1px; position: relative; padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--c) }
 .bs-cat img { display: block }
 .bs-cat__side { position: absolute; right: -6px; top: -5px; padding: 1px; background: var(--white); border-radius: 50%; color: var(--ink) }
