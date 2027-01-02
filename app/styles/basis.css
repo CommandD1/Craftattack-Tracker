@@ -36,6 +36,11 @@ select {
   --dirt: #8a5a3b;
   --twitch: #9146ff;
   --youtube: #e62117;
+  /* Dieselben Farben als Schrift: auf Papier und Weiß mindestens 4,5 : 1 (dunkles Design weiter unten) */
+  --green-ink: #1d7a0f; --red-ink: #b2271a; --gold-ink: #7a5600; --lava-ink: #a34e00; --diamond-ink: #0a6e66;
+  --twitch-ink: #7a2ff0;
+  /* Deckkraft für Nebentexte: nicht darunter, sonst reicht der Kontrast nicht */
+  --soft: 0.65;
   /* Feste Gruppen (fixedColor in lib/community/network.ts): Farbton im goldenen Winkel, Nachbarn unterscheiden sich deutlich */
   --gr0: #a862da; --gr1: #daca62; --gr2: #62c6da; --gr3: #da62a2; --gr4: #80da62; --gr5: #6662da;
   --gr6: #da8a62; --gr7: #62daae; --gr8: #d062da; --gr9: #c2da62; --gr10: #629eda; --gr11: #da627a;
@@ -68,6 +73,8 @@ html[data-theme="dark"] {
   --ink: #f2e9d8;
   --paper: #1b1714;
   --white: #27221e;
+  --green-ink: #6fdc5a; --red-ink: #ff8577; --gold-ink: #ffd23f; --lava-ink: #ff9a2e; --diamond-ink: #4be3d6;
+  --twitch-ink: #b794ff;
   color-scheme: dark;
 }
 html {
@@ -241,7 +248,7 @@ a.box {
   min-height: 48px;
   margin: var(--px) calc(var(--px) * 2) calc(var(--px) * 2) var(--px);
   background: var(--bg, var(--gold));
-  color: var(--fg, var(--ink));
+  color: var(--fg, var(--on-tone));
   box-shadow: var(--outline), var(--drop);
   font-family: var(--font-display);
   text-transform: uppercase;
@@ -340,6 +347,7 @@ a.box {
 .skip {
   z-index: 20;
   background: var(--gold);
+  color: var(--on-tone);
   padding: 10px 14px;
   font-weight: 700;
   position: absolute;

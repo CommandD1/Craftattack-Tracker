@@ -24,8 +24,8 @@
 .pg-date { white-space: nowrap; font-variant-numeric: tabular-nums }
 .pg-move { white-space: nowrap; font-variant-numeric: tabular-nums }
 .pg-move small { font-size: 0.8em }
-.pg-move.is-up small { color: var(--grass) }
-.pg-move.is-down small { color: var(--redstone) }
+.pg-move.is-up small { color: var(--green-ink) }
+.pg-move.is-down small { color: var(--red-ink) }
 
 /* Wahrscheinlichkeit als Balken */
 .pg-bar { position: relative; display: block; height: 16px; min-width: 60px; background: color-mix(in srgb, var(--fg) 10%, transparent) }
@@ -68,7 +68,7 @@
 .pg-mark img { width: 22px; height: 22px; image-rendering: pixelated; outline: 2px solid var(--grass) }
 .pg-mark--down img { outline-color: var(--redstone) }
 .pg-mark--down { z-index: 2; top: 10px }
-.pg-mark i { position: absolute; right: -6px; bottom: -4px; font-style: normal; font-size: 10px; line-height: 1; color: var(--grass) }
+.pg-mark i { position: absolute; right: -6px; bottom: -4px; font-style: normal; font-size: 11px; line-height: 1; color: var(--grass) }
 .pg-mark--down i { color: var(--redstone) }
 .pg-mark:hover { z-index: 3 }
 
@@ -87,8 +87,8 @@
 /* Bestenliste: nächste Bewegung laut Prognose (nur ein Pfeil, auch schmal sichtbar) */
 .st-board__meta:has(.pg-mini) { opacity: 1; }
 .pg-mini { display: inline-flex; vertical-align: middle; }
-.pg-mini--up { color: var(--grass); }
-.pg-mini--down { color: var(--redstone); }
+.pg-mini--up { color: var(--green-ink); }
+.pg-mini--down { color: var(--red-ink); }
 @media (width <= 480px) {
   .st-board__row.st-board__row--full:has(.pg-mini) { grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto; column-gap: 6px; }
   .st-board__row.st-board__row--full:has(.pg-mini):has(.st-board__mv) { grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto 2.4rem; }

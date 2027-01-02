@@ -490,7 +490,7 @@ html { scroll-padding-top: calc(var(--head-h) + 12px); }
 }
 .hsearch__list [aria-selected="true"] a { background: color-mix(in srgb, var(--gold) 45%, transparent); }
 .hsearch__list img { image-rendering: pixelated; flex: none; }
-.hsearch__on { margin-left: auto; font-size: 0.75rem; color: var(--grass, #3a9d23); font-weight: 700; }
+.hsearch__on { margin-left: auto; font-size: 0.75rem; color: var(--green-ink); font-weight: 700; }
 .hsearch__none { padding: 8px; opacity: 0.7; font-size: 0.875rem; }
 
 @media (width <= 760px) {

@@ -322,7 +322,7 @@ button.conn__person {
   font-size: 0.9rem;
 }
 .grp__edge {
-  color: var(--redstone);
+  color: var(--red-ink);
   font-weight: 600;
 }
 @media (max-width: 760px) {
@@ -425,13 +425,15 @@ button.conn__person {
   font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
-  opacity: 0.55;
+  opacity: var(--soft);
+  text-decoration: line-through;
 }
 .conn__layers button:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .conn__layers button[aria-pressed="true"] {
   opacity: 1;
+  text-decoration: none;
 }
 .conn__layers button:focus-visible {
   outline: 2px solid var(--ink);
@@ -662,7 +664,7 @@ button.conn__person {
 }
 .cs__toggle[aria-pressed="false"] {
   background: color-mix(in srgb, var(--ink) 8%, var(--white));
-  color: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: color-mix(in srgb, var(--ink) 65%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 25%, transparent);
 }
 @media (hover: hover) {

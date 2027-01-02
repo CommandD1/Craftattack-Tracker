@@ -75,8 +75,7 @@
   border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
 }
 .cmp-strong li:first-child .cmp-strong__place {
-  color: var(--gold);
-  text-shadow: 0 0 1px var(--ink);
+  color: var(--gold-ink);
 }
 .cmp-strong__place {
   font-family: var(--font-display);
@@ -321,12 +320,11 @@
 }
 .cmp-ins[data-kind="gleich"] li::before {
   content: "=";
-  color: var(--grass);
-  text-shadow: 0 0 1px var(--ink);
+  color: var(--green-ink);
 }
 .cmp-ins[data-kind="anders"] li::before {
   content: "≠";
-  color: var(--redstone);
+  color: var(--red-ink);
 }
 .cmp-ins li.muted::before {
   content: "";
@@ -367,7 +365,7 @@
   font-size: 0.8rem;
 }
 .cmp-chip {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   padding: 1px 5px;
   border: 1px solid var(--line);
   background: var(--gold);
@@ -531,10 +529,10 @@
   line-height: 1.15;
 }
 .cmp-third__v [data-side="a"] {
-  color: var(--cmp-a);
+  color: var(--diamond-ink);
 }
 .cmp-third__v [data-side="b"] {
-  color: var(--cmp-b);
+  color: var(--red-ink);
 }
 .stack > .cmp-sub {
   font-size: clamp(1.1rem, 2.2vw, 1.3rem);

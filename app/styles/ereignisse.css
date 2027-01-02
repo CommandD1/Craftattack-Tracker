@@ -408,7 +408,7 @@
 }
 .tile__est {
   font-weight: 700;
-  color: var(--lava);
+  color: var(--lava-ink);
   margin-inline-start: 4px;
 }
 /* Mehrere Abrufe in Folge zu einer Kachel zusammengezählt (combineRuns in components/EventFeed.tsx) */
@@ -424,7 +424,7 @@
 .tile__items { display: inline-flex; align-items: center; gap: 6px }
 .tile__item { display: inline-flex; align-items: center; gap: 3px; font-weight: 700 }
 .tile__pic { width: 20px; height: 20px; flex: none }
-.tile__pic--txt { display: inline-grid; place-items: center; font-size: 0.6rem; background: var(--paper); box-shadow: var(--outline) }
+.tile__pic--txt { display: inline-grid; place-items: center; font-size: 0.6875rem; background: var(--paper); box-shadow: var(--outline) }
 .tile__items--hint { gap: 2px; opacity: 0.85 }
 .tile__items--hint .tile__pic { width: 16px; height: 16px }
 
@@ -435,7 +435,7 @@
   .ev-summary { --min: 96px; --gap: 6px; margin-bottom: 14px; }
   .ev-summary a { padding: 6px 8px; }
   .ev-summary .num { font-size: 1.0625rem; }
-  .ev-summary .eyebrow { font-size: 0.5625rem; }
+  .ev-summary .eyebrow { font-size: 0.6875rem; }
 }
 /* Handy: Kategorien als eine seitlich wischbare Reihe statt zwölf Kacheln über den ganzen Bildschirm */
 @media (width <= 760px) {

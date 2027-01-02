@@ -142,7 +142,7 @@
   font-weight: 600;
 }
 .gb__legend-btn[aria-pressed="false"] {
-  opacity: 0.4;
+  opacity: var(--soft);
   text-decoration: line-through;
 }
 .gb__legend-btn .muted {
@@ -662,7 +662,7 @@ i.mig__mk-own { fill: var(--mig-mk-own); background: var(--mig-mk-own); }
   color: color-mix(in srgb, var(--ink) 60%, transparent);
 }
 .gb-chart__vodkey .gb-twitch {
-  color: var(--twitch);
+  color: var(--twitch-ink);
 }
 .gb-chart__tip-vod {
   display: inline-flex;

@@ -38,7 +38,7 @@
 .qz-dots li.is-right { background: var(--grass) }
 .qz-dots li.is-wrong { background: var(--redstone) }
 .qz-score { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: 1.5rem }
-.qz-streak { display: inline-flex; align-items: center; gap: 2px; color: var(--lava); animation: qz-pop 0.3s }
+.qz-streak { display: inline-flex; align-items: center; gap: 2px; color: var(--lava-ink); animation: qz-pop 0.3s }
 .qz-timer { height: 8px; background: color-mix(in srgb, currentColor 12%, transparent); margin-bottom: 16px }
 .qz-timer span { display: block; height: 100%; background: var(--qz); transition: width 0.1s linear }
 .qz-timer span.is-low { background: var(--redstone) }
@@ -69,8 +69,8 @@
 .qz-opt:disabled { cursor: default }
 .qz-foot { display: flex; align-items: center; gap: 16px; margin-top: 20px; min-height: 48px }
 .qz-result { font-family: var(--font-display); font-size: 1.3rem }
-.qz-result.is-right { color: var(--grass) }
-.qz-result.is-wrong { color: var(--redstone) }
+.qz-result.is-right { color: var(--green-ink) }
+.qz-result.is-wrong { color: var(--red-ink) }
 .qz-more { color: inherit }
 .qz-next { margin-left: auto }
 
@@ -83,9 +83,9 @@
 .qz-review { display: grid; gap: 6px; margin: 0 0 28px; padding: 0; list-style: none; text-align: left }
 .qz-review li { display: grid; grid-template-columns: 1.2em 16px 1fr auto auto; gap: 8px; align-items: center; padding: 8px 12px; background: var(--white); color: var(--ink); box-shadow: var(--outline) }
 .qz-review__mark { font-weight: 700 }
-.qz-review .is-right .qz-review__mark { color: var(--grass) }
-.qz-review .is-wrong .qz-review__mark { color: var(--redstone) }
-.qz-review em { font-style: normal; color: var(--grass); font-weight: 700 }
+.qz-review .is-right .qz-review__mark { color: var(--green-ink) }
+.qz-review .is-wrong .qz-review__mark { color: var(--red-ink) }
+.qz-review em { font-style: normal; color: var(--green-ink); font-weight: 700 }
 
 @keyframes qz-pop { 0% { transform: scale(0.94) } 60% { transform: scale(1.04) } 100% { transform: scale(1) } }
 @keyframes qz-shake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
@@ -122,7 +122,7 @@
 .qz-profile > span { display: flex; flex-direction: column; flex: 1; font-size: 1.05rem }
 .qz-profile .muted { font-size: .9rem }
 .qz-modes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px }
-.qz-free { font-size: 1.05rem; padding: 12px 24px; display: inline-flex; align-items: center; gap: 8px; background: var(--paper, #fff) }
+.qz-free { font-size: 1.05rem; padding: 12px 24px; display: inline-flex; align-items: center; gap: 8px; background: var(--paper, #fff); color: var(--ink) }
 .qz-today { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; border: 3px solid var(--ink, #1d1424); background: var(--paper, #fff); font-size: 1.1rem }
 .qz-today span { display: inline-flex; align-items: center; gap: 4px }
 .qz-today__marks { gap: 3px !important }

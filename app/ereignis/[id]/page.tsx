@@ -579,7 +579,7 @@ function PaarGespraeche({ v }: { v: DetailView }) {
       <div className="box" data-tone="white">
         <h3 className="t-3">Unterhaltung</h3>
         <p className="muted" style={{ marginBottom: 12 }}>
-          ±45 Min im Chat · <span style={{ color: "var(--twitch)" }}>lila</span> = Antwort{" "}
+          ±45 Min im Chat · <span style={{ color: "var(--twitch-ink)" }}>lila</span> = Antwort{" "}
           <Explain label="Was hier steht">
             Was erfasste Spieler 45 Minuten davor bis danach im Chat von {pname(pair.receiver)} geschrieben haben – und was {pname(pair.receiver)} bei{" "}
             {pname(pair.giver)} zurückschrieb (lila). Klick öffnet die Nachricht.

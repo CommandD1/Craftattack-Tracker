@@ -47,7 +47,7 @@
   font-size: 0.6875rem !important;
   letter-spacing: 0.02em !important;
   text-transform: none !important;
-  opacity: 0.58 !important;
+  opacity: var(--soft) !important;
 }
 .stream__stats {
   display: flex;
