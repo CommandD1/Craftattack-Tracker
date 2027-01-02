@@ -1,6 +1,6 @@
 import { Head } from "@/components/Head";
 import { VoiceDays, VoiceGroups, VoiceHours, VoicePairs, voicePeople } from "@/components/VoiceParts";
-import { Mic, VolumeX } from "lucide-react";
+import { CalendarClock, Mic, UserRound, UsersRound, VolumeX } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
 import { PageHead } from "@/components/PageHead";
@@ -23,8 +23,15 @@ import { duration } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import { berlinDay } from "@/lib/core/berlin";
 import "./voicechat.css";
+import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" });
+
+const TABS = [
+  { key: "gruppen", label: "Gruppen", icon: UsersRound, hint: "Wer am längsten und häufigsten zusammen in einer Gruppe war", anchors: ["paare"] },
+  { key: "spieler", label: "Spieler", icon: UserRound, hint: "Zeit, Redeanteil und häufigste Partner je Spieler", anchors: ["spieler"] },
+  { key: "zeiten", label: "Zeiten", icon: CalendarClock, hint: "Je Tag und Uhrzeit" },
+] as const;
 
 export const metadata: Metadata = {
   title: "Voicechat",
@@ -59,6 +66,10 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
   const myGroups = v.groups.filter((g) => g.ids.every((id) => state.players[id]) && (!sel || g.ids.includes(sel)));
   const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: state.players[p.id]?.uuid }));
 
+  // Mit gewähltem Spieler gibt es keinen Vergleich aller
+  const tabs = sel ? TABS.filter((t) => t.key !== "spieler") : TABS;
+  const tab = pageTab<(typeof TABS)[number]["key"]>(tabs, sp.ansicht);
+
   return (
     <>
       <PageHead eyebrow="Community" title="Voicechat">
@@ -81,7 +92,7 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
       <Section tone="ink" tight>
         <PlayerMemory value={sel} known={pick.map((p) => p.id)} />
         <div className="pick-row">
-          <PlayerPickNav players={pick} value={sel} base="/voicechat" label="Spieler" />
+          <PlayerPickNav players={pick} value={sel} base={tabHref("/voicechat", TABS, tab === "spieler" ? "gruppen" : tab)} label="Spieler" />
           {sel && (
             <p className="pick-row__links">
               <Link href={playerHref(sel)}>Spielerseite</Link> · <Link href={`/ereignisse?g=voice&spieler=${encodeURIComponent(sel)}`}>Alle Sitzungen</Link> ·{" "}
@@ -104,8 +115,12 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
           <Fig tone="white" label="Am meisten im Voicechat" href={top ? `/voicechat?spieler=${encodeURIComponent(top.id)}` : undefined} hint={top ? `${name(top.id)}: ${hoursText(top.hours)}` : undefined} unit={top ? hoursText(top.hours) : undefined}>{top ? name(top.id) : "–"}</Fig>
         </dl>
         )}
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/voicechat" tabs={tabs} value={tab} keep={{ spieler: sel }} />
+        </div>
       </Section>
 
+      {tab === "gruppen" && (
       <Section tone="paper" wrap="vc-cols" anchor="paare">
         <div className="box" data-tone="white">
           <h2 className="t-3">{sel ? `Am längsten mit ${name(sel)}` : "Am längsten zusammen"}</h2>
@@ -148,7 +163,9 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
         </div>
       </Section>
 
-      {!sel && (
+      )}
+
+      {tab === "spieler" && (
       <Section title="Spieler" id="spieler" tone="white" wrap="stack">
         <p className="vc-note">
           <span title="Anteil der Zeit mit weißem Rahmen um den Kopf (Mikro aktiv)">
@@ -213,6 +230,7 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
       </Section>
       )}
 
+      {tab === "zeiten" && (
       <section className="block" data-tone="paper">
         <div className="wrap vc-cols">
           <div className="box" data-tone="white">
@@ -227,10 +245,11 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
           </div>
           <VoiceHours hours={times ? times.hours : v.hours} />
         </div>
-        <div className="wrap">
-          <HowLink section="voicechat" />
-        </div>
       </section>
+      )}
+      <Section tone="paper" tight>
+        <HowLink section="voicechat" />
+      </Section>
     </>
   );
 }

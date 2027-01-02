@@ -16,6 +16,8 @@ import { getRhythms, type Rhythm } from "@/lib/players/rhythm";
 import { MIN_DAYS, MIN_MINUTES, TRAITS, type TraitKey } from "@/lib/players/rhythmCore";
 import { duration, num, percent } from "@/lib/ui/format";
 import { SegCaption } from "@/components/Seg";
+import { pageTab, PageTabs } from "@/components/PageTabs";
+import { Shapes, Table2 } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Spielertypen",
@@ -37,14 +39,20 @@ const GROUPS: { key: string; label: string }[] = [
   { key: "takt", label: "Regelmäßigkeit" },
   { key: "stream", label: "Stream und AFK" },
 ];
+const TABS = [
+  { key: "typen", label: "Typen", icon: Shapes, hint: "Alle Typen mit ihren deutlichsten Vertretern" },
+  { key: "tabelle", label: "Tabelle", icon: Table2, hint: "Alle Spieler mit Tagesverlauf und Werten", anchors: ["liste"] },
+] as const;
 const KEYS = Object.keys(TRAITS) as TraitKey[];
-const typHref = (k?: string) => (k ? `/spielertypen?typ=${k}#liste` : "/spielertypen#liste");
+const typHref = (k?: string) => (k ? `/spielertypen?ansicht=tabelle&typ=${k}#liste` : "/spielertypen?ansicht=tabelle#liste");
 
 async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen">["searchParams"] }) {
   await connection();
   const sp = await searchParams;
   const [{ state }, rhythms] = await Promise.all([loadTracker(), getRhythms()]);
   const typ = typeof sp.typ === "string" && (KEYS.includes(sp.typ as TraitKey) || sp.typ === "ausgeglichen") ? sp.typ : null;
+  // Ältere Links mit ?typ= meinen die Tabelle
+  const tab = typ ? "tabelle" : pageTab(TABS, sp.ansicht);
   const name = (id: string) => state.players[id]?.name ?? id;
   const ranked = [...rhythms.values()].filter((r) => r.minutes >= MIN_MINUTES && r.activeDays >= MIN_DAYS);
   const byTrait = new Map<TraitKey, Rhythm[]>(
@@ -81,8 +89,9 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
           <Fig tone="white" label="Häufigster Haupttyp" href={commonest ? typHref(commonest[0]) : undefined}>{commonest ? TRAITS[commonest[0]].label : "–"}</Fig>
           <Fig tone="white" label="Ausgeglichen" href={typHref("ausgeglichen")}>{num(plain.length)}</Fig>
         </dl>
+        <PageTabs path="/spielertypen" tabs={TABS} value={tab} />
 
-        {GROUPS.map((g) => (
+        {tab === "typen" && GROUPS.map((g) => (
           <div key={g.key}>
             <h2 className="t-3 rh-group">{g.label}</h2>
             <div className="rh-types">
@@ -118,6 +127,7 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
         ))}
       </Section>
 
+      {tab === "tabelle" && (
       <Section labelledBy="liste-h" anchor="liste" tone="paper" wrap="stack">
         <div className="section-head">
           <h2 className="t-2" id="liste-h">
@@ -188,6 +198,7 @@ async function Types({ searchParams }: { searchParams: PageProps<"/spielertypen"
           </ShowMore>
         </div>
       </Section>
+      )}
     </>
   );
 }
