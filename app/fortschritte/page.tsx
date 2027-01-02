@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Medal } from "lucide-react";
+import { Gem, ListOrdered, Medal, Network } from "lucide-react";
 import { AdvSourceLegend } from "@/components/AdvSourceLegend";
 import { AdvancementBoard } from "@/components/AdvancementBoard";
 import { AdvIcon } from "@/components/AdvIcon";
@@ -10,6 +10,7 @@ import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { Bar, DayChart, type Segment } from "@/components/HubCharts";
 import { PageHead } from "@/components/PageHead";
+import { pageTab, PageTabs } from "@/components/PageTabs";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
@@ -32,6 +33,13 @@ export const metadata: Metadata = {
   title: "Fortschritte",
   description: "Alle Minecraft-Fortschritte auf Craft Attack 14: wer welchen zuerst hatte, wie viele Spieler ihn haben, die seltensten und die Rangliste.",
 };
+
+const TABS = [
+  { key: "baum", label: "Baum", icon: Network, hint: "Alle Fortschritte und wie viele je Tag dazukamen", anchors: ["baum", "verlauf"] },
+  { key: "rennen", label: "Rennen", icon: Medal, hint: "Wer welchen zuerst hatte", anchors: ["rennen"] },
+  { key: "selten", label: "Selten", icon: Gem, hint: "Die seltensten und die noch offenen", anchors: ["selten"] },
+  { key: "rangliste", label: "Rangliste", icon: ListOrdered, hint: "Alle Spieler nach erreichten Fortschritten", anchors: ["rangliste"] },
+] as const;
 
 const FRAME_LABEL = { task: "Fortschritt", goal: "Ziel", challenge: "Herausforderung" } as const;
 const isCat = (v: unknown): v is AdvCategory => ADV_CATEGORIES.some((c) => c.key === v);
@@ -80,8 +88,9 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
     .sort((a, b) => gotOf(a.id) - gotOf(b.id) || (ov.advs[a.id].first[0]?.at ?? 0) - (ov.advs[b.id].first[0]?.at ?? 0))
     .slice(0, 12);
   const top = rows[0];
+  const tab = pageTab(TABS, sp.ansicht);
   const base = sels.length ? `/fortschritte?spieler=${sels.map(encodeURIComponent).join(",")}` : "/fortschritte";
-  const catHref = (k: AdvCategory) => `${base}${base.includes("?") ? "&" : "?"}kategorie=${k}#rennen`;
+  const catHref = (k: AdvCategory) => `${base}${base.includes("?") ? "&" : "?"}ansicht=rennen&kategorie=${k}#rennen`;
 
   // Verlauf: gemeldete oder gelesene Fortschritte je Tag
   const now = nowMs();
@@ -114,7 +123,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
       <Section tone="ink" tight>
         <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
         <div className="pick-row">
-          <PlayerMultiNav players={pick} selected={sels} path="/fortschritte" query={{ kategorie: isCat(sp.kategorie) ? sp.kategorie : undefined }} />
+          <PlayerMultiNav players={pick} selected={sels} path="/fortschritte" query={{ ansicht: tab === TABS[0].key ? undefined : tab, kategorie: isCat(sp.kategorie) ? sp.kategorie : undefined }} />
           {sels.length > 0 && (
             <p className="pick-row__links">
               {[
@@ -159,12 +168,28 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
             <Fig tone="white" label="Die meisten" href={top ? `/fortschritte?spieler=${encodeURIComponent(top.id)}` : undefined} unit={top ? `${num(top.got)} von ${num(total)}` : undefined}>{top ? name(top.id) : "–"}</Fig>
           </dl>
         )}
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/fortschritte" tabs={TABS} value={tab} keep={{ spieler: sels.join(","), kategorie: isCat(sp.kategorie) ? sp.kategorie : null }} />
+        </div>
       </Section>
 
+      {tab === "baum" && (
+      <>
       <Section title={sel ? `Fortschritte von ${name(sel)}` : multi ? `Fortschritte von ${sels.length} Spielern` : "Alle Fortschritte"} id="baum" tone="paper">
         <AdvancementBoard mine={board.mine} others={group?.others ?? board.others} players={group?.count ?? board.players} player={sel ?? sels[0]} overview={!sel} />
       </Section>
 
+      <Section title="Fortschritte je Tag" id="verlauf" tone="white">
+        <DayChart days={dayBars} lines={[]} label="Gemeldete oder gelesene Fortschritte je Tag" barUnit={(m) => `${num(m)} Fortschritte`}>
+          <span>
+            <i className="fs-chart__bar" /> gemeldet oder im Ingame-Chat gelesen (alle Spieler)
+          </span>
+        </DayChart>
+      </Section>
+      </>
+      )}
+
+      {tab === "rennen" && (
       <Section title="Wer war zuerst?" id="rennen" tone="white">
         <p className="fs-note" title="Gemeldet, aus der Event-Rangliste oder im Ingame-Chat gelesen; dahinter, bei wie vielen er nur vermutet ist">
           <Medal size={16} aria-hidden /> Die ersten drei{sel ? ` · ✓ ${name(sel)} · ? vermutet` : ""}
@@ -238,7 +263,9 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
           })}
         </DataTable>
       </Section>
+      )}
 
+      {tab === "selten" && (
       <Section title="Selten und offen" id="selten" tone="paper">
         <div className="fs-cols">
         <div className="box" data-tone="white">
@@ -283,15 +310,10 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
         </div>
         </div>
       </Section>
+      )}
 
-      <Section title="Fortschritte je Tag" id="verlauf" tone="white">
-        <DayChart days={dayBars} lines={[]} label="Gemeldete oder gelesene Fortschritte je Tag" barUnit={(m) => `${num(m)} Fortschritte`}>
-          <span>
-            <i className="fs-chart__bar" /> gemeldet oder im Ingame-Chat gelesen (alle Spieler)
-          </span>
-        </DayChart>
-      </Section>
 
+      {tab === "rangliste" && (
       <Section title="Rangliste" id="rangliste" tone="paper">
         <ShowMore height={900} label="Spieler">
           <DataTable
@@ -335,6 +357,7 @@ async function Inner({ searchParams }: PageProps<"/fortschritte">) {
           </DataTable>
         </ShowMore>
       </Section>
+      )}
     </>
   );
 }
