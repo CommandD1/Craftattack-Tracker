@@ -17,8 +17,11 @@ function subscribe(cb: () => void) {
   return () => obs.disconnect();
 }
 
+/** Aktuelles Thema; für Zeichenflächen, die beim Umschalten neu malen müssen */
+export const useTheme = () => useSyncExternalStore<Theme>(subscribe, current, () => "light");
+
 export function ThemeToggle() {
-  const theme = useSyncExternalStore<Theme>(subscribe, current, () => "light");
+  const theme = useTheme();
 
   const toggle = () => {
     const next: Theme = current() === "dark" ? "light" : "dark";

@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { num } from "@/lib/ui/format";
 import type { RaidNetzData } from "@/lib/community/raidNetwork";
-import "./raidnetz.css";
 import { AsTable } from "@/components/AsTable";
-
+import { useTheme } from "@/components/layout/ThemeToggle";
+import { draw, HEIGHT, hitAt, layout, TOP, type Hit } from "./raidNetzCanvas";
+import "./raidnetz.css";
 
 const tz = "Europe/Berlin";
 const fmtDay = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: tz });
@@ -15,8 +17,6 @@ const fmtKey = new Intl.DateTimeFormat("sv-SE", { timeZone: tz });
 const fmtWall = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: tz });
 
 const LEFT = 12;
-const TOP = 34;
-const HEIGHT = 600;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Mindestens so viel Zeit bleibt sichtbar */
@@ -43,17 +43,20 @@ function treffpunktHref(t: number, player: string): string {
   return `/treffpunkt?tag=${fmtKey.format(d)}&zeit=${fmtClock.format(d)}&spieler=${encodeURIComponent(player)}`;
 }
 
-type Tip = { x: number; y: number; player: number | null; text: string };
+type Tip = { x: number; y: number; hit: Hit };
 
 export function RaidNetz({ data }: { data: RaidNetzData }) {
-  const { players, pieces, nodes, raids, links } = data;
+  const { players, pieces, nodes, raids } = data;
   const [t0, t1] = useMemo(() => {
     const ts = nodes.map((n) => n[0]);
     return [berlinMidnight(Math.min(...ts)), berlinMidnight(Math.max(...ts)) + DAY];
   }, [nodes]);
   const peak = useMemo(() => Math.max(1, ...raids.map((r) => r[2])), [raids]);
 
+  const router = useRouter();
+  const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(1000);
   const [view, setView] = useState({ a: t0, b: t1 });
   const [rowZoom, setRowZoom] = useState(1);
@@ -88,7 +91,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   const rowH = Math.max(6, Math.min(60, Math.min(40, Math.max(8, (HEIGHT - TOP - 20) / shown.n)) * rowZoom));
   const maxScroll = Math.max(0, shown.n * rowH + 20 - (HEIGHT - TOP));
   const X = useCallback((t: number) => LEFT + ((t - view.a) / (view.b - view.a)) * plotW, [view, plotW]);
-  const Y = (r: number) => TOP + 10 + (shown.at.get(r) ?? -10) * rowH + rowH / 2 - Math.min(scrollY, maxScroll);
+  const Y = useCallback((r: number) => TOP + 10 + (shown.at.get(r) ?? -10) * rowH + rowH / 2 - Math.min(scrollY, maxScroll), [shown, rowH, scrollY, maxScroll]);
 
   const clampView = useCallback(
     (a: number, b: number) => {
@@ -133,7 +136,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   };
   const onMove = (e: React.PointerEvent) => {
     const p = pts.current.get(e.pointerId);
-    if (!p) return;
+    if (!p) return hover(e);
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (pts.current.size === 2) {
@@ -157,36 +160,85 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
   const onUp = (e: React.PointerEvent) => {
     pts.current.delete(e.pointerId);
   };
-  const showTip = (e: React.PointerEvent, player: number | null, text: string) => {
-    if (pts.current.size) return;
-    const r = box.current!.getBoundingClientRect();
-    setTip({ x: e.clientX - r.left, y: e.clientY - r.top, player, text });
-  };
   const hideTip = () => setTip(null);
 
-  const active = tip?.player ?? focus;
-  const inView = (t: number) => t >= view.a - pad && t <= view.b + pad;
-  const ry = (r: number) => Y(r) > TOP - 20 && Y(r) < HEIGHT + 20;
-  // Knoten wachsen mit dem Zoom: in der Übersicht klein, damit sie nicht zu Klumpen verschmelzen
-  const zoomR = span > 14 * DAY ? 2.5 : span > 4 * DAY ? 3.5 : span > DAY * 1.5 ? 5 : 7;
-  const r0 = Math.max(2, Math.min(zoomR, rowH * 0.26));
-
-  // Raster
-  const step = STEPS.find((s) => (s / span) * plotW >= 70) ?? STEPS.at(-1)!;
-  const ticks: number[] = [];
-  if (step >= DAY) {
-    for (let t = berlinMidnight(view.a); t <= view.b; t = berlinMidnight(t + step + 3 * HOUR)) if (t >= view.a) ticks.push(t);
-  } else {
-    for (let d = berlinMidnight(view.a); d <= view.b; d = berlinMidnight(d + DAY + 3 * HOUR))
-      for (let t = d; t < d + DAY && t <= view.b; t += step) if (t >= view.a) ticks.push(t);
-  }
-  const days: number[] = [];
-  for (let d = berlinMidnight(view.a); d <= view.b; d = berlinMidnight(d + DAY + 3 * HOUR)) days.push(d);
-
-  const dim = (ps: number[]) => (active === null || ps.includes(active) ? 1 : 0.12);
-  const raidW = (v: number) => 1 + Math.sqrt(v / peak) * Math.max(3, rowH * 0.5);
   const pl = (n: number) => pieces[nodes[n][1]][1];
-  const rw = (n: number) => pieces[nodes[n][1]][0];
+  const playerOf = (h: Hit) => (h.kind === "stream" ? h.player : h.kind === "raid" ? null : pl(raids[h.raid][h.kind === "from" ? 0 : 1]));
+  const tipText = (h: Hit) => {
+    if (h.kind === "stream") return [players[h.player].name];
+    const [a, b, v] = raids[h.raid];
+    const [from, to] = [players[pl(a)].name, players[pl(b)].name];
+    const when = `${fmtFull.format(nodes[a][0])} Uhr · ${num(v)} Zuschauer`;
+    if (h.kind === "raid") return [`${from} → ${to}`, when, "Klick: Treffpunkt"];
+    return h.kind === "from" ? [from, `raidet ${to} · ${when}`] : [to, `bekommt Raid von ${from} · ${when}`];
+  };
+  const tipPlayer = tip ? playerOf(tip.hit) : null;
+  const active = tipPlayer ?? focus;
+
+  // Formen nur neu berechnen, wenn sich der Ausschnitt ändert, nicht bei jeder Mausbewegung
+  const geo = useMemo(() => {
+    const step = STEPS.find((s) => (s / span) * plotW >= 70) ?? STEPS.at(-1)!;
+    const ticks: number[] = [];
+    const days: [number, number][] = [];
+    for (let d = berlinMidnight(view.a); d <= view.b; d = berlinMidnight(d + DAY + 3 * HOUR)) {
+      if (Math.round((d - t0) / DAY) % 2) days.push([X(d), X(d + DAY) - X(d)]);
+      if (step < DAY) for (let t = d; t < d + DAY && t <= view.b; t += step) if (t >= view.a) ticks.push(t);
+    }
+    if (step >= DAY) for (let t = berlinMidnight(view.a); t <= view.b; t = berlinMidnight(t + step + 3 * HOUR)) if (t >= view.a) ticks.push(t);
+    // Knoten wachsen mit dem Zoom: in der Übersicht klein, damit sie nicht zu Klumpen verschmelzen
+    const zoomR = span > 14 * DAY ? 2.5 : span > 4 * DAY ? 3.5 : span > DAY * 1.5 ? 5 : 7;
+    return layout(
+      data,
+      spans,
+      { X, Y, a: view.a, b: view.b, pad, rowH, left: LEFT, width, r0: Math.max(2, Math.min(zoomR, rowH * 0.26)), wide: span > 7 * DAY, peak },
+      {
+        days,
+        ticks: ticks.map((t) => {
+          const [x, bold] = [X(t), berlinMidnight(t) === t];
+          return { x, bold, label: x < LEFT || x > LEFT + plotW - 30 ? null : bold ? fmtDay.format(t) : fmtClock.format(t) };
+        }),
+      },
+    );
+  }, [data, spans, X, Y, view, pad, span, rowH, plotW, width, peak, t0]);
+
+  const hot = tip?.hit ?? null;
+  useEffect(() => {
+    const c = canvas.current;
+    const g = c?.getContext("2d");
+    if (!c || !g) return;
+    const r = Math.min(2, window.devicePixelRatio || 1);
+    const [w, h] = [Math.round(width * r), Math.round(HEIGHT * r)];
+    if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
+    g.setTransform(r, 0, 0, r, 0, 0);
+    const css = getComputedStyle(c);
+    const look = { ink: css.color, paper: css.getPropertyValue("--white").trim(), raid: css.getPropertyValue("--twitch").trim(), font: css.fontFamily };
+    draw(g, geo, players.map((p) => p.color), look, active, hot);
+  }, [geo, players, width, active, hot, theme]);
+
+  const hitOf = (e: React.PointerEvent | React.MouseEvent, slack: number) => {
+    const r = box.current!.getBoundingClientRect();
+    return hitAt(geo, e.clientX - r.left, e.clientY - r.top, slack);
+  };
+  const hover = (e: React.PointerEvent) => {
+    if (pts.current.size || e.pointerType === "touch") return;
+    const r = box.current!.getBoundingClientRect();
+    const hit = hitOf(e, 1);
+    setTip(hit && { x: e.clientX - r.left, y: e.clientY - r.top, hit });
+  };
+  const onClick = (e: React.MouseEvent) => {
+    if (moved.current > 6) return;
+    const hit = hitOf(e, (e.nativeEvent as PointerEvent).pointerType === "touch" ? 8 : 1);
+    if (!hit) return;
+    const p = playerOf(hit);
+    if (p !== null) {
+      if (e.button === 0) setFocus((f) => (f === p ? null : p));
+      return;
+    }
+    const [a, b] = raids[(hit as { raid: number }).raid];
+    const href = treffpunktHref(nodes[a][0], players[pl(b)].id);
+    if (e.button === 1 || e.ctrlKey || e.metaKey) window.open(href, "_blank", "noopener");
+    else if (e.button === 0) router.push(href);
+  };
 
   const counts = useMemo(() => {
     const c = players.map(() => [0, 0, 0, 0]);
@@ -200,7 +252,6 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
     }
     return c;
   }, [players, pieces, nodes, raids]);
-  const pick = (p: number) => moved.current <= 6 && setFocus((f) => (f === p ? null : p));
 
   return (
     <div className="rn">
@@ -222,149 +273,26 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
       <div
         ref={box}
         className="rn__box"
-        style={{ height: HEIGHT }}
+        style={{ height: HEIGHT, cursor: hot ? "pointer" : undefined }}
+        onClick={onClick}
+        onAuxClick={onClick}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onPointerLeave={hideTip}
       >
-        <svg width={width} height={HEIGHT} role="img" aria-label={`Raid-Netz: ${raids.length} Raids zwischen ${players.length} Streamern. Alle Raids in der Tabelle darunter`}>
-          <defs>
-            <clipPath id="rn-plot">
-              <rect x={0} y={TOP} width={width} height={HEIGHT - TOP} />
-            </clipPath>
-          </defs>
-          <g clipPath="url(#rn-plot)">
-            {/* Tage abwechselnd hinterlegt */}
-            {days
-              .filter((d) => Math.round((d - t0) / DAY) % 2)
-              .map((d) => (
-                <rect key={d} className="rn__day" x={X(d)} y={TOP} width={X(d + DAY) - X(d)} height={HEIGHT - TOP} />
-              ))}
-            {ticks.map((t) => (
-              <line key={t} className="rn__tick" x1={X(t)} x2={X(t)} y1={TOP} y2={HEIGHT} />
-            ))}
-            {/* Stream-Kanten */}
-            {links.map(([a, b], k) => {
-              const ta = nodes[a][0];
-              const tb = nodes[b][0];
-              const r = rw(a);
-              const p = pl(a);
-              if (tb < view.a - pad || ta > view.b + pad || !ry(r)) return null;
-              return (
-                <line
-                  key={k}
-                  className="rn__stream"
-                  x1={X(ta)}
-                  x2={X(tb)}
-                  y1={Y(r)}
-                  y2={Y(r)}
-                  stroke={players[p].color}
-                  strokeWidth={Math.max(2, r0 * 0.8)}
-                  strokeOpacity={0.8 * dim([p])}
-                  onPointerMove={(e) => showTip(e, p, players[p].name)}
-                  onPointerLeave={hideTip}
-                  onClick={() => pick(p)}
-                />
-              );
-            })}
-            {/* Raid-Kanten */}
-            {raids.map(([a, b, v], k) => {
-              const t = nodes[a][0];
-              const [ra, rb, pa, pb] = [rw(a), rw(b), pl(a), pl(b)];
-              if (!inView(t) || (!ry(ra) && !ry(rb) && Math.sign(Y(ra) - TOP) === Math.sign(Y(rb) - TOP))) return null;
-              const x = X(t);
-              const ya = Y(ra);
-              const yb = Y(rb);
-              const bend = Math.min(40, Math.abs(yb - ya) * 0.2);
-              return (
-                <a key={k} href={treffpunktHref(t, players[pb].id)} className="rn__raid" tabIndex={-1} aria-label={`Raid von ${players[pa].name} an ${players[pb].name}, ${fmtFull.format(t)} Uhr, ${num(v)} Zuschauer`} onClick={(e) => moved.current > 6 && e.preventDefault()}>
-                  <path
-                    d={`M${x},${ya} Q${x + bend},${(ya + yb) / 2} ${x},${yb}`}
-                    strokeWidth={raidW(v)}
-                    strokeOpacity={(span > 7 * DAY ? 0.4 : 0.65) * dim([pa, pb])}
-                    onPointerMove={(e) =>
-                      showTip(e, null, `${players[pa].name} → ${players[pb].name}\n${fmtFull.format(t)} Uhr · ${num(v)} Zuschauer\nKlick: Treffpunkt`)
-                    }
-                    onPointerLeave={hideTip}
-                  />
-                </a>
-              );
-            })}
-            {/* Namen am Stream, wenn Platz ist */}
-            {rowH >= 14 &&
-              spans.map(([a, b], piece) => {
-                const [r, p] = pieces[piece];
-                if (!ry(r) || X(b) - X(a) < 110 || b < view.a || a > view.b) return null;
-                return (
-                  <text key={piece} className="rn__name" x={Math.max(X(a), LEFT) + r0 + 4} y={Y(r) - r0 - 3} fill={players[p].color} opacity={dim([p])}>
-                    {players[p].name}
-                  </text>
-                );
-              })}
-            {/* Knoten: Raider als Ring, Geraideter als Punkt */}
-            {raids.map(([a, b, v], k) => {
-              const t = nodes[a][0];
-              if (!inView(t)) return null;
-              const [ra, rb, pa, pb] = [rw(a), rw(b), pl(a), pl(b)];
-              const x = X(t);
-              const when = `${fmtFull.format(t)} Uhr · ${num(v)} Zuschauer`;
-              return (
-                <g key={k}>
-                  {ry(ra) && (
-                    <circle
-                      className="rn__node rn__node--from"
-                      cx={x}
-                      cy={Y(ra)}
-                      r={r0}
-                      style={{ stroke: players[pa].color }}
-                      opacity={dim([pa])}
-                      onPointerMove={(e) => showTip(e, pa, `${players[pa].name}\nraidet ${players[pb].name} · ${when}`)}
-                      onPointerLeave={hideTip}
-                      onClick={() => pick(pa)}
-                    />
-                  )}
-                  {ry(rb) && (
-                    <circle
-                      className="rn__node"
-                      cx={x}
-                      cy={Y(rb)}
-                      r={r0}
-                      fill={players[pb].color}
-                      opacity={dim([pb])}
-                      onPointerMove={(e) => showTip(e, pb, `${players[pb].name}\nbekommt Raid von ${players[pa].name} · ${when}`)}
-                      onPointerLeave={hideTip}
-                      onClick={() => pick(pb)}
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </g>
-          {/* Achse oben */}
-          <rect className="rn__head" x={0} y={0} width={width} height={TOP} />
-          {ticks.map((t) => {
-            const x = X(t);
-            if (x < LEFT || x > LEFT + plotW - 30) return null;
-            const midnight = berlinMidnight(t) === t;
-            return (
-              <text key={t} className="rn__ticklabel" x={x + 3} y={TOP - 10} fontWeight={midnight ? 700 : 400}>
-                {midnight ? fmtDay.format(t) : fmtClock.format(t)}
-              </text>
-            );
-          })}
-        </svg>
+        <canvas ref={canvas} style={{ width: "100%", height: HEIGHT }} role="img" aria-label={`Raid-Netz: ${raids.length} Raids zwischen ${players.length} Streamern. Alle Raids in der Tabelle darunter`} />
         {tip && (
           <div
             className="rn__tip"
             style={{
               left: Math.min(tip.x + 14, width - 260),
               top: tip.y + 16,
-              borderColor: tip.player !== null ? players[tip.player].color : undefined,
+              borderColor: tipPlayer !== null ? players[tipPlayer].color : undefined,
             }}
           >
-            {tip.text.split("\n").map((l, i) => (
+            {tipText(tip.hit).map((l, i) => (
               <div key={i} className={i === 0 ? "rn__tip-head" : undefined}>
                 {l}
               </div>
