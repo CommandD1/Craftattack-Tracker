@@ -148,7 +148,40 @@ const activeDist = () => {
   return ".next";
 };
 
+/**
+ * Was Next.js gerade rendert und zuletzt gerendert hat, je Port: steht nach einem Absturz im Log. Ohne versteckte
+ * Schlüssel, und Werte nur von harmlosen Parametern.
+ * @type {Map<number, { now: Map<object, { label: string; at: number }>; done: string[] }>}
+ */
+const work = new Map();
+const HIDDEN_KEY = /^(\/(?:vorschau|fitnacraft|share)\/)[^/?]+/;
+const SHOWN_PARAMS = new Set(["ansicht", "ca", "sort", "tag", "wo", "spieler"]);
+function workLabel(url) {
+  const [path, query = ""] = url.split("?");
+  const params = query.split("&").filter(Boolean).map((kv) => (SHOWN_PARAMS.has(kv.split("=")[0]) ? kv : kv.split("=")[0]));
+  return `${path.replace(HIDDEN_KEY, "$1…")}${params.length ? `?${params.join("&")}` : ""}`.slice(0, 120);
+}
+function startWork(port, url) {
+  let w = work.get(port);
+  if (!w) work.set(port, (w = { now: new Map(), done: [] }));
+  const id = {};
+  const job = { label: workLabel(url), at: Date.now() };
+  w.now.set(id, job);
+  return (bytes) => {
+    if (!w.now.delete(id)) return;
+    w.done.push(`${job.label} (${Date.now() - job.at} ms, ${Math.round(bytes / 1024)} KB)`);
+    if (w.done.length > 12) w.done.shift();
+  };
+}
+function reportWork(port) {
+  const w = work.get(port);
+  if (!w) return;
+  console.error(`[cache] Beim Absturz in Arbeit: ${[...w.now.values()].map((j) => `${j.label} (seit ${Date.now() - j.at} ms)`).join(" · ") || "nichts"}`);
+  console.error(`[cache] Davor fertig, neueste zuerst: ${[...w.done].reverse().join(" · ") || "nichts"}`);
+}
+
 function startNext(dist, port) {
+  work.delete(port);
   const child = spawn(process.execPath, ["--max-old-space-size=320", "--max-semi-space-size=16", "--import", HEAP_REPORT, nextBin, "start", "-p", String(port), "-H", "127.0.0.1"], {
     env: { ...process.env, PORT: String(port), ...(dist === ".next" ? {} : { NEXT_DIST_DIR: dist }) },
     stdio: ["inherit", "inherit", "inherit", "ipc"],
@@ -164,6 +197,7 @@ function startNext(dist, port) {
     if (inst.retired) return;
     if (current === inst) {
       console.error(`[cache] Next.js beendet (${signal ?? code}), beende auch den Cache`);
+      reportWork(port);
       fallBackIfNew(inst);
       process.exit(code || 1);
     }
@@ -772,6 +806,7 @@ function leaveLane(l) {
 
 /** Holt die Antwort von Next.js vollständig (gzip angefragt); mit `live` können Besucher schon die ersten Teile bekommen */
 function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */ live = undefined) {
+  const finish = startWork(port, req.url ?? "");
   return new Promise((resolve, reject) => {
     const headers = { ...req.headers, "accept-encoding": "gzip" };
     const up = http.request({ host: "127.0.0.1", port, method: "GET", path: req.url, headers, timeout: UPSTREAM_TIMEOUT_MS }, (res) => {
@@ -784,6 +819,7 @@ function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */
       // Abbruch mitten in der Seite (Next.js beendet): sonst wartete der Besucher ewig
       res.on("aborted", () => reject(new Error("Rendern abgebrochen")));
       res.on("end", () => {
+        finish(chunks.reduce((n, c) => n + c.length, 0));
         const e = { at: Date.now(), status: res.statusCode ?? 502, headers: res.headers, body: Buffer.concat(chunks), gzip: res.headers["content-encoding"] === "gzip" };
         // Next.js komprimiert Antworten aus Routen (JSON, Text) nicht: hier nachholen
         if (res.headers["content-encoding"] || e.body.length < GZIP_MIN || !GZIP_TYPES.test(res.headers["content-type"] ?? "")) return resolve(e);
@@ -794,7 +830,7 @@ function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */
     up.on("timeout", () => up.destroy(new Error("Zeitüberschreitung beim Rendern")));
     up.on("error", reject);
     up.end();
-  });
+  }).finally(() => finish(0));
 }
 
 /** Ein Rendern je Schlüssel, egal wie viele Besucher gleichzeitig fragen */

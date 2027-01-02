@@ -424,9 +424,6 @@ export async function backtest(players: Prepared[], days: number, day0Weekday: n
   return { vsNaive, coverage: total ? inside / total : 0, brier: events ? brier / events : 0, brierBase: events ? brierBase / events : 0, cuts: cutsBack.length, cases: total };
 }
 
-/** Kandidaten für die Einstellungen; gewählt wird der kleinste mittlere Fehler gegenüber der einfachen Fortschreibung */
-export const PARAM_GRID: Params[] = [3, 7, 14, 28].flatMap((half) => [1, 3].flatMap((weekday) => [0, 1].map((trend) => ({ half, weekday, trend }))));
-
 export const score = (a: Accuracy) => {
   // nur die neun Ranglisten: die Zusatzwerte sollen die Einstellungen nicht verschieben
   const v = FORECAST_MAIN.map((k) => a.vsNaive[k] ?? 1);

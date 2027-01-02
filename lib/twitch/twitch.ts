@@ -87,6 +87,7 @@ export function parseDuration(s: string) {
   return total;
 }
 
+// eslint-disable-next-line no-restricted-syntax -- klein: höchstens ein Eintrag je Kanal
 const inflight = new Map<string, Promise<Vod[]>>();
 
 async function videos(login: string): Promise<Vod[]> {
@@ -194,6 +195,7 @@ export interface TwitchFollowerChannel {
   login: string;
 }
 
+// eslint-disable-next-line no-restricted-syntax -- klein: höchstens ein Eintrag je Kanal
 const followerWarnings = new Map<string, number>();
 let followerGqlWarningAt = 0;
 
@@ -290,6 +292,7 @@ async function findVod(login: string, atMs: number): Promise<{ vodId: string; of
 }
 
 const NEG_CACHE_MS = 10 * 60_000;
+// eslint-disable-next-line no-restricted-syntax -- klein: höchstens ein Eintrag je Kanal
 const negative = new Map<string, number>();
 
 /**

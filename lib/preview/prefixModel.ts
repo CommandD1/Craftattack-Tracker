@@ -99,6 +99,7 @@ export const EMPTY_LABELS: PrefixLabels = { at: null, prefixes: [], ignore: [], 
 
 /** Zeichen, die die Texterkennung in der Minecraft-Schrift oft vertauscht */
 const GROUPS = ["OGDQC0356896B", "PFR", "IL1TJ!|", "MNHW", "EF", "VYWU", "SZ52", "AR4", "KX"];
+// eslint-disable-next-line no-restricted-syntax -- feste Tabelle
 const GROUP_OF = new Map<string, number[]>();
 GROUPS.forEach((g, i) => [...g].forEach((ch) => GROUP_OF.set(ch, [...(GROUP_OF.get(ch) ?? []), i])));
 const similar = (a: string, b: string) => {

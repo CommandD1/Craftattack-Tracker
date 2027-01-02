@@ -17,6 +17,7 @@ export type TopSnapshot = Record<string, Record<string, number>>;
 /** Spätestens nach dieser Zeit wird statt einer Änderung wieder ein vollständiger Stand gespeichert (Anker) */
 const TOP_FULL_INTERVAL_MS = 60 * 60_000;
 /** Letzter gespeicherter Stand je Spieler (vollständig rekonstruiert) und Zeit des letzten Ankers */
+// eslint-disable-next-line no-restricted-syntax -- schreibt nur der Tracker, ein Eintrag je Spieler
 const lastTopSnapshot = new Map<string, { fullAt: number; counts: TopSnapshot }>();
 
 /**
@@ -138,7 +139,9 @@ export async function getPlayerTopHistory(id: string, hours = 25, bucketMinutes 
 const PLAYER_POINT_MAX_GAP_MS = 5 * 60_000;
 /** Zusatzwerte landen höchstens so oft im Verlauf (Speicherplatz); für Graph und Rang-Verlauf reicht das */
 const EXTRA_HISTORY_INTERVAL_MS = 5 * 60_000;
+// eslint-disable-next-line no-restricted-syntax -- schreibt nur der Tracker, ein Eintrag je Spieler
 const lastPoint = new Map<string, { at: number; sig: string }>();
+// eslint-disable-next-line no-restricted-syntax -- schreibt nur der Tracker, ein Eintrag je Spieler
 const lastExtraAt = new Map<string, number>();
 
 function pointSignature(p: PlayerPoint) {
