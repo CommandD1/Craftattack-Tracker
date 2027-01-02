@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { headUrl, percent } from "@/lib/ui/format";
 import type { Centrality } from "@/lib/community/network";
-import { KIND_INFO } from "@/lib/community/connectionWeights";
+import { KIND_INFO, kindDash } from "@/lib/community/connectionWeights";
 import type { GraphEdge, GraphNode } from "@/components/ConnectionGraph";
 import { fitView, PanZoomSvg } from "./PanZoomSvg";
 
@@ -115,6 +115,7 @@ export function CentralRings({
                   stroke={KIND_INFO[e.kind].color}
                   style={{
                     strokeWidth: (1 + s * 5) * k,
+                    strokeDasharray: kindDash(e.kind, (1 + s * 5) * k).join(" ") || undefined,
                     opacity: 0.2 + s * 0.6,
                   }}
                 />
@@ -129,7 +130,7 @@ export function CentralRings({
                 x2={b.x}
                 y2={b.y}
                 stroke={KIND_INFO[e.kind].color}
-                style={{ strokeWidth: (1.5 + s * 6) * k }}
+                style={{ strokeWidth: (1.5 + s * 6) * k, strokeDasharray: kindDash(e.kind, (1.5 + s * 6) * k).join(" ") || undefined }}
               />
             ))}
             {/* Weniger zentrale zuerst zeichnen, damit die Mitte oben liegt */}

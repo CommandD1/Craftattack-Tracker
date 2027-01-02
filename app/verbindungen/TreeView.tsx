@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Seg } from "@/components/Seg";
 import { headUrl, num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
-import type { LinkKind } from "@/lib/community/connectionWeights";
+import { kindDash, type LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 import { PanZoomSvg } from "./PanZoomSvg";
 import { AsTable } from "@/components/AsTable";
@@ -232,6 +232,12 @@ function place(t: Map<string, TNode>, form: Form) {
   return { pos, groups, named, w: Math.max(maxW, 200), h: cy + rowH, ox: 10, oy: 10 };
 }
 
+/** Strichart der Verbindung; gestrichelt ohne runde Enden, sonst laufen die Lücken zu */
+const dash = (k: LinkKind, w: number) => {
+  const d = kindDash(k, w);
+  return d.length ? { strokeDasharray: d.join(" "), strokeLinecap: "butt" as const } : {};
+};
+
 export default function TreeView({ c }: { c: CommunityCtx }) {
   const [kind, setKind] = useUrlState<Kind>("baum", "staerkste", ["staerkste", "spannbaum"]);
   const [form, setForm] = useUrlState<Form>("form", "hierarchie", ["hierarchie", "radial"]);
@@ -289,7 +295,7 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
               if (!a || !b) return null;
               const t = Math.log1p(n.weight) / Math.log1p(maxW);
               const on = !lit || (lit.has(n.id) && lit.has(n.parent));
-              return <path key={n.id} d={curve(a, b)} stroke={`var(${KIND_VAR[n.kind!]})`} strokeWidth={1 + 4 * t} opacity={on ? 0.35 + 0.6 * t : 0.08} />;
+              return <path key={n.id} d={curve(a, b)} stroke={`var(${KIND_VAR[n.kind!]})`} strokeWidth={1 + 4 * t} {...dash(n.kind!, 1 + 4 * t)} opacity={on ? 0.35 + 0.6 * t : 0.08} />;
             })}
             {/* Wurzel-Paare: ihre gegenseitige Verbindung als Bogen zwischen beiden */}
             {[...tree.values()].map((n) => {
@@ -306,6 +312,7 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
                   d={`M${a.x},${a.y} Q${(a.x + b.x) / 2},${(a.y + b.y) / 2 - lift} ${b.x},${b.y}`}
                   stroke={`var(${KIND_VAR[n.kind!]})`}
                   strokeWidth={2 + 4 * t}
+                  {...dash(n.kind!, 2 + 4 * t)}
                   opacity={on ? 0.5 + 0.5 * t : 0.08}
                 />
               );

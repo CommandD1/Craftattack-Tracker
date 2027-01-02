@@ -19,7 +19,7 @@ import type { CommunityCtx } from "./communityCtx";
 import { filterEdges } from "@/lib/community/explorerFilter";
 import { sumDays, unpackDaily, type DailyNetwork, type PackedDailyNetwork } from "@/lib/community/dailyNetwork";
 import { CA_HINT, CA_LABEL, CA_MODES, caParam, type CaMode } from "@/lib/players/onlineSpans";
-import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
+import { applyMins, DEFAULT_WEIGHTS, KIND_INFO, kindSwatch, LINK_KINDS, MIN_INFO, POINTS_KNEE, weigh } from "@/lib/community/connectionWeights";
 import { analyzeGroups, resolutionForCount } from "@/lib/community/groups";
 import { type Direction } from "@/lib/community/network";
 import { loadOpen, loadSettings, parseSettings, sameWeights, saveOpen, saveSettings, SETTINGS_DEFAULTS, type CommunitySettings, type Show } from "@/lib/community/communitySettings";
@@ -513,7 +513,7 @@ function Verteilung({ v }: { v: ExplorerView }) {
                 onClick={() => soloPick(k)}
                 title={`${KIND_INFO[k].hint}. ${solo === k ? "Anklicken: wieder alles ausgewogen" : "Anklicken: nur das zählt"}`}
               >
-                <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
+                <i style={{ background: kindSwatch(k) }} aria-hidden="true" /> {KIND_INFO[k].label}
               </button>
               <input
                 type="range"
@@ -556,7 +556,7 @@ function Filter({ v }: { v: ExplorerView }) {
           return (
             <label key={k} className="cs__row cs__row--min" data-off={s.weights[k] === 0 || undefined} title={MIN_INFO[k].hint}>
               <span className="cs__kind">
-                <i style={{ background: KIND_INFO[k].color }} aria-hidden="true" /> {KIND_INFO[k].label}
+                <i style={{ background: kindSwatch(k) }} aria-hidden="true" /> {KIND_INFO[k].label}
               </span>
               <input
                 type="range"

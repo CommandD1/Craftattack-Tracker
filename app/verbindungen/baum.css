@@ -10,6 +10,8 @@
 }
 .tv-stage {
   min-height: 320px;
+  /* sonst macht die Mindesthöhe die Fläche über das Seitenverhältnis breiter als ihre Spalte */
+  min-width: 0;
   max-height: 75vh;
   width: 100%;
   border: 3px solid var(--ink);
