@@ -86,9 +86,9 @@
 
 /* Bestenliste: nächste Bewegung laut Prognose (nur ein Pfeil, auch schmal sichtbar) */
 .st-board__meta:has(.pg-mini) { opacity: 1; }
-.pg-mini { display: inline-flex; vertical-align: middle; }
-.pg-mini--up { color: var(--green-ink); }
-.pg-mini--down { color: var(--red-ink); }
+.pg-mini { display: inline-block; width: 18px; height: 18px; vertical-align: middle; background: currentColor; }
+.pg-mini--up { color: var(--green-ink); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m17 11-5-5-5 5'/%3E%3Cpath d='m17 18-5-5-5 5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pg-mini--down { color: var(--red-ink); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 6 5 5 5-5'/%3E%3Cpath d='m7 13 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (width <= 480px) {
   .st-board__row.st-board__row--full:has(.pg-mini) { grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto; column-gap: 6px; }
   .st-board__row.st-board__row--full:has(.pg-mini):has(.st-board__mv) { grid-template-columns: 2.5rem 28px minmax(0, 1fr) auto auto 2.4rem; }

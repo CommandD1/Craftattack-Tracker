@@ -146,6 +146,19 @@ export function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: strin
 
 /* ---------- Seite ---------- */
 
+type Mention = { from: string; to: string; video: YtVideo };
+/** Wer wen in Titeln nennt: rund 1.800 Titel gegen alle Namen, deshalb einmal je Datenstand (alle 15 Minuten neu) */
+const mentionMemo = new WeakMap<Awaited<ReturnType<typeof getYoutubePage>>, Mention[]>();
+function mentionsIn(data: Awaited<ReturnType<typeof getYoutubePage>>, players: Record<string, Parameters<typeof mentionPatterns>[0][number]>): Mention[] {
+  const known = mentionMemo.get(data);
+  if (known) return known;
+  const patterns = mentionPatterns(Object.values(players));
+  const out: Mention[] = [];
+  for (const v of data.videos) if (players[v.player]) for (const [id, re] of patterns) if (id !== v.player && re.test(v.title)) out.push({ from: v.player, to: id, video: v });
+  mentionMemo.set(data, out);
+  return out;
+}
+
 /** Alle Zahlen der Seite; die Abschnitte darunter zeigen sie nur an */
 export async function loadYoutube(searchParams: Promise<Record<string, string | string[] | undefined>>, base: string) {
   // Zuerst: getYoutubePage liest Date.now(), das meldet Next.js sonst als Fehler
@@ -214,11 +227,12 @@ export async function loadYoutube(searchParams: Promise<Record<string, string | 
   const lastDay = dayOf(data.made);
   const firstDay = player && mine.length ? [CHART_FROM, dayOf(mine[0].at)].sort()[0] : CHART_FROM;
   const span = dayRange(firstDay, lastDay);
-  const byDay = new Map(span.map((d) => [d, { video: 0, vod: 0, short: 0, livestream: 0, views: 0, n: 0 }]));
+  const byDay = new Map(span.map((d) => [d, { video: 0, vod: 0, short: 0, livestream: 0, views: 0, n: 0, by: { video: 0, vod: 0, short: 0, livestream: 0 } }]));
   for (const v of mine) {
     const d = byDay.get(dayOf(v.at));
     if (!d) continue;
     d[v.format]++;
+    d.by[v.format] += v.views;
     d.views += v.views;
     d.n++;
   }
@@ -233,9 +247,7 @@ export async function loadYoutube(searchParams: Promise<Record<string, string | 
   });
   const viewDays: ChartDay[] = span.map((d) => {
     const x = byDay.get(d)!;
-    const vs = mine.filter((v) => dayOf(v.at) === d);
-    const f = (k: YtFormat) => vs.filter((v) => v.format === k).reduce((s, v) => s + v.views, 0);
-    return { day: d, video: f("video"), vod: f("vod"), short: f("short"), livestream: f("livestream"), tip: `${long(d)}: ${num(x.views)} Aufrufe für ${x.n} Uploads dieses Tages` };
+    return { day: d, ...x.by, tip: `${long(d)}: ${num(x.views)} Aufrufe für ${x.n} Uploads dieses Tages` };
   });
   const seasonDays = span.filter((d) => d >= SEASON_DAY);
   const perDay = (from: string, to: string) => {
@@ -252,9 +264,7 @@ export async function loadYoutube(searchParams: Promise<Record<string, string | 
   const maxFmtViews = Math.max(1, ...formats.map((f) => f.views));
 
   // Nennungen in Titeln, nicht der eigene Name
-  const reOf = mentionPatterns(Object.values(state.players));
-  const mentions: { from: string; to: string; video: YtVideo }[] = [];
-  for (const v of all) for (const [id, re] of reOf) if (id !== v.player && re.test(v.title)) mentions.push({ from: v.player, to: id, video: v });
+  const mentions = mentionsIn(data, state.players);
   const countBy = (list: typeof mentions, key: "from" | "to") => {
     const m = new Map<string, number>();
     for (const x of list) m.set(x[key], (m.get(x[key]) ?? 0) + 1);

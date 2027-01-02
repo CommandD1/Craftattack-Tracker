@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
+import { RevealRows } from "@/components/RevealRows";
 import { ShowMore } from "@/components/ShowMore";
 import { HowLink } from "@/components/HowLink";
 import { loadTracker } from "@/lib/core/data";
@@ -46,7 +47,31 @@ export const metadata: Metadata = {
 async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat">["searchParams"] }) {
   const [v, { state }, sp] = await Promise.all([loadVoiceSummary(), loadTracker(), searchParams]);
   if (!v)
-    return (
+    const rows = players.map((p) => (
+      <tr key={p.id}>
+        <th scope="row">{who(p.id)}</th>
+        <td className="vc-num">{hoursText(p.hours)}</td>
+        <td className="vc-num">{p.talk == null ? "–" : `${p.talk} %`}</td>
+        <td className="vc-num">{p.deaf == null ? "–" : `${p.deaf} %`}</td>
+        <td>
+          <span className="vc-heads">
+            {p.partners
+              .filter(([q]) => state.players[q])
+              .map(([q, hrs]) => (
+                <Link key={q} href={compareHref(p.id, q)} title={`${name(p.id)} und ${name(q)}: ${hoursText(hrs)} – vergleichen`}>
+                  {head(q)}
+                </Link>
+              ))}
+          </span>
+        </td>
+        <td>
+          <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
+            Zeitstrahl
+          </Link>
+        </td>
+      </tr>
+  ));
+  return (
       <Section>
         <h1 className="t-1">Voicechat</h1>
         <p>Noch keine Auswertung vorhanden.</p>
@@ -177,56 +202,36 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
           </span>{" "}
           <Explain label="Was gezählt wird">Zeit in einer Gruppe mit mindestens einem weiteren erkannten Spieler.</Explain>
         </p>
-        <ShowMore height={900} label="Spieler">
-          <div className="vc-scroll">
-            <table className="vc-table">
-              <thead>
-                <tr>
-                  <th scope="col">Spieler</th>
-                  <th scope="col" className="vc-num">
-                    Zeit
-                  </th>
-                  <th scope="col" className="vc-num">
-                    Spricht
-                  </th>
-                  <th scope="col" className="vc-num">
-                    Hört nicht zu
-                  </th>
-                  <th scope="col">Meist mit</th>
-                  <th scope="col">
-                    <span className="sr-only">Zeitstrahl</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {players.map((p) => (
-                  <tr key={p.id}>
-                    <th scope="row">{who(p.id)}</th>
-                    <td className="vc-num">{hoursText(p.hours)}</td>
-                    <td className="vc-num">{p.talk == null ? "–" : `${p.talk} %`}</td>
-                    <td className="vc-num">{p.deaf == null ? "–" : `${p.deaf} %`}</td>
-                    <td>
-                      <span className="vc-heads">
-                        {p.partners
-                          .filter(([q]) => state.players[q])
-                          .map(([q, hrs]) => (
-                            <Link key={q} href={compareHref(p.id, q)} title={`${name(p.id)} und ${name(q)}: ${hoursText(hrs)} – vergleichen`}>
-                              {head(q)}
-                            </Link>
-                          ))}
-                      </span>
-                    </td>
-                    <td>
-                      <Link href={`/zeitstrahl?ansicht=voicechat&spieler=${encodeURIComponent(p.id)}`} title={`${name(p.id)} im Zeitstrahl`}>
-                        Zeitstrahl
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </ShowMore>
+        <div className="vc-scroll">
+          <table className="vc-table">
+            <thead>
+              <tr>
+                <th scope="col">Spieler</th>
+                <th scope="col" className="vc-num">
+                  Zeit
+                </th>
+                <th scope="col" className="vc-num">
+                  Spricht
+                </th>
+                <th scope="col" className="vc-num">
+                  Hört nicht zu
+                </th>
+                <th scope="col">Meist mit</th>
+                <th scope="col">
+                  <span className="sr-only">Zeitstrahl</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 20)}
+              {rows.length > 20 && (
+                <RevealRows count={rows.length - 20} label="Spieler" cols={6}>
+                  {rows.slice(20)}
+                </RevealRows>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Section>
       )}
 
