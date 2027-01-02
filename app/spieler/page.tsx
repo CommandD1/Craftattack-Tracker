@@ -1,3 +1,4 @@
+import { ShowMore } from "@/components/ShowMore";
 import { Gamepad2, LayoutGrid, List, Server, Tv, Users } from "lucide-react";
 import { playerHref } from "@/lib/ui/playerHref";
 import { PageHead } from "@/components/PageHead";
@@ -112,107 +113,112 @@ async function Players({ searchParams }: { searchParams: PageProps<"/spieler">["
 
         {players.length === 0 ? (
           <p className="st-online__empty">Noch niemand erfasst. Gib dem Tracker eine Minute.</p>
-        ) : asList ? (
-          <div className="slist">
-            <p className="slist__head" aria-hidden="true">
-              <span>Spieler</span>
-              <span>Spielzeit</span>
-              <span>Tode</span>
-            </p>
-            <ul id="spieler-liste" className="slist__rows">
-              {players.map((p) => {
-                const pt = playtimeOf(p, now);
-                const afk = p.online && p.afkSince;
-                return (
-                  <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
-                    <Link className="slist__row" href={playerHref(p.id)}>
-                      <span className={afk ? "head-afk" : undefined}>
-                        <Head id={p.id} uuid={p.uuid} name={p.name} size={28} decorative />
-                      </span>
-                      <span className="slist__name">
-                        <span className="slist__n">{p.name}</span>
-                        {p.online && <span className="dot" title={afk ? "Online, AFK" : "Online"} aria-label={afk ? "Online, AFK" : "Online"} data-afk={afk || undefined} />}
-                        {p.live && (
-                          <span className="tag" data-tone="twitch" title="Live auf Twitch, Zuschauer">
-                            <span className="dot dot--live" /> {num(p.live.viewers)}
+        ) : (
+          // Erst gekürzt; die Suche darüber findet trotzdem alle
+          <ShowMore height={2400} label="Spieler">
+            {asList ? (
+              <div className="slist">
+                <p className="slist__head" aria-hidden="true">
+                  <span>Spieler</span>
+                  <span>Spielzeit</span>
+                  <span>Tode</span>
+                </p>
+                <ul id="spieler-liste" className="slist__rows">
+                  {players.map((p) => {
+                    const pt = playtimeOf(p, now);
+                    const afk = p.online && p.afkSince;
+                    return (
+                      <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
+                        <Link className="slist__row" href={playerHref(p.id)}>
+                          <span className={afk ? "head-afk" : undefined}>
+                            <Head id={p.id} uuid={p.uuid} name={p.name} size={28} decorative />
                           </span>
+                          <span className="slist__name">
+                            <span className="slist__n">{p.name}</span>
+                            {p.online && <span className="dot" title={afk ? "Online, AFK" : "Online"} aria-label={afk ? "Online, AFK" : "Online"} data-afk={afk || undefined} />}
+                            {p.live && (
+                              <span className="tag" data-tone="twitch" title="Live auf Twitch, Zuschauer">
+                                <span className="dot dot--live" /> {num(p.live.viewers)}
+                              </span>
+                            )}
+                          </span>
+                          <span className="num" title={pt.source === "api" ? undefined : "Nicht in der Top 10 der API – vom Tracker gemessen"}>
+                            {duration(pt.seconds)}
+                            {pt.source === "api" ? "" : "*"}
+                          </span>
+                          <span className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <ul id="spieler-liste" className="grid" style={{ "--min": "240px", "--gap": "16px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties}>
+                {players.map((p) => (
+                  <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
+                    <Link className="box player-card" data-tone="white" href={playerHref(p.id)}>
+                      <div className="player-card__top">
+                        <span className={p.online && p.afkSince ? "head-afk" : undefined} title={p.online && p.afkSince ? "AFK" : undefined}>
+                          <Head id={p.id} uuid={p.uuid} name={p.name} size={48} decorative />
+                        </span>
+                        <div>
+                          <p className="player-card__name">{p.name}</p>
+                          <div className="player-card__tags">
+                            {p.online ? (
+                              <span className="tag" data-tone="grass">
+                                <span className="dot" /> Online
+                              </span>
+                            ) : (
+                              <span className="tag" data-tone="paper">
+                                Offline
+                              </span>
+                            )}
+                            {p.online && p.afkSince && (
+                              <span className="tag" data-tone="idle" title={`Keine Bewegung seit ${ago(p.afkSince).replace("vor ", "")}${p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "farmt dabei Mobs" : "baut dabei Blöcke ab"}` : ""}`}>
+                                AFK{p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "Mobs" : "Blöcke"}` : ""}
+                              </span>
+                            )}
+                            {p.live && (
+                              <span className="tag" data-tone="twitch">
+                                <span className="dot dot--live" /> {num(p.live.viewers)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <dl className="player-card__stats">
+                        <dt>Spielzeit</dt>
+                        <dd className="num">
+                          {(() => {
+                            const pt = playtimeOf(p, now);
+                            if (pt.source === "api") return duration(pt.seconds);
+                            const title = pt.source === "estimate" ? "Nicht mehr in der Top 10 der API – letzter API-Wert plus seitdem vom Tracker gemessene Online-Zeit" : "Nicht in der Top 10 der API – vom Tracker gemessene Online-Zeit";
+                            return <span title={title}>{duration(pt.seconds)}*</span>;
+                          })()}
+                        </dd>
+                        <dt>Tode</dt>
+                        <dd className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</dd>
+                        {/* Kurz halten: Online-Zeit laut Tracker und Sessions stehen im Profil */}
+                        {(subscriptions.get(p.id) ?? 0) > 0 && (
+                          <>
+                            <dt>Twitch Subs</dt>
+                            <dd className="num">{num(subscriptions.get(p.id) ?? 0)}</dd>
+                          </>
                         )}
-                      </span>
-                      <span className="num" title={pt.source === "api" ? undefined : "Nicht in der Top 10 der API – vom Tracker gemessen"}>
-                        {duration(pt.seconds)}
-                        {pt.source === "api" ? "" : "*"}
-                      </span>
-                      <span className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</span>
+                        {!p.online && (
+                          <>
+                            <dt>Zuletzt</dt>
+                            <dd className="num">{ago(p.lastSeen)}</dd>
+                          </>
+                        )}
+                      </dl>
                     </Link>
                   </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : (
-          <ul id="spieler-liste" className="grid" style={{ "--min": "240px", "--gap": "16px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties}>
-            {players.map((p) => (
-              <li key={p.id} data-search={[p.name, p.id, p.twitchLogin].filter(Boolean).join("|")}>
-                <Link className="box player-card" data-tone="white" href={playerHref(p.id)}>
-                  <div className="player-card__top">
-                    <span className={p.online && p.afkSince ? "head-afk" : undefined} title={p.online && p.afkSince ? "AFK" : undefined}>
-                      <Head id={p.id} uuid={p.uuid} name={p.name} size={48} decorative />
-                    </span>
-                    <div>
-                      <p className="player-card__name">{p.name}</p>
-                      <div className="player-card__tags">
-                        {p.online ? (
-                          <span className="tag" data-tone="grass">
-                            <span className="dot" /> Online
-                          </span>
-                        ) : (
-                          <span className="tag" data-tone="paper">
-                            Offline
-                          </span>
-                        )}
-                        {p.online && p.afkSince && (
-                          <span className="tag" data-tone="idle" title={`Keine Bewegung seit ${ago(p.afkSince).replace("vor ", "")}${p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "farmt dabei Mobs" : "baut dabei Blöcke ab"}` : ""}`}>
-                            AFK{p.afkFarm ? ` · ${p.afkFarm === "mobs" ? "Mobs" : "Blöcke"}` : ""}
-                          </span>
-                        )}
-                        {p.live && (
-                          <span className="tag" data-tone="twitch">
-                            <span className="dot dot--live" /> {num(p.live.viewers)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <dl className="player-card__stats">
-                    <dt>Spielzeit</dt>
-                    <dd className="num">
-                      {(() => {
-                        const pt = playtimeOf(p, now);
-                        if (pt.source === "api") return duration(pt.seconds);
-                        const title = pt.source === "estimate" ? "Nicht mehr in der Top 10 der API – letzter API-Wert plus seitdem vom Tracker gemessene Online-Zeit" : "Nicht in der Top 10 der API – vom Tracker gemessene Online-Zeit";
-                        return <span title={title}>{duration(pt.seconds)}*</span>;
-                      })()}
-                    </dd>
-                    <dt>Tode</dt>
-                    <dd className="num">{p.stats.deaths !== undefined ? num(p.stats.deaths) : "–"}</dd>
-                    {/* Kurz halten: Online-Zeit laut Tracker und Sessions stehen im Profil */}
-                    {(subscriptions.get(p.id) ?? 0) > 0 && (
-                      <>
-                        <dt>Twitch Subs</dt>
-                        <dd className="num">{num(subscriptions.get(p.id) ?? 0)}</dd>
-                      </>
-                    )}
-                    {!p.online && (
-                      <>
-                        <dt>Zuletzt</dt>
-                        <dd className="num">{ago(p.lastSeen)}</dd>
-                      </>
-                    )}
-                  </dl>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                ))}
+              </ul>
+            )}
+          </ShowMore>
         )}
         <section className="chatsection" aria-labelledby="recent-twitch-chat">
           <div className="section-head">
