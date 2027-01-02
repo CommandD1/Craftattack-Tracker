@@ -5,7 +5,8 @@ import { Section } from "@/components/Section";
 import Link from "next/link";
 import { trackedSecondsOf } from "@/lib/players/playtime";
 import { Fold } from "@/components/Fold";
-import { Defer } from "@/components/Defer";
+import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
+import { CalendarRange, ChartLine, Footprints, Trophy } from "lucide-react";
 import { Explain } from "@/components/Explain";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,7 +18,7 @@ import { getSeries, type SeriesMetric } from "@/lib/stats/series";
 import { PlayerPickNav } from "@/components/PlayerPickNav";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PickBand } from "@/components/PickBand";
-import type { PlayerState } from "@/lib/core/types";
+import type { PlayerState, TrackerState } from "@/lib/core/types";
 import { boardValue, dateTime, duration, num } from "@/lib/ui/format";
 import { type SparkPoint } from "@/lib/players/sparkSeries";
 import { Chart, Record } from "@/components/StatCards";
@@ -35,6 +36,13 @@ export const metadata: Metadata = {
   description: "Craft Attack 14 in Zahlen: Spielzeit, Tode, Blöcke und Streams des ganzen Servers.",
 };
 
+const TABS = [
+  { key: "rekorde", label: "Rekorde", icon: Trophy, hint: "Höchstwerte von Server und Spielern", anchors: ["rec-h", "rec-server", "rec-afk", "rec-stats"] },
+  { key: "server", label: "Server", icon: CalendarRange, hint: "Jeder Tag der Staffel, Auslastung und Ausfälle", anchors: ["season-h", "verfuegbarkeit"] },
+  { key: "gewohnheiten", label: "Gewohnheiten", icon: Footprints, hint: "Sessions, AFK, Todesrate und wer noch dabei ist", anchors: ["treue"] },
+  { key: "verlaeufe", label: "Verläufe", icon: ChartLine, hint: "Kurven des Servers und aller Spieler zusammen", anchors: ["server-h", "counter-h"] },
+] as const;
+
 /** Graph-Einstellung der „pro Tag“-Charts: Zuwachs je Tag */
 const DAILY = { modus: "zuwachs", raster: "1440" } as const;
 
@@ -51,17 +59,53 @@ async function Stats(props: PageProps<"/statistik">) {
   const known = Object.values(state.players).filter((p) => p.trackedSeconds > 0 || p.online);
   const pick = known.map((p) => ({ id: p.id, name: p.name, uuid: p.uuid, alias: p.twitchLogin ?? null })).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const chosen = typeof sp.spieler === "string" ? state.players[sp.spieler] : undefined;
-  const picker = (
-    <PickBand>
-      <PlayerPickNav players={pick} value={chosen?.id ?? null} base="/statistik" label="Spieler" />
+  const pickNav = (
+    <>
+      <PlayerPickNav players={pick} value={chosen?.id ?? null} base={tabHref("/statistik", TABS, pageTab(TABS, sp.ansicht))} label="Spieler" />
       <PlayerMemory value={chosen?.id ?? null} known={known.map((p) => p.id)} />
-    </PickBand>
+    </>
   );
-  if (chosen) return <PlayerStats p={chosen} now={now} picker={picker} />;
-  const [[extras, gapDays], hist, totals, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
-    Promise.all([getStatsExtras(), getTrackerGaps().then(gapMinutesByDay)]),
-    getHistoryAll(),
-    getBoardTotalsOverTime(),
+  if (chosen) return <PlayerStats p={chosen} now={now} picker={<PickBand>{pickNav}</PickBand>} />;
+  const tab = pageTab(TABS, sp.ansicht);
+  const first = await getHistoryAll().then((h) => h.points[0]?.at ?? state.startedAt);
+
+  return (
+    <>
+      <PageHead eyebrow="Alles, was der Tracker je gemessen hat" title="Statistik">
+        <p>
+          Verläufe und Rekorde seit {dateTime(first)}.{" "}
+          <Explain label="Was hier steht">
+            Alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe
+            und Rekorde.
+          </Explain>
+        </p>
+      </PageHead>
+      <PickBand>
+        {pickNav}
+        <PageTabs path="/statistik" tabs={TABS} value={tab} />
+      </PickBand>
+      {tab === "rekorde" ? <Records state={state} now={now} /> : tab === "verlaeufe" ? <Trends /> : <Season part={tab} since={first} />}
+    </>
+  );
+}
+
+/** Reiter „Server“ und „Gewohnheiten“ */
+async function Season({ part, since }: { part: "server" | "gewohnheiten"; since: string }) {
+  const [extras, gapDays] = await Promise.all([getStatsExtras(), getTrackerGaps().then(gapMinutesByDay)]);
+  // Tag-Nummer der Staffel: Tag 1 = erster Tag mit Daten
+  const firstDay = extras.days[0]?.day ?? dayKey(Date.parse(since));
+  const tagNr = (day: string) => Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${firstDay}T12:00:00Z`)) / 86400_000) + 1;
+  return (
+    <Section title={part === "server" ? "Die Staffel in Zahlen" : "Gewohnheiten der Spieler"} id="season-h" tone="paper">
+      <StatsExtras d={extras} part={part} tag={tagNr} gapDays={gapDays} />
+    </Section>
+  );
+}
+
+/** Reiter „Rekorde“ */
+async function Records({ state, now }: { state: TrackerState; now: number }) {
+  const [extras, bigDiamonds, bigDistance, bigBlocks, bigMobs, bigDamage, bigTotems, bigFood] = await Promise.all([
+    getStatsExtras(),
     getBiggestEvents("diamonds"),
     getBiggestEvents("distance"),
     getBiggestEvents("blocksBroken"),
@@ -70,7 +114,6 @@ async function Stats(props: PageProps<"/statistik">) {
     getBiggestEvents("totemsUsed"),
     getBiggestEvents("foodEaten"),
   ]);
-
   const players = Object.values(state.players);
   const tracked = (p: (typeof players)[number]) => trackedSecondsOf(p, now);
   const top = <T,>(arr: T[], score: (x: T) => number) => arr.reduce<T | null>((best, x) => (best === null || score(x) > score(best) ? x : best), null);
@@ -82,47 +125,8 @@ async function Stats(props: PageProps<"/statistik">) {
   const busiestDay = top(extras.days, (d) => d.playerHours);
   const mostAfk = extras.afk.perPlayer[0] ?? null;
 
-  const h = hist.points;
-  const series = (k: keyof (typeof h)[number]) => h.map((p) => ({ at: p.at, v: Number(p[k]) }));
-  const t = totals.points;
-  const tseries = (k: Exclude<keyof (typeof t)[number], "at">) => t.map((p) => ({ at: p.at, v: p[k] }));
-  const playPoints: SparkPoint[] = extras.days.map((d) => ({ at: `${d.day}T12:00:00+02:00`, v: Math.round(d.playerHours * 3600) }));
-  const afkPoints: SparkPoint[] = extras.days.map((d) => ({ at: `${d.day}T12:00:00+02:00`, v: Math.round(d.afkHours * 3600) }));
-
-  const since = h.length ? h[0].at : state.startedAt;
   const who = (p: { id: string; name: string } | null) => (p ? { id: p.id, name: p.name } : null);
-  // Tag-Nummer der Staffel: Tag 1 = erster Tag mit Daten
-  const firstDay = extras.days[0]?.day ?? dayKey(Date.parse(since));
-  const tagNr = (day: string) => Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${firstDay}T12:00:00Z`)) / 86400_000) + 1;
-
   return (
-    <>
-      <PageHead eyebrow="Alles, was der Tracker je gemessen hat" title="Statistik">
-        <p>
-          Verläufe und Rekorde seit {dateTime(since)}.{" "}
-          <Explain label="Was hier steht">
-            Alles vom Server. Streams, Zuschauer, Subs und Einnahmen stehen auf der Seite <Link href="/twitch">Twitch</Link>. Einen Spieler wählen für seine Verläufe
-            und Rekorde.
-          </Explain>
-        </p>
-      </PageHead>
-      {picker}
-
-      <Section labelledBy="season-h" tone="paper">
-        <Fold
-          id="statistik.season-h"
-          titleId="season-h"
-          title={
-            <>
-              Die Staffel in Zahlen <Explain>Gewohnheiten, Gefahren und Treue – über alle Tage, die der Tracker gesehen hat.</Explain>
-            </>
-          }
-        >
-        <StatsExtras d={extras} tag={tagNr} gapDays={gapDays} />
-        </Fold>
-      </Section>
-
-
       <Section labelledBy="rec-h" tone="ink" tight>
         <h2 className="t-2" id="rec-h" style={{ marginBottom: 16 }}>
           Rekorde
@@ -168,8 +172,21 @@ async function Stats(props: PageProps<"/statistik">) {
         </div>
         <HowLink section="zeitstrahl">Wie Rekorde entstehen</HowLink>
       </Section>
+  );
+}
 
-      <Defer height={1400}>
+/** Reiter „Verläufe“: der Server und alle Spieler zusammen */
+async function Trends() {
+  const [extras, hist, totals] = await Promise.all([getStatsExtras(), getHistoryAll(), getBoardTotalsOverTime()]);
+  const h = hist.points;
+  const series = (k: keyof (typeof h)[number]) => h.map((p) => ({ at: p.at, v: Number(p[k]) }));
+  const t = totals.points;
+  const tseries = (k: Exclude<keyof (typeof t)[number], "at">) => t.map((p) => ({ at: p.at, v: p[k] }));
+  const playPoints: SparkPoint[] = extras.days.map((d) => ({ at: `${d.day}T12:00:00+02:00`, v: Math.round(d.playerHours * 3600) }));
+  const afkPoints: SparkPoint[] = extras.days.map((d) => ({ at: `${d.day}T12:00:00+02:00`, v: Math.round(d.afkHours * 3600) }));
+
+  return (
+    <>
       <Section labelledBy="server-h" tone="paper">
         <Fold id="statistik.server-h" titleId="server-h" title="Server" aside={<p className="muted num">{num(h.length)} Punkte · {hist.bucketMinutes} Min je Punkt</p>}>
         <div className="grid charts__grid" style={{ "--min": "320px" } as React.CSSProperties}>
@@ -196,7 +213,6 @@ async function Stats(props: PageProps<"/statistik">) {
         <HowLink section="zeitstrahl" />
         </Fold>
       </Section>
-      </Defer>
     </>
   );
 }

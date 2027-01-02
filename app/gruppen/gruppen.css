@@ -2,9 +2,6 @@
 .gs h2 { font-size: 1.35rem; font-weight: 700; margin: 36px 0 12px }
 .gs h3 { display: flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 700; margin: 0 0 10px }
 .gs-top { margin: 16px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between }
-.gs-tabs { display: inline-flex; margin: 0 }
-.gs-tabs a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none }
-.gs-tabs a svg { display: inline-block; flex: none }
 .gs-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 7px 2px 3px; border-left: 6px solid var(--g, var(--ga-none)); background: color-mix(in srgb, var(--g, var(--ga-none)) 24%, var(--white)); color: var(--ink); font-size: 0.8rem; font-weight: 600; white-space: nowrap; vertical-align: middle }
 .gs-chip > span { overflow: hidden; text-overflow: ellipsis; margin-left: 2px }
 
