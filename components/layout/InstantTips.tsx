@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const ACTION = "a, button, input, select, textarea, label, summary, canvas, video, [role=button], [role=slider]";
 /** So lange drücken (ms), so lange bleibt der Text danach stehen, so weit darf der Finger rutschen (px) */
@@ -43,7 +43,7 @@ export function InstantTips() {
       cur.current = el;
       const r = el.getBoundingClientRect();
       const below = r.top < 60;
-      setTip({ text, x: Math.min(Math.max(r.left + r.width / 2, 12), innerWidth - 12), y: below ? r.bottom + 8 : r.top - 8, below });
+      setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below });
     };
     let press: ReturnType<typeof setTimeout> | undefined, away: ReturnType<typeof setTimeout> | undefined;
     let from: Press | null = null;
@@ -132,9 +132,17 @@ export function InstantTips() {
       hide();
     };
   }, []);
+  // Mittig über dem Element, aber immer ganz im Bild: Die Breite steht erst nach dem Zeichnen fest
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!b || !tip) return;
+    const half = b.offsetWidth / 2 + 8, w = document.documentElement.clientWidth;
+    b.style.left = `${Math.max(half, Math.min(tip.x, w - half))}px`;
+  }, [tip]);
   if (!tip) return null;
   return (
-    <div className="itip" data-below={tip.below || undefined} style={{ left: tip.x, top: tip.y }} role="tooltip">
+    <div ref={box} className="itip" data-below={tip.below || undefined} style={{ left: tip.x, top: tip.y }} role="tooltip">
       {tip.text}
     </div>
   );
