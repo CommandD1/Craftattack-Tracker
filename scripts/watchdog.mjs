@@ -29,6 +29,8 @@ const WEB_CGROUP = process.env.WATCHDOG_WEB_CGROUP ?? "/sys/fs/cgroup/system.sli
 /** Heap und vorsorgliche Neustarts der Website (schreibt scripts/cached-server.mjs) */
 const WEB_HEAP_STATE = process.env.WEB_HEAP_STATE ?? `${homedir()}/.local/state/actracker-web-heap.json`;
 const BACKUP_STATE = process.env.WATCHDOG_BACKUP_STATE ?? `${homedir()}/.local/state/actracker-backup.json`;
+/** Zweites Ziel außerhalb dieses Projekts: {"lastOk": ISO} nach jedem vollständigen Lauf; ohne Datei keine Prüfung */
+const OFFSITE_STATE = process.env.WATCHDOG_OFFSITE_STATE ?? `${homedir()}/.local/state/actracker-offsite.json`;
 const PROXY_PORT = Number(process.env.WATCHDOG_PROXY_PORT ?? 1080);
 const MIN = 60_000;
 const REMIND_MS = 3 * 60 * MIN;
@@ -251,6 +253,20 @@ async function check() {
       tags: "cloud",
       after: 0,
     };
+  let offsite = null;
+  try {
+    offsite = JSON.parse(readFileSync(OFFSITE_STATE, "utf8"));
+  } catch {
+    /* nicht eingerichtet */
+  }
+  if (offsite && ageH(offsite.lastOk) > 30)
+    problems.backupOffsite2 = {
+      title: "Auswärts-Sicherung fehlt",
+      message: `Die letzte vollständige Sicherung außerhalb des Servers ist ${offsite.lastOk ? `${Math.round(ageH(offsite.lastOk))} Std alt` : "unbekannt"}. Bitte prüfen: systemctl --user --failed`,
+      priority: "high",
+      tags: "cloud",
+      after: 0,
+    };
   if (backup?.restoreError && ageH(backup.restoreError) < 48)
     problems.backupRestore = {
       title: "Test-Wiederherstellung der Sicherung gescheitert",
@@ -316,7 +332,7 @@ for (const key of Object.keys(state)) {
   if (state[key].notified) {
     state[key].okSince ??= now;
     if (now - state[key].okSince < STABLE_MS) continue;
-    await notify({ title: "Läuft wieder", message: `Erledigt: ${key === "tunnel" ? "Tunnel ist wieder verbunden" : key === "polls" ? "Minecraft-Daten kommen wieder" : key === "web" ? "Website ist wieder erreichbar" : key === "webmem" ? "Website hat wieder genug Speicher" : key === "webcrash" ? "Website seit 3 Stunden ohne Speicher-Absturz" : key === "webleak" ? "Website ohne gehäufte Speicher-Neustarts" : key === "ram" ? "Server hat wieder genug Arbeitsspeicher" : key === "backup" ? "Datenbank-Sicherung läuft wieder" : key === "backupOffsite" ? "Sicherung auswärts klappt wieder" : key} (Problem seit ${berlin(state[key].since)} Uhr).`, priority: "low", tags: "white_check_mark" });
+    await notify({ title: "Läuft wieder", message: `Erledigt: ${key === "tunnel" ? "Tunnel ist wieder verbunden" : key === "polls" ? "Minecraft-Daten kommen wieder" : key === "web" ? "Website ist wieder erreichbar" : key === "webmem" ? "Website hat wieder genug Speicher" : key === "webcrash" ? "Website seit 3 Stunden ohne Speicher-Absturz" : key === "webleak" ? "Website ohne gehäufte Speicher-Neustarts" : key === "ram" ? "Server hat wieder genug Arbeitsspeicher" : key === "backup" ? "Datenbank-Sicherung läuft wieder" : key === "backupOffsite" || key === "backupOffsite2" ? "Sicherung auswärts klappt wieder" : key} (Problem seit ${berlin(state[key].since)} Uhr).`, priority: "low", tags: "white_check_mark" });
     console.log(`erledigt: ${key}`);
   }
   delete state[key];
