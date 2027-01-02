@@ -18,9 +18,13 @@ const hours = (h: number) => (h < 48 ? `${dec(h, h < 10 ? 1 : 0)} Std` : `${dec(
 /** Was in den letzten Tagen geschaut wurde: Zuwachs nach Alter der Uploads */
 export function GeradeGeschaut({ v, week }: { v: YoutubeView; week: YtWeek }) {
   const { mine, player, name, who } = v;
-  if (week.days.length < 2) return null;
-  const w = weekView(week, mine);
-  if (!w.total) return null;
+  const w = week.days.length < 2 ? null : weekView(week, mine);
+  if (!w?.total)
+    return (
+      <Section id="yt-woche" title="Was gerade geschaut wird" tone="paper">
+        <p className="muted">Gerade keine neuen Aufrufe erfasst.</p>
+      </Section>
+    );
   const max = Math.max(1, ...w.days.map((d) => d.neu + d.monat + d.alt));
   const tone = { neu: "video", monat: "short", alt: "vod" } as const;
   return (
