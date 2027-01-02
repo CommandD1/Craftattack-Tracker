@@ -6,10 +6,11 @@
 .wm-lapse__time { flex: 1 1 260px }
 .wm input[type="range"] { width: 100%; min-height: 28px; accent-color: var(--ink); cursor: pointer }
 .wm-map { position: relative; margin: 4px; box-shadow: var(--outline); background: #14111c }
-.wm-map canvas { display: block; width: 100%; height: min(78vh, 860px); touch-action: none; cursor: crosshair }
+.wm-map canvas { display: block; width: 100%; height: min(78vh, 860px); touch-action: pan-x pan-y; cursor: crosshair }
 .wm-read, .wm-note { position: absolute; margin: 0; padding: 4px 8px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 0.85rem; pointer-events: none }
 .wm-read { top: 8px; left: 8px; max-width: calc(100% - 16px); font-variant-numeric: tabular-nums }
 .wm-note { top: 50%; left: 50%; translate: -50% -50% }
+.wm-note--two { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 1rem }
 .wm-status { min-height: 1.6em }
 .wm-players { display: flex; flex-wrap: wrap; gap: 6px }
 .wm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); border-left-width: 6px; background: var(--white); color: var(--ink); font-size: 0.9rem; cursor: pointer }
@@ -28,6 +29,11 @@
 /* Bedienhinweise als Symbole */
 .wm-hints { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
 .wm-hints > span { display: inline-flex; align-items: center; gap: 4px; }
+.wm-hints > span[data-in="touch"] { display: none }
+@media (pointer: coarse) {
+  .wm-hints > span[data-in="touch"] { display: inline-flex }
+  .wm-hints > span[data-in="mouse"] { display: none }
+}
 .wm-wps li { display: inline-flex; align-items: stretch }
 .wm-wps__name, .wm-wps__link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); font-size: 0.9rem }
 .wm-wps__name { border-right: 0 }
@@ -88,6 +94,7 @@
 .wm-ov--dim { top: 8px; right: 58px }
 .wm-ov--full { top: 8px; right: 8px }
 .wm-ov--zoom { right: 8px; bottom: 8px; display: grid }
+.wm-map.is-full canvas { touch-action: none }
 .wm-map.is-full, .wm-map:fullscreen { margin: 0; background: #14111c }
 .wm-map:fullscreen canvas { height: 100vh }
 .wm-read { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: calc(100% - 140px) }
@@ -162,6 +169,10 @@
 /* Clip-Kästchen direkt auf der Karte (1.1.2027) */
 .wm-pop { position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); transform: translate(-50%, calc(-100% - 16px)); display: grid; gap: 6px; padding: 10px 12px; background: var(--white); color: var(--ink); box-shadow: var(--outline), 0 6px 18px rgb(0 0 0 / 0.35); font-size: 0.875rem }
 .wm-pop[data-below="1"] { transform: translate(-50%, 16px) }
+/* Handy: Kästchen fest am unteren Rand der Karte, neben den Zoom-Knöpfen; der Ort bleibt in der Mitte sichtbar */
+@media (width <= 760px) {
+  .wm-pop, .wm-pop[data-below="1"] { inset: auto 60px 8px 8px !important; width: auto; max-height: 50%; overflow-y: auto; transform: none }
+}
 .wm-pop__x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: none; color: inherit; cursor: pointer }
 .wm-pop__x svg, .wm-pop svg { display: inline-block }
 .wm-pop__who { padding-right: 28px }

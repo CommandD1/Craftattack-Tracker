@@ -4,7 +4,7 @@ import { LoadBar } from "@/components/LoadBar";
 import { momentHref, momentHrefAt } from "@/lib/media/momentHref";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpDown, CalendarDays, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Landmark, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, X, ZoomIn } from "lucide-react";
+import { ArrowUpDown, CalendarDays, CircleDashed, Clapperboard, ExternalLink, Eye, Flag, Flame, Footprints, Hammer, House, Landmark, Layers, MapPin, MapPinned, Maximize, Minimize, Minus, Mountain, MousePointerClick, Move, Pause, Pickaxe, Play, Plus, Route, Scan, Signpost, Skull, Timer, X, ZoomIn } from "lucide-react";
 import { Seg } from "@/components/Seg";
 import { Head } from "@/components/Head";
 import { McIcon } from "@/components/McIcon";
@@ -532,13 +532,19 @@ export function WorldMap({
       e.preventDefault();
       zoom(Math.exp(-e.deltaY * 0.004), e.offsetX, e.offsetY);
     };
+    // Zwei Finger gehören der Karte: sonst würde der Browser mit ihnen scrollen und die Geste abbrechen
+    const two = (e: TouchEvent) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); };
     c.addEventListener("wheel", wheel, { passive: false });
+    c.addEventListener("touchstart", two, { passive: false });
+    c.addEventListener("touchmove", two, { passive: false });
     const size = new ResizeObserver(repaint);
     size.observe(c);
     const fs = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", fs);
     return () => {
       c.removeEventListener("wheel", wheel);
+      c.removeEventListener("touchstart", two);
+      c.removeEventListener("touchmove", two);
       size.disconnect();
       document.removeEventListener("fullscreenchange", fs);
     };
@@ -585,6 +591,10 @@ export function WorldMap({
   const find = (b: { x: number; z: number }) => (points ? nearest(points, scene, b.x, b.z, (lapseOn ? HEAD : 10) / view.current.k) : -1);
   const cellOf = (b: { x: number; z: number }) => (build ? { x: Math.floor(b.x / build.cell), z: Math.floor(b.z / build.cell) } : null);
 
+  // Ein Finger scrollt die Seite, zwei bewegen und zoomen die Karte (im Vollbild reicht einer)
+  const [twoHint, setTwoHint] = useState(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
   const onDown = (e: PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     if (!pointers.current.size) moved.current = false;
@@ -607,6 +617,12 @@ export function WorldMap({
     if (!moved.current && Math.hypot(p.x - old.x, p.y - old.y) < 4) return;
     moved.current = true;
     const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+    if (!other && e.pointerType === "touch" && !full) {
+      setTwoHint(true);
+      clearTimeout(hintTimer.current);
+      hintTimer.current = setTimeout(() => setTwoHint(false), 1400);
+      return;
+    }
     const v = view.current;
     if (other) {
       const a = Math.hypot(old.x - other.x, old.y - other.y), b = Math.hypot(p.x - other.x, p.y - other.y);
@@ -901,6 +917,11 @@ export function WorldMap({
         <canvas ref={canvas} tabIndex={0} role="application" aria-label="Karte der Positionen. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt alles. Alle Orte stehen in der Liste darunter." onKeyDown={keys} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
+        {twoHint && (
+          <p className="wm-note wm-note--two" aria-hidden="true">
+            <Move size={18} /> Zwei Finger
+          </p>
+        )}
         {onBw && bwSel >= 0 && (
           <div className="wm-pop" ref={bwPop} role="dialog" aria-label={BUILDINGS[bwSel].name} onPointerDown={(e) => e.stopPropagation()}>
             <BuildingPop b={BUILDINGS[bwSel]} people={people} onClose={() => { setBwSel(-1); repaint(); }} />
@@ -961,8 +982,9 @@ export function WorldMap({
           </span>
         ) : (
           <span className="wm-hints">
-            <span title="Ziehen verschiebt die Karte, mit der Tastatur die Pfeiltasten"><Move size={16} aria-hidden /> ziehen</span>
-            <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
+            <span data-in="touch"><Move size={16} aria-hidden /> zwei Finger bewegen und zoomen</span>
+            <span data-in="mouse" title="Ziehen verschiebt die Karte, mit der Tastatur die Pfeiltasten"><Move size={16} aria-hidden /> ziehen</span>
+            <span data-in="mouse" title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
             <span title={heatOn ? "Klick in die Heatmap: wer, wann und wie lange an dieser Stelle" : "Klick auf einen Punkt: wer, wann, Aufnahme"}><MousePointerClick size={16} aria-hidden /> {heatOn ? "Klick = Auswertung" : "Klick = wer, wann"}</span>
           </span>
         )}
@@ -1062,6 +1084,11 @@ function BuildingPop({ b, people, onClose }: { b: Building; people: People; onCl
       {b.note && <span className="wm-pop__note">{b.note}</span>}
       <span className="wm-pop__meta">
         <Link href={`/weltkarte?bauwerk=${b.id}`} prefetch={false} title="Link zu diesem Bauwerk"><MapPin size={13} aria-hidden /> {x}, {z}</Link>
+        {b.rough && (
+          <span title={b.rough === "ort" ? "Nur die Stelle ist bekannt, der Kreis zeigt nicht die Größe" : "Umriss nach den Laufwegen der Spieler geschätzt"}>
+            <CircleDashed size={13} aria-hidden /> {b.rough === "ort" ? "nur die Stelle bekannt" : "Umriss geschätzt"}
+          </span>
+        )}
       </span>
     </>
   );
