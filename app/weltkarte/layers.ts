@@ -509,14 +509,18 @@ export function drawBuildings(g: CanvasRenderingContext2D, v: View, w: number, h
 export function buildingAt(boxes: LabelBox[], px: number, py: number, wx: number, wz: number): number {
   const lb = boxes.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
   if (lb) return lb.i;
-  return BUILDINGS.findIndex((b) => {
+  // Liegt eines im anderen (Bank in der Post), zählt das kleinere
+  const area = (p: number[]) => Math.abs(p.reduce((s, v, i) => (i % 2 ? s : s + v * p[(i + 3) % p.length] - p[(i + 2) % p.length] * p[i + 1]), 0));
+  let best = -1;
+  BUILDINGS.forEach((b, n) => {
     let inside = false;
     for (let i = 0, j = b.poly.length - 2; i < b.poly.length; j = i, i += 2) {
       const xi = b.poly[i], zi = b.poly[i + 1], xj = b.poly[j], zj = b.poly[j + 1];
       if (zi > wz !== zj > wz && wx < ((xj - xi) * (wz - zi)) / (zj - zi) + xi) inside = !inside;
     }
-    return inside;
+    if (inside && (best < 0 || area(b.poly) < area(BUILDINGS[best].poly))) best = n;
   });
+  return best;
 }
 
 /** Nur das Schild (für Klicks, damit die Fläche darunter klickbar bleibt) */
