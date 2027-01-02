@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { num } from "@/lib/ui/format";
 import type { RaidNetzData } from "@/lib/community/raidNetwork";
 import "./raidnetz.css";
+import { AsTable } from "@/components/AsTable";
 
 
 const tz = "Europe/Berlin";
@@ -228,7 +229,7 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
         onPointerCancel={onUp}
         onPointerLeave={hideTip}
       >
-        <svg width={width} height={HEIGHT} role="img" aria-label={`Raid-Netz: ${raids.length} Raids zwischen ${players.length} Streamern`}>
+        <svg width={width} height={HEIGHT} role="img" aria-label={`Raid-Netz: ${raids.length} Raids zwischen ${players.length} Streamern. Alle Raids in der Tabelle darunter`}>
           <defs>
             <clipPath id="rn-plot">
               <rect x={0} y={TOP} width={width} height={HEIGHT - TOP} />
@@ -371,6 +372,17 @@ export function RaidNetz({ data }: { data: RaidNetzData }) {
           </div>
         )}
       </div>
+      <AsTable
+        label="Alle Raids"
+        head={["Zeit", "Von", "An", "Zuschauer"]}
+        nums={[3]}
+        rows={() =>
+          raids
+            .map(([a, b, v], k) => ({ t: nodes[a][0], from: players[pl(a)], to: players[pl(b)], v, k }))
+            .sort((a, b) => b.t - a.t)
+            .map((r) => ({ key: String(r.k), href: treffpunktHref(r.t, r.to.id), cells: [fmtFull.format(r.t), r.from.name, r.to.name, num(r.v)] }))
+        }
+      />
     </div>
   );
 }

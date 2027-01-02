@@ -2,7 +2,7 @@
 
 import { useUrlState } from "@/lib/ui/useUrlState";
 import { Anchor, ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
-import { Fragment, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { Fragment, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Seg } from "@/components/Seg";
 import type { StoryRole } from "@/lib/community/groupStory";
 import { GroupChip, type ChipGroup } from "./GroupChip";
@@ -133,6 +133,19 @@ export function StoryChart({ days, missing, groups, players, pairs, selected }: 
   const jump = (n: number) => box.current?.scrollBy({ left: n * 14 * COL, behavior: smoothScroll() });
   const pick = (p: number | null) => setPicked((x) => (x === p ? null : p));
 
+  /** Pfeiltasten: Tag für Tag durch die Zeile des gewählten Spielers */
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const p = focus ?? cell?.p;
+    if (!step || p == null) return;
+    e.preventDefault();
+    const day = cell?.p === p ? Math.max(0, Math.min(days.length - 1, cell.day + step)) : (players[p].days.at(step > 0 ? 0 : -1)?.[0] ?? 0);
+    setCell({ p, day });
+    const el = e.currentTarget;
+    const x = day * COL;
+    if (x < el.scrollLeft || x + COL > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
+  };
+
   const info = cell && players[cell.p].days.find((d) => d[0] === cell.day);
   const off = (p: number) => (focus != null && p !== focus ? "gs-off" : undefined);
 
@@ -186,7 +199,7 @@ export function StoryChart({ days, missing, groups, players, pairs, selected }: 
             </Fragment>
           ))}
         </div>
-        <div className="gs-scroll" ref={box} tabIndex={0} role="region" aria-label="Verlauf je Tag, seitlich schieben" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => !drag.current && setCell(null)}>
+        <div className="gs-scroll" ref={box} tabIndex={0} role="region" aria-label="Verlauf je Tag. Links einen Spieler wählen, dann mit den Pfeiltasten durch seine Tage" onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => !drag.current && setCell(null)}>
           <svg
             width={width}
             height={height}
@@ -227,6 +240,7 @@ export function StoryChart({ days, missing, groups, players, pairs, selected }: 
                 ))}
               </g>
             ))}
+            {cell && lanes.flatMap((l) => l.rows.filter((r) => r.p === cell.p && cell.day >= r.from && cell.day <= r.to).map((r) => <rect key={l.g} x={cell.day * COL} y={r.y} width={COL} height={ROW} className="gs-cur" />))}
             {moves.map((m) => (
               <path key={m.d} d={m.d} className={`gs-move${off(m.p) ? " gs-off" : ""}`} markerEnd="url(#gs-arrow)">
                 <title>{m.title}</title>

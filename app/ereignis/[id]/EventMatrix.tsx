@@ -4,6 +4,8 @@ import { utcDmFmt, utcDayLongFmt } from "@/lib/ui/dateFormats";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { headUrl, num } from "@/lib/ui/format";
+import { AsTable } from "@/components/AsTable";
+import { useTapTwice } from "@/lib/ui/useTapTwice";
 
 const noon = (d: string) => Date.parse(`${d}T12:00:00Z`);
 
@@ -30,6 +32,7 @@ export function EventMatrix({
 }) {
   const router = useRouter();
   const [hover, setHover] = useState<number | null>(null);
+  const { tap, onPointerDown } = useTapTwice<number>(setHover, (k) => router.push(`${hrefBase}${encodeURIComponent(cells[k][3])}`));
   const ROW = 22;
   const L = 150;
   const T = 26;
@@ -46,7 +49,7 @@ export function EventMatrix({
   return (
     <div className="ewc">
       <div style={{ overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} style={{ maxWidth: "100%", minWidth: Math.min(W, 520) }} role="img" aria-label={`${noun} je Spieler und Tag`} onPointerLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} style={{ maxWidth: "100%", minWidth: Math.min(W, 520) }} role="img" aria-label={`${noun} je Spieler und Tag`} onPointerDown={onPointerDown} onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}>
           {days.map((d, i) =>
             i % every === 0 ? (
               <text key={d} x={cx(i)} y={T - 10} textAnchor="middle" className="ewc__tick">
@@ -66,7 +69,7 @@ export function EventMatrix({
           {cells.map(([p, d, n], k) => {
             const isCur = players[p]?.[0] === currentPlayer && days[d] === currentDay;
             return (
-              <g key={k} onPointerEnter={() => setHover(k)} onClick={() => router.push(`${hrefBase}${encodeURIComponent(cells[k][3])}`)} style={{ cursor: "pointer" }}>
+              <g key={k} onPointerEnter={() => setHover(k)} onClick={() => tap(k)} style={{ cursor: "pointer" }}>
                 <rect x={cx(d) - colW / 2} y={cy(p) - ROW / 2} width={colW} height={ROW} fill="transparent" />
                 <circle cx={cx(d)} cy={cy(p)} r={r(n)} className={isCur ? "ewm__dot ewm__dot--cur" : "ewm__dot"} />
                 {isCur && <circle cx={cx(d)} cy={cy(p)} r={r(n) + 4} className="ewo__ring" />}
@@ -81,6 +84,12 @@ export function EventMatrix({
           <b>{players[h[0]][1]}</b> · {num(h[2])} {noun} am {utcDayLongFmt.format(noon(days[h[1]]))} · Klick öffnet das erste davon
         </p>
       )}
+      <AsTable
+        label={`${noun} je Spieler und Tag`}
+        head={["Spieler", "Tag", "Anzahl"]}
+        nums={[2]}
+        rows={() => cells.map(([p, d, n, first]) => ({ key: `${p}|${d}`, href: `${hrefBase}${encodeURIComponent(first)}`, cells: [players[p][1], utcDayLongFmt.format(noon(days[d])), num(n)] }))}
+      />
     </div>
   );
 }

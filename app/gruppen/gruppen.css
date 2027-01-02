@@ -43,6 +43,7 @@
 .gs-band { fill: var(--g); opacity: 0.1 }
 .gs-line { stroke: var(--g); stroke-width: 1; opacity: 0.7 }
 .gs-pair { opacity: 0.9 }
+.gs-cur { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none }
 .gs-gap { fill: color-mix(in srgb, var(--ink) 14%, transparent) }
 .gs-move { fill: none; stroke: var(--ink); stroke-width: 1.75 }
 .gs-arrow { fill: var(--ink) }

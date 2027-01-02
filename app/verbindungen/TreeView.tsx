@@ -3,9 +3,11 @@ import { useUrlState } from "@/lib/ui/useUrlState";
 import { useMemo } from "react";
 import { Seg } from "@/components/Seg";
 import { headUrl, num } from "@/lib/ui/format";
+import { playerHref } from "@/lib/ui/playerHref";
 import type { LinkKind } from "@/lib/community/connectionWeights";
 import type { CommunityCtx } from "@/app/verbindungen/communityCtx";
 import { PanZoomSvg } from "./PanZoomSvg";
+import { AsTable } from "@/components/AsTable";
 
 /**
  * Baum: dieselben gefilterten Verbindungen wie auf /verbindungen (Zeitraum, Daten, Verteilung,
@@ -278,7 +280,7 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
       </div>
       {/* Start: ganze Höhe, aber höchstens etwa 1400 Einheiten breit (Köpfe lesbar); der Rest per Ziehen/Zoomen */}
       <div className="tv-stage radial" style={{ aspectRatio: `${baseW} / ${baseH}` }}>
-        <PanZoomSvg base={{ x: -ox, y: -oy - 40, w: baseW, h: baseH }} className="radial__svg tv-svg" label="Baumgraph der stärksten Verbindungen">
+        <PanZoomSvg base={{ x: -ox, y: -oy - 40, w: baseW, h: baseH }} className="radial__svg tv-svg" label="Baumgraph der stärksten Verbindungen. Spieler über die Suche wählen, Werte in der Tabelle darunter">
           <g fill="none" strokeLinecap="round">
             {[...tree.values()].map((n) => {
               if (!n.parent) return null;
@@ -344,6 +346,12 @@ export default function TreeView({ c }: { c: CommunityCtx }) {
           })}
         </PanZoomSvg>
       </div>
+      <AsTable
+        label="Stärkste Verbindung je Spieler"
+        head={["Spieler", "Hängt an", "Punkte"]}
+        nums={[2]}
+        rows={() => [...tree.values()].sort((a, b) => b.weight - a.weight).map((n) => ({ key: n.id, href: playerHref(n.id), cells: [c.name(n.id), n.parent ? c.name(n.parent) : n.partner ? `${c.name(n.partner)} (gegenseitig)` : "Wurzel", num(Math.round(n.weight))] }))}
+      />
     </div>
   );
 }
