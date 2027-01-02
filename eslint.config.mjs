@@ -37,6 +37,19 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // Reiner Hintergrund-Code (Tracker, Snapshots, instrumentation) läuft ohne Anfrage: dort scheitert connection().
+    files: ["lib/tracker/**/*.ts", "lib/guests/**/*.ts", "lib/core/snapshotJobs.ts", "instrumentation*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "next/server", importNames: ["connection"], message: "Nur bei Anfragen; Hintergrund-Code liest mit getState()." }],
+          patterns: [{ regex: "(^|/)(core/)?data$", importNames: ["loadTracker"], message: "loadTracker() braucht eine Anfrage; hier getState() benutzen." }],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

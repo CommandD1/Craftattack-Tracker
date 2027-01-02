@@ -246,7 +246,7 @@ export default function Datenschutz() {
                 <code>ac.fold.v1</code>: welche Bereiche du eingeklappt hast
               </li>
               <li>
-                <code>ac.verbindungen.v2</code>, <code>ac.verbindungen.offen</code>: deine Einstellungen auf der
+                <code>ac.verbindungen.v2</code>, <code>ac.verbindungen.offen</code>, <code>ac.verbindungen.selbst</code>: deine Einstellungen auf der
                 Verbindungen-Seite und welche Abschnitte der Seitenleiste offen sind
               </li>
               <li>
@@ -254,11 +254,14 @@ export default function Datenschutz() {
                 hast)
               </li>
               <li>
-                <code>ac.scroll.v1</code>, <code>ac.adv.tab</code>, <code>ac.quiz.gesehen</code>: Scrollposition beim
-                automatischen Aktualisieren, gewählter Reiter und schon gestellte Quizfragen, nur bis zum Schließen des Tabs
+                <code>ac.scroll.v1</code>, <code>ac.quiz.gesehen</code>: Scrollposition beim automatischen Aktualisieren und schon gestellte Quizfragen, nur bis zum Schließen des Tabs
               </li>
               <li>
                 <code>ac.quiz.tag</code>: Datum und Ergebnis deines letzten Tagesquiz und wie viele Tage in Folge du gespielt hast
+              </li>
+              <li>
+                <code>ca:besuch</code>: Beginn deines vorigen Besuchs und wann du zuletzt hier warst, für „Seit deinem Besuch“ auf
+                der Startseite
               </li>
               <li>
                 <code>ac.spieler</code>: der zuletzt gewählte Spieler, damit er auf Zeitstrahl, Verbindungen und Zuschauer
