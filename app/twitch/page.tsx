@@ -630,9 +630,9 @@ function GewaehlterTag({ v }: { v: TwitchView }) {
   const { tag, player, pname, P, dayHours, dayGaps, dayStreams, inDay } = v;
   return (
     tag && (
-      <Section labelledBy="tw-tag" anchor="tw-tag" tone="paper" className="tw-day">
+      <Section labelledBy="tw-tag-h" anchor="tw-tag" tone="paper" className="tw-day">
         <div className="section-head">
-          <h2 className="t-2" id="tw-tag">
+          <h2 className="t-2" id="tw-tag-h">
             {long(tag)}
             {player ? ` · ${pname}` : ""}
           </h2>
