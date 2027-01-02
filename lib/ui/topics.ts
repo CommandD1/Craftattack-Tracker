@@ -35,4 +35,3 @@ export const TOPICS: TopicMeta[] = [
 ];
 
 export const TOPIC: Record<Topic, TopicMeta> = Object.fromEntries(TOPICS.map((t) => [t.key, t])) as Record<Topic, TopicMeta>;
-export const isTopic = (v: unknown): v is Topic => typeof v === "string" && v in TOPIC;

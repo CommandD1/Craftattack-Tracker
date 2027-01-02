@@ -49,8 +49,10 @@ one per topic (`twitch`, `youtube`, `viewers`, `community`, `events`, `players`,
 | Visitor changelog `/neuigkeiten` (new views only) | `lib/ui/changelog.ts` |
 | Ops | `scripts/` (`deploy.sh`, `autodeploy.sh`, `watchdog.mjs`, `backup.sh` + `RESTORE.md`, `memtest.mjs`, `memwho.mjs`, `systemd/`) |
 
-Shared building blocks – use them instead of new markup: `PageHead`, `Section`, `Fig`, `DataTable`, `Board` +
-`BoardPlace`, `Seg`/`SegLinks`, `Explain`, `Fold`, `ShowMore` in `components/`; formats in `lib/ui/format.ts` and
+Shared building blocks – use them instead of new markup: `PageHead`, `PageTabs`, `Section`, `Fig`, `DataTable`
+(`first` = rest behind `RevealRows`), `AsTable` (keyboard way into a canvas/SVG chart), `Board` + `BoardPlace`,
+`Seg`/`SegLinks`, `Explain`, `Fold`, `ShowMore`, `useFirstN`, `Defer` in `components/`; charts with hundreds of shapes:
+send numbers only and draw in the client (`app/raids/raidNetzCanvas.ts`, `app/youtube/ScatterDots.tsx`); formats in `lib/ui/format.ts` and
 `lib/ui/dateFormats.ts`; Berlin days in `lib/core/days.ts`; profile links `playerHref()`; hidden-page POST routes
 `previewPost()` in `lib/preview/previewRoute.ts`. Global CSS: `app/globals.css` imports `app/styles/*.css` in order
 (later wins on equal specificity).
@@ -74,9 +76,10 @@ Pages read the rest directly (in-game chat days, world map, voice summaries, gue
   `loadTracker()` / `connection()`.
 - Only the tracker fetches craftattack.one. Respect the backoff in `lib/tracker/craftattackFetch.ts`; never work
   around blocks.
-- Memory is tight (`--max-old-space-size=280`): no whole tables per request; precompute into `snapshots` or use
+- Memory is tight (website 320 MB old space behind `cached-server.mjs`, tracker and `npm start` 280): no whole tables per request; precompute into `snapshots` or use
   `createSwrCache`. Every module-level cache needs a bound (fixed keys or eviction) – a hand-rolled `Map` keyed by
-  player/URL/param crashed the site (PR #188). `cached-server.mjs` restarts on a high heap; that hides leaks, it
+  player/URL/param crashed the site (PR #188). `lib/` is bundled twice (pages and route handlers/instrumentation), so a
+  plain module cache exists twice: wrap it in `processShared()` (`lib/core/processShared.ts`). `cached-server.mjs` restarts on a high heap; that hides leaks, it
   doesn't fix them.
 - No `Date.now()` directly in render (React purity lint): use a module-level `nowMs()` like `app/tode/page.tsx`.
 - AFK detection changed → bump `AFK_HISTORY_VERSION` in `lib/tracker/backfill.ts`, test the rebuild on a DB copy.

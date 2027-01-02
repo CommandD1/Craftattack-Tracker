@@ -11,6 +11,21 @@ const eslintConfig = defineConfig([
       "@next/next/no-img-element": "off",
     },
   },
+  {
+    // lib/ landet in zwei Bundles (Seiten und Routen/Hintergrund): Ein einfacher Modul-Cache liegt dann doppelt im
+    // Speicher. Ausgenommen ist, was nur im Tracker läuft; WeakMaps hängen am Objekt und sind erlaubt.
+    files: ["lib/**/*.ts"],
+    ignores: ["lib/tracker/**", "lib/guests/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: ":matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > NewExpression[callee.name=/^(Map|Set)$/][arguments.length=0]",
+          message: "Modul-Cache in lib/: createSwrCache oder processShared() (lib/core) benutzen und die Größe begrenzen. Ist der Inhalt klein und fest, hier mit Begründung abschalten.",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -654,14 +654,6 @@ export const EVENT_TYPES: EventType[] = [
   "tracker_start",
 ];
 
-export const TIME_RANGES: { key: string; label: string; ms: number | null }[] = [
-  { key: "1h", label: "Letzte Stunde", ms: 3600_000 },
-  { key: "6h", label: "6 Stunden", ms: 6 * 3600_000 },
-  { key: "24h", label: "24 Stunden", ms: 24 * 3600_000 },
-  { key: "7d", label: "7 Tage", ms: 7 * 24 * 3600_000 },
-  { key: "alle", label: "Alles", ms: null },
-];
-
 /**
  * Mindest-Zuwachs, ab dem ein Zähler-Ereignis entsteht bzw. angezeigt wird (Rohwerte der API).
  * Essen: mehr als 2 Mahlzeiten. Schaden: mehr als 20 Herzen (Rohwert ÷ 20, also mehr als 400).

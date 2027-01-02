@@ -300,19 +300,3 @@ export interface TrendPoint {
   viewers: number;
 }
 
-/** Letzte `hours` Stunden Server-Verlauf, auf 2-Minuten-Bündel (Maximum) verdichtet. */
-export async function getHistoryRange(hours: number): Promise<TrendPoint[]> {
-  return cached(`range:${hours}`, 60_000, async () => {
-    await ensureLoaded();
-    const db = await getDb();
-    const minutes = hours <= 6 ? 1 : hours <= 24 ? 2 : 5;
-    const rows = (
-      await db.query<{ at: Date; online: number; live: number; viewers: number }>(
-        `SELECT to_timestamp(floor(extract(epoch FROM at) / ($1 * 60)) * ($1 * 60)) AS at, max(online_count) AS online, max(live_count) AS live, max(viewers) AS viewers
-           FROM history WHERE at >= $2 GROUP BY 1 ORDER BY 1`,
-        [minutes, new Date(Date.now() - hours * 3600_000)],
-      )
-    ).rows;
-    return rows.map((r) => ({ at: new Date(r.at).getTime(), online: Number(r.online), live: Number(r.live), viewers: Number(r.viewers) }));
-  });
-}

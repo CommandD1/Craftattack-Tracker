@@ -3,6 +3,7 @@ const DAY_FMT = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", ye
 
 /** Berlin weicht nur um volle Stunden von UTC ab: Der Tag hängt nur von der UTC-Stunde ab. Formatieren ist teuer
  * (läuft im Feed-Filter für jedes Ereignis), also je Stunde nur einmal. */
+// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde bzw. Tag der Staffel
 const DAY_BY_HOUR = new Map<number, string>();
 
 /** Tag in Berlin als „YYYY-MM-DD“ */
@@ -26,6 +27,7 @@ function offsetMs(ms: number): number {
 }
 
 /** Je Berliner Tag einmal (toLocaleString ist teuer; „Tage auf CraftAttack“ zerlegt Tausende Sitzungen) */
+// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde bzw. Tag der Staffel
 const MIDNIGHT_BY_DAY = new Map<string, number>();
 
 /** Nächste Mitternacht (Berlin) nach `ms` */

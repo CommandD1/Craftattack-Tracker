@@ -108,6 +108,7 @@ export const MIN_DAYS = 4;
 
 const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short", hour: "numeric", day: "numeric", month: "numeric", year: "numeric", hourCycle: "h23" });
 const DOW: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+// eslint-disable-next-line no-restricted-syntax -- klein: ein Eintrag je Stunde der Staffel
 const slotCache = new Map<number, { dow: number; hour: number; day: string }>();
 
 /** Wochentag (0 = Montag), Stunde und Kalendertag in Berlin */
