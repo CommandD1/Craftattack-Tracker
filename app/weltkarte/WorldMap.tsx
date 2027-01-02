@@ -800,7 +800,7 @@ export function WorldMap({
       )}
 
       <div className={`wm-map${full ? " is-full" : ""}`} ref={box}>
-        <canvas ref={canvas} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
+        <canvas ref={canvas} tabIndex={-1} role="img" aria-label="Karte der Positionen" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { setHover(-1); setCursor(null); }} />
         {!points && (failed ? <p className="wm-note">Die Karte konnte nicht geladen werden.</p> : <LoadBar label="Karte" />)}
         <p className="wm-read" aria-hidden="true">{readout}</p>
         {onBw && bwSel >= 0 && (
@@ -922,12 +922,33 @@ function TourStopInfo({ s, people }: { s: TourStop; people: People }) {
   );
 }
 
+/** Kästchen auf der Karte: Fokus auf „Schließen“, Esc schließt, danach Fokus zurück (Liste) bzw. auf die Karte */
+function usePopFocus(onClose: () => void) {
+  const x = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement, map = x.current?.closest(".wm-map")?.querySelector("canvas");
+    x.current?.focus({ preventScroll: true });
+    return () => {
+      // Nur wenn der Fokus mit dem Kästchen verschwunden ist, nicht wenn schon etwas anderes gewählt wurde
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (before instanceof HTMLElement && before !== document.body && before.isConnected ? before : map)?.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return x;
+}
+
 /** Kästchen am Bauwerk: Name, Erbauer, Hinweis, Ort (Link zum Teilen) */
 function BuildingPop({ b, people, onClose }: { b: Building; people: People; onClose: () => void }) {
+  const closeBtn = usePopFocus(onClose);
   const [x, z] = buildingCenter(b);
   return (
     <>
-      <button type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
+      <button ref={closeBtn} type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
       <b className="wm-pop__title wm-pop__who"><Landmark size={15} aria-hidden /> {b.name}</b>
       {b.by.length > 0 && (
         <span className="wm-pop__by">
@@ -948,9 +969,10 @@ function BuildingPop({ b, people, onClose }: { b: Building; people: People; onCl
 
 /** Kästchen am Clip auf der Karte: wer, was, wann und direkt zum Clip */
 function ClipPop({ c, people, onClose }: { c: ClipPin; people: People; onClose: () => void }) {
+  const closeBtn = usePopFocus(onClose);
   return (
     <>
-      <button type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
+      <button ref={closeBtn} type="button" className="wm-pop__x" onClick={onClose} aria-label="Schließen"><X size={16} aria-hidden /></button>
       <span className="wm-pop__who"><PHead id={c[1]} people={people} size={24} /></span>
       <b className="wm-pop__title">„{c[8]}“</b>
       <span className="wm-pop__meta">
