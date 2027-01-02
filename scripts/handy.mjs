@@ -1,4 +1,4 @@
-// Handy-Prüfung: Höhe, Breite und DOM-Größe der öffentlichen Seiten auf einem 390 px breiten Bildschirm.
+// Handy-Prüfung: Höhe, Breite, DOM-Größe und HTML-Gewicht (in KB, dahinter der RSC-Anteil) der öffentlichen Seiten auf einem 390 px breiten Bildschirm.
 // Von Hand vor größeren Umbauten, gegen einen Production-Build (nicht im Dauerbetrieb):
 //   node scripts/handy.mjs http://127.0.0.1:3000            alle Seiten aus der Sitemap plus YouTube
 //   node scripts/handy.mjs http://127.0.0.1:3000 /tode …    nur diese
@@ -7,7 +7,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const LIMITS = { height: 6000, dom: 5000 };
+const LIMITS = { height: 6000, dom: 5000, html: 600 };
 /** Textseiten zum Durchlesen: dürfen höher sein */
 const LONG = ["/so-funktionierts", "/neuigkeiten"];
 const WIDTH = 390;
@@ -35,7 +35,10 @@ let over = 0;
 for (const url of given.length ? given : await allPages()) {
   const page = await context.newPage();
   try {
-    await page.goto(base + url, { waitUntil: "load", timeout: 45_000 });
+    const res = await page.goto(base + url, { waitUntil: "load", timeout: 45_000 });
+    const body = await res.text();
+    const html = Math.round(Buffer.byteLength(body) / 1024);
+    const rsc = Math.round([...body.matchAll(/self\.__next_f\.push\((.*?)\)<\/script>/gs)].reduce((s, m) => s + Buffer.byteLength(m[1]), 0) / 1024);
     // ShowMore kürzt erst nach dem Messen; verzögerte Abschnitte kommen beim Herunterscrollen
     await page.waitForTimeout(1500);
     for (let i = 0; i < 12; i++) {
@@ -43,9 +46,9 @@ for (const url of given.length ? given : await allPages()) {
       await page.waitForTimeout(80);
     }
     const r = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, width: document.documentElement.scrollWidth, dom: document.querySelectorAll("*").length }));
-    const bad = [r.height > LIMITS.height && !LONG.includes(url) && "zu hoch", r.width > WIDTH && "zu breit", r.dom > LIMITS.dom && "zu viele Elemente"].filter(Boolean);
+    const bad = [r.height > LIMITS.height && !LONG.includes(url) && "zu hoch", r.width > WIDTH && "zu breit", r.dom > LIMITS.dom && "zu viele Elemente", html > LIMITS.html && "zu schwer"].filter(Boolean);
     if (bad.length) over++;
-    console.log(`${bad.length ? "✗" : "✓"} ${url.padEnd(28)} ${String(r.height).padStart(6)} px  ${String(r.dom).padStart(5)} El.  ${r.width} breit${bad.length ? `  ${bad.join(", ")}` : ""}`);
+    console.log(`${bad.length ? "✗" : "✓"} ${url.padEnd(28)} ${String(r.height).padStart(6)} px  ${String(r.dom).padStart(5)} El.  ${String(html).padStart(4)} KB (RSC ${rsc})  ${r.width} breit${bad.length ? `  ${bad.join(", ")}` : ""}`);
   } catch (e) {
     over++;
     console.log(`✗ ${url.padEnd(28)} ${e.message.split("\n")[0]}`);

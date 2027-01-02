@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 /**
  * Inhalt weiter unten erst aufbauen, wenn er in die Nähe des Bildschirms kommt (800 px vorher). Bis dahin steht ein
  * leerer Platzhalter mit ungefährer Höhe – die Seite ist schneller bedienbar, weil der Browser anfangs weniger baut.
+ * Spart nur DOM, keine Daten: Server-Inhalt darin wird trotzdem gerendert und mitgeschickt.
  * Sprunglinks (#…) bauen sofort alles auf und springen danach zum Ziel. Im Raster nimmt der Platzhalter die volle Breite.
  */
 export function Defer({ height = 600, children }: { height?: number; children: ReactNode }) {

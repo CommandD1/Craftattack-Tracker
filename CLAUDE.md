@@ -102,7 +102,7 @@ DATABASE_URL=… node scripts/memwho.mjs                       # heap per page/c
 node scripts/handy.mjs http://127.0.0.1:3000 [/page …]        # exit 1 = over a limit
 ```
 
-Limits on a phone (390 px wide): page ≤ 6,000 px high, ≤ 5,000 DOM elements, never wider than the screen. Over the limit:
+Limits on a phone (390 px wide): page ≤ 6,000 px high, ≤ 5,000 DOM elements, ≤ 600 KB HTML, never wider than the screen. Over the limit:
 split with `PageTabs`, start tables with `DataTable first`, lists with `useFirstN`.
 
 Running locally needs only `DATABASE_URL` (`?sslmode=disable` for a local Postgres). Check UI changes visually in

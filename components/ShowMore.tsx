@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 /**
  * Lange Inhalte (Verlauf, Listen) erst gekürzt zeigen: bis `height` Pixel, darunter „Mehr zeigen“ (je Klick
  * `height` mehr) und „Alle“. Ohne JavaScript bzw. vor dem Messen ist alles sichtbar.
+ * Kürzt nur die Höhe: Alles steht im HTML und im DOM. Für lange Tabellen `DataTable first`, für Listen useFirstN.
  */
 export function ShowMore({ height = 900, label = "Einträge", children }: { height?: number; label?: string; children: ReactNode }) {
   const inner = useRef<HTMLDivElement>(null);

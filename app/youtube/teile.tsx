@@ -13,6 +13,7 @@ import Link from "next/link";
 import { boardHref } from "@/lib/stats/leaderboards";
 import { connection } from "next/server";
 import { Head } from "@/components/Head";
+import { ScatterDots, type Dot } from "./ScatterDots";
 import { ShowMore } from "@/components/ShowMore";
 import { SegLinks } from "@/components/Seg";
 import { PlayerMemory } from "@/components/PlayerMemory";
@@ -100,6 +101,9 @@ export function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: strin
   const xticks = [[60, "1 Min"], [600, "10 Min"], [3600, "1 Std"], [4 * 3600, "4 Std"]] as const;
   const yticks = [100, 1000, 10_000, 100_000, 1_000_000].filter((v) => Math.log10(v) >= y0 && Math.log10(v) <= y1);
   const sorted = mark ? [...pts.filter((v) => v.player !== mark), ...pts.filter((v) => v.player === mark)] : pts;
+  const ids = [...new Set(pts.map((v) => v.player))];
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const dots = sorted.map((v): Dot => [r1(X(v.dur!)), r1(Y(v.views)), v.format, ids.indexOf(v.player), v.id, v.title, `${len(v.dur)} · ${num(v.views)} Aufrufe`]);
   return (
     <figure className="yt-chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Länge und Aufrufe der Uploads">
@@ -119,19 +123,7 @@ export function Scatter({ videos, mark, name }: { videos: YtVideo[]; mark: strin
             </text>
           </g>
         ))}
-        {sorted.map((v) => (
-          <a key={v.id} href={videoHref(v.id)}>
-            <circle
-              className={`yt-dot yt-dot--${v.format}`}
-              data-dim={mark && v.player !== mark ? "" : undefined}
-              cx={X(v.dur!)}
-              cy={Y(v.views)}
-              r={mark && v.player === mark ? 6 : 4}
-            >
-              <title>{`${name(v.player)}: ${v.title} · ${len(v.dur)} · ${num(v.views)} Aufrufe`}</title>
-            </circle>
-          </a>
-        ))}
+        <ScatterDots dots={dots} names={ids.map(name)} mark={mark ? ids.indexOf(mark) : -1} />
       </svg>
       <figcaption className="yt-legend">
         <span>
