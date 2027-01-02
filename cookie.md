@@ -28,6 +28,7 @@ löschen; `sessionStorage` verschwindet mit dem Schließen des Tabs.
 | `ac.fold.v1` | localStorage | Kennungen der eingeklappten Abschnitte | Ausgeblendete Abschnitte bleiben ausgeblendet | bis zum Löschen | live |
 | `ac.verbindungen.v2` | localStorage | Einstellungen der Seite „Verbindungen“ (Gewichtung, Filter, Gruppenzahl, Ansicht) | Einstellungen bleiben erhalten | bis zum Löschen | live |
 | `ac.verbindungen.offen` | localStorage | Welche Einstellungsbereiche auf „Verbindungen“ aufgeklappt sind | Bedienung | bis zum Löschen | live |
+| `ac.verbindungen.selbst` | localStorage | `1` oder `0` | Ob „Selbst einstellen“ auf „Verbindungen“ aufgeklappt ist | bis zum Löschen | 01.01.2027 |
 | `ac.scroll.v1` | sessionStorage | Pfad und Scroll-Position | Beim automatischen Aktualisieren (höchstens einmal pro Minute) bleibt die Position erhalten; wird danach sofort gelöscht | Sekunden | live |
 | `ac.quiz.gesehen` | sessionStorage | Kurze Kennungen der schon gestellten Quizfragen | Im Quiz kommt keine Frage zweimal, bis der Tab geschlossen wird | bis der Tab geschlossen wird | 15.12.2026 |
 | `ac.quiz.tag` | localStorage | Datum, Punkte und ✓/✗-Folge des letzten Tagesquiz, Tage in Folge | Tagesquiz nur einmal am Tag, Ergebnis teilen, Serie | bis zum Löschen | 15.12.2026 |

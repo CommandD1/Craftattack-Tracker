@@ -73,7 +73,7 @@ Pages read the rest directly (in-game chat days, world map, voice summaries, gue
 ## Rules that bite
 
 - Background code (tracker jobs, snapshot jobs, anything from `instrumentation.ts`) uses `getState()`, never
-  `loadTracker()` / `connection()`.
+  `loadTracker()` / `connection()` (lint error in `lib/tracker`, `lib/guests`, `snapshotJobs.ts`).
 - Only the tracker fetches craftattack.one. Respect the backoff in `lib/tracker/craftattackFetch.ts`; never work
   around blocks.
 - Memory is tight (website 320 MB old space behind `cached-server.mjs`, tracker and `npm start` 280): no whole tables per request; precompute into `snapshots` or use
@@ -84,7 +84,7 @@ Pages read the rest directly (in-game chat days, world map, voice summaries, gue
 - No `Date.now()` directly in render (React purity lint): use a module-level `nowMs()` like `app/tode/page.tsx`.
 - AFK detection changed → bump `AFK_HISTORY_VERSION` in `lib/tracker/backfill.ts`, test the rebuild on a DB copy.
 - `player_history.extra_stats`: only append to `EXTRA_HISTORY_KEYS` in `lib/players/playerStats.ts`, never reorder.
-- New cookies, storage keys or third-party requests → update `cookie.md`.
+- New cookies, storage keys or third-party requests → update `cookie.md` and `app/datenschutz/page.tsx` (`npm test` checks storage keys).
 - Data is never invented: gap filling only records what was observed.
 - Charts over time: tracker outages are dashed with a tooltip (`components/DataGaps.tsx`, `lib/ui/dataGaps.ts`); offline is
   not a gap, viewers are 0 then. Values the tracker doesn't measure (subs, YouTube) pass `tracked={false}`.
