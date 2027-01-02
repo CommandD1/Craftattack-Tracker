@@ -658,7 +658,9 @@ export function CreatorTabelle({ v }: { v: YoutubeView }) {
           Nach Aufrufen{" "}
           <Explain label="Spalten">„Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die Einzelansicht.</Explain>
         </p>
-        <DataTable first={15} label="Creator"
+        <DataTable
+          first={15}
+          label="Creator"
           head={[
             { label: "#", num: true },
             "Creator",

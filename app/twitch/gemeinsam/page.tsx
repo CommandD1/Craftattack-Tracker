@@ -8,7 +8,7 @@ import { Section } from "@/components/Section";
 import { Fig } from "@/components/Fig";
 import { Explain } from "@/components/Explain";
 import { CaFilter } from "@/components/CaFilter";
-import { ShowMore } from "@/components/ShowMore";
+import { RevealRows } from "@/components/RevealRows";
 import { PageSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
 import { getCostreamView, type EstSpan } from "@/lib/twitch/costreamEstimate";
@@ -17,6 +17,9 @@ import { loadTracker } from "@/lib/core/data";
 import { headUrl, num } from "@/lib/ui/format";
 import { playerHref } from "@/lib/ui/playerHref";
 import "./st.css";
+
+/** Zeilen von „Alle Paare“, die gleich aufgebaut werden */
+const PAIRS_FIRST = 20;
 
 const TABS = [
   { key: "tage", label: "Tage", icon: CalendarDays, hint: "Je Tag, und an einem Tag wer mit wem", anchors: ["tage", "tag"] },
@@ -140,6 +143,17 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
   const head = (id: string, size = 20) => <img src={headUrl(P(id)?.uuid, 32, id)} alt="" width={size} height={size} className="stt-head" />;
   const topPairs = pairList.slice(0, 12);
   const pairMax = Math.max(1, ...topPairs.map((p) => p.live + p.clip));
+  const pairRow = (p: (typeof pairList)[number]) => (
+    <tr key={`${p.a}|${p.b}`} className={p.live ? "" : "is-new"}>
+      <td>
+        <Link href={playerHref(p.a)}>{name(p.a)}</Link> &amp; <Link href={playerHref(p.b)}>{name(p.b)}</Link>
+      </td>
+      <td>{p.live ? hrs(p.live) : "–"}</td>
+      <td>{p.clip ? hrs(p.clip) : "–"}</td>
+      <td>{num(p.clips)}</td>
+      <td>{num(p.days.size)}</td>
+    </tr>
+  );
 
   return (
     <>
@@ -300,32 +314,25 @@ async function Inner(props: PageProps<"/twitch/gemeinsam">) {
       </Section>
 
       <Section title="Alle Paare" id="alle" tone="white">
-        <ShowMore height={520} label="Paare">
-          <table className="stt-table">
-            <thead>
-              <tr>
-                <th>Paar</th>
-                <th title="Live erfasst">live h</th>
-                <th title="Aus Clips geschätzt">geschätzt h</th>
-                <th>Clips</th>
-                <th>Tage</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pairList.map((p) => (
-                <tr key={`${p.a}|${p.b}`} className={p.live ? "" : "is-new"}>
-                  <td>
-                    <Link href={playerHref(p.a)}>{name(p.a)}</Link> &amp; <Link href={playerHref(p.b)}>{name(p.b)}</Link>
-                  </td>
-                  <td>{p.live ? hrs(p.live) : "–"}</td>
-                  <td>{p.clip ? hrs(p.clip) : "–"}</td>
-                  <td>{num(p.clips)}</td>
-                  <td>{num(p.days.size)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ShowMore>
+        <table className="stt-table">
+          <thead>
+            <tr>
+              <th>Paar</th>
+              <th title="Live erfasst">live h</th>
+              <th title="Aus Clips geschätzt">geschätzt h</th>
+              <th>Clips</th>
+              <th>Tage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairList.slice(0, PAIRS_FIRST).map(pairRow)}
+            {pairList.length > PAIRS_FIRST && (
+              <RevealRows count={pairList.length - PAIRS_FIRST} label="Paare" cols={5}>
+                {pairList.slice(PAIRS_FIRST).map(pairRow)}
+              </RevealRows>
+            )}
+          </tbody>
+        </table>
       </Section>
       </>
       )}
