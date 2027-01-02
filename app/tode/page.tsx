@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListOrdered, Skull, Swords, Users } from "lucide-react";
 import { getWorldMarks } from "@/lib/world/worldMarks";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { Fig } from "@/components/Fig";
 import { Head } from "@/components/Head";
 import { Bar, DayChart, WeekHeatmap, type Segment } from "@/components/HubCharts";
 import { PageHead } from "@/components/PageHead";
+import { pageTab, PageTabs } from "@/components/PageTabs";
 import { PlayerMemory } from "@/components/PlayerMemory";
 import { PlayerMultiNav } from "@/components/PlayerMultiNav";
 import { Section } from "@/components/Section";
@@ -29,6 +31,13 @@ export const metadata: Metadata = {
   title: "Tode",
   description: "Alle Tode auf Craft Attack 14: Ursachen, Monster, wer wen getötet hat, Tode je Tag und Uhrzeit und je Spieler.",
 };
+
+const TABS = [
+  { key: "ursachen", label: "Ursachen", icon: Skull, hint: "Woran und wann gestorben wird", anchors: ["verlauf", "ursachen"] },
+  { key: "pvp", label: "PvP", icon: Swords, hint: "Spieler gegen Spieler", anchors: ["pvp"] },
+  { key: "spieler", label: "Spieler", icon: Users, hint: "Alle Spieler im Vergleich", anchors: ["spieler"] },
+  { key: "liste", label: "Liste", icon: ListOrdered, hint: "Die letzten Tode", anchors: ["liste"] },
+] as const;
 
 const LABEL = Object.fromEntries(CAUSES.map((c) => [c.key, c.label])) as Record<DeathCause, string>;
 /** Tode ohne Nachricht (aus der Statistik): Ursache unbekannt */
@@ -107,6 +116,9 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
   const sel = sels.length === 1 ? sels[0] : null;
   const any = sels.length > 0;
   const selName = sels.map(name).join(", ");
+  // Mit gewählten Spielern gibt es keinen Vergleich aller
+  const tabs = any ? TABS.filter((t) => t.key !== "spieler") : TABS;
+  const tab = pageTab<(typeof TABS)[number]["key"]>(tabs, sp.ansicht);
 
   const mine = any ? deaths.filter((d) => S.has(d.player)) : deaths;
   const kills = any ? deaths.filter((d) => d.killer && S.has(d.killer)) : [];
@@ -196,7 +208,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
       <Section tone="ink" tight>
         <PlayerMemory value={sels[0] ?? null} known={pick.map((p) => p.id)} />
         <div className="pick-row">
-          <PlayerMultiNav players={pick} selected={sels} path="/tode" />
+          <PlayerMultiNav players={pick} selected={sels} path="/tode" query={{ ansicht: tab === TABS[0].key || tab === "spieler" ? undefined : tab }} />
           {any && (
             <p className="pick-row__links">
               <Link href={`/ereignisse?t=death&spieler=${encodeURIComponent(sels.join(","))}`}>Als Ereignisse</Link> ·{" "}
@@ -207,7 +219,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         <dl className="grid st-figs">
           <Fig tone="white" label="Tode" href={`/ereignisse?t=death${any ? `&spieler=${encodeURIComponent(sels.join(","))}` : ""}`} hint={`Laut offizieller Statistik; ${num(withMsg.length)} davon mit Todesnachricht`}>{num(total)}</Fig>
           {any ? (
-            <Fig tone="white" label="je 10 Std Spielzeit" href="#spieler" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
+            <Fig tone="white" label="je 10 Std Spielzeit" hint={`${dec(playH, 0)} Std Spielzeit`}>{playH >= 1 ? dec((total / playH) * 10) : "–"}</Fig>
           ) : (
             <Fig tone="white" label="Tödlichster Tag" href="#verlauf" hint={worst ? `${num(worst.n)} Tode` : undefined} unit={worst ? `${num(worst.n)} Tode` : undefined}>{worst ? utcDmFmt.format(new Date(`${worst.day}T12:00:00Z`)) : "–"}</Fig>
           )}
@@ -218,8 +230,13 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
             <Fig tone="white" label="Durch Spieler" href="#pvp" hint="Tode, bei denen ein anderer Spieler der Täter war">{num(pvp)}</Fig>
           )}
         </dl>
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/tode" tabs={tabs} value={tab} keep={{ spieler: sels.join(",") }} />
+        </div>
       </Section>
 
+      {tab === "ursachen" && (
+      <>
       <Section title="Woran gestorben wird" id="ursachen" tone="paper">
         <div className="td-cols">
         <div className="box" data-tone="white">
@@ -278,6 +295,10 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         />
       </Section>
 
+      </>
+      )}
+
+      {tab === "pvp" && (
       <Section title={any ? `${selName} gegen andere Spieler` : "Spieler gegen Spieler"} id="pvp" tone="paper">
         <div className="td-cols">
         <div className="box" data-tone="white">
@@ -333,7 +354,9 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </div>
       </Section>
 
-      {!any && (
+      )}
+
+      {tab === "spieler" && (
         <Section title="Alle Spieler" id="spieler" tone="white">
           <ShowMore height={900} label="Spieler">
             <DataTable
@@ -367,6 +390,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
         </Section>
       )}
 
+      {tab === "liste" && (
       <Section title={any ? `Alle Tode von ${selName}` : "Die letzten Tode"} id="liste" tone={any ? "white" : "paper"}>
         <ShowMore height={720} label="Tode">
           <ol className="td-feed">
@@ -401,6 +425,7 @@ async function Inner({ searchParams }: PageProps<"/tode">) {
           </ol>
         </ShowMore>
       </Section>
+      )}
     </>
   );
 }
