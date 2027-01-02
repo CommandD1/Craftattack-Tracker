@@ -47,6 +47,9 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.0"
@@ -57,6 +60,8 @@ jobs:
           path: .${{ matrix.dist }}/cache
           key: nextcache-${{ matrix.dist }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: nextcache-${{ matrix.dist }}-${{ hashFiles('package-lock.json') }}-
+      - name: Liste der Änderungen für die Projektseite
+        run: node scripts/pr-liste.mjs
       - name: next build
         run: node node_modules/next/dist/bin/next build
         env:

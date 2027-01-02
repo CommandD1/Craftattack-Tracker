@@ -36,3 +36,9 @@ Danach Dienste starten und `/api/tracker` auf 127.0.0.1:3020 prüfen. Die abgesc
 
 `bash scripts/backup.sh --restore-test` spielt die neue Sicherung in eine leere, vorübergehende Postgres-Instanz
 ein und vergleicht die Zeilen (läuft automatisch am 1. jedes Monats).
+
+## Vorschau-Schlüssel wechseln
+
+`~/.config/actracker/vorschau.key`: neuen Schlüssel (mindestens 16 Zeichen, z. B. `openssl rand -hex 16`) in Zeile 1 schreiben,
+den bisherigen mit Ablaufdatum darunter: `<alter Schlüssel> 2027-02-01`. Beide gelten nach höchstens einer Minute, der alte bis
+einschließlich des Datums (UTC). Soll er sofort ungültig sein, die zweite Zeile weglassen.

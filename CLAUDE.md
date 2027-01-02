@@ -45,7 +45,7 @@ one per topic (`twitch`, `youtube`, `viewers`, `community`, `events`, `players`,
 | Player profile, grouped by source | `app/spieler/[id]/` (`page.tsx` = order), colours/icons per source `lib/ui/sources.ts` |
 | Navigation hubs (URLs never change with the hubs) | `lib/ui/hubs.ts` |
 | Selected player across pages (`?spieler=`, localStorage `ac.spieler`) | `lib/ui/selectedPlayer.ts`, `components/PlayerMemory.tsx`, `PlayerPickNav.tsx` |
-| Hidden test pages `/vorschau/<key>/…` (key in `~/.config/actracker/vorschau.key`) | `app/vorschau/[key]/`, `previewGate()` in `lib/preview/preview.ts`; milestones go into `lib/preview/projectTimeline.ts` |
+| Hidden test pages `/vorschau/<key>/…` (key in `~/.config/actracker/vorschau.key`) | `app/vorschau/[key]/`, `previewGate()` in `lib/preview/preview.ts`; overview at `/vorschau/<key>` from `lib/preview/previewPages.ts` (add new pages there); milestones go into `lib/preview/projectTimeline.ts` |
 | Visitor changelog `/neuigkeiten` (new views only) | `lib/ui/changelog.ts` |
 | Ops | `scripts/` (`deploy.sh`, `autodeploy.sh`, `watchdog.mjs`, `backup.sh` + `RESTORE.md`, `memtest.mjs`, `memwho.mjs`, `systemd/`) |
 
