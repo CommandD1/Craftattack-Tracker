@@ -164,7 +164,7 @@ export function SubsSection({
       {chart.length > 1 && <MonthChart months={chart} label="Abozuwachs je Monat" />}
       {rows.length > 0 && (
         <DataTable
-          first={15}
+          first={10}
           label={player ? "Kanäle" : "Spieler"}
           head={[
             player ? "Kanal" : "Spieler",

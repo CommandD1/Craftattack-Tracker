@@ -590,7 +590,7 @@ export function VideoStreams({ v }: { v: YoutubeView }) {
           {several > 0 && <>, {num(several)} davon {several === 1 ? "besteht" : "bestehen"} aus mehreren Streams</>}. Stark geschnittene Videos und reine Aufnahmen fehlen.
         </Explain>
       </p>
-      <DataTable first={15} label="Videos" head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
+      <DataTable first={10} label="Videos" head={[{ label: "Erschienen", num: true }, !player && "Creator", "Video", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Stream vom"]}>
         {rows.map((x) => (
           <tr key={x.id}>
             <td className="yt-num">{dmTimeFmt.format(new Date(x.at))}</td>
@@ -625,7 +625,7 @@ export function StreamVods({ v }: { v: YoutubeView }) {
         <Explain label="Warum das wichtig ist">CraftAttack-Streams oder Teile davon auf YouTube. Twitch löscht VODs nach spätestens 60 Tagen, auf YouTube bleiben sie.</Explain>
       </p>
       {rows.length > 0 && (
-        <DataTable first={15} label="Streams" head={[{ label: "Stream vom", num: true }, !player && "Creator", "YouTube", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Twitch"]}>
+        <DataTable first={10} label="Streams" head={[{ label: "Stream vom", num: true }, !player && "Creator", "YouTube", { label: "Länge", num: true }, { label: "Aufrufe", num: true }, "Twitch"]}>
           {rows.map((x) => (
             <tr key={x.id}>
               <td className="yt-num">{dmTimeFmt.format(new Date(x.twitch[0].at))}</td>
@@ -659,7 +659,7 @@ export function CreatorTabelle({ v }: { v: YoutubeView }) {
           <Explain label="Spalten">„Anteil CA“ = wie viele ihrer Uploads seit Staffelstart CraftAttack waren. Name anklicken für die Einzelansicht.</Explain>
         </p>
         <DataTable
-          first={15}
+          first={10}
           label="Creator"
           head={[
             { label: "#", num: true },
