@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { headUrl, num } from "@/lib/ui/format";
+import { AsTable } from "@/components/AsTable";
+import { useTapTwice } from "@/lib/ui/useTapTwice";
 
 /**
  * „Wer → wen“ bei Ereignissen mit zwei Spielern: Zeilen = Gebende (schreiben, raiden, schenken, töten), Spalten =
@@ -49,6 +51,7 @@ export function PairMatrix({
     for (const g of rows) for (const r of cols) max = Math.max(max, cell.get(`${g}|${r}`)?.n ?? 0);
     return { rows, cols, cell, rowSum, colSum, max };
   }, [matrix, giver, receiver]);
+  const { tap, onPointerDown } = useTapTwice<string>(setHover, (k) => router.push(`${hrefBase}${encodeURIComponent(cell.get(k)!.last)}`));
   const C = 30;
   const L = 150;
   const T = 34;
@@ -63,7 +66,7 @@ export function PairMatrix({
   return (
     <div className="ewc">
       <div style={{ overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} style={{ maxWidth: "100%", minWidth: Math.min(W, 520) }} role="img" aria-label={`${noun}: wer an wen`} onPointerLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} style={{ maxWidth: "100%", minWidth: Math.min(W, 520) }} role="img" aria-label={`${noun}: wer an wen`} onPointerDown={onPointerDown} onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}>
           <text x={L - 8} y={T - 14} textAnchor="end" className="ewc__tick">
             von ↓ · an →
           </text>
@@ -100,7 +103,7 @@ export function PairMatrix({
                 const isCur = g === giver && r === receiver;
                 const isRev = g === receiver && r === giver;
                 return (
-                  <g key={k} onPointerEnter={() => setHover(k)} onClick={() => router.push(`${hrefBase}${encodeURIComponent(c.last)}`)} style={{ cursor: "pointer" }}>
+                  <g key={k} onPointerEnter={() => setHover(k)} onClick={() => tap(k)} style={{ cursor: "pointer" }}>
                     <rect x={x(i) - C / 2} y={y(j) - C / 2} width={C} height={C} fill="transparent" />
                     <circle cx={x(i)} cy={y(j)} r={rad(c.n)} className={isCur ? "ewm__dot ewm__dot--cur" : "ewm__dot"} />
                     {isCur && <circle cx={x(i)} cy={y(j)} r={rad(c.n) + 4} className="ewo__ring" />}
@@ -122,6 +125,12 @@ export function PairMatrix({
           "Überfahren zeigt das Paar, Klick öffnet das neueste Ereignis der beiden."
         )}
       </p>
+      <AsTable
+        label={`${noun}: wer an wen`}
+        head={["Von", "An", noun]}
+        nums={[2]}
+        rows={() => [...matrix].sort((a, b) => b[2] - a[2]).map(([g, r, n, last]) => ({ key: `${g}|${r}`, href: `${hrefBase}${encodeURIComponent(last)}`, cells: [name(g), name(r), num(n)] }))}
+      />
     </div>
   );
 }
