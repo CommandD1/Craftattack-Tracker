@@ -151,7 +151,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
         ) : (
           <>
             {start > 0 && (
-              <button type="button" className="ic-more" onClick={earlier}>
+              <button type="button" className="ic-load" onClick={earlier}>
                 {num(start)} frühere
               </button>
             )}
@@ -187,7 +187,7 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
             </section>
             ))}
             {rest > 0 && (
-              <button type="button" className="ic-more" onClick={() => setCount(count + CHUNK)}>
+              <button type="button" className="ic-load" onClick={() => setCount(count + CHUNK)}>
                 {num(rest)} weitere
               </button>
             )}
