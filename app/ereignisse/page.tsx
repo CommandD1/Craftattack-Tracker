@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   description: "Alle Ereignisse von Craft Attack 14 mit Uhrzeit: Tode, Fortschritte, Joins, Streams und Ingame-Chat, oft mit Link zur Stelle im VOD.",
 };
 
-const PAGE = 100;
+const PAGE = 50;
 
 /** Öffnet sofort mit Überschrift und Platzhaltern; die Daten werden nachgestreamt. */
 export default function Page(props: PageProps<"/ereignisse">) {

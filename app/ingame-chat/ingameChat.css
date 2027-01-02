@@ -95,3 +95,6 @@
 .ic-sleep__bars i { display: block; height: 12px; background: var(--grass); border-radius: 2px; }
 .ic-sleep__bars div:first-child i { background: var(--line); }
 .ic-sleep__bars b { text-align: right; }
+/* Frühere bzw. weitere Nachrichten nachladen */
+.ic-load { display: block; width: 100%; min-height: 40px; border: 0; background: rgb(255 255 255 / 0.1); color: inherit; font: inherit; cursor: pointer }
+.ic-load:hover { background: rgb(255 255 255 / 0.2) }

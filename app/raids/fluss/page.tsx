@@ -205,28 +205,30 @@ async function Inner(props: PageProps<"/raids/fluss">) {
           </div>
         )}
         {shown.length > 0 && (
-          <table className="rf__table">
-            <thead>
-              <tr>
-                <th>Uhrzeit</th>
-                <th>Von</th>
-                <th>Zu</th>
-                <th>Zuschauer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...shown]
-                .sort((x, y) => y.viewers - x.viewers)
-                .map((r, j) => (
-                  <tr key={j}>
-                    <td>{clock.format(r.at)}</td>
-                    <td>{r.from ? name(r.from) : `${r.login} (extern)`}</td>
-                    <td>{name(r.to)}</td>
-                    <td className="num">{num(r.viewers)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <div className="yt-scroll">
+            <table className="rf__table">
+              <thead>
+                <tr>
+                  <th>Uhrzeit</th>
+                  <th>Von</th>
+                  <th>Zu</th>
+                  <th>Zuschauer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...shown]
+                  .sort((x, y) => y.viewers - x.viewers)
+                  .map((r, j) => (
+                    <tr key={j}>
+                      <td>{clock.format(r.at)}</td>
+                      <td>{r.from ? name(r.from) : `${r.login} (extern)`}</td>
+                      <td>{name(r.to)}</td>
+                      <td className="num">{num(r.viewers)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
     </>

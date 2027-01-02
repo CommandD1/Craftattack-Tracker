@@ -1,13 +1,13 @@
-import { Clock, MessageSquare, Ruler, ThumbsUp, Users } from "lucide-react";
+import { Clock, MessageSquare, ThumbsUp, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable } from "@/components/DataTable";
 import { Explain } from "@/components/Explain";
 import { Fig } from "@/components/Fig";
+import { pageTab, PageTabs, tabHref } from "@/components/PageTabs";
 import { Bar } from "@/components/HubCharts";
 import { Section } from "@/components/Section";
-import { ShowMore } from "@/components/ShowMore";
 import { PageSkeleton } from "@/components/Skeletons";
 import { bigParts, dec, num } from "@/lib/ui/format";
 import { videoHref } from "@/lib/youtube/youtubeFormat";
@@ -21,11 +21,21 @@ export const metadata: Metadata = {
   description: "Wie die Zuschauer auf die CraftAttack-14-Uploads reagieren: Likes und Kommentare je Creator, nach Größe, im Verlauf nach dem Upload und im Vergleich zu Fan-Uploads.",
 };
 
+const TABS = [
+  { key: "ueberblick", label: "Überblick", icon: ThumbsUp, hint: "Nach Art und Größe der Uploads", anchors: ["yt-interaktion", "yt-re-groesse"] },
+  { key: "creator", label: "Creator", icon: Users, hint: "Je Creator und im Vergleich zu Fan-Uploads", anchors: ["yt-re-creator", "yt-re-fans"] },
+  { key: "spitzen", label: "Spitzen", icon: Clock, hint: "Spitzenreiter und wann nach dem Upload reagiert wird", anchors: ["yt-re-verlauf", "yt-re-spitzen"] },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
 const pm = (x: number | null) => (x === null ? "–" : dec(x));
 
 async function Reaktionen({ searchParams }: PageProps<"/youtube/reaktionen">) {
   const v = await loadYoutube(searchParams, "/youtube/reaktionen");
   const dbx = await getReactionDb();
+  // Mit gewähltem Creator gibt es keinen Vergleich aller
+  const tabs = v.player ? TABS.filter((t) => t.key !== "creator") : TABS;
+  const tab = pageTab<TabKey>(tabs, v.sp.ansicht);
   const x = reactionsOf(v.mine);
   return (
     <>
@@ -33,13 +43,7 @@ async function Reaktionen({ searchParams }: PageProps<"/youtube/reaktionen">) {
         v={v}
         title="Reaktionen"
         lead="Wie die Zuschauer auf die Uploads reagieren."
-        kinds={[
-          { icon: ThumbsUp, label: "Likes" },
-          { icon: MessageSquare, label: "Kommentare" },
-          { icon: Users, label: "Je Creator" },
-          { icon: Ruler, label: "Nach Größe" },
-          { icon: Clock, label: "Nach dem Upload" },
-        ]}
+        pickBase={tabHref("/youtube/reaktionen", TABS, tab === "creator" ? "ueberblick" : tab)}
       />
       <Section tone="ink" tight>
         <dl className="grid st-figs">
@@ -48,13 +52,28 @@ async function Reaktionen({ searchParams }: PageProps<"/youtube/reaktionen">) {
           <Fig href="#yt-interaktion" tone="white" label="Likes je 1.000 Aufrufe" hint="Nur Uploads, die Likes und Kommentare zeigen">{pm(x.all.likesPm)}</Fig>
           <Fig href={v.player ? "#yt-interaktion" : "#yt-re-creator"} tone="white" label="Kommentare je 100 Likes" hint="Wie viele, die reagieren, auch schreiben">{x.all.commentsPerLike === null ? "–" : dec(x.all.commentsPerLike)}</Fig>
         </dl>
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/youtube/reaktionen" tabs={tabs} value={tab} keep={{ spieler: v.player }} />
+        </div>
       </Section>
-      <Interaktion v={v} />
-      {!v.player && <JeCreator v={v} rows={x.creators} />}
-      <Groesse sizes={x.sizes} />
-      <Verlauf curve={dbx.curve} />
-      <Spitzen v={v} liked={x.liked} mostLikes={x.mostLikes} mostComments={x.mostComments} />
-      {!v.player && <FansVergleich own={x.all} fans={dbx.fans} />}
+      {tab === "ueberblick" && (
+        <>
+          <Interaktion v={v} />
+          <Groesse sizes={x.sizes} />
+        </>
+      )}
+      {tab === "creator" && (
+        <>
+          <JeCreator v={v} rows={x.creators} />
+          <FansVergleich own={x.all} fans={dbx.fans} />
+        </>
+      )}
+      {tab === "spitzen" && (
+        <>
+          <Spitzen v={v} liked={x.liked} mostLikes={x.mostLikes} mostComments={x.mostComments} />
+          <Verlauf curve={dbx.curve} />
+        </>
+      )}
     </>
   );
 }
@@ -73,8 +92,7 @@ function JeCreator({ v, rows }: { v: YoutubeView; rows: ReturnType<typeof reacti
           eher geschrieben oder nur geliked wird.
         </Explain>
       </p>
-      <ShowMore height={640} label="Creator">
-      <DataTable head={["Creator", { label: "Uploads", num: true }, { label: "Likes ‰", num: true }, "", { label: "Kommentare ‰", num: true }, "", { label: "Komm. je 100 Likes", num: true }]}>
+      <DataTable first={15} label="Creator" head={["Creator", { label: "Uploads", num: true }, { label: "Likes ‰", num: true }, "", { label: "Kommentare ‰", num: true }, "", { label: "Komm. je 100 Likes", num: true }]}>
         {rows.map((r) => (
           <tr key={r.player}>
             <td>{v.who(r.player, 20)}</td>
@@ -91,7 +109,6 @@ function JeCreator({ v, rows }: { v: YoutubeView; rows: ReturnType<typeof reacti
           </tr>
         ))}
       </DataTable>
-      </ShowMore>
     </Section>
   );
 }

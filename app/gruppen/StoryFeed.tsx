@@ -3,9 +3,9 @@
 import { useUrlState } from "@/lib/ui/useUrlState";
 import { Anchor, ArrowRight, ArrowRightLeft, DoorOpen, Link2, LogOut, Moon, Shuffle, Sparkles, Unlink, UserPlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { Head } from "@/components/Head";
 import { Seg } from "@/components/Seg";
+import { useFirstN } from "@/components/useFirstN";
 import type { StoryEvent } from "@/lib/community/groupStory";
 import { GroupChip, type ChipGroup, type ChipPlayer } from "./GroupChip";
 
@@ -33,10 +33,9 @@ const FIRST = 8;
 /** Was passiert ist, neueste zuerst; mit gewähltem Spieler nur seine Ereignisse */
 export function StoryFeed({ events, days, groups, players, player }: { events: StoryEvent[]; days: string[]; groups: ChipGroup[]; players: Record<string, ChipPlayer>; player: string | null }) {
   const [filter, setFilter] = useUrlState<(typeof FILTERS)[number]["key"]>("filter", "alles", FILTERS.map((f) => f.key));
-  const [all, setAll] = useState(false);
   const kinds = FILTERS.find((f) => f.key === filter)!.kinds;
   const list = events.filter((e) => (player ? "player" in e && e.player === player : kinds.includes(e.kind))).reverse();
-  const shown = all || player ? list : list.slice(0, FIRST);
+  const { shown, more, reset } = useFirstN(list, player ? list.length : FIRST);
   if (player && !list.length) return null;
   return (
     <div className="gs-feed">
@@ -47,7 +46,7 @@ export function StoryFeed({ events, days, groups, players, player }: { events: S
           value={filter}
           onPick={(k) => {
             setFilter(k);
-            setAll(false);
+            reset();
           }}
         />
       )}
@@ -93,11 +92,7 @@ export function StoryFeed({ events, days, groups, players, player }: { events: S
           );
         })}
       </ol>
-      {shown.length < list.length && (
-        <button type="button" className="linkbtn" onClick={() => setAll(true)}>
-          Alle {list.length} zeigen
-        </button>
-      )}
+      {more}
     </div>
   );
 }

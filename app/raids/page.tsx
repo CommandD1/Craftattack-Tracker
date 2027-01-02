@@ -1,4 +1,5 @@
-import { Defer } from "@/components/Defer";
+import { ChartScatter, Table2, Waypoints } from "lucide-react";
+import { pageTab, PageTabs } from "@/components/PageTabs";
 import { Explain } from "@/components/Explain";
 import { playerHref } from "@/lib/ui/playerHref";
 import { Fig } from "@/components/Fig";
@@ -10,7 +11,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/components/Skeletons";
 import { Head } from "@/components/Head";
-import { ShowMore } from "@/components/ShowMore";
+import { RevealRows } from "@/components/RevealRows";
 import { loadTracker } from "@/lib/core/data";
 import { num, percent } from "@/lib/ui/format";
 import "@/components/detail/detail.css";
@@ -72,6 +73,14 @@ const COLS: { key: string; label: string; hint: string; v: (p: RaidPlayer) => nu
   },
 ];
 
+/** Zeilen der Tabelle, die gleich aufgebaut werden */
+const ROWS_FIRST = 20;
+const TABS = [
+  { key: "vergleich", label: "Vergleich", icon: ChartScatter, hint: "Wer gibt und wer bekommt, Gruppen und Tageszeit" },
+  { key: "netz", label: "Wer wen", icon: Waypoints, hint: "Raid-Netz und alle Paare", anchors: ["netz"] },
+  { key: "tabelle", label: "Spieler", icon: Table2, hint: "Alle Spieler mit Zahlen, sortierbar", anchors: ["tabelle"] },
+] as const;
+
 async function Raids(props: PageProps<"/raids">) {
   // Zur Anfragezeit rendern: getRaidAnalysis liest über snapshot() Date.now(), beim Vorrendern meldete Next.js das
   await connection();
@@ -81,6 +90,10 @@ async function Raids(props: PageProps<"/raids">) {
   const name = (id: string) => state.players[id]?.name ?? id;
   const uuid = (id: string) => state.players[id]?.uuid ?? "";
   const names: Record<string, [string, string]> = Object.fromEntries(Object.values(state.players).map((x) => [x.id, [x.name, x.uuid]]));
+  // Ältere Links mit ?sort= meinen die Tabelle
+  const tab = sp.ansicht === undefined && sp.sort ? "tabelle" : pageTab(TABS, sp.ansicht);
+  const caKeep = caParam(ca);
+  const sortHref = (k: string) => `/raids?ansicht=tabelle&sort=${k}${caKeep ? `&ca=${caKeep}` : ""}#tabelle`;
   const sort = COLS.find((c) => c.key === sp.sort) ?? COLS[0];
   const rows = [...a.players].sort((x, y) => sort.v(y) - sort.v(x) || y.given + y.received - (x.given + x.received));
   const active = a.players.filter((p) => p.given + p.received > 0);
@@ -90,6 +103,21 @@ async function Raids(props: PageProps<"/raids">) {
   const hopExp = a.hops.reduce((s, h) => s + h.expected, 0) || 1;
   const top = (f: (p: RaidPlayer) => number) => [...a.players].sort((x, y) => f(y) - f(x))[0];
   const magnet = [...a.players].filter((p) => p.expected >= 3).sort((x, y) => y.received / y.expected - x.received / x.expected)[0];
+
+  const row = (p: RaidPlayer) => (
+    <tr key={p.id}>
+      <td>
+        <Link href={playerHref(p.id)} className="vs-pair__side" style={{ gap: 8 }}>
+          <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={20} decorative /> {name(p.id)}
+        </Link>
+      </td>
+      {COLS.map((c) => (
+        <td key={c.key} className="num">
+          {c.show(p)}
+        </td>
+      ))}
+    </tr>
+  );
 
   return (
     <>
@@ -108,9 +136,12 @@ async function Raids(props: PageProps<"/raids">) {
         <dl className="grid st-figs">
           <Fig href="/ereignisse?t=raid" tone="white" label="Raids" hint={`An ${num(a.days)} Tagen`}>{num(a.total)}</Fig>
           <Fig href="#tabelle" tone="white" label="Spieler beteiligt" hint="Spieler, die mindestens einmal geraidet haben oder geraidet wurden">{num(active.length)}</Fig>
-          <Fig href={`/raids?sort=zgegeben${caParam(ca) ? `&ca=${caParam(ca)}` : ""}#tabelle`} tone="white" label="Zuschauer weitergegeben" hint="Summe der Raid-Zuschauer">{num(a.viewers)}</Fig>
-          <Fig href={`/raids?sort=gruppe${caParam(ca) ? `&ca=${caParam(ca)}` : ""}#tabelle`} tone="white" label="In die eigene Gruppe" hint={`Zufällig unter den Live-Spielern wären es ${percent(inGexp)}`} unit={`statt ${percent(inGexp)}`}>{percent(inG)}</Fig>
+          <Fig href={sortHref("zgegeben")} tone="white" label="Zuschauer weitergegeben" hint="Summe der Raid-Zuschauer">{num(a.viewers)}</Fig>
+          <Fig href={sortHref("gruppe")} tone="white" label="In die eigene Gruppe" hint={`Zufällig unter den Live-Spielern wären es ${percent(inGexp)}`} unit={`statt ${percent(inGexp)}`}>{percent(inG)}</Fig>
         </dl>
+        <div style={{ marginTop: 20 }}>
+          <PageTabs path="/raids" tabs={TABS} value={tab} keep={{ ca: caKeep }} />
+        </div>
       </Section>
 
       <Section tone="paper" tight wrap="stack">
@@ -131,118 +162,113 @@ async function Raids(props: PageProps<"/raids">) {
           )}
         </ul>
 
-        <div className="vs-two">
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Gebende und Bekommende – Anzahl</h3>
-            <p className="muted" style={{ marginBottom: 8 }}>
-              Über der Diagonale bekommt jemand mehr Raids, als er gibt.
-            </p>
-            <RaidScatter
-              points={active.map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id), x: p.given, y: p.received }))}
-              xLabel="gegeben"
-              yLabel="bekommen"
-              label="Raids gegeben gegen bekommen je Spieler"
-            />
-          </div>
-          <div className="box" data-tone="white">
-            <h3 className="t-3">… nach Zuschauern</h3>
-            <p className="muted" style={{ marginBottom: 8 }}>
-              Wie viele Zuschauer jemand weitergeschickt bzw. bekommen hat.
-            </p>
-            <RaidScatter
-              points={active.map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id), x: p.givenViewers, y: p.receivedViewers }))}
-              xLabel="Zuschauer gegeben"
-              yLabel="Zuschauer bekommen"
-              label="Raid-Zuschauer gegeben gegen bekommen je Spieler"
-            />
-          </div>
-        </div>
-
-        <Suspense fallback={<div className="box" data-tone="white" style={{ minHeight: 720 }} />}>
-          <RaidNetzBox />
-        </Suspense>
-
-        <div className="box" data-tone="white" id="tabelle">
-          <h3 className="t-3">Alle Spieler</h3>
-          <p className="muted" style={{ marginBottom: 8 }}>
-            Sortiert nach „{sort.label}“ – {sort.hint}. Spaltenkopf anklicken zum Umsortieren.
-          </p>
-          <ShowMore height={900} label="Spieler">
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Spieler</th>
-                  {COLS.map((c) => (
-                    <th key={c.key} className="num" title={c.hint}>
-                      <Link href={`/raids?sort=${c.key}${caParam(ca) ? `&ca=${caParam(ca)}` : ""}#tabelle`} aria-current={c.key === sort.key ? "true" : undefined} scroll={false}>
-                        {c.label}
-                      </Link>
-                    </th>
+        {tab === "vergleich" && (
+          <>
+            <div className="vs-two">
+              <div className="box" data-tone="white">
+                <h3 className="t-3">Gebende und Bekommende – Anzahl</h3>
+                <p className="muted" style={{ marginBottom: 8 }}>
+                  Über der Diagonale bekommt jemand mehr Raids, als er gibt.
+                </p>
+                <RaidScatter
+                  points={active.map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id), x: p.given, y: p.received }))}
+                  xLabel="gegeben"
+                  yLabel="bekommen"
+                  label="Raids gegeben gegen bekommen je Spieler"
+                />
+              </div>
+              <div className="box" data-tone="white">
+                <h3 className="t-3">… nach Zuschauern</h3>
+                <p className="muted" style={{ marginBottom: 8 }}>
+                  Wie viele Zuschauer jemand weitergeschickt bzw. bekommen hat.
+                </p>
+                <RaidScatter
+                  points={active.map((p) => ({ id: p.id, name: name(p.id), uuid: uuid(p.id), x: p.givenViewers, y: p.receivedViewers }))}
+                  xLabel="Zuschauer gegeben"
+                  yLabel="Zuschauer bekommen"
+                  label="Raid-Zuschauer gegeben gegen bekommen je Spieler"
+                />
+              </div>
+            </div>
+            <div className="vs-two">
+              <div className="box" data-tone="white">
+                <h3 className="t-3">Gruppe und Abstand</h3>
+                <p className="muted" style={{ marginBottom: 12 }} title="Wohin Raids an Erfasste gingen, verglichen mit einem zufälligen Raid an einen der gerade Live-Spieler. Abstand = Schritte im Netz ohne Raids.">
+                  Balken = tatsächlich, schwarzer Strich = Zufall
+                </p>
+                <dl className="vs-compare">
+                  {[
+                    { label: "eigene Gruppe", actual: inG, expected: inGexp },
+                    ...a.hops.map((h) => ({ label: h.label, actual: h.actual / hopTotal, expected: h.expected / hopExp })),
+                  ].map((r) => (
+                    <div key={r.label} style={{ display: "contents" }}>
+                      <dt>{r.label}</dt>
+                      <dd className="vs-compare__bar" title={`tatsächlich ${percent(r.actual)}, zufällig ${percent(r.expected)}`}>
+                        <span style={{ width: `${Math.min(100, r.actual * 100)}%` }} />
+                        <i style={{ left: `${Math.min(100, r.expected * 100)}%` }} />
+                      </dd>
+                      <dd className="num" style={{ margin: 0 }}>
+                        {percent(r.actual)} <span className="muted">/ {percent(r.expected)}</span>
+                      </dd>
+                    </div>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Link href={playerHref(p.id)} className="vs-pair__side" style={{ gap: 8 }}>
-                        <Head id={p.id} uuid={uuid(p.id)} name={name(p.id)} size={20} decorative /> {name(p.id)}
-                      </Link>
-                    </td>
-                    {COLS.map((c) => (
-                      <td key={c.key} className="num">
-                        {c.show(p)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </ShowMore>
-        </div>
-
-        <div className="vs-two">
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Gruppe und Abstand</h3>
-            <p className="muted" style={{ marginBottom: 12 }} title="Wohin Raids an Erfasste gingen, verglichen mit einem zufälligen Raid an einen der gerade Live-Spieler. Abstand = Schritte im Netz ohne Raids.">
-              Balken = tatsächlich, schwarzer Strich = Zufall
-            </p>
-            <dl className="vs-compare">
-              {[
-                { label: "eigene Gruppe", actual: inG, expected: inGexp },
-                ...a.hops.map((h) => ({ label: h.label, actual: h.actual / hopTotal, expected: h.expected / hopExp })),
-              ].map((r) => (
-                <div key={r.label} style={{ display: "contents" }}>
-                  <dt>{r.label}</dt>
-                  <dd className="vs-compare__bar" title={`tatsächlich ${percent(r.actual)}, zufällig ${percent(r.expected)}`}>
-                    <span style={{ width: `${Math.min(100, r.actual * 100)}%` }} />
-                    <i style={{ left: `${Math.min(100, r.expected * 100)}%` }} />
-                  </dd>
-                  <dd className="num" style={{ margin: 0 }}>
-                    {percent(r.actual)} <span className="muted">/ {percent(r.expected)}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <div className="box" data-tone="white">
-            <h3 className="t-3">Tageszeit</h3>
-            <RaidHours hours={a.hours} />
-          </div>
-        </div>
-
-        {/* Die Matrix hat Tausende Zellen: erst aufbauen, wenn sie in die Nähe kommt */}
-        <Defer height={900}>
-        <div className="box" data-tone="white">
-          <h3 className="t-3">Wer → wen</h3>
-          <p className="muted" style={{ marginBottom: 8 }} title="Raids zwischen erfassten Spielern; Klick öffnet den neuesten Raid des Paars">
-            Zeile raidet → Spalte · Kreis = Anzahl
-          </p>
-          <PairMatrix matrix={a.pairs} names={names} giver={top((p) => p.given).id} receiver={top((p) => p.received).id} hrefBase="/ereignis/" noun="Raids" />
-        </div>
-        </Defer>
+                </dl>
+              </div>
+              <div className="box" data-tone="white">
+                <h3 className="t-3">Tageszeit</h3>
+                <RaidHours hours={a.hours} />
+              </div>
+            </div>
+          </>
+        )}
+        {tab === "netz" && (
+          <>
+            <Suspense fallback={<div className="box" data-tone="white" style={{ minHeight: 720 }} />}>
+              <RaidNetzBox />
+            </Suspense>
+            <div className="box" data-tone="white">
+              <h3 className="t-3">Wer → wen</h3>
+              <p className="muted" style={{ marginBottom: 8 }} title="Raids zwischen erfassten Spielern; Klick öffnet den neuesten Raid des Paars">
+                Zeile raidet → Spalte · Kreis = Anzahl
+              </p>
+              <PairMatrix matrix={a.pairs} names={names} giver={top((p) => p.given).id} receiver={top((p) => p.received).id} hrefBase="/ereignis/" noun="Raids" />
+            </div>
+          </>
+        )}
+        {tab === "tabelle" && (
+          <>
+            <div className="box" data-tone="white" id="tabelle">
+              <h3 className="t-3">Alle Spieler</h3>
+              <p className="muted" style={{ marginBottom: 8 }}>
+                Sortiert nach „{sort.label}“ – {sort.hint}. Spaltenkopf anklicken zum Umsortieren.
+              </p>
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th>Spieler</th>
+                      {COLS.map((c) => (
+                        <th key={c.key} className="num" title={c.hint}>
+                          <Link href={sortHref(c.key)} aria-current={c.key === sort.key ? "true" : undefined} scroll={false}>
+                            {c.label}
+                          </Link>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, ROWS_FIRST).map(row)}
+                    {rows.length > ROWS_FIRST && (
+                      <RevealRows count={rows.length - ROWS_FIRST} label="Spieler" cols={COLS.length + 1}>
+                        {rows.slice(ROWS_FIRST).map(row)}
+                      </RevealRows>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
       </Section>
     </>
   );

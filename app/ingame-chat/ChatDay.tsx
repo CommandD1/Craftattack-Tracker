@@ -27,14 +27,25 @@ const FRAME = { task: "hat den Fortschritt", goal: "hat das Ziel", challenge: "h
 const hourOf = (t: number) => Number.parseInt(hourFmt.format(new Date(t)), 10);
 
 /** Der Chat eines Tages im Aussehen des Minecraft-Chats */
+/** So viele Nachrichten je Portion: ein ganzer Tag wären über tausend Zeilen auf einmal */
+const CHUNK = 150;
+
 export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], prefixes = {} }: { day: string; endpoint: string; hours: number[]; people: People; adv: Adv; initialWho?: string[]; prefixes?: Record<string, PrefixLook> }) {
   const [entries, setEntries] = useState<ChatEntry[] | null>(null);
   const [error, setError] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [who, setWhoState] = useState<string[]>(initialWho);
+  // Ausschnitt: ab der gewählten Stunde, unten und oben auf Klick mehr
+  const [from, setFrom] = useState(0);
+  const [count, setCount] = useState(CHUNK);
+  const restart = () => {
+    setFrom(0);
+    setCount(CHUNK);
+  };
   // Auswahl auch in der Adresse (teilen, neu laden), ohne die Seite neu zu laden
   const setWho = (ids: string[]) => {
     setWhoState(ids);
+    restart();
     const u = new URL(window.location.href);
     if (ids.length) u.searchParams.set("spieler", ids.join(","));
     else u.searchParams.delete("spieler");
@@ -61,21 +72,30 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
     return [...n.keys()].sort((a, b) => (people[a]?.name ?? a).localeCompare(people[b]?.name ?? b, "de"));
   }, [entries, people]);
 
+  const list = useMemo(() => (entries ?? []).filter((e) => (!who.length || who.includes(e.p)) && (show === "all" || (e.k === "c") === (show === "c"))), [entries, who, show]);
+  const start = Math.min(from, Math.max(0, list.length - 1));
   const groups = useMemo(() => {
     const out: { hour: number; key: number; items: ChatEntry[] }[] = [];
-    for (const e of entries ?? []) {
-      if ((who.length > 0 && !who.includes(e.p)) || (show !== "all" && (e.k === "c") !== (show === "c"))) continue;
+    for (const e of list.slice(start, start + count)) {
       const hour = hourOf(e.t);
       if (out.at(-1)?.hour !== hour) out.push({ hour, key: e.t, items: [] });
       out.at(-1)!.items.push(e);
     }
     return out;
-  }, [entries, who, show]);
+  }, [list, start, count]);
+  const rest = list.length - start - count;
 
   const jump = (hour: number) => {
-    const g = groups.find((x) => x.hour >= hour);
-    const el = g && box.current?.querySelector<HTMLElement>(`[data-hour="${g.hour}"]`);
-    if (el && box.current) box.current.scrollTop = el.offsetTop;
+    const i = list.findIndex((e) => hourOf(e.t) >= hour);
+    if (i < 0) return;
+    setFrom(i);
+    setCount(CHUNK);
+    if (box.current) box.current.scrollTop = 0;
+  };
+  const earlier = () => {
+    const step = Math.min(CHUNK, start);
+    setFrom(start - step);
+    setCount(count + step);
   };
   const report = (id: string) => {
     setReported((s) => new Set(s).add(id));
@@ -92,7 +112,16 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
   return (
     <div className="ic-day">
       <div className="ic-tools">
-        <Seg label="Anzeigen" caption="Anzeigen" items={SHOW} value={show} onPick={setShow} />
+        <Seg
+          label="Anzeigen"
+          caption="Anzeigen"
+          items={SHOW}
+          value={show}
+          onPick={(k) => {
+            setShow(k);
+            restart();
+          }}
+        />
         <div className="ic-who">
           <PlayerMulti
             players={writers.map((id) => ({ id, name: name(id), uuid: people[id]?.uuid ?? undefined }))}
@@ -120,7 +149,13 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
         ) : groups.length === 0 ? (
           <p className="ic-mc__cap">Nichts gefunden.</p>
         ) : (
-          groups.map((g) => (
+          <>
+            {start > 0 && (
+              <button type="button" className="ic-load" onClick={earlier}>
+                {num(start)} frühere
+              </button>
+            )}
+            {groups.map((g) => (
             <section key={g.key} data-hour={g.hour}>
               <h3>{g.hour} Uhr</h3>
               <ol>
@@ -150,7 +185,13 @@ export function ChatDay({ day, endpoint, hours, people, adv, initialWho = [], pr
                 ))}
               </ol>
             </section>
-          ))
+            ))}
+            {rest > 0 && (
+              <button type="button" className="ic-load" onClick={() => setCount(count + CHUNK)}>
+                {num(rest)} weitere
+              </button>
+            )}
+          </>
         )}
       </div>
     </div>
