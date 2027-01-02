@@ -151,7 +151,7 @@ const activeDist = () => {
 /**
  * Was Next.js gerade rendert und zuletzt gerendert hat, je Port: steht nach einem Absturz im Log. Ohne versteckte
  * Schlüssel, und Werte nur von harmlosen Parametern.
- * @type {Map<number, { now: Map<object, { label: string; at: number }>; done: string[] }>}
+ * @type {Map<number, { now: Map<object, { label: string; at: number }>; done: string[]; broken: { label: string; ms: number; at: number }[] }>}
  */
 const work = new Map();
 const HIDDEN_KEY = /^(\/(?:vorschau|fitnacraft|share)\/)[^/?]+/;
@@ -163,20 +163,26 @@ function workLabel(url) {
 }
 function startWork(port, url) {
   let w = work.get(port);
-  if (!w) work.set(port, (w = { now: new Map(), done: [] }));
+  if (!w) work.set(port, (w = { now: new Map(), done: [], broken: [] }));
   const id = {};
   const job = { label: workLabel(url), at: Date.now() };
   w.now.set(id, job);
-  return (bytes) => {
+  /** Größe der fertigen Antwort; null = abgebrochen (ein zweiter Aufruf zählt nicht) */
+  return (/** @type {number | null} */ bytes) => {
     if (!w.now.delete(id)) return;
-    w.done.push(`${job.label} (${Date.now() - job.at} ms, ${Math.round(bytes / 1024)} KB)`);
-    if (w.done.length > 12) w.done.shift();
+    const ms = Date.now() - job.at;
+    if (bytes === null) w.broken.push({ label: job.label, ms, at: Date.now() });
+    else w.done.push(`${job.label} (${ms} ms, ${Math.round(bytes / 1024)} KB)`);
+    for (const l of [w.done, w.broken]) if (l.length > 12) l.shift();
   };
 }
 function reportWork(port) {
   const w = work.get(port);
   if (!w) return;
-  console.error(`[cache] Beim Absturz in Arbeit: ${[...w.now.values()].map((j) => `${j.label} (seit ${Date.now() - j.at} ms)`).join(" · ") || "nichts"}`);
+  // Die Verbindungen reißen kurz vor dem Ende des Prozesses ab; unter 20 ms = erst danach angefragt
+  const open = [...w.now.values()].map((x) => ({ label: x.label, ms: Date.now() - x.at, at: Date.now() }));
+  const hit = [...w.broken, ...open].filter((x) => Date.now() - x.at < 5_000 && x.ms >= 20);
+  console.error(`[cache] Beim Absturz in Arbeit: ${hit.map((x) => `${x.label} (seit ${x.ms} ms)`).join(" · ") || "nichts"}`);
   console.error(`[cache] Davor fertig, neueste zuerst: ${[...w.done].reverse().join(" · ") || "nichts"}`);
 }
 
@@ -830,7 +836,7 @@ function fetchUpstream(req, port = current.port, /** @type {Live | undefined} */
     up.on("timeout", () => up.destroy(new Error("Zeitüberschreitung beim Rendern")));
     up.on("error", reject);
     up.end();
-  }).finally(() => finish(0));
+  }).finally(() => finish(null));
 }
 
 /** Ein Rendern je Schlüssel, egal wie viele Besucher gleichzeitig fragen */
