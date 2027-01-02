@@ -982,8 +982,9 @@ export function WorldMap({
           </span>
         ) : (
           <span className="wm-hints">
-            <span title="Ziehen verschiebt die Karte, mit der Tastatur die Pfeiltasten"><Move size={16} aria-hidden /> ziehen</span>
-            <span title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
+            <span data-in="touch"><Move size={15} aria-hidden /> zwei Finger bewegen und zoomen</span>
+          <span data-in="mouse" title="Ziehen verschiebt die Karte, mit der Tastatur die Pfeiltasten"><Move size={16} aria-hidden /> ziehen</span>
+            <span data-in="mouse" title="Strg + Mausrad oder zwei Finger zoomen"><ZoomIn size={16} aria-hidden /> Strg + Rad</span>
             <span title={heatOn ? "Klick in die Heatmap: wer, wann und wie lange an dieser Stelle" : "Klick auf einen Punkt: wer, wann, Aufnahme"}><MousePointerClick size={16} aria-hidden /> {heatOn ? "Klick = Auswertung" : "Klick = wer, wann"}</span>
           </span>
         )}

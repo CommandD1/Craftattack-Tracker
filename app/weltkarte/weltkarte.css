@@ -29,6 +29,11 @@
 /* Bedienhinweise als Symbole */
 .wm-hints { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
 .wm-hints > span { display: inline-flex; align-items: center; gap: 4px; }
+.wm-hints > span[data-in="touch"] { display: none }
+@media (pointer: coarse) {
+  .wm-hints > span[data-in="touch"] { display: inline-flex }
+  .wm-hints > span[data-in="mouse"] { display: none }
+}
 .wm-wps li { display: inline-flex; align-items: stretch }
 .wm-wps__name, .wm-wps__link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--white); font-size: 0.9rem }
 .wm-wps__name { border-right: 0 }
