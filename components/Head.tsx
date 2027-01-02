@@ -1,7 +1,7 @@
 import { headUrl } from "@/lib/ui/format";
 
 /**
- * Spielerkopf. Der Name erscheint beim Überfahren oder Fokussieren als Tooltip (`HeadTip`, über `data-name`)
+ * Spielerkopf. Der Name erscheint beim Überfahren oder Fokussieren als Tooltip (`InstantTips`, über `data-name`)
  * und für Screenreader als `alt`. Steht der Name ohnehin daneben, `decorative` setzen: dann bleibt `alt` leer.
  */
 export function Head({

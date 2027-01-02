@@ -21,7 +21,8 @@ function describe(el: Element, text: string) {
  * Tooltips ohne Wartezeit: Der Browser zeigt `title` erst nach rund einer Sekunde. Hier erscheint der Text sofort
  * (Maus oder Tastaturfokus) als eigenes Kästchen. Das `title` wird dafür beim ersten Überfahren nach `data-title`
  * verschoben, damit nicht zusätzlich der Browser-Tooltip kommt; für Screenreader bleibt es als Name oder Beschreibung
- * stehen. Gilt auf der ganzen Seite.
+ * stehen. Gilt auf der ganzen Seite, auch für Spielerköpfe (`data-name`, siehe `Head`): Ihr Name geht vor dem `title`
+ * eines Elements darum herum; bei Tastaturfokus auf einem Link ohne `title` zählt der Kopf darin.
  *
  * Am Handy: Antippen zeigt den Text bei Elementen ohne eigene Aktion (Kennzahlen, Icons), langes Drücken bei Knöpfen.
  * Links behalten beim langen Drücken das Menü des Browsers.
@@ -30,7 +31,7 @@ export function InstantTips() {
   const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null);
   const cur = useRef<Element | null>(null);
   useEffect(() => {
-    const find = (t: EventTarget | null) => (t instanceof Element ? t.closest("[title], [data-title]") : null);
+    const find = (t: EventTarget | null) => (t instanceof Element ? t.closest("[data-name], [title], [data-title]") : null);
     const show = (el: Element) => {
       const t = el.getAttribute("title");
       if (t) {
@@ -38,7 +39,7 @@ export function InstantTips() {
         el.removeAttribute("title");
         describe(el, t);
       }
-      const text = el.getAttribute("data-title");
+      const text = el.getAttribute("data-name") ?? el.getAttribute("data-title");
       if (!text) return;
       cur.current = el;
       const r = el.getBoundingClientRect();
@@ -61,7 +62,7 @@ export function InstantTips() {
       hide();
       from = null;
       const t = e.target;
-      if (e.pointerType !== "touch" || !(t instanceof Element) || t.closest("[data-name]")) return;
+      if (e.pointerType !== "touch" || !(t instanceof Element)) return;
       const el = find(t);
       if (!el || t.closest("a")) return;
       const f: Press = { x: e.clientX, y: e.clientY, el, held: false };
@@ -97,16 +98,16 @@ export function InstantTips() {
     const key = (e: KeyboardEvent) => e.key === "Escape" && hide();
     const over = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      // Spielerköpfe haben ihren eigenen Tooltip (HeadTip)
-      if (e.target instanceof Element && e.target.closest("[data-name]")) return hide();
       const el = find(e.target);
       if (el === cur.current) return;
       if (el) show(el);
       else hide();
     };
     const focus = (e: FocusEvent) => {
-      const el = find(e.target);
-      if (el && (e.target as Element).matches(":focus-visible")) show(el);
+      const t = e.target;
+      if (!(t instanceof Element) || !t.matches(":focus-visible")) return;
+      const el = t.matches("a:not([title], [data-title]), button:not([title], [data-title])") ? (t.querySelector("[data-name]") ?? find(t)) : find(t);
+      if (el) show(el);
     };
     window.addEventListener("pointerover", over, { passive: true });
     window.addEventListener("focusin", focus);
