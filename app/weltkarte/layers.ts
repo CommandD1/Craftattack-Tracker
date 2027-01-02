@@ -474,10 +474,11 @@ export function drawBuildings(g: CanvasRenderingContext2D, v: View, w: number, h
     g.beginPath();
     for (let j = 0; j < b.poly.length; j += 2) (j ? g.lineTo : g.moveTo).call(g, X(b.poly[j]), Z(b.poly[j + 1]));
     g.closePath();
+    // Durchgezogen = Umriss bekannt, gestrichelt = nach Laufwegen, gepunktet ohne Fläche = nur die Stelle
     g.fillStyle = hi ? "rgb(255 210 63 / 0.25)" : "rgb(255 210 63 / 0.1)";
-    g.fill();
-    g.setLineDash(hi ? [] : [5, 4]);
-    g.lineWidth = hi ? 3 : 2;
+    if (b.rough !== "ort") g.fill();
+    g.setLineDash(b.rough === "ort" ? [2, 5] : b.rough === "form" ? [8, 5] : []);
+    g.lineWidth = (hi ? 3 : 2) - (b.rough === "ort" ? 0.5 : 0);
     g.strokeStyle = hi ? "#ffd23f" : "rgb(255 210 63 / 0.85)";
     g.stroke();
   });
