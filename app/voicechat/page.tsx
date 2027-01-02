@@ -47,7 +47,31 @@ export const metadata: Metadata = {
 async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat">["searchParams"] }) {
   const [v, { state }, sp] = await Promise.all([loadVoiceSummary(), loadTracker(), searchParams]);
   if (!v)
-    const rows = players.map((p) => (
+    return (
+      <Section>
+        <h1 className="t-1">Voicechat</h1>
+        <p>Noch keine Auswertung vorhanden.</p>
+      </Section>
+    );
+  const people = voicePeople(state.players);
+  const { name, head, who } = people;
+  const pairs = v.pairs.filter(([a, b]) => state.players[a] && state.players[b]);
+  const players = v.players.filter((p) => p.hours > 0 && state.players[p.id]);
+  const first = v.days[0]?.day, last = v.days.at(-1)?.day;
+  const top = players[0];
+  // Ein Spieler gewählt (?spieler=…): nur seine Paare, Gruppen und Zeiten, dazu die Zahlen der Spielerseite
+  const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
+  const [prof, times] = sel ? await Promise.all([getVoiceProfile(sel), getVoicePlayerTimes(sel)]) : [null, null];
+  // Die Übersicht kennt nur die längsten Paare: für einen Spieler alle seine Mitspieler (wie auf der Spielerseite)
+  const myPairs: typeof pairs = sel && prof ? prof.partners.filter(([o]) => state.players[o]).map(([o, sec]) => [sel, o, sec / 3600]) : pairs;
+  const myGroups = v.groups.filter((g) => g.ids.every((id) => state.players[id]) && (!sel || g.ids.includes(sel)));
+  const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: state.players[p.id]?.uuid }));
+
+  // Mit gewähltem Spieler gibt es keinen Vergleich aller
+  const tabs = sel ? TABS.filter((t) => t.key !== "spieler") : TABS;
+  const tab = pageTab<(typeof TABS)[number]["key"]>(tabs, sp.ansicht);
+
+  const rows = players.map((p) => (
       <tr key={p.id}>
         <th scope="row">{who(p.id)}</th>
         <td className="vc-num">{hoursText(p.hours)}</td>
@@ -71,29 +95,6 @@ async function Voicechat({ searchParams }: { searchParams: PageProps<"/voicechat
         </td>
       </tr>
   ));
-  return (
-      <Section>
-        <h1 className="t-1">Voicechat</h1>
-        <p>Noch keine Auswertung vorhanden.</p>
-      </Section>
-    );
-  const people = voicePeople(state.players);
-  const { name, head, who } = people;
-  const pairs = v.pairs.filter(([a, b]) => state.players[a] && state.players[b]);
-  const players = v.players.filter((p) => p.hours > 0 && state.players[p.id]);
-  const first = v.days[0]?.day, last = v.days.at(-1)?.day;
-  const top = players[0];
-  // Ein Spieler gewählt (?spieler=…): nur seine Paare, Gruppen und Zeiten, dazu die Zahlen der Spielerseite
-  const sel = typeof sp.spieler === "string" && players.some((p) => p.id === sp.spieler) ? sp.spieler : null;
-  const [prof, times] = sel ? await Promise.all([getVoiceProfile(sel), getVoicePlayerTimes(sel)]) : [null, null];
-  // Die Übersicht kennt nur die längsten Paare: für einen Spieler alle seine Mitspieler (wie auf der Spielerseite)
-  const myPairs: typeof pairs = sel && prof ? prof.partners.filter(([o]) => state.players[o]).map(([o, sec]) => [sel, o, sec / 3600]) : pairs;
-  const myGroups = v.groups.filter((g) => g.ids.every((id) => state.players[id]) && (!sel || g.ids.includes(sel)));
-  const pick = [...players].sort((a, b) => name(a.id).localeCompare(name(b.id), "de")).map((p) => ({ id: p.id, name: name(p.id), uuid: state.players[p.id]?.uuid }));
-
-  // Mit gewähltem Spieler gibt es keinen Vergleich aller
-  const tabs = sel ? TABS.filter((t) => t.key !== "spieler") : TABS;
-  const tab = pageTab<(typeof TABS)[number]["key"]>(tabs, sp.ansicht);
 
   return (
     <>
